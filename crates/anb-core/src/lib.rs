@@ -18,7 +18,9 @@
 //! # Ok::<(), NotebookError>(())
 //! ```
 
+pub mod config;
 pub mod format1;
+pub mod message;
 
 mod storage;
 

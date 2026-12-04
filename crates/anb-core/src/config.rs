@@ -1,0 +1,725 @@
+//! The settings of a notebook and the order in which its files layer them.
+//!
+//! A host reads each settings file into a [`Table`] and hands the layers to
+//! [`Config::from_layers`], so the Core knows no file format. A setting takes
+//! the value of the last file that sets it: the defaults, the extended files
+//! in the order the team's file lists them, the team's file, the local file.
+//! A key or a value the format does not take is a [`Message::BadConfig`] and
+//! leaves the value before it in force; loading never fails.
+
+use crate::message::Message;
+use std::collections::BTreeMap;
+
+/// The format this build writes.
+pub const FORMAT: u32 = 2;
+
+/// A value of a settings file, as the host's parser read it.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Value {
+    Boolean(bool),
+    Integer(i64),
+    Float(f64),
+    String(String),
+    Datetime(String),
+    Array(Vec<Value>),
+    Table(Table),
+}
+
+pub type Table = BTreeMap<String, Value>;
+
+/// What the host found at the place of one settings file.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Content {
+    Missing,
+    Table(Table),
+    /// The file is not in the settings syntax; `line` is where the parser
+    /// stopped.
+    Malformed {
+        line: usize,
+    },
+    /// The file exists and its text could not be read.
+    Unreadable,
+}
+
+/// One of the files a setting can come from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SettingsFile {
+    /// A file named in `extends`, by its path in the repository.
+    Extended(String),
+    /// `config.toml` of the notebook.
+    Team,
+    /// `local/config.toml` of the notebook.
+    Local,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum ConfigProblem {
+    /// `applies` is the value in force after the file: the default, or what
+    /// an earlier file set; `None` where the setting has no value.
+    BadValue {
+        key: String,
+        value: Value,
+        form: Form,
+        applies: Option<Value>,
+    },
+    NotASetting {
+        key: String,
+    },
+    /// A setting this file may not set: a team setting in the local file, or
+    /// `format` and `extends` in an extended file.
+    Ignored {
+        key: String,
+    },
+    /// Two extended files declare a field differently; the later one applies.
+    Redeclared {
+        field: String,
+        first: String,
+    },
+    /// A file named in `extends` does not exist.
+    Missing,
+    Malformed {
+        line: usize,
+    },
+    Unreadable,
+}
+
+/// The form a value must have.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Form {
+    Boolean,
+    /// A whole number of 0 or more.
+    Count,
+    /// A whole number of 1 or more.
+    Format,
+    OneOf(&'static [&'static str]),
+    /// A list of paths inside the repository.
+    Paths,
+    /// A list of codes of warnings.
+    Warnings(&'static [&'static str]),
+    /// `[a-z][a-z0-9-]*`, and not the name of a built-in field.
+    FieldName,
+    /// A table with `on` and, optionally, `values`.
+    Declaration,
+    /// A list of record types, at least one.
+    Types(&'static [&'static str]),
+    /// A list of one-line strings.
+    Values,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RulesDelivery {
+    List,
+    Native,
+    Off,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CloseRecords {
+    Keep,
+    Archive,
+}
+
+/// A field a team or a methodology adds to the built-in ones.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeclaredField {
+    /// The types that may carry the field.
+    pub on: Vec<String>,
+    /// The values the field may take; `None` takes any one-line value.
+    pub values: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Delivery {
+    pub rules: RulesDelivery,
+    pub session_start: bool,
+    pub first_touch: bool,
+    pub prompt: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Limits {
+    /// Characters allowed in the titles of the rules without paths. `None`
+    /// until a file sets it: the format has no measured default yet.
+    pub rules: Option<u32>,
+    pub prompt: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TaskSettings {
+    pub branch: bool,
+    pub log_entries: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CloseSettings {
+    pub records: CloseRecords,
+    pub outcome: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CheckSettings {
+    pub at_session_start: bool,
+    pub allow: Vec<String>,
+    pub deny: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Config {
+    pub format: u32,
+    pub extends: Vec<String>,
+    pub delivery: Delivery,
+    pub limits: Limits,
+    pub task: TaskSettings,
+    pub close: CloseSettings,
+    pub check: CheckSettings,
+    pub fields: BTreeMap<String, DeclaredField>,
+    /// What the files held that the format does not take.
+    pub problems: Vec<Message>,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Config {
+            format: FORMAT,
+            extends: Vec::new(),
+            delivery: Delivery {
+                rules: RulesDelivery::List,
+                session_start: true,
+                first_touch: true,
+                prompt: true,
+            },
+            limits: Limits {
+                rules: None,
+                prompt: 3,
+            },
+            task: TaskSettings {
+                branch: true,
+                log_entries: 1,
+            },
+            close: CloseSettings {
+                records: CloseRecords::Keep,
+                outcome: true,
+            },
+            check: CheckSettings {
+                at_session_start: true,
+                allow: Vec::new(),
+                deny: Vec::new(),
+            },
+            fields: BTreeMap::new(),
+            problems: Vec::new(),
+        }
+    }
+}
+
+impl Config {
+    /// Layers the team's file, the files it extends and the local file over
+    /// the defaults. `read_extended` is asked for each path of `extends`
+    /// that stays inside the repository, in the order they are listed.
+    #[must_use]
+    pub fn from_layers(
+        team: Content,
+        local: Content,
+        mut read_extended: impl FnMut(&str) -> Content,
+    ) -> Config {
+        let mut layering = Layering::default();
+        let team = layering.table(&SettingsFile::Team, team);
+        let extends = team
+            .as_ref()
+            .map(|table| layering.extends(table))
+            .unwrap_or_default();
+        for path in &extends {
+            let file = SettingsFile::Extended(path.clone());
+            if let Some(table) = layering.table(&file, read_extended(path)) {
+                layering.apply(&file, &table);
+            }
+        }
+        if let Some(table) = team {
+            layering.apply(&SettingsFile::Team, &table);
+        }
+        if let Some(table) = layering.table(&SettingsFile::Local, local) {
+            layering.apply(&SettingsFile::Local, &table);
+        }
+        let mut config = layering.config;
+        config.extends = extends;
+        config
+    }
+
+    /// # Errors
+    /// [`Message::NewerFormat`] when the notebook is written in a format
+    /// newer than [`FORMAT`]: what this build writes would not be that format.
+    pub fn ensure_writable(&self) -> Result<(), Message> {
+        if self.format > FORMAT {
+            return Err(Message::NewerFormat {
+                format: self.format,
+            });
+        }
+        Ok(())
+    }
+}
+
+const WARNINGS: &[&str] = &[
+    "missing-mention",
+    "missing-link",
+    "shared-branch",
+    "bad-config",
+];
+const TYPES: &[&str] = &["task", "rule", "decision", "note"];
+const BUILT_IN_FIELDS: &[&str] = &[
+    "title",
+    "author",
+    "agent",
+    "created",
+    "tags",
+    "task",
+    "paths",
+    "links",
+    "supersedes",
+    "assignee",
+    "branch",
+];
+
+/// One key of section-and-name form, such as `limits.prompt`.
+struct Setting {
+    key: &'static str,
+    form: Form,
+    /// Whether the local file may set it: it changes one person's sessions.
+    local: bool,
+    /// Sets the value, or returns `false` when it does not have the form.
+    set: fn(&mut Config, &Value) -> bool,
+    current: fn(&Config) -> Option<Value>,
+}
+
+const SETTINGS: &[Setting] = &[
+    Setting {
+        key: "format",
+        form: Form::Format,
+        local: false,
+        set: |config, value| assign(format(value), &mut config.format),
+        current: |config| Some(integer(config.format)),
+    },
+    Setting {
+        key: "delivery.rules",
+        form: Form::OneOf(&["list", "native", "off"]),
+        local: false,
+        set: |config, value| assign(rules_delivery(value), &mut config.delivery.rules),
+        current: |config| {
+            Some(Value::String(
+                match config.delivery.rules {
+                    RulesDelivery::List => "list",
+                    RulesDelivery::Native => "native",
+                    RulesDelivery::Off => "off",
+                }
+                .to_owned(),
+            ))
+        },
+    },
+    Setting {
+        key: "delivery.session-start",
+        form: Form::Boolean,
+        local: true,
+        set: |config, value| assign(boolean(value), &mut config.delivery.session_start),
+        current: |config| Some(Value::Boolean(config.delivery.session_start)),
+    },
+    Setting {
+        key: "delivery.first-touch",
+        form: Form::Boolean,
+        local: true,
+        set: |config, value| assign(boolean(value), &mut config.delivery.first_touch),
+        current: |config| Some(Value::Boolean(config.delivery.first_touch)),
+    },
+    Setting {
+        key: "delivery.prompt",
+        form: Form::Boolean,
+        local: true,
+        set: |config, value| assign(boolean(value), &mut config.delivery.prompt),
+        current: |config| Some(Value::Boolean(config.delivery.prompt)),
+    },
+    Setting {
+        key: "limits.rules",
+        form: Form::Count,
+        local: false,
+        set: |config, value| assign(count(value).map(Some), &mut config.limits.rules),
+        current: |config| config.limits.rules.map(integer),
+    },
+    Setting {
+        key: "limits.prompt",
+        form: Form::Count,
+        local: true,
+        set: |config, value| assign(count(value), &mut config.limits.prompt),
+        current: |config| Some(integer(config.limits.prompt)),
+    },
+    Setting {
+        key: "task.branch",
+        form: Form::Boolean,
+        local: false,
+        set: |config, value| assign(boolean(value), &mut config.task.branch),
+        current: |config| Some(Value::Boolean(config.task.branch)),
+    },
+    Setting {
+        key: "task.log-entries",
+        form: Form::Count,
+        local: true,
+        set: |config, value| assign(count(value), &mut config.task.log_entries),
+        current: |config| Some(integer(config.task.log_entries)),
+    },
+    Setting {
+        key: "close.records",
+        form: Form::OneOf(&["keep", "archive"]),
+        local: false,
+        set: |config, value| assign(close_records(value), &mut config.close.records),
+        current: |config| {
+            Some(Value::String(
+                match config.close.records {
+                    CloseRecords::Keep => "keep",
+                    CloseRecords::Archive => "archive",
+                }
+                .to_owned(),
+            ))
+        },
+    },
+    Setting {
+        key: "close.outcome",
+        form: Form::Boolean,
+        local: false,
+        set: |config, value| assign(boolean(value), &mut config.close.outcome),
+        current: |config| Some(Value::Boolean(config.close.outcome)),
+    },
+    Setting {
+        key: "check.at-session-start",
+        form: Form::Boolean,
+        local: true,
+        set: |config, value| assign(boolean(value), &mut config.check.at_session_start),
+        current: |config| Some(Value::Boolean(config.check.at_session_start)),
+    },
+    Setting {
+        key: "check.allow",
+        form: Form::Warnings(WARNINGS),
+        local: false,
+        set: |config, value| assign(warnings(value), &mut config.check.allow),
+        current: |config| Some(strings(&config.check.allow)),
+    },
+    Setting {
+        key: "check.deny",
+        form: Form::Warnings(WARNINGS),
+        local: false,
+        set: |config, value| assign(warnings(value), &mut config.check.deny),
+        current: |config| Some(strings(&config.check.deny)),
+    },
+];
+
+const EXTENDS: &str = "extends";
+const FIELDS: &str = "fields";
+
+#[derive(Default)]
+struct Layering {
+    config: Config,
+    /// The extended file each declared field came from, while it came from one.
+    declared_in: BTreeMap<String, String>,
+}
+
+impl Layering {
+    fn report(&mut self, file: &SettingsFile, problem: ConfigProblem) {
+        self.config.problems.push(Message::BadConfig {
+            file: file.clone(),
+            problem: Box::new(problem),
+        });
+    }
+
+    fn table(&mut self, file: &SettingsFile, content: Content) -> Option<Table> {
+        match content {
+            Content::Table(table) => return Some(table),
+            Content::Missing if matches!(file, SettingsFile::Extended(_)) => {
+                self.report(file, ConfigProblem::Missing);
+            }
+            Content::Missing => {}
+            Content::Malformed { line } => self.report(file, ConfigProblem::Malformed { line }),
+            Content::Unreadable => self.report(file, ConfigProblem::Unreadable),
+        }
+        None
+    }
+
+    fn extends(&mut self, team: &Table) -> Vec<String> {
+        let Some(value) = team.get(EXTENDS) else {
+            return Vec::new();
+        };
+        let Value::Array(items) = value else {
+            self.bad_value(
+                &SettingsFile::Team,
+                EXTENDS,
+                value,
+                Form::Paths,
+                Some(Value::Array(Vec::new())),
+            );
+            return Vec::new();
+        };
+        let mut paths = Vec::new();
+        for item in items {
+            match item {
+                Value::String(path) if inside_repository(path) => paths.push(path.clone()),
+                _ => self.bad_value(&SettingsFile::Team, EXTENDS, item, Form::Paths, None),
+            }
+        }
+        paths
+    }
+
+    fn apply(&mut self, file: &SettingsFile, table: &Table) {
+        for (key, value) in table {
+            match key.as_str() {
+                EXTENDS if *file == SettingsFile::Team => {}
+                EXTENDS => self.ignore(file, key),
+                FIELDS if *file == SettingsFile::Local => self.ignore(file, key),
+                FIELDS => self.declare_fields(file, value),
+                _ => self.apply_key(file, key, value),
+            }
+        }
+    }
+
+    fn apply_key(&mut self, file: &SettingsFile, key: &str, value: &Value) {
+        let Some(setting) = SETTINGS.iter().find(|setting| setting.key == key) else {
+            match value {
+                Value::Table(table) => {
+                    for (name, inner) in table {
+                        self.apply_key(file, &format!("{key}.{name}"), inner);
+                    }
+                }
+                _ => self.report(
+                    file,
+                    ConfigProblem::NotASetting {
+                        key: key.to_owned(),
+                    },
+                ),
+            }
+            return;
+        };
+        let allowed = match file {
+            SettingsFile::Local => setting.local,
+            SettingsFile::Extended(_) => setting.key != "format",
+            SettingsFile::Team => true,
+        };
+        if !allowed {
+            self.ignore(file, key);
+        } else if !(setting.set)(&mut self.config, value) {
+            let applies = (setting.current)(&self.config);
+            self.bad_value(file, key, value, setting.form, applies);
+        }
+    }
+
+    fn declare_fields(&mut self, file: &SettingsFile, fields: &Value) {
+        let Value::Table(fields) = fields else {
+            self.bad_value(file, FIELDS, fields, Form::Declaration, None);
+            return;
+        };
+        for (name, declaration) in fields {
+            if !field_name(name) {
+                self.bad_value(
+                    file,
+                    FIELDS,
+                    &Value::String(name.clone()),
+                    Form::FieldName,
+                    None,
+                );
+            } else if let Some(field) = self.declaration(file, name, declaration) {
+                self.declare(file, name, field);
+            }
+        }
+    }
+
+    fn declaration(
+        &mut self,
+        file: &SettingsFile,
+        name: &str,
+        declaration: &Value,
+    ) -> Option<DeclaredField> {
+        let key = format!("{FIELDS}.{name}");
+        let Value::Table(table) = declaration else {
+            self.bad_value(file, &key, declaration, Form::Declaration, None);
+            return None;
+        };
+        let mut valid = true;
+        for unknown in table
+            .keys()
+            .filter(|inner| !matches!(inner.as_str(), "on" | "values"))
+        {
+            self.report(
+                file,
+                ConfigProblem::NotASetting {
+                    key: format!("{key}.{unknown}"),
+                },
+            );
+            valid = false;
+        }
+        let Some(on) = table.get("on") else {
+            self.bad_value(file, &key, declaration, Form::Declaration, None);
+            return None;
+        };
+        let on = types(on).or_else(|| {
+            self.bad_value(file, &format!("{key}.on"), on, Form::Types(TYPES), None);
+            None
+        });
+        let values = match table.get("values") {
+            None => Some(None),
+            Some(values) => one_line_strings(values).map(Some).or_else(|| {
+                self.bad_value(file, &format!("{key}.values"), values, Form::Values, None);
+                None
+            }),
+        };
+        match (on, values) {
+            (Some(on), Some(values)) if valid => Some(DeclaredField { on, values }),
+            _ => None,
+        }
+    }
+
+    fn declare(&mut self, file: &SettingsFile, name: &str, field: DeclaredField) {
+        if let SettingsFile::Extended(path) = file {
+            let differs = self
+                .config
+                .fields
+                .get(name)
+                .is_some_and(|earlier| *earlier != field);
+            match self.declared_in.get(name) {
+                Some(first) if differs => {
+                    let first = first.clone();
+                    self.report(
+                        file,
+                        ConfigProblem::Redeclared {
+                            field: name.to_owned(),
+                            first,
+                        },
+                    );
+                }
+                _ => {}
+            }
+            self.declared_in.insert(name.to_owned(), path.clone());
+        } else {
+            self.declared_in.remove(name);
+        }
+        self.config.fields.insert(name.to_owned(), field);
+    }
+
+    fn ignore(&mut self, file: &SettingsFile, key: &str) {
+        self.report(
+            file,
+            ConfigProblem::Ignored {
+                key: key.to_owned(),
+            },
+        );
+    }
+
+    fn bad_value(
+        &mut self,
+        file: &SettingsFile,
+        key: &str,
+        value: &Value,
+        form: Form,
+        applies: Option<Value>,
+    ) {
+        self.report(
+            file,
+            ConfigProblem::BadValue {
+                key: key.to_owned(),
+                value: value.clone(),
+                form,
+                applies,
+            },
+        );
+    }
+}
+
+fn assign<T>(parsed: Option<T>, place: &mut T) -> bool {
+    let Some(parsed) = parsed else {
+        return false;
+    };
+    *place = parsed;
+    true
+}
+
+fn boolean(value: &Value) -> Option<bool> {
+    match value {
+        Value::Boolean(flag) => Some(*flag),
+        _ => None,
+    }
+}
+
+fn count(value: &Value) -> Option<u32> {
+    match value {
+        Value::Integer(number) => u32::try_from(*number).ok(),
+        _ => None,
+    }
+}
+
+fn format(value: &Value) -> Option<u32> {
+    count(value).filter(|number| *number >= 1)
+}
+
+fn word(value: &Value) -> Option<&str> {
+    match value {
+        Value::String(text) => Some(text),
+        _ => None,
+    }
+}
+
+fn rules_delivery(value: &Value) -> Option<RulesDelivery> {
+    match word(value)? {
+        "list" => Some(RulesDelivery::List),
+        "native" => Some(RulesDelivery::Native),
+        "off" => Some(RulesDelivery::Off),
+        _ => None,
+    }
+}
+
+fn close_records(value: &Value) -> Option<CloseRecords> {
+    match word(value)? {
+        "keep" => Some(CloseRecords::Keep),
+        "archive" => Some(CloseRecords::Archive),
+        _ => None,
+    }
+}
+
+fn words_of(value: &Value, accepts: impl Fn(&str) -> bool) -> Option<Vec<String>> {
+    let Value::Array(items) = value else {
+        return None;
+    };
+    items
+        .iter()
+        .map(|item| word(item).filter(|text| accepts(text)).map(str::to_owned))
+        .collect()
+}
+
+fn warnings(value: &Value) -> Option<Vec<String>> {
+    words_of(value, |code| WARNINGS.contains(&code))
+}
+
+fn types(value: &Value) -> Option<Vec<String>> {
+    words_of(value, |name| TYPES.contains(&name)).filter(|types| !types.is_empty())
+}
+
+fn one_line_strings(value: &Value) -> Option<Vec<String>> {
+    words_of(value, |text| !text.contains(['\n', '\r']))
+}
+
+fn integer(number: u32) -> Value {
+    Value::Integer(i64::from(number))
+}
+
+fn strings(items: &[String]) -> Value {
+    Value::Array(items.iter().cloned().map(Value::String).collect())
+}
+
+fn field_name(name: &str) -> bool {
+    let mut characters = name.chars();
+    characters
+        .next()
+        .is_some_and(|first| first.is_ascii_lowercase())
+        && characters.all(|rest| rest.is_ascii_lowercase() || rest.is_ascii_digit() || rest == '-')
+        && !BUILT_IN_FIELDS.contains(&name)
+}
+
+/// A relative path of plain components: a path that leaves the repository,
+/// or names it by an absolute path, is not read.
+fn inside_repository(path: &str) -> bool {
+    !path.starts_with('/')
+        && !path.contains('\\')
+        && path
+            .split('/')
+            .all(|component| !matches!(component, "" | "." | ".."))
+}

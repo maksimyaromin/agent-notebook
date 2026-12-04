@@ -6,3 +6,4 @@
 pub mod format1;
 pub mod fs_storage;
 pub mod git;
+pub mod settings;
