@@ -195,6 +195,22 @@ mod a_started_task {
     }
 
     #[test]
+    fn records_no_branch_when_an_extended_file_turns_task_branch_off() {
+        let repository = with_meter_task();
+        repository.write(
+            ".claude/skills/our-method/anb.toml",
+            "[task]\nbranch = false\n",
+        );
+        repository.write(
+            ".agent-notebook/config.toml",
+            "format = 2\nextends = [\".claude/skills/our-method/anb.toml\"]\n",
+        );
+        repository.git(&["switch", "--quiet", "--create", "fix/scale"]);
+        repository.anb(&["start", "task.weigh-every-parcel"]);
+        assert!(!repository.read(METER).contains("branch:"));
+    }
+
+    #[test]
     fn without_an_assignee_is_assigned_to_the_person_who_starts_it() {
         let repository = with_meter_task();
         let started = repository.anb(&["start", "task.weigh-every-parcel"]);

@@ -1,0 +1,12 @@
+[fields.priority]
+on = ["task"]
+values = ["p0", "p1", "p2", "p3"]
+
+[fields.review-by]
+on = ["rule", "decision"]
+
+[close]
+records = "archive"
+
+[task]
+log-entries = 3

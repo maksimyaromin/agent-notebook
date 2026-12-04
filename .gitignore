@@ -1,5 +1,7 @@
 .tmp/
 .claude/
+# a fixture of the book is a repository whose .claude/ holds files its page runs on
+!scripts/docs-fixtures/*/.claude/
 /target/
 *.pending-snap
 

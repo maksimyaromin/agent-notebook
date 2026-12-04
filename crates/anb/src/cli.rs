@@ -831,7 +831,8 @@ fn record_type(word: &str) -> Type {
 /// `anb start`.
 fn run_start(start: &Origin, args: &StartArgs, json: bool) -> Result<ExitCode, Refusal> {
     let location = locate(start, false)?;
-    let (mut storage, config) = open_to_write(&location, &MemoryTree::new())?;
+    let tree = WorkingTree::open(location.root.clone());
+    let (mut storage, config) = open_to_write(&location, &tree)?;
     let branch = git::branch(&location.root);
     let recorded = branch
         .as_deref()
@@ -892,7 +893,8 @@ fn run_archive_or_restore(
 /// `anb close`.
 fn run_close(start: &Origin, args: &CloseArgs, json: bool) -> Result<ExitCode, Refusal> {
     let location = locate(start, false)?;
-    let (mut storage, config) = open_to_write(&location, &MemoryTree::new())?;
+    let tree = WorkingTree::open(location.root.clone());
+    let (mut storage, config) = open_to_write(&location, &tree)?;
     let outcome = args.outcome.as_deref().map(entry).transpose()?;
     let records = match (args.with_records, args.keep_records) {
         (true, _) => Some(CloseRecords::Archive),

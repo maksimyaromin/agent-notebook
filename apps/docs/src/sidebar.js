@@ -13,6 +13,16 @@ export const sidebar = [
     items: [{ slug: 'start/what-it-is' }, { slug: 'start/quickstart' }],
   },
   {
+    label: 'Setups',
+    items: [
+      { slug: 'setups/pocock-skills' },
+      { slug: 'setups/superpowers' },
+      { slug: 'setups/spec-kit' },
+      { slug: 'setups/openspec' },
+      { slug: 'setups/your-own-method' },
+    ],
+  },
+  {
     label: 'Reference',
     items: [
       { slug: 'reference/commands' },

@@ -167,6 +167,21 @@ mod the_records_that_name_the_task {
     }
 
     #[test]
+    fn move_to_the_archive_where_an_extended_file_sets_close_records_to_archive() {
+        let repository = with_current_task();
+        repository.write(
+            ".claude/skills/our-method/anb.toml",
+            "[close]\nrecords = \"archive\"\n",
+        );
+        repository.write(
+            ".agent-notebook/config.toml",
+            "format = 2\nextends = [\".claude/skills/our-method/anb.toml\"]\n",
+        );
+        repository.anb(&["close", "--outcome", "Done."]);
+        assert!(!repository.exists(DECISION));
+    }
+
+    #[test]
     fn move_to_the_archive_with_with_records() {
         let repository = with_current_task();
         repository.anb(&["close", "--outcome", "Done.", "--with-records"]);
