@@ -19,12 +19,27 @@ pub fn load(notebook: &impl Storage, repository: &impl Tree, directory: &str) ->
         directory,
         read(notebook, TEAM_FILE),
         read(notebook, LOCAL_FILE),
-        |path| match repository.read(path) {
-            Ok(bytes) => String::from_utf8(bytes).map_or(Content::Unreadable, |text| parse(&text)),
-            Err(TreeError::NotFound { .. }) => Content::Missing,
-            Err(TreeError::Io { .. }) => Content::Unreadable,
-        },
+        |path| extended(repository, path),
     )
+}
+
+/// The settings the team's file `team` gives with the files it extends,
+/// without this machine's local file.
+#[must_use]
+pub fn team(team: &str, repository: &impl Tree, directory: &str) -> Config {
+    Config::from_layers(directory, parse(team), Content::Missing, |path| {
+        extended(repository, path)
+    })
+}
+
+/// The file `path` names in `extends`, read from `repository`.
+#[must_use]
+pub fn extended(repository: &impl Tree, path: &str) -> Content {
+    match repository.read(path) {
+        Ok(bytes) => String::from_utf8(bytes).map_or(Content::Unreadable, |text| parse(&text)),
+        Err(TreeError::NotFound { .. }) => Content::Missing,
+        Err(TreeError::Io { .. }) => Content::Unreadable,
+    }
 }
 
 /// The format the team's settings file names, when it names one as a

@@ -3,12 +3,10 @@
 //! prints back to Pi, and the instruction block in `AGENTS.md`.
 
 use super::agents_md::AGENTS_MD;
-use super::{Edit, Edits, Event, Harness, Hooks, Moment, block};
+use super::{After, Change, Edit, Event, Harness, Hooks, Moment, Part, block, read};
 use anb_core::config::Delivery;
 use anb_core::message::Message;
 use serde::Deserialize;
-use std::fs;
-use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 pub struct Pi;
@@ -40,20 +38,21 @@ struct ToolInput {
 }
 
 impl Harness for Pi {
-    fn install(&self, repository: &Path, delivery: &Delivery) -> Result<Edits, Box<Message>> {
+    fn installation(
+        &self,
+        repository: &Path,
+        delivery: &Delivery,
+    ) -> Result<Vec<Change>, Box<Message>> {
         Ok(vec![
-            (EXTENSION.into(), install_extension(repository, delivery)?),
-            (
-                AGENTS_MD.into(),
-                block::write(repository, AGENTS_MD, delivery)?,
-            ),
+            extension_installation(repository, delivery)?,
+            block::written(repository, AGENTS_MD, delivery)?,
         ])
     }
 
-    fn remove(&self, repository: &Path) -> Result<Edits, Box<Message>> {
+    fn removal(&self, repository: &Path) -> Result<Vec<Change>, Box<Message>> {
         Ok(vec![
-            (EXTENSION.into(), remove_extension(repository)?),
-            (AGENTS_MD.into(), block::remove(repository, AGENTS_MD)?),
+            extension_removal(repository)?,
+            block::removed(repository, AGENTS_MD)?,
         ])
     }
 }
@@ -61,35 +60,41 @@ impl Harness for Pi {
 /// The extension passes every event on, and `anb hook` honours the
 /// moments `delivery` switches off, so one text serves every setting but
 /// the one that switches all of them off.
-fn install_extension(repository: &Path, delivery: &Delivery) -> Result<Edit, Box<Message>> {
+fn extension_installation(repository: &Path, delivery: &Delivery) -> Result<Change, Box<Message>> {
     if !(delivery.session_start || delivery.first_touch || delivery.prompt) {
-        return remove_extension(repository);
+        return extension_removal(repository);
     }
-    let path = repository.join(EXTENSION);
-    match read_extension(&path)? {
-        Some(text) if text == TEXT => return Ok(Edit::Unchanged),
-        Some(text) if !text.starts_with(MARK) => {
-            return Err(Box::new(Message::NotManaged {
-                file: EXTENSION.to_owned(),
-                entry: TEXT.to_owned(),
-            }));
-        }
-        _ => {}
+    let change = |edit, present, after| Change {
+        file: EXTENSION.into(),
+        edit,
+        present,
+        part: Part::File,
+        after,
+    };
+    match read(&repository.join(EXTENSION), EXTENSION)? {
+        Some(text) if text == TEXT => Ok(change(Edit::Unchanged, true, After::Same)),
+        Some(text) if !text.starts_with(MARK) => Err(Box::new(Message::NotManaged {
+            file: EXTENSION.to_owned(),
+            entry: TEXT.to_owned(),
+        })),
+        existing => Ok(change(
+            Edit::Wrote,
+            existing.is_some(),
+            After::Text(TEXT.to_owned()),
+        )),
     }
-    fs::create_dir_all(path.parent().unwrap_or(&path)).map_err(|error| unwritable(&error))?;
-    fs::write(&path, TEXT).map_err(|error| unwritable(&error))?;
-    Ok(Edit::Wrote)
 }
 
-fn remove_extension(repository: &Path) -> Result<Edit, Box<Message>> {
-    let path = repository.join(EXTENSION);
-    match read_extension(&path)? {
-        Some(text) if text.starts_with(MARK) => {
-            fs::remove_file(&path).map_err(|error| unwritable(&error))?;
-            Ok(Edit::Removed)
-        }
-        _ => Ok(Edit::Unchanged),
-    }
+fn extension_removal(repository: &Path) -> Result<Change, Box<Message>> {
+    let ours =
+        read(&repository.join(EXTENSION), EXTENSION)?.is_some_and(|text| text.starts_with(MARK));
+    Ok(Change {
+        file: EXTENSION.into(),
+        edit: if ours { Edit::Removed } else { Edit::Unchanged },
+        present: ours,
+        part: Part::File,
+        after: if ours { After::Deleted } else { After::Same },
+    })
 }
 
 impl Hooks for Pi {
@@ -134,23 +139,4 @@ impl Hooks for Pi {
     /// and `ANB_AGENT` in Pi's environment, which Pi passes on to the shell
     /// commands of the session.
     fn export_session(&self, _session: &str) {}
-}
-
-/// The text of the extension at `path`; `None` when there is none.
-fn read_extension(path: &Path) -> Result<Option<String>, Box<Message>> {
-    match fs::read_to_string(path) {
-        Ok(text) => Ok(Some(text)),
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(Box::new(Message::Unreadable {
-            path: EXTENSION.to_owned(),
-            detail: error.to_string(),
-        })),
-    }
-}
-
-fn unwritable(error: &std::io::Error) -> Box<Message> {
-    Box::new(Message::Unwritable {
-        path: EXTENSION.to_owned(),
-        detail: error.to_string(),
-    })
 }

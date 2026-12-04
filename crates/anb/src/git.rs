@@ -28,6 +28,39 @@ pub fn common_dir(project: &Path) -> Option<PathBuf> {
     Some(PathBuf::from(path.trim()))
 }
 
+/// The path of `name` inside the git directory of the repository at
+/// `root`, from `root` when it is inside it: `.git/info/exclude`. It
+/// follows a linked worktree to the directory it shares and
+/// `core.hooksPath` for a hook. `None` without git.
+#[must_use]
+pub fn git_path(root: &Path, name: &str) -> Option<PathBuf> {
+    let bytes = answered(
+        Command::new("git")
+            .current_dir(root)
+            .args(["rev-parse", "--git-path", name]),
+        String::new(),
+    )?;
+    let path = String::from_utf8(bytes).ok()?;
+    Some(PathBuf::from(path.trim()))
+}
+
+/// Whether git checks out a link in the repository at `root` as a link:
+/// `core.symlinks` is not false. Git for Windows sets it to false where
+/// the system does not let it make links.
+#[must_use]
+pub fn makes_links(root: &Path) -> bool {
+    answered(
+        Command::new("git").current_dir(root).args([
+            "config",
+            "--type=bool",
+            "--get",
+            "core.symlinks",
+        ]),
+        String::new(),
+    )
+    .is_none_or(|bytes| bytes.trim_ascii() != b"false")
+}
+
 /// How long a git call may take before it is killed: 1 second, the slowest
 /// call measured on a notebook of 4,330 records (97 milliseconds, the last
 /// commits of 420 files asked at once) rounded up to the next whole second.

@@ -18,7 +18,10 @@ use anb_core::message::{Changes, Form, Location, Message, Referrer, Renamed, Tit
 use anb_core::migrate::{FieldChange, FileText, Rewrite};
 use anb_core::notebook::{Place, Reference};
 use anb_core::record::{BUILT_IN_FIELDS, Entry, Name, Type};
-use anb_core::write::{AuthorSource, GitChange, NextStep, Replaced, Reply, WorkingFiles, Written};
+use anb_core::write::{
+    AuthorSource, GitChange, NextStep, Replaced, Reply, SetupAction, SetupFact, SetupFile,
+    WorkingFiles, Written,
+};
 
 pub const ABOUT: &str =
     "agent-notebook: a project's working memory as typed records in plain files";
@@ -99,6 +102,23 @@ pub const CONTEXT_ABOUT: &str =
     "Print the text a session starts with, or what a file or a message brings to it";
 pub const HOOK_ABOUT: &str = "Read a hook event of an agent's harness on standard input and print what it brings to the session";
 pub const HOOK_AGENT_HELP: &str = "The agent whose harness runs the hook";
+pub const SETUP_ABOUT: &str =
+    "Create the notebook, and install anb into the agents and the CI this repository uses";
+pub const SETUP_YES_HELP: &str = "Install the default setup without questions";
+pub const SETUP_AGENT_HELP: &str =
+    "Install for this agent in place of the agents found; once for each, `none` for no agent";
+pub const SETUP_LEVEL_HELP: &str =
+    "What a session receives: every text, or the session-start text alone";
+pub const SETUP_RULES_HELP: &str = "How rules reach a session: as a list of titles, loaded by Claude Code itself through links, or not at all";
+pub const SETUP_CI_HELP: &str =
+    "Run the check in this forge's CI in place of the forge found; `none` for no CI";
+pub const SETUP_GIT_HOOK_HELP: &str = "Run the check before every push from this clone";
+pub const SETUP_EXTENDS_HELP: &str = "Add a settings file to `extends`";
+pub const SETUP_GLOBAL_HELP: &str = "Create the global notebook; with --rules, link its rules where Claude Code loads them in every project, or remove that link";
+pub const SETUP_REMOVE_HELP: &str =
+    "Take out every part anb installed, or the parts of the agents named";
+pub const SETUP_CHECK_HELP: &str =
+    "List what setup would write, write nothing, and exit 1 when an installed part differs";
 pub const SKILL_ABOUT: &str = "Print the reference skill, or write it into a directory";
 pub const SKILL_DIRECTORY_HELP: &str = "The directory to write SKILL.md and its references into";
 pub const SKILL_CONTENTS: &str = "## Contents";
@@ -235,10 +255,31 @@ pub fn text(message: &Message) -> Text {
             .help("make the file readable, then run the command again"),
         Message::NotJson { file, entry } => Text::new(format!("{file} is not valid JSON"))
             .help(format!("add this by hand: {entry}")),
+        Message::NotManaged { file, entry } if entry.contains('\n') => {
+            Text::new(format!("{file} exists and anb did not write it"))
+                .help(format!("add this by hand:\n{}", entry.trim_end()))
+                .help("or move the file away and run the command again")
+        }
         Message::NotManaged { file, entry } => {
             Text::new(format!("{file} exists and anb did not write it")).help(format!(
                 "add this by hand: {entry}; or move the file away and run the command again"
             ))
+        }
+        Message::SkillNotManaged { directory } => {
+            Text::new(format!("{directory} holds a skill anb did not write"))
+                .note("its SKILL.md has no `managed-by: anb` under `metadata`")
+                .help("move the directory away and run the command again, or add that line to hand the skill to anb")
+        }
+        Message::NoClaudeCode => {
+            Text::new("`--rules native` hands the rules to Claude Code, and Claude Code is not set up here")
+                .help("`anb setup --agent claude-code --rules native` sets up both")
+        }
+        Message::NoLinks => Text::new("git in this clone does not make links")
+            .note("core.symlinks is false, so git would check each link out as a file that holds its target")
+            .help("keep the rules as a list, or set core.symlinks to true where the system allows links and run the command again"),
+        Message::SetupDiffers { file } => {
+            Text::new(format!("{file} differs from what anb setup writes"))
+                .help("`anb setup` writes it")
         }
         Message::SkillDiffers { file, directory } => {
             Text::new(format!("{file} differs from what anb skill writes"))
@@ -644,6 +685,12 @@ pub fn reply(reply: &Reply) -> Vec<Status> {
             subject: directory.clone(),
             facts: Vec::new(),
         }],
+        Reply::SetUp {
+            found,
+            found_nothing,
+            files,
+            check,
+        } => set_up(found, *found_nothing, files, *check),
         Reply::Migrated {
             notebook,
             copy,
@@ -682,6 +729,85 @@ pub fn reply(reply: &Reply) -> Vec<Status> {
             }
             lines
         }
+    }
+}
+
+/// The reply of `anb setup`: what it found, then a line for each file.
+fn set_up(found: &[String], found_nothing: bool, files: &[SetupFile], check: bool) -> Vec<Status> {
+    let mut lines = Vec::new();
+    if found_nothing {
+        lines.push(Status {
+            word: "Found",
+            subject: "no agent and no CI; `--agent` and `--ci` name them".to_owned(),
+            facts: Vec::new(),
+        });
+    } else if !found.is_empty() {
+        lines.push(Status {
+            word: "Found",
+            subject: found.join(", "),
+            facts: Vec::new(),
+        });
+    }
+    lines.extend(files.iter().map(|file| {
+        let word = match (file.action, check) {
+            (SetupAction::Wrote, false) => "Wrote",
+            (SetupAction::Wrote, true) => "Writing",
+            (SetupAction::Removed, false) => "Removed",
+            (SetupAction::Removed, true) => "Removing",
+            (SetupAction::Linked, false) => "Linked",
+            (SetupAction::Linked, true) => "Linking",
+            (SetupAction::Unchanged, _) => "Unchanged",
+            (SetupAction::Kept, _) => "Kept",
+        };
+        Status {
+            word,
+            subject: match (&file.target, file.action) {
+                (_, SetupAction::Kept) => format!(
+                    "{}, which every project on this machine loads; `anb setup --global --remove` removes it",
+                    file.file
+                ),
+                (Some(target), _) => format!("{} -> {target}", file.file),
+                (None, _) => file.file.clone(),
+            },
+            facts: file.facts.iter().map(setup_fact).collect(),
+        }
+    }));
+    lines
+}
+
+fn setup_fact(fact: &SetupFact) -> String {
+    match fact {
+        SetupFact::HookEntries { events } => format!(
+            "{}: {}",
+            count(events.len(), "hook entry", "hook entries"),
+            events.join(", ")
+        ),
+        SetupFact::Block => "the agent-notebook block".to_owned(),
+        SetupFact::Imports { file } => format!("it imports {file}"),
+        SetupFact::Setting { key, value } => format!("{key} = {value}"),
+        SetupFact::SettingRemoved { key } => format!("{key} removed; its default applies"),
+        SetupFact::RulesWithoutPaths {
+            count: rules,
+            characters,
+            home,
+        } => format!(
+            "{} without paths, {}: Claude Code loads them in {}",
+            count(*rules, "rule", "rules"),
+            count(*characters, "character", "characters"),
+            if *home {
+                "every project on this machine"
+            } else {
+                "every session"
+            }
+        ),
+        SetupFact::RulesWithPaths { count: rules } => format!(
+            "{} with paths: Claude Code loads each with the files it names",
+            count(*rules, "rule", "rules")
+        ),
+        SetupFact::NoRules { personal: true } => "no personal rules yet".to_owned(),
+        SetupFact::NoRules { personal: false } => "no rules yet".to_owned(),
+        SetupFact::Line { line } => format!("1 line: {line}"),
+        SetupFact::Include { line } => format!("add to .gitlab-ci.yml: {line}"),
     }
 }
 
@@ -1080,6 +1206,7 @@ pub fn reply_warning(reply: &Reply) -> Option<String> {
             format!("{} steps are unchecked", number(*unchecked))
         }),
         Reply::Migrated { dry_run: true, .. } => Some("--dry-run: nothing was written".to_owned()),
+        Reply::SetUp { check: true, .. } => Some("--check: nothing was written".to_owned()),
         _ => None,
     }
 }

@@ -11,6 +11,7 @@ use crate::report::{
     self, BindingStatus, Diagnostic, Format, Link, Referral, Report, View, WorkingFile,
 };
 use crate::settings;
+use crate::setup;
 use crate::skill::Skill;
 use crate::state;
 use crate::working_tree::WorkingTree;
@@ -46,6 +47,8 @@ pub struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
+    #[command(about = catalog::SETUP_ABOUT)]
+    Setup(SetupArgs),
     #[command(about = catalog::CHECK_ABOUT)]
     Check(CheckArgs),
     #[command(about = catalog::ADD_ABOUT)]
@@ -248,6 +251,67 @@ impl Agent {
 }
 
 #[derive(Debug, Args)]
+struct SetupArgs {
+    #[arg(long, help = catalog::SETUP_YES_HELP)]
+    yes: bool,
+    #[arg(long = "agent", value_enum, value_name = "AGENT", help = catalog::SETUP_AGENT_HELP)]
+    agents: Vec<SetupAgent>,
+    #[arg(long, value_enum, conflicts_with_all = ["remove", "global"], help = catalog::SETUP_LEVEL_HELP)]
+    level: Option<SetupLevel>,
+    #[arg(long, value_enum, conflicts_with = "remove", help = catalog::SETUP_RULES_HELP)]
+    rules: Option<SetupRules>,
+    #[arg(long = "ci", value_enum, value_name = "FORGE", conflicts_with_all = ["remove", "global"], help = catalog::SETUP_CI_HELP)]
+    forges: Vec<SetupForge>,
+    #[arg(long, conflicts_with_all = ["remove", "global"], help = catalog::SETUP_GIT_HOOK_HELP)]
+    git_hook: bool,
+    #[arg(long = "extends", value_name = "FILE", conflicts_with_all = ["remove", "global"], help = catalog::SETUP_EXTENDS_HELP)]
+    extends: Vec<String>,
+    #[arg(long, conflicts_with_all = ["agents", "notebook"], help = catalog::SETUP_GLOBAL_HELP)]
+    global: bool,
+    #[command(flatten)]
+    instead: SetupInstead,
+}
+
+/// What `anb setup` does in place of installing.
+#[derive(Debug, Args)]
+struct SetupInstead {
+    #[arg(long, conflicts_with = "check", help = catalog::SETUP_REMOVE_HELP)]
+    remove: bool,
+    #[arg(long, conflicts_with = "global", help = catalog::SETUP_CHECK_HELP)]
+    check: bool,
+}
+
+/// The agents `anb setup --agent` names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum SetupAgent {
+    ClaudeCode,
+    Codex,
+    Pi,
+    AgentsMd,
+    None,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum SetupLevel {
+    Full,
+    Session,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum SetupRules {
+    List,
+    Native,
+    Off,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum SetupForge {
+    Github,
+    Gitlab,
+    None,
+}
+
+#[derive(Debug, Args)]
 struct MigrateArgs {
     #[arg(long, help = catalog::MIGRATE_GLOBAL_HELP)]
     global: bool,
@@ -349,6 +413,7 @@ pub fn main() -> ExitCode {
     let start = &origin;
     let json = cli.json;
     let outcome = match cli.command {
+        Command::Setup(args) => run_setup(start, &args, json),
         Command::Check(mut args) => {
             if json {
                 args.output_format = Format::Json;
@@ -1029,7 +1094,130 @@ fn run_migrate(start: &Origin, args: &MigrateArgs, json: bool) -> Result<ExitCod
     print_replies(
         &[planned.reply(&location.name, &personal_name, copy_name, false)],
         json,
-    )
+    )?;
+    if args.global {
+        return Ok(ExitCode::SUCCESS);
+    }
+    rewrite_installed(location, json)
+}
+
+/// Rewrites the parts 0.10 installed into the repository of the migrated
+/// notebook at `location`, as `anb setup` writes them.
+fn rewrite_installed(location: Location, json: bool) -> Result<ExitCode, Refusal> {
+    let site = setup::Site {
+        repository: location.root,
+        notebook: location.directory,
+        name: location.name,
+        home: std::env::var_os("HOME")
+            .filter(|home| !home.is_empty())
+            .map(PathBuf::from),
+    };
+    match setup::migration(&site)? {
+        Some(reply) => print_replies(&[reply], json),
+        None => Ok(ExitCode::SUCCESS),
+    }
+}
+
+fn run_setup(start: &Origin, args: &SetupArgs, json: bool) -> Result<ExitCode, Refusal> {
+    let home = std::env::var_os("HOME")
+        .filter(|home| !home.is_empty())
+        .map(PathBuf::from);
+    let rules = args.rules.map(|rules| match rules {
+        SetupRules::List => RulesDelivery::List,
+        SetupRules::Native => RulesDelivery::Native,
+        SetupRules::Off => RulesDelivery::Off,
+    });
+    if args.global {
+        let Some(home) = home else {
+            return Err(Box::new(Message::NoNotebook {
+                directory: "~".to_owned(),
+            }));
+        };
+        let site = setup::Site {
+            notebook: home.join(NOTEBOOK_DIR),
+            name: NOTEBOOK_DIR.to_owned(),
+            repository: home.clone(),
+            home: Some(home),
+        };
+        let setup = if args.instead.remove {
+            setup::global_removal(&site)
+        } else {
+            setup::global(&site, rules)?
+        };
+        return print_replies(&[setup.write()?], json);
+    }
+    let repository = project_anchor(&start.directory).to_path_buf();
+    let notebook = start.project_notebook();
+    let site = setup::Site {
+        name: relative_name(&repository, &notebook),
+        notebook,
+        repository,
+        home,
+    };
+    let agents = (!args.agents.is_empty()).then(|| {
+        args.agents
+            .iter()
+            .filter_map(|agent| match agent {
+                SetupAgent::ClaudeCode => Some(setup::Agent::ClaudeCode),
+                SetupAgent::Codex => Some(setup::Agent::Codex),
+                SetupAgent::Pi => Some(setup::Agent::Pi),
+                SetupAgent::AgentsMd => Some(setup::Agent::AgentsMd),
+                SetupAgent::None => None,
+            })
+            .collect::<Vec<_>>()
+    });
+    if args.instead.remove {
+        let reply = setup::removal(&site, agents.as_deref())?.write()?;
+        return print_replies(&[reply], json);
+    }
+    let forges = (!args.forges.is_empty()).then(|| {
+        args.forges
+            .iter()
+            .filter_map(|forge| match forge {
+                SetupForge::Github => Some(setup::Forge::Github),
+                SetupForge::Gitlab => Some(setup::Forge::Gitlab),
+                SetupForge::None => None,
+            })
+            .collect::<Vec<_>>()
+    });
+    let options = setup::Options {
+        agents,
+        level: args.level.map(|level| match level {
+            SetupLevel::Full => setup::Level::Full,
+            SetupLevel::Session => setup::Level::Session,
+        }),
+        rules,
+        forges,
+        git_hook: args.git_hook,
+        extends: args.extends.clone(),
+    };
+    let plan = setup::plan(&setup::found(&site.repository), options);
+    let changes = setup::changes(&site, &plan)?;
+    if !args.instead.check {
+        let reply = changes.write()?;
+        return print_replies(&[reply], json);
+    }
+    print_replies(&[changes.reply(true)], json)?;
+    let differing = changes.differing();
+    let mut stdout = io::stdout().lock();
+    for message in &differing {
+        let written = if json {
+            writeln!(
+                stdout,
+                "{}",
+                serde_json::to_value(message).unwrap_or_default()
+            )
+        } else {
+            report::diagnostic(message, styled(&io::stdout()), &mut stdout)
+        };
+        finish(written)?;
+    }
+    finish(stdout.flush())?;
+    Ok(if differing.is_empty() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    })
 }
 
 /// Removes the directories `planned` leaves with no file in `notebook` and

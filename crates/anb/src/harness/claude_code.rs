@@ -4,7 +4,10 @@
 
 use super::agents_md::AGENTS_MD;
 use super::hook_file::HookFile;
-use super::{Directories, Edit, Edits, Event, Harness, Hooks, Moment, RuleLinks, block};
+use super::{
+    After, Change, Directories, Edit, Event, Harness, Hooks, LinkPlace, Moment, Part, RuleLinks,
+    block,
+};
 use crate::fs_storage::NOTEBOOK_DIR;
 use anb_core::config::Delivery;
 use anb_core::message::Message;
@@ -58,107 +61,159 @@ struct ToolInput {
 }
 
 impl Harness for ClaudeCode {
-    fn install(&self, repository: &Path, delivery: &Delivery) -> Result<Edits, Box<Message>> {
-        let mut edits = vec![(SETTINGS.into(), HOOKS.install(repository, delivery)?)];
+    fn installation(
+        &self,
+        repository: &Path,
+        delivery: &Delivery,
+    ) -> Result<Vec<Change>, Box<Message>> {
+        let mut changes = vec![HOOKS.installation(repository, delivery)?];
         let instructions = instructions(repository);
         if let Some(importing) = instructions.importing {
-            edits.push((importing.into(), Edit::Unchanged));
+            changes.push(Change {
+                file: importing.into(),
+                edit: Edit::Unchanged,
+                present: false,
+                part: Part::Imports(instructions.block),
+                after: After::Same,
+            });
         }
-        let file = instructions.block;
-        edits.push((file.into(), block::write(repository, file, delivery)?));
-        Ok(edits)
+        changes.push(block::written(repository, instructions.block, delivery)?);
+        Ok(changes)
     }
 
-    fn remove(&self, repository: &Path) -> Result<Edits, Box<Message>> {
-        let mut edits = vec![(SETTINGS.into(), HOOKS.remove(repository)?)];
-        let file = instructions(repository).block;
-        edits.push((file.into(), block::remove(repository, file)?));
-        Ok(edits)
+    fn removal(&self, repository: &Path) -> Result<Vec<Change>, Box<Message>> {
+        Ok(vec![
+            HOOKS.removal(repository)?,
+            block::removed(repository, instructions(repository).block)?,
+        ])
+    }
+
+    fn stale_removal(&self, repository: &Path) -> Result<Vec<Change>, Box<Message>> {
+        Ok(vec![HOOKS.stale_removal(repository)?])
     }
 
     /// Claude Code loads the rule files under `.claude/rules/` of the
     /// project and of the home directory, and follows a link there to a
     /// directory.
     fn rule_links(&self, directories: &Directories) -> Option<RuleLinks> {
-        let project = directories.repository.join(".claude/rules");
-        let notebook = directories.notebook;
+        let [shared, local] = project_links(directories);
         Some(RuleLinks {
-            shared: is_link_to(&project.join(SHARED_LINK), &notebook.join("rules")),
-            local: is_link_to(&project.join(LOCAL_LINK), &notebook.join("local/rules")),
-            global: directories.home.is_some_and(|home| {
-                is_link_to(
-                    &home.join(".claude/rules").join(SHARED_LINK),
-                    &home.join(NOTEBOOK_DIR).join("rules"),
-                )
-            }),
+            shared: is_link_to(&shared.0, &shared.1),
+            local: is_link_to(&local.0, &local.1),
+            global: home_link(directories).is_some_and(|(link, target)| is_link_to(&link, &target)),
         })
     }
 
     /// The links in the project point at the notebook by a path relative
     /// to themselves, so that they hold in every clone; the link in the home
     /// directory points at the global notebook by its full path.
-    fn link_rules(&self, directories: &Directories) -> Result<Vec<PathBuf>, Box<Message>> {
+    fn linking(
+        &self,
+        directories: &Directories,
+        place: LinkPlace,
+    ) -> Result<Vec<Change>, Box<Message>> {
         let repository = directories.repository;
-        let project = repository.join(".claude/rules");
-        let mut wanted = vec![
-            (
-                project.join(SHARED_LINK),
-                directories.notebook.join("rules"),
-            ),
-            (
-                project.join(LOCAL_LINK),
-                directories.notebook.join("local/rules"),
-            ),
-        ];
-        if let Some(home) = directories.home {
-            wanted.push((
-                home.join(".claude/rules").join(SHARED_LINK),
-                home.join(NOTEBOOK_DIR).join("rules"),
-            ));
-        }
-        let shown = |path: &Path| match (path.strip_prefix(repository), directories.home) {
-            (Ok(inside), _) => inside.display().to_string(),
-            (Err(_), Some(home)) => path.strip_prefix(home).map_or_else(
-                |_| path.display().to_string(),
-                |inside| format!("~/{}", inside.display()),
-            ),
-            (Err(_), None) => path.display().to_string(),
-        };
-        let pointers: Vec<(PathBuf, PathBuf)> = wanted
-            .into_iter()
-            .filter(|(link, target)| !is_link_to(link, target))
-            .map(|(link, target)| {
-                let pointer = match (
-                    link.strip_prefix(repository),
-                    target.strip_prefix(repository),
-                ) {
-                    (Ok(_), Ok(_)) => relative(link.parent().unwrap_or(&link), &target),
-                    _ => target,
-                };
-                (link, pointer)
-            })
-            .collect();
-        for (link, pointer) in &pointers {
-            if fs::symlink_metadata(link).is_ok() {
+        let mut changes = Vec::new();
+        for (link, target) in links(directories, place) {
+            let pointer = match (
+                link.strip_prefix(repository),
+                target.strip_prefix(repository),
+            ) {
+                (Ok(_), Ok(_)) => relative(link.parent().unwrap_or(&link), &target),
+                _ => target.clone(),
+            };
+            let file = link
+                .strip_prefix(repository)
+                .map_or_else(|_| link.clone(), Path::to_path_buf);
+            let present = is_link_to(&link, &target);
+            if !present && fs::symlink_metadata(&link).is_ok() {
                 return Err(Box::new(Message::NotManaged {
-                    file: shown(link),
-                    entry: format!("{} -> {}", shown(link), shown(pointer)),
+                    file: shown(&link, directories),
+                    entry: format!(
+                        "{} -> {}",
+                        shown(&link, directories),
+                        shown(&pointer, directories)
+                    ),
                 }));
             }
+            changes.push(Change {
+                file,
+                edit: if present {
+                    Edit::Unchanged
+                } else {
+                    Edit::Wrote
+                },
+                present,
+                part: Part::Link { target },
+                after: if present {
+                    After::Same
+                } else {
+                    After::Link(pointer)
+                },
+            });
         }
-        let mut written = Vec::new();
-        for (link, pointer) in pointers {
-            let unwritable = |error: std::io::Error| {
-                Box::new(Message::Unwritable {
-                    path: shown(&link),
-                    detail: error.to_string(),
-                })
-            };
-            fs::create_dir_all(link.parent().unwrap_or(&link)).map_err(unwritable)?;
-            symlink_directory(&pointer, &link).map_err(unwritable)?;
-            written.push(link);
-        }
-        Ok(written)
+        Ok(changes)
+    }
+
+    fn unlinking(&self, directories: &Directories, place: LinkPlace) -> Vec<Change> {
+        let repository = directories.repository;
+        links(directories, place)
+            .into_iter()
+            .filter(|(link, target)| is_link_to(link, target))
+            .map(|(link, target)| Change {
+                file: link
+                    .strip_prefix(repository)
+                    .map_or_else(|_| link.clone(), Path::to_path_buf),
+                edit: Edit::Removed,
+                present: true,
+                part: Part::Link { target },
+                after: After::Unlinked,
+            })
+            .collect()
+    }
+}
+
+/// Each link at `place` with the directory it points at.
+fn links(directories: &Directories, place: LinkPlace) -> Vec<(PathBuf, PathBuf)> {
+    match place {
+        LinkPlace::Project => project_links(directories).into(),
+        LinkPlace::Home => home_link(directories).into_iter().collect(),
+    }
+}
+
+fn project_links(directories: &Directories) -> [(PathBuf, PathBuf); 2] {
+    let project = directories.repository.join(".claude/rules");
+    [
+        (
+            project.join(SHARED_LINK),
+            directories.notebook.join("rules"),
+        ),
+        (
+            project.join(LOCAL_LINK),
+            directories.notebook.join("local/rules"),
+        ),
+    ]
+}
+
+fn home_link(directories: &Directories) -> Option<(PathBuf, PathBuf)> {
+    directories.home.map(|home| {
+        (
+            home.join(".claude/rules").join(SHARED_LINK),
+            home.join(NOTEBOOK_DIR).join("rules"),
+        )
+    })
+}
+
+/// `path` as messages name it: from the repository root inside it, from
+/// `~` inside the home directory, else whole.
+fn shown(path: &Path, directories: &Directories) -> String {
+    match (path.strip_prefix(directories.repository), directories.home) {
+        (Ok(inside), _) => super::shown(inside),
+        (Err(_), Some(home)) => path.strip_prefix(home).map_or_else(
+            |_| super::shown(path),
+            |inside| format!("~/{}", super::shown(inside)),
+        ),
+        (Err(_), None) => super::shown(path),
     }
 }
 
@@ -374,14 +429,4 @@ fn relative(from: &Path, to: &Path) -> PathBuf {
         path.push(component);
     }
     path
-}
-
-#[cfg(unix)]
-fn symlink_directory(pointer: &Path, link: &Path) -> std::io::Result<()> {
-    std::os::unix::fs::symlink(pointer, link)
-}
-
-#[cfg(windows)]
-fn symlink_directory(pointer: &Path, link: &Path) -> std::io::Result<()> {
-    std::os::windows::fs::symlink_dir(pointer, link)
 }

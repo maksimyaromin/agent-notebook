@@ -2,34 +2,40 @@
 //! reads as its instructions, between two marker comments. Everything
 //! outside the markers belongs to whoever else writes the file.
 
-use super::Edit;
+use super::{After, Change, Edit, Part, read};
 use crate::catalog;
 use anb_core::config::Delivery;
 use anb_core::message::Message;
-use std::fs;
-use std::io::ErrorKind;
 use std::ops::Range;
 use std::path::Path;
 
 pub(crate) const BEGIN: &str = "<!-- agent-notebook:begin -->";
 pub(crate) const END: &str = "<!-- agent-notebook:end -->";
 
-/// Writes the block for `delivery` into `file`, a path from the
+/// Writing the block for `delivery` into `file`, a path from the
 /// `repository` root: in place of the block there, or after the file's
 /// text, or as a new file.
-pub(super) fn write(
+pub(super) fn written(
     repository: &Path,
     file: &str,
     delivery: &Delivery,
-) -> Result<Edit, Box<Message>> {
-    let path = repository.join(file);
+) -> Result<Change, Box<Message>> {
     let block = text(delivery);
-    let Some(existing) = read(&path, file)? else {
-        fs::write(&path, &block).map_err(|error| unwritable(file, &error))?;
-        return Ok(Edit::Wrote);
+    let change = |edit, present, after| Change {
+        file: file.into(),
+        edit,
+        present,
+        part: Part::Block,
+        after,
     };
-    let written = match find(&existing, file)? {
-        Some(range) if existing[range.clone()] == block => return Ok(Edit::Unchanged),
+    let Some(existing) = read(&repository.join(file), file)? else {
+        return Ok(change(Edit::Wrote, false, After::Text(block)));
+    };
+    let found = find(&existing, file)?;
+    let text = match found.clone() {
+        Some(range) if existing[range.clone()] == block => {
+            return Ok(change(Edit::Unchanged, true, After::Same));
+        }
         Some(range) => format!(
             "{}{block}{}",
             &existing[..range.start],
@@ -39,19 +45,24 @@ pub(super) fn write(
         None if existing.ends_with('\n') => format!("{existing}\n{block}"),
         None => format!("{existing}\n\n{block}"),
     };
-    fs::write(&path, written).map_err(|error| unwritable(file, &error))?;
-    Ok(Edit::Wrote)
+    Ok(change(Edit::Wrote, found.is_some(), After::Text(text)))
 }
 
-/// Takes the block out of `file`, with the blank line [`write()`] put
+/// Taking the block out of `file`, with the blank line [`written()`] put
 /// before a block it added at the end. A file left empty is removed.
-pub(super) fn remove(repository: &Path, file: &str) -> Result<Edit, Box<Message>> {
-    let path = repository.join(file);
-    let Some(existing) = read(&path, file)? else {
-        return Ok(Edit::Unchanged);
+pub(super) fn removed(repository: &Path, file: &str) -> Result<Change, Box<Message>> {
+    let unchanged = Change {
+        file: file.into(),
+        edit: Edit::Unchanged,
+        present: false,
+        part: Part::Block,
+        after: After::Same,
+    };
+    let Some(existing) = read(&repository.join(file), file)? else {
+        return Ok(unchanged);
     };
     let Some(range) = find(&existing, file)? else {
-        return Ok(Edit::Unchanged);
+        return Ok(unchanged);
     };
     let mut before = &existing[..range.start];
     let after = &existing[range.end..];
@@ -59,13 +70,16 @@ pub(super) fn remove(repository: &Path, file: &str) -> Result<Edit, Box<Message>
         before = &before[..before.len() - 1];
     }
     let left = format!("{before}{after}");
-    let removed = if left.is_empty() {
-        fs::remove_file(&path)
-    } else {
-        fs::write(&path, left)
-    };
-    removed.map_err(|error| unwritable(file, &error))?;
-    Ok(Edit::Removed)
+    Ok(Change {
+        edit: Edit::Removed,
+        present: true,
+        after: if left.is_empty() {
+            After::Deleted
+        } else {
+            After::Text(left)
+        },
+        ..unchanged
+    })
 }
 
 /// The block with its markers, each line ended.
@@ -100,23 +114,4 @@ fn find(text: &str, file: &str) -> Result<Option<Range<usize>>, Box<Message>> {
         })),
         None => Ok(None),
     }
-}
-
-/// The text of the file at `path`; `None` when there is none.
-fn read(path: &Path, file: &str) -> Result<Option<String>, Box<Message>> {
-    match fs::read_to_string(path) {
-        Ok(text) => Ok(Some(text)),
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(Box::new(Message::Unreadable {
-            path: file.to_owned(),
-            detail: error.to_string(),
-        })),
-    }
-}
-
-fn unwritable(file: &str, error: &std::io::Error) -> Box<Message> {
-    Box::new(Message::Unwritable {
-        path: file.to_owned(),
-        detail: error.to_string(),
-    })
 }

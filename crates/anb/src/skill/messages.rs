@@ -371,6 +371,9 @@ fn diagnostics() -> Vec<Message> {
             file: ".claude/skills/anb/SKILL.md".to_owned(),
             directory: ".claude/skills/anb".to_owned(),
         },
+        Message::SetupDiffers {
+            file: ".claude/settings.json".to_owned(),
+        },
     ]
 }
 
@@ -417,6 +420,13 @@ fn refusals() -> Vec<Message> {
             file: ".claude/rules/agent-notebook".to_owned(),
             entry: ".claude/rules/agent-notebook -> ../../.agent-notebook/rules".to_owned(),
         },
+        Message::NotManaged {
+            file: ".git/hooks/pre-push".to_owned(),
+            entry: "anb check || exit 1".to_owned(),
+        },
+        Message::SkillNotManaged {
+            directory: ".claude/skills/anb/".to_owned(),
+        },
         Message::NotJson {
             file: ".claude/settings.json".to_owned(),
             entry: r#"{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"anb hook --agent claude-code"}]}]}}"#.to_owned(),
@@ -428,6 +438,8 @@ fn refusals() -> Vec<Message> {
         Message::UnclosedBlock {
             file: "AGENTS.md".to_owned(),
         },
+        Message::NoClaudeCode,
+        Message::NoLinks,
         Message::NoAuthor,
         Message::NoRecord {
             name: "decision.git-answers-in-two-secs".to_owned(),

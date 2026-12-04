@@ -14,7 +14,9 @@ use anb_core::message::{Changes, Message, Span};
 use anb_core::migrate::{FieldChange, Rewrite};
 use anb_core::notebook::{Notebook, Place, Query};
 use anb_core::record::{Entry, Name, Type};
-use anb_core::write::{AuthorSource, GitChange, NextStep, Replaced, Reply, Written};
+use anb_core::write::{
+    AuthorSource, GitChange, NextStep, Replaced, Reply, SetupAction, SetupFact, SetupFile, Written,
+};
 use clap::{Arg, CommandFactory as _};
 use std::fmt::Write as _;
 
@@ -150,6 +152,7 @@ fn decision_binding() -> Written {
 #[allow(clippy::too_many_lines)]
 fn reply(command: &str) -> Option<String> {
     let (line, printed) = match command {
+        "setup" => ("anb setup --yes", replied(&set_up())),
         "check" => ("anb check", checked()),
         "add" => (
             "anb add decision \"A git call that does not answer in two seconds is abandoned\" --path crates/anb/src/git.rs#L29-L35",
@@ -409,4 +412,50 @@ fn migrated() -> String {
         files: Vec::new(),
         dry_run: false,
     })
+}
+
+/// The default setup in a repository with Claude Code, whose `CLAUDE.md`
+/// imports `AGENTS.md`, and GitHub Actions.
+fn set_up() -> Reply {
+    let file = |file: &str, action, facts| SetupFile {
+        file: file.to_owned(),
+        action,
+        target: None,
+        facts,
+    };
+    let events = ["SessionStart", "UserPromptSubmit", "PreToolUse"];
+    Reply::SetUp {
+        found: vec![".claude/".to_owned(), ".github/workflows/".to_owned()],
+        found_nothing: false,
+        files: vec![
+            file(
+                ".agent-notebook/config.toml",
+                SetupAction::Wrote,
+                Vec::new(),
+            ),
+            file(".agent-notebook/.gitignore", SetupAction::Wrote, Vec::new()),
+            file(
+                ".claude/settings.json",
+                SetupAction::Wrote,
+                vec![SetupFact::HookEntries {
+                    events: events.map(str::to_owned).to_vec(),
+                }],
+            ),
+            file(".claude/skills/anb/", SetupAction::Wrote, Vec::new()),
+            file(
+                "CLAUDE.md",
+                SetupAction::Unchanged,
+                vec![SetupFact::Imports {
+                    file: "AGENTS.md".to_owned(),
+                }],
+            ),
+            file("AGENTS.md", SetupAction::Wrote, vec![SetupFact::Block]),
+            file(
+                ".github/workflows/agent-notebook.yml",
+                SetupAction::Wrote,
+                Vec::new(),
+            ),
+        ],
+        check: false,
+    }
 }

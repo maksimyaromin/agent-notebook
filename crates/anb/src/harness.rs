@@ -16,6 +16,8 @@ pub use pi::Pi;
 
 use anb_core::config::Delivery;
 use anb_core::message::Message;
+use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 /// One hook event, as `anb hook` delivers on it.
@@ -45,21 +47,53 @@ pub enum Moment {
 pub type Edits = Vec<(PathBuf, Edit)>;
 
 pub trait Harness {
-    /// Writes anb's parts into the harness's files in `repository`: a
+    /// What installing anb's parts into the harness's files in
+    /// `repository` changes, read from the files and written nowhere: a
     /// hook entry for each moment `delivery` switches on and the
     /// instruction block, in place of the parts anb wrote before.
     /// Everything else in those files stays as it was.
     ///
     /// # Errors
-    /// A file that cannot be read or written, or that anb cannot edit
-    /// without changing what it does not own.
-    fn install(&self, repository: &Path, delivery: &Delivery) -> Result<Edits, Box<Message>>;
+    /// A file that cannot be read, or that anb cannot edit without changing
+    /// what it does not own.
+    fn installation(
+        &self,
+        repository: &Path,
+        delivery: &Delivery,
+    ) -> Result<Vec<Change>, Box<Message>>;
 
-    /// Takes anb's parts out of the harness's files in `repository`.
+    /// What taking anb's parts out of the harness's files in `repository`
+    /// changes, written nowhere.
     ///
     /// # Errors
-    /// As [`Harness::install`].
-    fn remove(&self, repository: &Path) -> Result<Edits, Box<Message>>;
+    /// A file that cannot be read, or whose block anb cannot find whole.
+    fn removal(&self, repository: &Path) -> Result<Vec<Change>, Box<Message>>;
+
+    /// What taking out the hook entries an earlier release of anb wrote
+    /// changes, whose commands this release does not have; written
+    /// nowhere. anb's current entries stay.
+    ///
+    /// # Errors
+    /// A file that cannot be read.
+    fn stale_removal(&self, _repository: &Path) -> Result<Vec<Change>, Box<Message>> {
+        Ok(Vec::new())
+    }
+
+    /// Writes [`Harness::installation`].
+    ///
+    /// # Errors
+    /// As [`Harness::installation`], and a file that cannot be written.
+    fn install(&self, repository: &Path, delivery: &Delivery) -> Result<Edits, Box<Message>> {
+        write(repository, &self.installation(repository, delivery)?)
+    }
+
+    /// Writes [`Harness::removal`].
+    ///
+    /// # Errors
+    /// As [`Harness::removal`], and a file that cannot be written.
+    fn remove(&self, repository: &Path) -> Result<Edits, Box<Message>> {
+        write(repository, &self.removal(repository)?)
+    }
 
     /// Which directories of rules a link puts where the harness loads rule
     /// files itself; `None` for a harness that loads none.
@@ -67,15 +101,162 @@ pub trait Harness {
         None
     }
 
-    /// Writes the links that hand the rule directories to the harness,
-    /// where it loads rule files itself, and returns the links it wrote. A
-    /// link already there is left as it is.
+    /// The links at `place` that hand the rule directories to the harness,
+    /// where it loads rule files itself; a link already there is an
+    /// unchanged part.
     ///
     /// # Errors
-    /// Something anb did not write stands where a link goes, or a link
-    /// cannot be written. Nothing is written then.
-    fn link_rules(&self, _directories: &Directories) -> Result<Vec<PathBuf>, Box<Message>> {
+    /// Something anb did not write stands where a link goes.
+    fn linking(
+        &self,
+        _directories: &Directories,
+        _place: LinkPlace,
+    ) -> Result<Vec<Change>, Box<Message>> {
         Ok(Vec::new())
+    }
+
+    /// The removal of anb's links at `place`. Whatever else stands where a
+    /// link would be is not anb's and stays.
+    fn unlinking(&self, _directories: &Directories, _place: LinkPlace) -> Vec<Change> {
+        Vec::new()
+    }
+
+    /// Writes the links of both places and returns the links it wrote.
+    ///
+    /// # Errors
+    /// As [`Harness::linking`], and a link that cannot be written. Nothing
+    /// is written when a place refuses.
+    fn link_rules(&self, directories: &Directories) -> Result<Vec<PathBuf>, Box<Message>> {
+        let mut changes = self.linking(directories, LinkPlace::Project)?;
+        changes.extend(self.linking(directories, LinkPlace::Home)?);
+        let edits = write(directories.repository, &changes)?;
+        Ok(edits
+            .into_iter()
+            .filter(|(_, edit)| *edit == Edit::Wrote)
+            .map(|(link, _)| directories.repository.join(link))
+            .collect())
+    }
+}
+
+/// Where a harness's links to rule directories are: in the project, for
+/// its notebook, or in the home directory, for the global notebook.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LinkPlace {
+    Project,
+    Home,
+}
+
+/// What an installation or a removal does to one file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Change {
+    /// From the repository root, or absolute for a file outside it.
+    pub file: PathBuf,
+    pub edit: Edit,
+    /// Whether anb's part was in the file before.
+    pub present: bool,
+    pub part: Part,
+    pub after: After,
+}
+
+/// anb's part in a file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Part {
+    /// The hook entries of these events.
+    HookEntries(Vec<&'static str>),
+    /// The instruction block.
+    Block,
+    /// A file anb leaves as it is because it imports the file the block
+    /// goes into.
+    Imports(&'static str),
+    /// A file that is anb's as a whole.
+    File,
+    /// A link to the directory `target`.
+    Link { target: PathBuf },
+}
+
+/// What the file is after a change.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum After {
+    Same,
+    Text(String),
+    Deleted,
+    /// A link that points at this path.
+    Link(PathBuf),
+    Unlinked,
+}
+
+/// Writes `changes` to the files under `repository`, in their order.
+///
+/// # Errors
+/// The first file or link that cannot be written; those before it are
+/// written.
+pub fn write(repository: &Path, changes: &[Change]) -> Result<Edits, Box<Message>> {
+    for change in changes {
+        let path = repository.join(&change.file);
+        let unwritable = |error: std::io::Error| {
+            Box::new(Message::Unwritable {
+                path: shown(&change.file),
+                detail: error.to_string(),
+            })
+        };
+        match &change.after {
+            After::Same => {}
+            After::Text(text) => {
+                if let Some(directory) = path.parent() {
+                    fs::create_dir_all(directory).map_err(unwritable)?;
+                }
+                fs::write(&path, text).map_err(unwritable)?;
+            }
+            After::Deleted => match fs::remove_file(&path) {
+                Err(error) if error.kind() != ErrorKind::NotFound => return Err(unwritable(error)),
+                _ => {}
+            },
+            After::Link(pointer) => {
+                if let Some(directory) = path.parent() {
+                    fs::create_dir_all(directory).map_err(unwritable)?;
+                }
+                symlink_directory(pointer, &path).map_err(unwritable)?;
+            }
+            After::Unlinked => {
+                // Windows keeps a link to a directory as a directory entry.
+                fs::remove_file(&path)
+                    .or_else(|_| fs::remove_dir(&path))
+                    .map_err(unwritable)?;
+            }
+        }
+    }
+    Ok(changes
+        .iter()
+        .map(|change| (change.file.clone(), change.edit))
+        .collect())
+}
+
+/// `file` as messages name it, with `/` between its parts.
+#[must_use]
+pub fn shown(file: &Path) -> String {
+    file.to_string_lossy().replace('\\', "/")
+}
+
+#[cfg(unix)]
+fn symlink_directory(pointer: &Path, link: &Path) -> std::io::Result<()> {
+    std::os::unix::fs::symlink(pointer, link)
+}
+
+#[cfg(windows)]
+fn symlink_directory(pointer: &Path, link: &Path) -> std::io::Result<()> {
+    std::os::windows::fs::symlink_dir(pointer, link)
+}
+
+/// The text of the file at `path`, named `file` in messages; `None` when
+/// there is none.
+pub(crate) fn read(path: &Path, file: &str) -> Result<Option<String>, Box<Message>> {
+    match fs::read_to_string(path) {
+        Ok(text) => Ok(Some(text)),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(Box::new(Message::Unreadable {
+            path: file.to_owned(),
+            detail: error.to_string(),
+        })),
     }
 }
 

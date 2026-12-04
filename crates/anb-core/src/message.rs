@@ -97,6 +97,24 @@ pub enum Message {
         file: String,
         directory: String,
     },
+    /// `directory` holds a skill anb did not write: its `SKILL.md` has no
+    /// `managed-by: anb` under `metadata`.
+    #[serde(rename = "not-managed")]
+    SkillNotManaged {
+        directory: String,
+    },
+    /// `anb setup --rules native` was given while Claude Code is neither
+    /// among the agents named nor installed.
+    NoClaudeCode,
+    /// `anb setup --rules native` in a clone whose git does not make
+    /// links: `core.symlinks` is false, so git checks a link out as a file
+    /// that holds its target.
+    NoLinks,
+    /// `file`, a part `anb setup` installed, differs from what it writes
+    /// now.
+    SetupDiffers {
+        file: String,
+    },
     /// The hooks in `file` are not in the shape the harness documents, so
     /// anb leaves them as they are; `entry` is what anb would have added.
     #[serde(rename = "not-managed")]

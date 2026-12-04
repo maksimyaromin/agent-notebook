@@ -90,6 +90,18 @@ pub enum Reply {
     Wrote {
         directory: String,
     },
+    /// `anb setup`: what it found and took, and each file it wrote,
+    /// removed or left as it was.
+    SetUp {
+        /// What it found in the repository and took, each as it was found:
+        /// `.claude/`, `.github/workflows/`.
+        found: Vec<String>,
+        /// It found nothing to install into and was named nothing.
+        found_nothing: bool,
+        files: Vec<SetupFile>,
+        /// `--check`: what it would do, written nowhere.
+        check: bool,
+    },
     Migrated {
         /// The notebook's directory.
         notebook: String,
@@ -110,6 +122,64 @@ pub enum Reply {
         files: Vec<crate::migrate::FileText>,
         dry_run: bool,
     },
+}
+
+/// A file `anb setup` owns a part of, and what it did to the file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SetupFile {
+    /// From the repository root, or from `~` outside it.
+    pub file: String,
+    pub action: SetupAction,
+    /// The directory a link points at, as the link holds it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub target: Option<String>,
+    pub facts: Vec<SetupFact>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SetupAction {
+    Wrote,
+    Removed,
+    Linked,
+    Unchanged,
+    /// A link `anb setup --remove` leaves because every project of the
+    /// machine loads it.
+    Kept,
+}
+
+/// What `anb setup` says of a file under its line.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "fact", rename_all = "kebab-case")]
+pub enum SetupFact {
+    /// anb's hook entries, one for each event.
+    HookEntries { events: Vec<String> },
+    /// The instruction block.
+    Block,
+    /// The file stays as it is: it imports `file`, which holds the block.
+    Imports { file: String },
+    /// A setting written, with its value as TOML writes it.
+    Setting { key: String, value: String },
+    /// A setting removed, so that its default applies.
+    SettingRemoved { key: String },
+    /// The rules behind a link that name no path, which Claude Code loads
+    /// in every session; `home` for the link every project on the machine
+    /// loads.
+    RulesWithoutPaths {
+        count: usize,
+        characters: usize,
+        home: bool,
+    },
+    /// The rules behind a link that name a path, which Claude Code loads
+    /// with the files they name.
+    RulesWithPaths { count: usize },
+    /// The directory behind a link holds no rule; `personal` for the
+    /// directory of this machine's personal rules.
+    NoRules { personal: bool },
+    /// A line anb owns in the file.
+    Line { line: String },
+    /// The line the team adds to its pipeline to run the job.
+    Include { line: String },
 }
 
 /// The directory of a task's working files under `local/files/`.

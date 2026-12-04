@@ -1,0 +1,1134 @@
+//! `anb setup`: what it finds in a repository, what it writes into the
+//! files other tools share with it, and how it takes all of it out again.
+//! Each test runs in a temporary git repository with a home directory of
+//! its own.
+
+use anb::setup::{self, Agent, Forge};
+use std::fs;
+use std::path::Path;
+use std::process::{Command, Output};
+use tempfile::TempDir;
+
+struct Repository {
+    dir: TempDir,
+    home: TempDir,
+}
+
+impl Repository {
+    /// A git repository with no notebook.
+    fn new() -> Self {
+        let repository = Repository {
+            dir: TempDir::new().unwrap(),
+            home: TempDir::new().unwrap(),
+        };
+        repository.git(&["init", "--quiet", "--initial-branch=main"]);
+        repository.git(&["config", "user.name", "Alice Baker"]);
+        repository
+    }
+
+    fn root(&self) -> &Path {
+        self.dir.path()
+    }
+
+    fn write(&self, path: &str, text: &str) {
+        let file = self.root().join(path);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, text).unwrap();
+    }
+
+    fn read(&self, path: &str) -> String {
+        fs::read_to_string(self.root().join(path)).unwrap()
+    }
+
+    fn exists(&self, path: &str) -> bool {
+        fs::symlink_metadata(self.root().join(path)).is_ok()
+    }
+
+    fn git(&self, args: &[&str]) -> String {
+        let output = Command::new("git")
+            .current_dir(self.root())
+            .args(args)
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("HOME", self.home.path())
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "git {args:?}: {output:?}");
+        String::from_utf8(output.stdout).unwrap()
+    }
+
+    fn anb(&self, args: &[&str]) -> Output {
+        Command::new(env!("CARGO_BIN_EXE_anb"))
+            .current_dir(self.root())
+            .args(args)
+            .env("HOME", self.home.path())
+            .env("USERPROFILE", self.home.path())
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("ANB_FORMAT", "2")
+            .env_remove("ANB_NOTEBOOK")
+            .env_remove("NO_COLOR")
+            .output()
+            .expect("the binary runs")
+    }
+
+    /// Runs `anb` and expects it to succeed.
+    fn setup(&self, args: &[&str]) -> String {
+        let output = self.anb(args);
+        assert_eq!(output.status.code(), Some(0), "{output:?}");
+        stdout(&output)
+    }
+
+    /// Commits every change.
+    fn commit(&self) {
+        self.git(&["add", "--all"]);
+        self.git(&["commit", "--quiet", "--no-gpg-sign", "--message", "work"]);
+    }
+
+    /// Every file under the repository but git's own, with `/` between
+    /// the parts of its path.
+    fn files(&self) -> Vec<String> {
+        let mut files = Vec::new();
+        collect(self.root(), self.root(), &mut files);
+        files.sort();
+        files
+    }
+}
+
+fn collect(root: &Path, directory: &Path, files: &mut Vec<String>) {
+    for entry in fs::read_dir(directory).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path
+            .strip_prefix(root)
+            .unwrap()
+            .to_string_lossy()
+            .replace('\\', "/");
+        if name == ".git" {
+            continue;
+        }
+        if path.is_dir() && !path.is_symlink() {
+            collect(root, &path, files);
+        } else {
+            files.push(name);
+        }
+    }
+}
+
+fn stdout(output: &Output) -> String {
+    String::from_utf8(output.stdout.clone()).unwrap()
+}
+
+fn stderr(output: &Output) -> String {
+    String::from_utf8(output.stderr.clone()).unwrap()
+}
+
+/// The code of the refusal a command printed, from `error[code]: ...`.
+fn refusal(output: &Output) -> String {
+    assert_eq!(output.status.code(), Some(2), "{output:?}");
+    let headline = stderr(output).lines().next().unwrap_or_default().to_owned();
+    headline
+        .split_once('[')
+        .and_then(|(_, rest)| rest.split_once(']'))
+        .map(|(code, _)| code.to_owned())
+        .unwrap_or(headline)
+}
+
+mod what_it_finds {
+    use super::*;
+
+    fn found_in(files: &[&str]) -> (Vec<Agent>, Vec<Forge>) {
+        let repository = Repository::new();
+        for file in files {
+            repository.write(file, "");
+        }
+        let found = setup::found(repository.root());
+        (found.agents, found.forges)
+    }
+
+    #[test]
+    fn a_claude_directory_is_claude_code() {
+        assert_eq!(found_in(&[".claude/settings.json"]).0, [Agent::ClaudeCode]);
+    }
+
+    #[test]
+    fn a_claude_md_is_claude_code() {
+        assert_eq!(found_in(&["CLAUDE.md"]).0, [Agent::ClaudeCode]);
+    }
+
+    #[test]
+    fn a_codex_directory_is_codex() {
+        assert_eq!(found_in(&[".codex/config.toml"]).0, [Agent::Codex]);
+    }
+
+    #[test]
+    fn a_pi_directory_is_pi() {
+        assert_eq!(found_in(&[".pi/settings.json"]).0, [Agent::Pi]);
+    }
+
+    #[test]
+    fn agents_md_alone_is_an_agent_that_reads_it() {
+        assert_eq!(found_in(&["AGENTS.md"]).0, [Agent::AgentsMd]);
+    }
+
+    #[test]
+    fn agents_md_beside_an_agent_s_directory_is_that_agent_alone() {
+        assert_eq!(
+            found_in(&["AGENTS.md", ".codex/config.toml"]).0,
+            [Agent::Codex]
+        );
+    }
+
+    #[test]
+    fn a_github_workflows_directory_is_github_actions() {
+        assert_eq!(found_in(&[".github/workflows/ci.yml"]).1, [Forge::Github]);
+    }
+
+    #[test]
+    fn a_gitlab_ci_file_is_gitlab_ci() {
+        assert_eq!(found_in(&[".gitlab-ci.yml"]).1, [Forge::Gitlab]);
+    }
+
+    #[test]
+    fn nothing_in_an_empty_repository() {
+        assert_eq!(found_in(&[]), (vec![], vec![]));
+    }
+}
+
+mod in_a_repository_with_nothing_to_install_into {
+    use super::*;
+
+    #[test]
+    fn creates_the_notebook_alone() {
+        let repository = Repository::new();
+        repository.setup(&["setup", "--yes"]);
+        assert_eq!(
+            repository.files(),
+            [".agent-notebook/.gitignore", ".agent-notebook/config.toml"]
+        );
+        assert_eq!(
+            repository.read(".agent-notebook/config.toml"),
+            "format = 2\n"
+        );
+        assert_eq!(repository.read(".agent-notebook/.gitignore"), "local/\n");
+    }
+
+    #[test]
+    fn prints_one_line_that_names_agent_and_ci() {
+        let repository = Repository::new();
+        let printed = repository.setup(&["setup", "--yes"]);
+        let naming: Vec<&str> = printed
+            .lines()
+            .filter(|line| line.contains("--agent") && line.contains("--ci"))
+            .collect();
+        assert_eq!(naming.len(), 1, "{printed}");
+    }
+}
+
+/// A repository that uses Claude Code, whose `CLAUDE.md` imports
+/// `AGENTS.md`, Codex and GitHub Actions.
+fn with_claude_codex_and_github() -> Repository {
+    let repository = Repository::new();
+    repository.write(".claude/settings.local.json", "{}\n");
+    repository.write("CLAUDE.md", "# The shop\n\nRead @AGENTS.md first.\n");
+    repository.write(
+        "AGENTS.md",
+        "# The shop\n\nRun `npm test` before a commit.\n",
+    );
+    repository.write(".codex/config.toml", "model = \"gpt-5\"\n");
+    repository.write(".github/workflows/ci.yml", "name: CI\n");
+    repository
+}
+
+fn json(text: &str) -> serde_json::Value {
+    serde_json::from_str(text).unwrap()
+}
+
+mod the_default_setup {
+    use super::*;
+
+    #[test]
+    fn prints_what_it_found_and_each_file_it_wrote() {
+        let repository = with_claude_codex_and_github();
+        assert_eq!(
+            repository.setup(&["setup", "--yes"]),
+            "       Found .claude/, .codex/, .github/workflows/
+       Wrote .agent-notebook/config.toml
+       Wrote .agent-notebook/.gitignore
+       Wrote .claude/settings.json
+             3 hook entries: SessionStart, UserPromptSubmit, PreToolUse
+       Wrote .claude/skills/anb/
+   Unchanged CLAUDE.md
+             it imports AGENTS.md
+       Wrote .codex/hooks.json
+             3 hook entries: SessionStart, UserPromptSubmit, PreToolUse
+       Wrote .agents/skills/anb/
+       Wrote AGENTS.md
+             the agent-notebook block
+       Wrote .github/workflows/agent-notebook.yml
+"
+        );
+    }
+
+    #[test]
+    fn installs_the_hooks_the_skill_and_the_block_for_each_agent_found() {
+        let repository = with_claude_codex_and_github();
+        repository.setup(&["setup", "--yes"]);
+        let claude = json(&repository.read(".claude/settings.json"));
+        let codex = json(&repository.read(".codex/hooks.json"));
+        for (settings, command) in [
+            (claude, "anb hook --agent claude-code"),
+            (codex, "anb hook --agent codex"),
+        ] {
+            for event in ["SessionStart", "UserPromptSubmit", "PreToolUse"] {
+                assert_eq!(
+                    settings["hooks"][event][0]["hooks"][0]["command"], command,
+                    "{event}"
+                );
+            }
+        }
+        assert!(repository.exists(".claude/skills/anb/SKILL.md"));
+        assert!(repository.exists(".agents/skills/anb/SKILL.md"));
+        assert!(
+            repository
+                .read("AGENTS.md")
+                .contains("<!-- agent-notebook:begin -->")
+        );
+        assert_eq!(
+            repository.read("CLAUDE.md"),
+            "# The shop\n\nRead @AGENTS.md first.\n"
+        );
+    }
+
+    #[test]
+    fn writes_the_github_job_that_runs_the_check_of_this_anb() {
+        let repository = with_claude_codex_and_github();
+        repository.setup(&["setup", "--yes"]);
+        assert_eq!(
+            repository.read(".github/workflows/agent-notebook.yml"),
+            format!(
+                "name: agent-notebook
+on: [pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: npx --yes @supolka/agent-notebook@{} check --output-format github
+",
+                env!("CARGO_PKG_VERSION")
+            )
+        );
+    }
+
+    #[test]
+    fn run_again_changes_nothing() {
+        let repository = with_claude_codex_and_github();
+        repository.setup(&["setup", "--yes"]);
+        let files: Vec<(String, String)> = repository
+            .files()
+            .into_iter()
+            .map(|file| {
+                let text = repository.read(&file);
+                (file, text)
+            })
+            .collect();
+        let again = repository.setup(&["setup", "--yes"]);
+        for (file, text) in files {
+            assert_eq!(repository.read(&file), text, "{file}");
+        }
+        assert!(
+            again.lines().skip(1).all(|line| !line.contains("Wrote")),
+            "{again}"
+        );
+    }
+
+    #[test]
+    fn writes_the_gitlab_job_and_names_the_line_the_pipeline_needs() {
+        let repository = Repository::new();
+        repository.write(".gitlab-ci.yml", "stages: [test]\n");
+        let printed = repository.setup(&["setup", "--yes"]);
+        assert!(
+            repository
+                .read(".gitlab/agent-notebook.yml")
+                .contains("--output-format gitlab")
+        );
+        assert!(
+            printed.contains("include: .gitlab/agent-notebook.yml"),
+            "{printed}"
+        );
+        assert_eq!(repository.read(".gitlab-ci.yml"), "stages: [test]\n");
+    }
+}
+
+mod an_option {
+    use super::*;
+
+    #[test]
+    fn agent_replaces_the_agents_found_and_leaves_the_ci_found() {
+        let repository = with_claude_codex_and_github();
+        repository.setup(&["setup", "--agent", "pi"]);
+        assert!(repository.exists(".pi/extensions/agent-notebook.ts"));
+        assert!(!repository.exists(".claude/settings.json"));
+        assert!(!repository.exists(".codex/hooks.json"));
+        assert!(repository.exists(".github/workflows/agent-notebook.yml"));
+    }
+
+    #[test]
+    fn ci_none_leaves_the_agents_found() {
+        let repository = with_claude_codex_and_github();
+        repository.setup(&["setup", "--ci", "none"]);
+        assert!(repository.exists(".claude/settings.json"));
+        assert!(repository.exists(".codex/hooks.json"));
+        assert!(!repository.exists(".github/workflows/agent-notebook.yml"));
+    }
+
+    #[test]
+    fn agent_none_and_ci_none_write_the_notebook_alone() {
+        let repository = with_claude_codex_and_github();
+        let before = repository.files();
+        let printed = repository.setup(&["setup", "--agent", "none", "--ci", "none"]);
+        let mut expected = before;
+        expected.extend([
+            ".agent-notebook/.gitignore".to_owned(),
+            ".agent-notebook/config.toml".to_owned(),
+        ]);
+        expected.sort();
+        assert_eq!(repository.files(), expected);
+        assert_eq!(
+            printed,
+            "       Wrote .agent-notebook/config.toml
+       Wrote .agent-notebook/.gitignore
+"
+        );
+    }
+
+    #[test]
+    fn level_session_writes_two_settings_and_one_hook_for_each_agent() {
+        let repository = with_claude_codex_and_github();
+        repository.setup(&["setup", "--level", "session"]);
+        assert_eq!(
+            repository.read(".agent-notebook/config.toml"),
+            "format = 2\n\n[delivery]\nfirst-touch = false\nprompt = false\n"
+        );
+        let hooks = json(&repository.read(".claude/settings.json"))["hooks"].clone();
+        assert_eq!(
+            hooks.as_object().unwrap().keys().collect::<Vec<_>>(),
+            ["SessionStart"]
+        );
+    }
+
+    #[test]
+    fn level_full_takes_the_two_settings_out_again() {
+        let repository = with_claude_codex_and_github();
+        repository.setup(&["setup", "--level", "session"]);
+        repository.setup(&["setup", "--level", "full"]);
+        assert_eq!(
+            repository.read(".agent-notebook/config.toml"),
+            "format = 2\n"
+        );
+        let hooks = json(&repository.read(".claude/settings.json"))["hooks"].clone();
+        assert_eq!(hooks.as_object().unwrap().len(), 3);
+    }
+
+    #[test]
+    fn extends_adds_a_settings_file_that_parses_and_keeps_the_other_keys() {
+        let repository = Repository::new();
+        repository.write(
+            ".agent-notebook/config.toml",
+            "format = 2 # ours\n\n[task]\nlog-entries = 3\n",
+        );
+        repository.write("method/anb.toml", "[fields.priority]\non = [\"task\"]\n");
+        repository.setup(&["setup", "--extends", "method/anb.toml"]);
+        assert_eq!(
+            repository.read(".agent-notebook/config.toml"),
+            "format = 2 # ours\nextends = [\"method/anb.toml\"]\n\n[task]\nlog-entries = 3\n"
+        );
+    }
+
+    #[test]
+    fn extends_naming_a_file_that_does_not_exist_is_refused() {
+        let repository = Repository::new();
+        let refused = repository.anb(&["setup", "--extends", "method/anb.toml"]);
+        assert_eq!(refusal(&refused), "bad-config");
+        assert!(!repository.exists(".agent-notebook"));
+    }
+}
+
+/// Files that hold other tools' content before anb comes.
+fn with_other_tools() -> Repository {
+    let repository = with_claude_codex_and_github();
+    repository.write(
+        ".claude/settings.json",
+        r#"{
+  "permissions": { "allow": ["Bash(npm test:*)"] },
+  "hooks": {
+    "PreToolUse": [
+      { "matcher": "Bash", "hooks": [ { "type": "command", "command": "./scripts/guard.sh" } ] }
+    ]
+  },
+  "model": "opus"
+}
+"#,
+    );
+    repository.write(
+        ".codex/hooks.json",
+        "{\n  \"hooks\": {\n    \"Stop\": [ { \"hooks\": [ { \"type\": \"command\", \"command\": \"./notify.sh\" } ] } ]\n  }\n}\n",
+    );
+    repository.write(
+        ".pi/extensions/lint.ts",
+        "export default function (pi) {}\n",
+    );
+    repository.write(".gitignore", "node_modules/\n");
+    repository
+}
+
+fn contents(repository: &Repository) -> Vec<(String, String)> {
+    repository
+        .files()
+        .into_iter()
+        .filter(|file| !file.starts_with(".agent-notebook/"))
+        .map(|file| {
+            let text = repository.read(&file);
+            (file, text)
+        })
+        .collect()
+}
+
+mod beside_other_tools {
+    use super::*;
+
+    #[test]
+    fn setup_leaves_every_file_it_owns_no_part_of_as_it_was() {
+        let repository = with_other_tools();
+        let before = contents(&repository);
+        repository.setup(&[
+            "setup",
+            "--yes",
+            "--agent",
+            "claude-code",
+            "--agent",
+            "codex",
+            "--agent",
+            "pi",
+        ]);
+        let owned = [".claude/settings.json", ".codex/hooks.json", "AGENTS.md"];
+        for (file, text) in before {
+            if !owned.contains(&file.as_str()) {
+                assert_eq!(repository.read(&file), text, "{file}");
+            }
+        }
+    }
+
+    #[test]
+    fn setup_then_remove_leaves_every_byte_as_it_was() {
+        let repository = with_other_tools();
+        let before = contents(&repository);
+        repository.setup(&[
+            "setup",
+            "--yes",
+            "--agent",
+            "claude-code",
+            "--agent",
+            "codex",
+            "--agent",
+            "pi",
+            "--git-hook",
+        ]);
+        repository.setup(&["setup", "--remove"]);
+        assert_eq!(contents(&repository), before);
+        assert!(!repository.exists(".git/hooks/pre-push"));
+    }
+}
+
+mod check {
+    use super::*;
+
+    #[test]
+    fn passes_and_writes_nothing_where_nothing_is_installed() {
+        let repository = with_claude_codex_and_github();
+        let before = repository.files();
+        let checked = repository.anb(&["setup", "--check"]);
+        assert_eq!(checked.status.code(), Some(0), "{checked:?}");
+        assert_eq!(repository.files(), before);
+        assert!(
+            stdout(&checked).contains("Writing .claude/settings.json"),
+            "{checked:?}"
+        );
+    }
+
+    #[test]
+    fn passes_right_after_setup() {
+        let repository = with_claude_codex_and_github();
+        repository.setup(&["setup", "--yes"]);
+        let checked = repository.anb(&["setup", "--check"]);
+        assert_eq!(checked.status.code(), Some(0), "{checked:?}");
+    }
+
+    #[test]
+    fn fails_on_an_installed_part_that_differs_and_names_it() {
+        let repository = with_claude_codex_and_github();
+        repository.setup(&["setup", "--yes"]);
+        repository.write(
+            ".github/workflows/agent-notebook.yml",
+            "name: agent-notebook\n",
+        );
+        let checked = repository.anb(&["setup", "--check"]);
+        assert_eq!(checked.status.code(), Some(1), "{checked:?}");
+        assert!(
+            stdout(&checked).contains("error[setup-differs]: .github/workflows/agent-notebook.yml"),
+            "{checked:?}"
+        );
+        assert_eq!(
+            repository.read(".github/workflows/agent-notebook.yml"),
+            "name: agent-notebook\n"
+        );
+    }
+}
+
+mod refuses_to_replace {
+    use super::*;
+
+    fn refused(repository: &Repository, args: &[&str], file: &str) -> String {
+        let before = repository.read(file);
+        let output = repository.anb(args);
+        assert_eq!(refusal(&output), "not-managed");
+        assert_eq!(repository.read(file), before);
+        assert!(!repository.exists(".agent-notebook"));
+        stderr(&output)
+    }
+
+    #[test]
+    fn a_pre_push_hook_it_did_not_write_and_names_the_line_to_add() {
+        let repository = Repository::new();
+        repository.write(".git/hooks/pre-push", "#!/bin/sh\nnpm run lint\n");
+        let printed = refused(&repository, &["setup", "--git-hook"], ".git/hooks/pre-push");
+        assert!(printed.contains("anb check || exit 1"), "{printed}");
+    }
+
+    #[test]
+    fn a_skill_directory_it_did_not_write() {
+        let repository = Repository::new();
+        repository.write(
+            ".claude/skills/anb/SKILL.md",
+            "---\nname: anb\n---\nOur own.\n",
+        );
+        refused(
+            &repository,
+            &["setup", "--yes"],
+            ".claude/skills/anb/SKILL.md",
+        );
+    }
+
+    #[test]
+    fn an_extension_it_did_not_write_and_prints_the_extension_to_add() {
+        let repository = Repository::new();
+        repository.write(
+            ".pi/extensions/agent-notebook.ts",
+            "export default function (pi) {}\n",
+        );
+        let printed = refused(
+            &repository,
+            &["setup", "--yes"],
+            ".pi/extensions/agent-notebook.ts",
+        );
+        assert!(
+            printed.contains("anb\", [\"hook\", \"--agent\", \"pi\"]"),
+            "{printed}"
+        );
+    }
+
+    #[test]
+    fn a_link_it_did_not_write_and_names_the_link_to_make() {
+        let repository = Repository::new();
+        repository.write(".claude/rules/agent-notebook/team.md", "Our own rule.\n");
+        let printed = refused(
+            &repository,
+            &["setup", "--rules", "native"],
+            ".claude/rules/agent-notebook/team.md",
+        );
+        assert!(
+            printed.contains(".claude/rules/agent-notebook -> ../../.agent-notebook/rules"),
+            "{printed}"
+        );
+    }
+}
+
+/// A rule that names no path, and one that names one.
+const RULE: &str = "---\ntitle: A refund never exceeds the payment it reverses\nauthor: Alice Baker\ncreated: 2026-12-01\n---\nRefund at most what was paid.\n";
+const BOUND_RULE: &str = "---\ntitle: The cart total is computed on the server\nauthor: Bob Carter\ncreated: 2026-12-02\npaths:\n  - src/cart/**\n---\nThe client shows it.\n";
+
+fn with_claude_and_rules() -> Repository {
+    let repository = Repository::new();
+    repository.write(".claude/settings.local.json", "{}\n");
+    repository.write(".agent-notebook/config.toml", "format = 2\n");
+    repository.write(".agent-notebook/.gitignore", "local/\n");
+    repository.write(
+        ".agent-notebook/rules/decision.refund-at-most-the-payment.md",
+        RULE,
+    );
+    repository.write(
+        ".agent-notebook/rules/decision.cart-total-on-the-server.md",
+        BOUND_RULE,
+    );
+    repository
+}
+
+mod rules_native {
+    use super::*;
+
+    #[test]
+    fn writes_the_setting_the_three_links_and_the_exclude_line() {
+        let repository = with_claude_and_rules();
+        let printed = repository.setup(&["setup", "--rules", "native"]);
+        let lines: Vec<&str> = printed
+            .lines()
+            .filter(|line| {
+                !line.trim_start().starts_with("Unchanged")
+                    && !line.contains("hook entr")
+                    && !line.contains("skills/")
+                    && !line.contains("CLAUDE.md")
+                    && !line.contains("block")
+                    && !line.contains("Found")
+            })
+            .collect();
+        assert_eq!(
+            lines.join("\n"),
+            "       Wrote .agent-notebook/config.toml
+             delivery.rules = \"native\"
+       Wrote .claude/settings.json
+      Linked .claude/rules/agent-notebook -> ../../.agent-notebook/rules
+             1 rule without paths, 30 characters: Claude Code loads them in every session
+             1 rule with paths: Claude Code loads each with the files it names
+      Linked .claude/rules/agent-notebook-local -> ../../.agent-notebook/local/rules
+             no personal rules yet
+       Wrote .git/info/exclude
+             1 line: /.claude/rules/agent-notebook-local
+      Linked ~/.claude/rules/agent-notebook -> ~/.agent-notebook/rules
+             no rules yet"
+        );
+        assert!(
+            repository
+                .read(".agent-notebook/config.toml")
+                .contains("rules = \"native\"")
+        );
+        assert!(repository.exists(".claude/rules/agent-notebook-local"));
+        assert!(
+            repository
+                .home
+                .path()
+                .join(".claude/rules/agent-notebook")
+                .is_symlink()
+        );
+        assert!(
+            repository
+                .read(".git/info/exclude")
+                .lines()
+                .any(|line| line == "/.claude/rules/agent-notebook-local")
+        );
+    }
+
+    #[test]
+    fn without_claude_code_is_refused() {
+        let repository = Repository::new();
+        repository.write("AGENTS.md", "# The shop\n");
+        let refused = repository.anb(&["setup", "--rules", "native"]);
+        assert_eq!(refusal(&refused), "no-claude-code");
+        assert!(!repository.exists(".agent-notebook"));
+    }
+
+    #[test]
+    fn where_git_makes_no_links_is_refused_and_says_why() {
+        let repository = with_claude_and_rules();
+        repository.git(&["config", "core.symlinks", "false"]);
+        let refused = repository.anb(&["setup", "--rules", "native"]);
+        assert_eq!(refusal(&refused), "no-links");
+        assert!(stderr(&refused).contains("core.symlinks"), "{refused:?}");
+        assert!(!repository.exists(".claude/rules"));
+    }
+
+    #[test]
+    fn rules_list_takes_the_project_s_links_and_the_line_out() {
+        let repository = with_claude_and_rules();
+        repository.setup(&["setup", "--rules", "native"]);
+        repository.setup(&["setup", "--rules", "list"]);
+        assert!(!repository.exists(".claude/rules/agent-notebook"));
+        assert!(!repository.exists(".claude/rules/agent-notebook-local"));
+        assert!(
+            !repository
+                .read(".git/info/exclude")
+                .contains("agent-notebook-local")
+        );
+        assert!(
+            repository
+                .home
+                .path()
+                .join(".claude/rules/agent-notebook")
+                .is_symlink()
+        );
+    }
+
+    #[test]
+    fn run_again_on_a_teammate_s_clone_writes_the_link_of_this_machine() {
+        let repository = with_claude_and_rules();
+        repository.setup(&["setup", "--rules", "native"]);
+        fs::remove_file(repository.root().join(".claude/rules/agent-notebook-local")).unwrap();
+        repository.setup(&["setup", "--yes"]);
+        assert!(repository.exists(".claude/rules/agent-notebook-local"));
+    }
+}
+
+mod global {
+    use super::*;
+
+    #[test]
+    fn creates_the_global_notebook_and_links_its_rules_and_unlinks_them() {
+        let repository = Repository::new();
+        repository.setup(&["setup", "--global", "--rules", "native"]);
+        let home = repository.home.path();
+        assert_eq!(
+            fs::read_to_string(home.join(".agent-notebook/config.toml")).unwrap(),
+            "format = 2\n"
+        );
+        assert!(home.join(".claude/rules/agent-notebook").is_symlink());
+        repository.setup(&["setup", "--global", "--rules", "list"]);
+        assert!(!home.join(".claude/rules/agent-notebook").exists());
+        assert!(!repository.exists(".agent-notebook"));
+    }
+}
+
+mod remove {
+    use super::*;
+
+    #[test]
+    fn of_one_agent_keeps_the_block_and_the_skill_another_installed_agent_shares() {
+        let repository = Repository::new();
+        repository.setup(&["setup", "--agent", "codex", "--agent", "pi"]);
+        repository.setup(&["setup", "--remove", "--agent", "codex"]);
+        assert!(!repository.read(".codex/hooks.json").contains("anb hook"));
+        assert!(
+            repository
+                .read("AGENTS.md")
+                .contains("<!-- agent-notebook:begin -->")
+        );
+        assert!(repository.exists(".agents/skills/anb/SKILL.md"));
+        assert!(repository.exists(".pi/extensions/agent-notebook.ts"));
+    }
+
+    #[test]
+    fn of_the_last_agent_takes_the_shared_block_and_skill_out() {
+        let repository = Repository::new();
+        repository.setup(&["setup", "--agent", "codex", "--agent", "pi"]);
+        repository.setup(&["setup", "--remove", "--agent", "codex", "--agent", "pi"]);
+        assert!(!repository.exists("AGENTS.md"));
+        assert!(!repository.exists(".agents/skills/anb"));
+        assert!(!repository.exists(".pi/extensions/agent-notebook.ts"));
+    }
+
+    #[test]
+    fn leaves_the_notebook_alone() {
+        let repository = with_claude_codex_and_github();
+        repository.setup(&["setup", "--yes"]);
+        repository.setup(&["setup", "--remove"]);
+        assert_eq!(
+            repository.read(".agent-notebook/config.toml"),
+            "format = 2\n"
+        );
+        assert!(!repository.exists(".github/workflows/agent-notebook.yml"));
+        assert!(!repository.exists(".claude/skills/anb"));
+    }
+}
+
+mod the_atlas_skill_of_0_10 {
+    use super::*;
+
+    #[test]
+    fn is_removed_where_it_is_anb_s() {
+        let repository = Repository::new();
+        repository.write(
+            ".agents/skills/anb-atlas/SKILL.md",
+            "---\nname: anb-atlas\nmetadata:\n  managed-by: anb\n---\nDraw the graph.\n",
+        );
+        repository.write(".agents/skills/anb-atlas/references/drawing.md", "Boxes.\n");
+        let printed = repository.setup(&["setup", "--yes"]);
+        assert!(!repository.exists(".agents/skills/anb-atlas"));
+        assert!(
+            printed.contains("Removed .agents/skills/anb-atlas/"),
+            "{printed}"
+        );
+    }
+
+    #[test]
+    fn stays_where_it_is_not() {
+        let repository = Repository::new();
+        repository.write(
+            ".agents/skills/anb-atlas/SKILL.md",
+            "---\nname: anb-atlas\n---\nOurs.\n",
+        );
+        repository.setup(&["setup", "--yes"]);
+        assert!(repository.exists(".agents/skills/anb-atlas/SKILL.md"));
+    }
+}
+
+mod after_migrate {
+    use super::*;
+
+    /// A repository where 0.10 had installed itself for Claude Code: its
+    /// session-start hook, its line in `AGENTS.md`, its skill with a file
+    /// the skill no longer has, its atlas, and the receipt.
+    fn installed_by_0_10() -> Repository {
+        let repository = Repository::new();
+        repository.write(".agent-notebook/config", "budget: 2000\n");
+        repository.write(
+            ".agent-notebook/tasks/task.refund-a-cancelled-order.md",
+            "---\nid: task.refund-a-cancelled-order\ntype: task\nstate: open\ntitle: Refund a cancelled order\nby: Alice Baker\ncreated: 2026-11-19\n---\n",
+        );
+        repository.write(
+            ".claude/settings.json",
+            "{\n  \"hooks\": {\n    \"SessionStart\": [ { \"hooks\": [ { \"type\": \"command\", \"command\": \"anb hook\", \"timeout\": 15 } ] } ]\n  }\n}\n",
+        );
+        repository.write(
+            "AGENTS.md",
+            "# The shop\n\n<!-- anb:begin -->Project working memory lives in .agent-notebook/.<!-- anb:end -->\n",
+        );
+        repository.write(
+            ".claude/skills/anb/SKILL.md",
+            "---\nname: anb\nmetadata:\n  managed-by: anb\n---\nRecall first.\n",
+        );
+        repository.write(".claude/skills/anb/references/session.md", "Sessions.\n");
+        repository.write(
+            ".agents/skills/anb-atlas/SKILL.md",
+            "---\nname: anb-atlas\nmetadata:\n  managed-by: anb\n---\nDraw.\n",
+        );
+        repository.write(".anb-setup.json", "{\"instructions\":[\"AGENTS.md\"]}\n");
+        repository.commit();
+        repository
+    }
+
+    #[test]
+    fn rewrites_the_parts_0_10_installed_as_setup_writes_them() {
+        let repository = installed_by_0_10();
+        repository.setup(&["migrate"]);
+        let hooks = json(&repository.read(".claude/settings.json"))["hooks"].clone();
+        assert_eq!(hooks.as_object().unwrap().len(), 3);
+        assert_eq!(
+            hooks["SessionStart"],
+            serde_json::json!([{ "hooks": [{ "type": "command", "command": "anb hook --agent claude-code" }] }])
+        );
+        let agents = repository.read("AGENTS.md");
+        assert!(!agents.contains("anb:begin"), "{agents}");
+        assert!(
+            agents.starts_with("# The shop\n\n<!-- agent-notebook:begin -->"),
+            "{agents}"
+        );
+        assert!(!repository.exists(".claude/skills/anb/references/session.md"));
+        assert!(repository.exists(".claude/skills/anb/references/messages.md"));
+        assert!(!repository.exists(".agents/skills/anb-atlas"));
+        assert!(!repository.exists(".anb-setup.json"));
+    }
+
+    #[test]
+    fn installs_nothing_0_10_had_not_installed() {
+        let repository = installed_by_0_10();
+        repository.write(".github/workflows/ci.yml", "name: CI\n");
+        repository.write(".codex/config.toml", "model = \"gpt-5\"\n");
+        repository.commit();
+        repository.setup(&["migrate"]);
+        assert!(!repository.exists(".codex/hooks.json"));
+        assert!(!repository.exists(".github/workflows/agent-notebook.yml"));
+        assert!(!repository.exists(".agents/skills/anb"));
+    }
+}
+
+#[cfg(unix)]
+mod git_hook {
+    use super::*;
+
+    /// Runs this clone's pre-push hook as git runs it, with this `anb` on
+    /// the path.
+    fn push(repository: &Repository) -> Output {
+        let binaries = Path::new(env!("CARGO_BIN_EXE_anb")).parent().unwrap();
+        let path = format!("{}:{}", binaries.display(), std::env::var("PATH").unwrap());
+        Command::new(repository.root().join(".git/hooks/pre-push"))
+            .current_dir(repository.root())
+            .env("PATH", path)
+            .env("HOME", repository.home.path())
+            .env("ANB_FORMAT", "2")
+            .output()
+            .expect("the hook runs")
+    }
+
+    #[test]
+    fn lets_a_push_through_when_the_check_passes() {
+        let repository = Repository::new();
+        repository.setup(&["setup", "--git-hook"]);
+        let pushed = push(&repository);
+        assert_eq!(pushed.status.code(), Some(0), "{pushed:?}");
+    }
+
+    #[test]
+    fn stops_a_push_when_the_check_finds_an_error() {
+        let repository = Repository::new();
+        repository.setup(&["setup", "--git-hook"]);
+        repository.write(
+            ".agent-notebook/rules/decision.refund-at-most-the-payment.md",
+            "Refund at most what was paid.\n",
+        );
+        let pushed = push(&repository);
+        assert_eq!(pushed.status.code(), Some(1), "{pushed:?}");
+    }
+}
+
+/// A settings file whose `SessionStart` entry an earlier release of anb
+/// wrote, beside an entry of the team's own.
+const WITH_AN_EARLIER_ENTRY: &str = r#"{
+  "model": "opus",
+  "hooks": {
+    "Stop": [ { "hooks": [ { "type": "command", "command": "./notify.sh" } ] } ],
+    "SessionStart": [ { "hooks": [ { "type": "command", "command": "anb status --hook --budget 800", "timeout": 5 } ] } ]
+  }
+}
+"#;
+
+/// The same file without the entry anb wrote.
+const WITHOUT_IT: &str = r#"{
+  "model": "opus",
+  "hooks": {
+    "Stop": [ { "hooks": [ { "type": "command", "command": "./notify.sh" } ] } ]
+  }
+}
+"#;
+
+mod hook_entries_an_earlier_release_wrote {
+    use super::*;
+
+    #[test]
+    fn are_replaced_by_the_current_entries() {
+        let repository = Repository::new();
+        repository.write(".claude/settings.json", WITH_AN_EARLIER_ENTRY);
+        repository.setup(&["setup", "--yes"]);
+        let settings = json(&repository.read(".claude/settings.json"));
+        assert_eq!(
+            settings["hooks"]["SessionStart"],
+            serde_json::json!([{ "hooks": [{ "type": "command", "command": "anb hook --agent claude-code" }] }])
+        );
+        repository.setup(&["setup", "--remove"]);
+        assert_eq!(repository.read(".claude/settings.json"), WITHOUT_IT);
+    }
+
+    #[test]
+    fn are_taken_out_where_setup_installs_another_agent() {
+        let repository = Repository::new();
+        repository.write(".claude/settings.json", WITH_AN_EARLIER_ENTRY);
+        repository.setup(&["setup", "--agent", "codex"]);
+        assert_eq!(repository.read(".claude/settings.json"), WITHOUT_IT);
+    }
+
+    #[test]
+    fn are_replaced_after_migrate() {
+        let repository = Repository::new();
+        repository.write(".agent-notebook/config", "budget: 2000\n");
+        repository.write(
+            ".codex/hooks.json",
+            &WITH_AN_EARLIER_ENTRY.replace("\"model\": \"opus\",\n  ", ""),
+        );
+        repository.commit();
+        repository.setup(&["migrate"]);
+        let hooks = json(&repository.read(".codex/hooks.json"))["hooks"].clone();
+        assert_eq!(
+            hooks["SessionStart"],
+            serde_json::json!([{ "hooks": [{ "type": "command", "command": "anb hook --agent codex" }] }])
+        );
+        assert_eq!(hooks["Stop"][0]["hooks"][0]["command"], "./notify.sh");
+    }
+}
+
+mod the_home_link {
+    use super::*;
+
+    #[test]
+    fn stays_after_a_project_s_remove_which_names_the_command_that_takes_it_out() {
+        let repository = Repository::new();
+        repository.write(".claude/settings.local.json", "{}\n");
+        repository.setup(&["setup", "--rules", "native"]);
+        let printed = repository.setup(&["setup", "--remove"]);
+        assert!(
+            repository
+                .home
+                .path()
+                .join(".claude/rules/agent-notebook")
+                .is_symlink()
+        );
+        assert!(
+            printed.ends_with(
+                "        Kept ~/.claude/rules/agent-notebook, which every project on this machine loads; `anb setup --global --remove` removes it\n"
+            ),
+            "{printed}"
+        );
+    }
+
+    #[test]
+    fn goes_with_global_remove() {
+        let repository = Repository::new();
+        repository.setup(&["setup", "--global", "--rules", "native"]);
+        let printed = repository.setup(&["setup", "--global", "--remove"]);
+        let home = repository.home.path();
+        assert!(!home.join(".claude/rules/agent-notebook").exists());
+        assert_eq!(printed, "     Removed ~/.claude/rules/agent-notebook\n");
+        assert_eq!(
+            fs::read_to_string(home.join(".agent-notebook/config.toml")).unwrap(),
+            "format = 2\n"
+        );
+    }
+}
+
+mod check_with_json {
+    use super::*;
+
+    #[test]
+    fn prints_the_reply_then_one_object_for_each_part_that_differs() {
+        let repository = with_claude_codex_and_github();
+        repository.setup(&["setup", "--yes"]);
+        repository.write(
+            ".github/workflows/agent-notebook.yml",
+            "name: agent-notebook\n",
+        );
+        let checked = repository.anb(&["--json", "setup", "--check"]);
+        assert_eq!(checked.status.code(), Some(1), "{checked:?}");
+        let objects: Vec<serde_json::Value> = stdout(&checked).lines().map(json).collect();
+        assert_eq!(objects.len(), 2, "{checked:?}");
+        assert_eq!(objects[0]["check"], true);
+        assert!(objects[0]["files"].is_array());
+        assert_eq!(
+            objects[1],
+            serde_json::json!({
+                "code": "setup-differs",
+                "level": "error",
+                "file": ".github/workflows/agent-notebook.yml"
+            })
+        );
+    }
+}
+
+mod a_project_inside_the_home_directory {
+    use super::*;
+
+    #[test]
+    fn names_its_files_from_its_root() {
+        let repository = Repository::new();
+        repository.write("CLAUDE.md", "# The shop\n");
+        let output = Command::new(env!("CARGO_BIN_EXE_anb"))
+            .current_dir(repository.root())
+            .args(["setup", "--yes"])
+            .env(
+                "HOME",
+                repository.root().canonicalize().unwrap().parent().unwrap(),
+            )
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("ANB_FORMAT", "2")
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(0), "{output:?}");
+        assert!(
+            stdout(&output).contains("       Wrote .claude/settings.json\n"),
+            "{output:?}"
+        );
+    }
+}

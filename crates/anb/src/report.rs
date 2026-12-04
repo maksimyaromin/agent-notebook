@@ -680,6 +680,10 @@ fn place(message: &Message) -> Place {
         | Message::NotJson { .. }
         | Message::NotManaged { .. }
         | Message::SkillDiffers { .. }
+        | Message::SkillNotManaged { .. }
+        | Message::NoClaudeCode
+        | Message::NoLinks
+        | Message::SetupDiffers { .. }
         | Message::BadHooks { .. }
         | Message::UnclosedBlock { .. }
         | Message::NoAuthor

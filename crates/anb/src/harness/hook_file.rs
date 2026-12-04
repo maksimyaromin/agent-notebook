@@ -2,20 +2,23 @@
 //! `hooks`, then an event name, then a list of matcher groups, each with
 //! its `hooks` handlers.
 
-use super::Edit;
+use super::{After, Change, Edit, Part, read};
 use anb_core::config::Delivery;
 use anb_core::message::Message;
 use jsonc_parser::ParseOptions;
 use jsonc_parser::cst::{CstInputValue, CstNode, CstRootNode};
 use serde_json::Value;
 use serde_json::json;
-use std::fs;
-use std::io::ErrorKind;
 use std::path::Path;
 
-/// What the command of every hook entry anb writes begins with; an entry
-/// whose command begins so is anb's, whoever wrote it.
-const OWN_COMMAND: &str = "anb hook";
+/// What the command of a hook entry anb wrote begins with: `anb hook` for
+/// this release and 0.10, `anb status --hook` for releases before 0.10.
+/// An entry whose command begins so is anb's, whoever wrote it.
+const OWN_COMMANDS: [&str; 2] = ["anb hook", "anb status --hook"];
+
+/// What the command of an entry this release writes begins with. anb's
+/// entries without it call a command this release does not have.
+const CURRENT_COMMAND: &str = "anb hook --agent ";
 
 /// One harness's file of hook entries.
 pub(super) struct HookFile {
@@ -29,20 +32,31 @@ pub(super) struct HookFile {
 }
 
 impl HookFile {
-    /// Edits the file as text, so that its other hooks, its keys and their
-    /// order and its layout stay as they were.
-    pub fn install(&self, repository: &Path, delivery: &Delivery) -> Result<Edit, Box<Message>> {
+    /// Installing anb's entries. The file is edited as text, so that its
+    /// other hooks, its keys and their order and its layout stay as they
+    /// were.
+    pub fn installation(
+        &self,
+        repository: &Path,
+        delivery: &Delivery,
+    ) -> Result<Change, Box<Message>> {
         let wanted = self.wanted(delivery);
-        let path = repository.join(self.file);
-        let Some(text) = self.read(&path)? else {
+        let change = |edit, present, after| Change {
+            file: self.file.into(),
+            edit,
+            present,
+            part: Part::HookEntries(wanted.iter().map(|(event, _)| *event).collect()),
+            after,
+        };
+        let Some(text) = read(&repository.join(self.file), self.file)? else {
             if wanted.is_empty() {
-                return Ok(Edit::Unchanged);
+                return Ok(change(Edit::Unchanged, false, After::Same));
             }
-            if let Some(directory) = path.parent() {
-                fs::create_dir_all(directory).map_err(|error| self.unwritable(&error))?;
-            }
-            fs::write(&path, self.created(&wanted)).map_err(|error| self.unwritable(&error))?;
-            return Ok(Edit::Wrote);
+            return Ok(change(
+                Edit::Wrote,
+                false,
+                After::Text(self.created(&wanted)),
+            ));
         };
         let refused = |not_json: bool| {
             let file = self.file.to_owned();
@@ -67,12 +81,13 @@ impl HookFile {
             .collect();
         present.sort();
         expected.sort();
+        let installed = !present.is_empty();
         if present == expected {
-            return Ok(Edit::Unchanged);
+            return Ok(change(Edit::Unchanged, installed, After::Same));
         }
         let root =
             CstRootNode::parse(&text, &ParseOptions::default()).map_err(|_| refused(true))?;
-        remove_own(&root);
+        remove_own(&root, is_anb);
         let hooks = root
             .object_value_or_set()
             .object_value_or_create("hooks")
@@ -83,20 +98,45 @@ impl HookFile {
                 .ok_or_else(|| refused(false))?;
             groups.append(self.group(*matcher));
         }
-        fs::write(&path, root.to_string()).map_err(|error| self.unwritable(&error))?;
-        Ok(Edit::Wrote)
+        Ok(change(
+            Edit::Wrote,
+            installed,
+            After::Text(root.to_string()),
+        ))
     }
 
-    pub fn remove(&self, repository: &Path) -> Result<Edit, Box<Message>> {
-        let path = repository.join(self.file);
-        let Some(text) = self.read(&path)? else {
-            return Ok(Edit::Unchanged);
+    /// Taking anb's entries out, and each group, event and `hooks` setting
+    /// their removal leaves empty.
+    pub fn removal(&self, repository: &Path) -> Result<Change, Box<Message>> {
+        self.removal_of(repository, is_anb)
+    }
+
+    /// Taking out anb's entries whose command this release does not have,
+    /// as [`HookFile::removal`] takes out all of anb's.
+    pub fn stale_removal(&self, repository: &Path) -> Result<Change, Box<Message>> {
+        self.removal_of(repository, is_stale)
+    }
+
+    fn removal_of(
+        &self,
+        repository: &Path,
+        removed: fn(&str) -> bool,
+    ) -> Result<Change, Box<Message>> {
+        let unchanged = Change {
+            file: self.file.into(),
+            edit: Edit::Unchanged,
+            present: false,
+            part: Part::HookEntries(Vec::new()),
+            after: After::Same,
+        };
+        let Some(text) = read(&repository.join(self.file), self.file)? else {
+            return Ok(unchanged);
         };
         let Ok(root) = CstRootNode::parse(&text, &ParseOptions::default()) else {
-            return Ok(Edit::Unchanged);
+            return Ok(unchanged);
         };
-        if !remove_own(&root) {
-            return Ok(Edit::Unchanged);
+        if !remove_own(&root, removed) {
+            return Ok(unchanged);
         }
         let emptied = root
             .object_value()
@@ -106,26 +146,11 @@ impl HookFile {
         } else {
             root.to_string()
         };
-        fs::write(&path, text).map_err(|error| self.unwritable(&error))?;
-        Ok(Edit::Removed)
-    }
-
-    /// The text of the file at `path`; `None` when there is none.
-    fn read(&self, path: &Path) -> Result<Option<String>, Box<Message>> {
-        match fs::read_to_string(path) {
-            Ok(text) => Ok(Some(text)),
-            Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
-            Err(error) => Err(Box::new(Message::Unreadable {
-                path: self.file.to_owned(),
-                detail: error.to_string(),
-            })),
-        }
-    }
-
-    fn unwritable(&self, error: &std::io::Error) -> Box<Message> {
-        Box::new(Message::Unwritable {
-            path: self.file.to_owned(),
-            detail: error.to_string(),
+        Ok(Change {
+            edit: Edit::Removed,
+            present: true,
+            after: After::Text(text),
+            ..unchanged
         })
     }
 
@@ -207,7 +232,7 @@ fn own_entries(settings: &Value) -> Option<Vec<(String, Option<String>, String)>
             };
             for handler in handlers.as_array()? {
                 let command = handler.as_object()?.get("command").and_then(Value::as_str);
-                if let Some(command) = command.filter(|command| command.starts_with(OWN_COMMAND)) {
+                if let Some(command) = command.filter(|command| is_anb(command)) {
                     found.push((event.clone(), matcher.clone(), command.to_owned()));
                 }
             }
@@ -216,9 +241,10 @@ fn own_entries(settings: &Value) -> Option<Vec<(String, Option<String>, String)>
     Some(found)
 }
 
-/// Removes anb's entries from the settings in `root`, and each group, event
-/// and `hooks` setting their removal leaves empty. Whether there were any.
-fn remove_own(root: &CstRootNode) -> bool {
+/// Removes the entries whose command is `chosen` from the settings in
+/// `root`, and each group, event and `hooks` setting their removal leaves
+/// empty. Whether there were any.
+fn remove_own(root: &CstRootNode, chosen: fn(&str) -> bool) -> bool {
     let Some(setting) = root
         .object_value()
         .and_then(|settings| settings.get("hooks"))
@@ -241,7 +267,11 @@ fn remove_own(root: &CstRootNode) -> bool {
             else {
                 continue;
             };
-            let own: Vec<CstNode> = handlers.elements().into_iter().filter(is_own).collect();
+            let own: Vec<CstNode> = handlers
+                .elements()
+                .into_iter()
+                .filter(|handler| command(handler).is_some_and(|command| chosen(&command)))
+                .collect();
             if own.is_empty() {
                 continue;
             }
@@ -262,12 +292,19 @@ fn remove_own(root: &CstRootNode) -> bool {
     removed
 }
 
-fn is_own(handler: &CstNode) -> bool {
+fn command(handler: &CstNode) -> Option<String> {
     handler
         .as_object()
         .and_then(|handler| handler.get("command"))
         .and_then(|command| command.value())
         .and_then(|command| command.as_string_lit())
         .and_then(|command| command.decoded_value().ok())
-        .is_some_and(|command| command.starts_with(OWN_COMMAND))
+}
+
+fn is_anb(command: &str) -> bool {
+    OWN_COMMANDS.iter().any(|own| command.starts_with(own))
+}
+
+fn is_stale(command: &str) -> bool {
+    is_anb(command) && !command.starts_with(CURRENT_COMMAND)
 }

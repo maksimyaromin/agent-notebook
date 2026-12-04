@@ -4,7 +4,7 @@
 
 use super::agents_md::AGENTS_MD;
 use super::hook_file::HookFile;
-use super::{Edits, Event, Harness, Hooks, Moment, block};
+use super::{Change, Event, Harness, Hooks, Moment, block};
 use anb_core::config::Delivery;
 use anb_core::message::Message;
 use serde::Deserialize;
@@ -53,21 +53,26 @@ struct ToolInput {
 }
 
 impl Harness for Codex {
-    fn install(&self, repository: &Path, delivery: &Delivery) -> Result<Edits, Box<Message>> {
+    fn installation(
+        &self,
+        repository: &Path,
+        delivery: &Delivery,
+    ) -> Result<Vec<Change>, Box<Message>> {
         Ok(vec![
-            (HOOKS_JSON.into(), HOOKS.install(repository, delivery)?),
-            (
-                AGENTS_MD.into(),
-                block::write(repository, AGENTS_MD, delivery)?,
-            ),
+            HOOKS.installation(repository, delivery)?,
+            block::written(repository, AGENTS_MD, delivery)?,
         ])
     }
 
-    fn remove(&self, repository: &Path) -> Result<Edits, Box<Message>> {
+    fn removal(&self, repository: &Path) -> Result<Vec<Change>, Box<Message>> {
         Ok(vec![
-            (HOOKS_JSON.into(), HOOKS.remove(repository)?),
-            (AGENTS_MD.into(), block::remove(repository, AGENTS_MD)?),
+            HOOKS.removal(repository)?,
+            block::removed(repository, AGENTS_MD)?,
         ])
+    }
+
+    fn stale_removal(&self, repository: &Path) -> Result<Vec<Change>, Box<Message>> {
+        Ok(vec![HOOKS.stale_removal(repository)?])
     }
 }
 
