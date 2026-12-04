@@ -11,5 +11,6 @@ pub mod git;
 pub mod harness;
 pub mod report;
 pub mod settings;
+pub mod skill;
 pub mod state;
 pub mod working_tree;

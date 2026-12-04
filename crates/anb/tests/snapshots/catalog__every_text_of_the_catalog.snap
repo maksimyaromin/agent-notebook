@@ -1,6 +1,6 @@
 ---
 source: crates/anb/tests/catalog.rs
-expression: "format!(\"{}\\n{}\\n{}\\n{}\\n{help}\\n\\n{}\\n\", rendered(&report, Format::Full),\nrendered(&report, Format::Concise), rendered(&clean, Format::Full), replies(),\nsession_texts(),)"
+expression: "format!(\"{}\\n{}\\n{}\\n{}\\n{help}\\n\\n{}\\n\\n{}\", rendered(&report, Format::Full),\nrendered(&report, Format::Concise), rendered(&clean, Format::Full), replies(),\nsession_texts(), catalog::SKILL,)"
 ---
        Fixed decision.price-change-leaves-placed-orders
              src/catalog/price-list.service.ts -> src/pricing/price-catalog.service.ts
@@ -107,6 +107,10 @@ error[not-managed]: .claude/settings.json is not valid JSON
 error[not-managed]: the hooks in .claude/settings.json are not in the shape the harness documents
  |
  = help: add this by hand: {"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"anb hook --agent claude-code"}]}]}}
+
+error[skill-differs]: .claude/skills/anb/SKILL.md differs from what anb skill writes
+ |
+ = help: `anb skill .claude/skills/anb` writes it
 
 error[not-managed]: .claude/rules/agent-notebook exists and anb did not write it
  |
@@ -596,7 +600,7 @@ error[duplicate-name]: a record named decision.prompts-are-in-english exists
  = note: ~/.agent-notebook/archive/decisions/decision.prompts-are-in-english.md
  = help: keep the record where it is
 
-     Summary 19,526 records, 1 binding: 88 errors, 12 warnings
+     Summary 19,526 records, 1 binding: 89 errors, 12 warnings
              6 errors can be fixed with `anb check --fix`
 
        Fixed decision.price-change-leaves-placed-orders
@@ -627,6 +631,7 @@ error[no-notebook] no notebook here
 reports/gl-code-quality-report.json: error[unwritable] reports/gl-code-quality-report.json cannot be written
 error[not-managed] .claude/settings.json is not valid JSON
 error[not-managed] the hooks in .claude/settings.json are not in the shape the harness documents
+error[skill-differs] .claude/skills/anb/SKILL.md differs from what anb skill writes
 error[not-managed] .claude/rules/agent-notebook exists and anb did not write it
 .agent-notebook/notes/note.parcel-scale.md: error[no-frontmatter] .agent-notebook/notes/note.parcel-scale.md does not begin with a frontmatter block
 .agent-notebook/notes/note.parcel-scale.md:2:8: error[bad-frontmatter] the frontmatter is not a list of fields
@@ -705,7 +710,7 @@ error[project-reference] decision.prompts-are-in-english refers to 2 records of 
 error[project-reference] 1 record of this project refers to decision.prompts-are-in-english
 error[project-reference] 2 records of the global notebook refer to decision.prompts-are-in-english
 error[duplicate-name] a record named decision.prompts-are-in-english exists
-     Summary 19,526 records, 1 binding: 88 errors, 12 warnings
+     Summary 19,526 records, 1 binding: 89 errors, 12 warnings
              6 errors can be fixed with `anb check --fix`
 
 warning[bad-config]: delivery.rules cannot be "lists"
@@ -715,6 +720,7 @@ warning[bad-config]: delivery.rules cannot be "lists"
 
      Summary 1 record, 0 bindings: 0 errors, 1 warning
 
+       Wrote .claude/skills/anb
        Added decision.git-answers-in-two-seconds
              .agent-notebook/decisions/decision.git-answers-in-two-seconds.md
              author: Maksim Yaromin (git user.name)
@@ -919,6 +925,24 @@ The agent whose harness runs the hook
 Rewrite a format 1 notebook in format 2
 Migrate the global notebook in the home directory, after a copy of it beside it
 Print every move and every field change, and write nothing
+Print the reference skill, or write it into a directory
+The directory to write SKILL.md and its references into
+Compare the directory with the skill instead of writing it, and exit 1 when they differ
+# Commands
+
+Every command of anb with its synopsis, its options and one reply. `anb <command> --help` prints the same options.
+# Messages
+
+Every diagnostic and refusal anb prints, drawn with example values. The `help` lines say how to resolve each.
+## Contents
+Option
+Options of every command
+Meaning
+One reply:
+Diagnostics
+What `anb check` and `anb skill --check` print. The command exits 1 when one of them is an error.
+Refusals
+What a command prints when it stops before it writes anything. It exits 2.
 
 agent-notebook: the current task is task.abandoned-cart-loses-coupon
   Title: An abandoned cart loses its coupon
@@ -1039,3 +1063,83 @@ agent-notebook: 4 records are bound to crates/anb/src/git.rs
 4 more records are bound here: `anb list --path crates/anb/src/git.rs`
 
 agent-notebook: the notebook could not be read. Run `anb check`.
+
+---
+name: anb
+description: Use when a repository has an `.agent-notebook/` directory, when a line that begins `agent-notebook:` appears in the session, or when `anb check` prints a diagnostic such as error[modified].
+metadata:
+  managed-by: anb
+---
+
+# agent-notebook
+
+`.agent-notebook/` holds what a team knows about this repository, one Markdown file per record, and `anb` writes the files. `anb <command> --help` lists the options of a command, and [references/commands.md](references/commands.md) shows every command with one reply.
+
+## Records
+
+| Type | Directory | What it holds | When a session receives it |
+|---|---|---|---|
+| task | `tasks/` | a piece of work with its steps and its log | at session start, while it is the current task |
+| rule | `rules/` | a standing instruction for whoever works here | at session start when it names no path, otherwise on the first touch of a file its paths match |
+| decision | `decisions/` | a choice that was made, and why | on the first touch of a file it is bound to, or when a message matches its title |
+| note | `notes/` | a fact, a term or an idea | when a search finds it, or when a message matches its title |
+
+A record's name is its file name without `.md`. A name never changes, so a rule can have a name that begins with `decision.`. `archive/` holds the records that have ended, `local/` holds records that stay on this machine, and `~/.agent-notebook/` is the global notebook, with the same layout.
+
+A decision bound to seven lines of code:
+
+```markdown
+---
+title: A git call that does not answer in two seconds is abandoned
+author: Ada
+created: 2026-12-03
+task: task.check-asks-git-for-renames
+paths:
+  - path: crates/anb/src/git.rs#L29-L35
+    checksum: 0e574e0c0e6a14d3
+---
+Every git subprocess runs under one deadline of two seconds. A call that misses it is killed and counts as no answer.
+```
+
+## Finding a record
+
+`anb list <text>` lists the records whose name or title has a word that begins with each part of the text. When the first word is `tasks`, `rules`, `decisions` or `notes`, it lists that type only. `anb show <name>` prints a record with the status of each binding and the records that name it. `anb context` prints the text a session starts with, and `anb context <path>` prints the records bound to that file.
+
+## Writing a record
+
+| Command | What it does |
+|---|---|
+| `anb add <type> "<title>"` | writes a new record; git's `user.name` is its author and the current task is its task |
+| `anb bind <name> <binding>` | binds a record to code, or binds it again after the code changed |
+| `anb start <task>` | makes a task the current task of this working tree |
+| `anb log "<entry>"` | appends a dated entry to the log of the current task |
+| `anb close --outcome "<how it ended>"` | closes the current task and moves it to the archive |
+| `anb archive <name>` | moves a record that has ended to the archive |
+| `anb move <name> --local` | moves a record to `local/`; `--global` moves it to the global notebook and `--shared` brings it back |
+
+## Bindings
+
+A binding is one item of a record's `paths`, and it has one of two shapes:
+
+```yaml
+paths:
+  - crates/anb/src/hook/**
+  - path: crates/anb/src/git.rs#L29-L35
+    checksum: 0e574e0c0e6a14d3
+```
+
+A bare string is a file, a directory or a pattern, written from the repository root in the syntax Claude Code reads in the `paths` of a rule. A directory is written as `dir/**`. A mapping binds lines of one file, named with GitHub's fragment `#L<first>-L<last>`, and holds the checksum of those lines. `anb add --path` and `anb bind` compute the checksum. A rule takes patterns only, and lines belong to a decision.
+
+## Diagnostics
+
+`anb check` reports each problem as `error[code]: what is wrong` with its place in the record. Its `= note:` lines give facts, and its `= help:` lines give a command that runs as written. When a command refuses, or `check` prints a code you do not know, read [references/messages.md](references/messages.md).
+
+A failing binding is `moved`, `modified` or `deleted`. `anb check --fix` rewrites a moved binding that has one new place. For the other two, read the record and the change that the help line names, then repair the record in one of three ways:
+
+1. When it still holds, `anb bind <name> '<path>#L<first>-L<last>'` binds it to the lines as they are now.
+2. When it no longer holds, edit it, or write the record that replaces it with `anb add <type> "<title>" --supersedes <name>`.
+3. When the code it describes is gone, `anb archive <name>` ends it.
+
+## Lines that begin with `agent-notebook:`
+
+A hook that `anb setup` installs adds a text that begins with `agent-notebook:` when a session starts, when a file is first read or changed, and when a message matches a record. The text names the current task with its next step and its last log entry, the rules of this repository, or the records bound to the file in hand, each by its name and title. `anb show <name>` prints any of them whole. Where no hook runs, `anb context` prints the same texts.

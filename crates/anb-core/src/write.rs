@@ -86,6 +86,10 @@ pub enum Reply {
         to: String,
         git: GitChange,
     },
+    /// `anb skill` wrote the reference skill into `directory`.
+    Wrote {
+        directory: String,
+    },
     Migrated {
         /// The notebook's directory.
         notebook: String,

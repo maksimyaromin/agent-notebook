@@ -11,6 +11,7 @@ use crate::report::{
     self, BindingStatus, Diagnostic, Format, Link, Referral, Report, View, WorkingFile,
 };
 use crate::settings;
+use crate::skill::Skill;
 use crate::state;
 use crate::working_tree::WorkingTree;
 use anb_core::StorageError;
@@ -72,6 +73,8 @@ enum Command {
     Hook(HookArgs),
     #[command(about = catalog::MIGRATE_ABOUT)]
     Migrate(MigrateArgs),
+    #[command(about = catalog::SKILL_ABOUT)]
+    Skill(SkillArgs),
 }
 
 #[derive(Debug, Args)]
@@ -249,6 +252,14 @@ struct MigrateArgs {
     dry_run: bool,
 }
 
+#[derive(Debug, Args)]
+struct SkillArgs {
+    #[arg(value_name = "DIRECTORY", help = catalog::SKILL_DIRECTORY_HELP)]
+    directory: Option<PathBuf>,
+    #[arg(long, requires = "directory", help = catalog::SKILL_CHECK_HELP)]
+    check: bool,
+}
+
 /// `--field`'s `name=value`.
 fn field(text: &str) -> Result<(String, String), &'static str> {
     text.split_once('=')
@@ -354,6 +365,7 @@ pub fn main() -> ExitCode {
         Command::Restore(args) => run_archive_or_restore(start, &args, json, write::restore),
         Command::Context(args) => run_context(start, &args, json),
         Command::Hook(args) => Ok(run_hook(start, &args)),
+        Command::Skill(args) => run_skill(&args, json),
     };
     match outcome {
         Ok(exit) => exit,
@@ -1489,6 +1501,66 @@ fn repository_path(root: &Path, directory: &Path, path: &Path) -> Result<String,
             notebook: None,
         })),
     }
+}
+
+/// `anb skill`.
+fn run_skill(args: &SkillArgs, json: bool) -> Result<ExitCode, Refusal> {
+    let skill = Skill::render();
+    let Some(directory) = &args.directory else {
+        let mut stdout = io::stdout().lock();
+        return finish(write!(stdout, "{}", skill.text()).and_then(|()| stdout.flush()));
+    };
+    let named = directory.display().to_string();
+    if args.check {
+        return check_skill(&skill, directory, &named, json);
+    }
+    skill.write(directory).map_err(|(path, error)| {
+        Box::new(Message::Unwritable {
+            path,
+            detail: error.to_string(),
+        })
+    })?;
+    print_replies(&[Reply::Wrote { directory: named }], json)
+}
+
+/// `anb skill <directory> --check`: a diagnostic for each file that
+/// differs, and exit code 1 when one does.
+fn check_skill(
+    skill: &Skill,
+    directory: &Path,
+    named: &str,
+    json: bool,
+) -> Result<ExitCode, Refusal> {
+    let differing = skill.differences(directory).map_err(|(path, error)| {
+        Box::new(Message::Unreadable {
+            path,
+            detail: error.to_string(),
+        })
+    })?;
+    let mut stdout = io::stdout().lock();
+    let styled = styled(&io::stdout());
+    for file in &differing {
+        let message = Message::SkillDiffers {
+            file: format!("{named}/{file}"),
+            directory: named.to_owned(),
+        };
+        let written = if json {
+            writeln!(
+                stdout,
+                "{}",
+                serde_json::to_value(&message).unwrap_or_default()
+            )
+        } else {
+            report::diagnostic(&message, styled, &mut stdout)
+        };
+        finish(written)?;
+    }
+    finish(stdout.flush())?;
+    Ok(if differing.is_empty() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    })
 }
 
 /// `anb list`.

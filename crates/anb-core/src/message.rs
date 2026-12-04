@@ -91,6 +91,12 @@ pub enum Message {
         file: String,
         entry: String,
     },
+    /// `file` differs from the file `anb skill` renders, or is missing;
+    /// `directory` is the skill's directory as the command line named it.
+    SkillDiffers {
+        file: String,
+        directory: String,
+    },
     /// The hooks in `file` are not in the shape the harness documents, so
     /// anb leaves them as they are; `entry` is what anb would have added.
     #[serde(rename = "not-managed")]

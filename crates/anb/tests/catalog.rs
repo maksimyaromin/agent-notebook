@@ -180,6 +180,10 @@ fn messages() -> Vec<Message> {
             file: ".claude/settings.json".to_owned(),
             entry: r#"{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"anb hook --agent claude-code"}]}]}}"#.to_owned(),
         },
+        Message::SkillDiffers {
+            file: ".claude/skills/anb/SKILL.md".to_owned(),
+            directory: ".claude/skills/anb".to_owned(),
+        },
         Message::NotManaged {
             file: ".claude/rules/agent-notebook".to_owned(),
             entry: ".claude/rules/agent-notebook -> ../../.agent-notebook/rules".to_owned(),
@@ -687,6 +691,9 @@ fn messages() -> Vec<Message> {
 fn replies() -> String {
     let decision = name("decision.git-answers-in-two-seconds");
     let mut replies = vec![
+        Reply::Wrote {
+            directory: ".claude/skills/anb".to_owned(),
+        },
         Reply::Added {
             record: decision.clone(),
             record_type: Type::Decision,
@@ -1132,6 +1139,20 @@ fn helps() -> String {
         catalog::MIGRATE_ABOUT,
         catalog::MIGRATE_GLOBAL_HELP,
         catalog::DRY_RUN_HELP,
+        catalog::SKILL_ABOUT,
+        catalog::SKILL_DIRECTORY_HELP,
+        catalog::SKILL_CHECK_HELP,
+        catalog::SKILL_COMMANDS_INTRO,
+        catalog::SKILL_MESSAGES_INTRO,
+        catalog::SKILL_CONTENTS,
+        catalog::SKILL_OPTION,
+        catalog::SKILL_GLOBAL_OPTIONS,
+        catalog::SKILL_MEANING,
+        catalog::SKILL_ONE_REPLY,
+        catalog::SKILL_DIAGNOSTICS,
+        catalog::SKILL_DIAGNOSTICS_INTRO,
+        catalog::SKILL_REFUSALS,
+        catalog::SKILL_REFUSALS_INTRO,
     ]
     .join("\n")
 }
@@ -1332,12 +1353,13 @@ fn every_text_of_the_catalog() {
     };
     let help = helps();
     insta::assert_snapshot!(format!(
-        "{}\n{}\n{}\n{}\n{help}\n\n{}\n",
+        "{}\n{}\n{}\n{}\n{help}\n\n{}\n\n{}",
         rendered(&report, Format::Full),
         rendered(&report, Format::Concise),
         rendered(&clean, Format::Full),
         replies(),
         session_texts(),
+        catalog::SKILL,
     ));
 }
 
@@ -1366,6 +1388,21 @@ mod a_list_of_more_than_three {
     }
 
     #[test]
+    fn counts_one_more_file_in_the_singular() {
+        let files: Vec<String> = (1..=4)
+            .map(|copy| format!(".agent-notebook/notes/copy-{copy}/note.parcel-scale.md"))
+            .collect();
+        let text = catalog::text(&Message::DuplicateName {
+            name: name("note.parcel-scale"),
+            files,
+        });
+        assert_eq!(
+            text.notes.last().map(String::as_str),
+            Some("and 1 more file")
+        );
+    }
+
+    #[test]
     fn names_three_values_and_counts_the_rest() {
         let text = catalog::text(&Message::BadValue {
             record: name("task.abandoned-cart-loses-coupon"),
@@ -1380,5 +1417,22 @@ mod a_list_of_more_than_three {
             text.label.as_deref(),
             Some("expected one of 1, 2, 3 and 2 more")
         );
+    }
+}
+
+#[test]
+fn every_code_has_a_section_in_the_messages_reference() {
+    let skill = anb::skill::Skill::render();
+    let (_, reference) = skill
+        .files()
+        .find(|(file, _)| *file == "references/messages.md")
+        .expect("the messages reference");
+    for message in messages() {
+        let code = serde_json::to_value(&message).unwrap()["code"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let heading = format!("### {code}");
+        assert!(reference.lines().any(|line| line == heading), "{heading}");
     }
 }

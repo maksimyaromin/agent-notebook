@@ -18,6 +18,7 @@ mod r#move;
 mod newer_format;
 mod notebook;
 mod show;
+mod skill;
 mod start;
 
 use std::fs;

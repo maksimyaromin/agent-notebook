@@ -98,6 +98,22 @@ pub const CONTEXT_ABOUT: &str =
     "Print the text a session starts with, or what a file or a message brings to it";
 pub const HOOK_ABOUT: &str = "Read a hook event of an agent's harness on standard input and print what it brings to the session";
 pub const HOOK_AGENT_HELP: &str = "The agent whose harness runs the hook";
+pub const SKILL_ABOUT: &str = "Print the reference skill, or write it into a directory";
+pub const SKILL_DIRECTORY_HELP: &str = "The directory to write SKILL.md and its references into";
+pub const SKILL_CONTENTS: &str = "## Contents";
+pub const SKILL_OPTION: &str = "Option";
+pub const SKILL_GLOBAL_OPTIONS: &str = "Options of every command";
+pub const SKILL_MEANING: &str = "Meaning";
+pub const SKILL_ONE_REPLY: &str = "One reply:";
+pub const SKILL_COMMANDS_INTRO: &str = "# Commands\n\nEvery command of anb with its synopsis, its options and one reply. `anb <command> --help` prints the same options.";
+pub const SKILL_MESSAGES_INTRO: &str = "# Messages\n\nEvery diagnostic and refusal anb prints, drawn with example values. The `help` lines say how to resolve each.";
+pub const SKILL_DIAGNOSTICS: &str = "Diagnostics";
+pub const SKILL_DIAGNOSTICS_INTRO: &str = "What `anb check` and `anb skill --check` print. The command exits 1 when one of them is an error.";
+pub const SKILL_REFUSALS: &str = "Refusals";
+pub const SKILL_REFUSALS_INTRO: &str =
+    "What a command prints when it stops before it writes anything. It exits 2.";
+pub const SKILL_CHECK_HELP: &str =
+    "Compare the directory with the skill instead of writing it, and exit 1 when they differ";
 /// The one line a hook prints when the notebook cannot be read.
 pub const UNREADABLE_NOTEBOOK: &str =
     "agent-notebook: the notebook could not be read. Run `anb check`.";
@@ -188,7 +204,7 @@ pub fn text(message: &Message) -> Text {
         Message::UncommittedChanges { directory, files } => {
             let mut text =
                 Text::new(format!("{directory} has uncommitted changes")).help(MIGRATE_UNDO);
-            text.notes = listed(files.iter().cloned(), files.len(), "files");
+            text.notes = listed(files.iter().cloned(), files.len(), "file", "files");
             text
         }
         Message::NoRepository { directory } => {
@@ -199,7 +215,7 @@ pub fn text(message: &Message) -> Text {
                 "{directory} holds a migration of 0.10 that did not finish"
             ))
             .help("finish it with 0.10's `anb migrate`, which reads its journal, then migrate again");
-            text.notes = listed(journals.iter().cloned(), journals.len(), "journals");
+            text.notes = listed(journals.iter().cloned(), journals.len(), "journal", "journals");
             text
         }
         Message::CopyExists { copy } => Text::new(format!("{copy} exists already"))
@@ -221,6 +237,10 @@ pub fn text(message: &Message) -> Text {
             Text::new(format!("{file} exists and anb did not write it")).help(format!(
                 "add this by hand: {entry}; or move the file away and run the command again"
             ))
+        }
+        Message::SkillDiffers { file, directory } => {
+            Text::new(format!("{file} differs from what anb skill writes"))
+                .help(format!("`anb skill {directory}` writes it"))
         }
         Message::BadHooks { file, entry } => Text::new(format!(
             "the hooks in {file} are not in the shape the harness documents"
@@ -403,7 +423,7 @@ pub fn text(message: &Message) -> Text {
         } => {
             let mut text = Text::new(format!("{record} is not bound to {binding}"))
                 .help(format!("`anb show {record}` prints its bindings"));
-            text.notes = listed(bindings.iter().cloned(), bindings.len(), "bindings");
+            text.notes = listed(bindings.iter().cloned(), bindings.len(), "binding", "bindings");
             text
         }
         Message::NotABinding {
@@ -430,7 +450,7 @@ pub fn text(message: &Message) -> Text {
                 number(tasks.len())
             ))
             .help("run `anb start` with one of these names");
-            text.notes = listed(tasks.iter().map(ToString::to_string), tasks.len(), "tasks");
+            text.notes = listed(tasks.iter().map(ToString::to_string), tasks.len(), "task", "tasks");
             text
         }
         Message::AmbiguousTask { text, tasks } => {
@@ -444,6 +464,7 @@ pub fn text(message: &Message) -> Text {
                     .iter()
                     .map(|task| format!("{}: {}", task.name, task.title)),
                 tasks.len(),
+                "task",
                 "tasks",
             );
             text
@@ -477,7 +498,7 @@ pub fn text(message: &Message) -> Text {
         Message::BoundToPaths { name, paths } => {
             let mut text = Text::new(format!("{name} is bound to paths of this repository"))
                 .help("the global notebook stands in no repository; keep the record here, or remove its paths first");
-            text.notes = listed(paths.iter().cloned(), paths.len(), "paths");
+            text.notes = listed(paths.iter().cloned(), paths.len(), "path", "paths");
             text
         }
         Message::TargetsLeftBehind {
@@ -609,6 +630,11 @@ pub fn reply(reply: &Reply) -> Vec<Status> {
                 *branch_written,
                 next_step.as_ref(),
             ),
+        }],
+        Reply::Wrote { directory } => vec![Status {
+            word: "Wrote",
+            subject: directory.clone(),
+            facts: Vec::new(),
         }],
         Reply::Migrated {
             notebook,
@@ -1160,7 +1186,7 @@ fn referred(referrers: &[Referrer]) -> Vec<String> {
         Reference::Mention => format!("{} mentions it in its body", referral.record),
         reference => format!("{} names it in {}", referral.record, field_of(reference)),
     });
-    listed(lines, referrers.len(), "records")
+    listed(lines, referrers.len(), "record", "records")
 }
 
 fn local_targets(name: &Name, targets: &[Name]) -> Text {
@@ -1177,7 +1203,7 @@ fn local_targets(name: &Name, targets: &[Name]) -> Text {
         number(targets.len())
     ))
     .help(format!("move them together: {command}"));
-    text.notes = listed(names.into_iter(), targets.len(), "records");
+    text.notes = listed(names.into_iter(), targets.len(), "record", "records");
     text
 }
 
@@ -1194,6 +1220,7 @@ fn targets_left_behind(name: &Name, targets: &[Name], global: bool) -> Text {
         text.notes = listed(
             targets.iter().map(ToString::to_string),
             targets.len(),
+            "record",
             "records",
         );
     }
@@ -1236,7 +1263,12 @@ fn ambiguous_binding(record: &Name, path: &str, bindings: &[String], failing: bo
     } else {
         "name the binding with its lines"
     });
-    text.notes = listed(bindings.iter().cloned(), bindings.len(), "bindings");
+    text.notes = listed(
+        bindings.iter().cloned(),
+        bindings.len(),
+        "binding",
+        "bindings",
+    );
     text
 }
 
@@ -1360,7 +1392,7 @@ fn bad_name(file: &str) -> Text {
 fn duplicate_name(name: &Name, files: &[String]) -> Text {
     let mut text = Text::new(format!("{} are named {name}", records(files.len())))
         .help("rename one; a name is unique across the working set, the archive and local");
-    text.notes = listed(files.iter().cloned(), files.len(), "files");
+    text.notes = listed(files.iter().cloned(), files.len(), "file", "files");
     text
 }
 
@@ -1532,6 +1564,7 @@ fn moved(
     text.notes = listed(
         places.iter().map(Location::path_with_lines),
         places.len() + more,
+        "place",
         "places",
     );
     text.help(format!(
@@ -1563,7 +1596,7 @@ fn modified(
                 .commits
                 .iter()
                 .map(|commit| format!("{} {}", self::commit(commit), commit.subject));
-            let listed = listed(commits, changes.count, "commits").join("; ");
+            let listed = listed(commits, changes.count, "commit", "commits").join("; ");
             text = text.note(format!(
                 "{path} changed in {} since the {kind} was written: {listed}",
                 count(changes.count, "commit", "commits")
@@ -2068,10 +2101,12 @@ pub fn hook_prompt(records: &[Titled], cap: usize) -> Fitted {
 }
 
 /// Up to three items, then a count of the rest; `total` counts them all.
-fn listed(items: impl Iterator<Item = String>, total: usize, noun: &str) -> Vec<String> {
+fn listed(items: impl Iterator<Item = String>, total: usize, one: &str, many: &str) -> Vec<String> {
     let mut lines: Vec<String> = items.take(SHOWN).collect();
     if total > lines.len() {
-        lines.push(format!("and {} more {noun}", number(total - lines.len())));
+        let rest = total - lines.len();
+        let noun = if rest == 1 { one } else { many };
+        lines.push(format!("and {} more {noun}", number(rest)));
     }
     lines
 }
@@ -2119,3 +2154,86 @@ fn number(number: usize) -> String {
     }
     grouped
 }
+
+/// The reference skill's `SKILL.md`, frontmatter included. It is written by
+/// hand; `anb skill` renders the two references beside it.
+pub const SKILL: &str = r#"---
+name: anb
+description: Use when a repository has an `.agent-notebook/` directory, when a line that begins `agent-notebook:` appears in the session, or when `anb check` prints a diagnostic such as error[modified].
+metadata:
+  managed-by: anb
+---
+
+# agent-notebook
+
+`.agent-notebook/` holds what a team knows about this repository, one Markdown file per record, and `anb` writes the files. `anb <command> --help` lists the options of a command, and [references/commands.md](references/commands.md) shows every command with one reply.
+
+## Records
+
+| Type | Directory | What it holds | When a session receives it |
+|---|---|---|---|
+| task | `tasks/` | a piece of work with its steps and its log | at session start, while it is the current task |
+| rule | `rules/` | a standing instruction for whoever works here | at session start when it names no path, otherwise on the first touch of a file its paths match |
+| decision | `decisions/` | a choice that was made, and why | on the first touch of a file it is bound to, or when a message matches its title |
+| note | `notes/` | a fact, a term or an idea | when a search finds it, or when a message matches its title |
+
+A record's name is its file name without `.md`. A name never changes, so a rule can have a name that begins with `decision.`. `archive/` holds the records that have ended, `local/` holds records that stay on this machine, and `~/.agent-notebook/` is the global notebook, with the same layout.
+
+A decision bound to seven lines of code:
+
+```markdown
+---
+title: A git call that does not answer in two seconds is abandoned
+author: Ada
+created: 2026-12-03
+task: task.check-asks-git-for-renames
+paths:
+  - path: crates/anb/src/git.rs#L29-L35
+    checksum: 0e574e0c0e6a14d3
+---
+Every git subprocess runs under one deadline of two seconds. A call that misses it is killed and counts as no answer.
+```
+
+## Finding a record
+
+`anb list <text>` lists the records whose name or title has a word that begins with each part of the text. When the first word is `tasks`, `rules`, `decisions` or `notes`, it lists that type only. `anb show <name>` prints a record with the status of each binding and the records that name it. `anb context` prints the text a session starts with, and `anb context <path>` prints the records bound to that file.
+
+## Writing a record
+
+| Command | What it does |
+|---|---|
+| `anb add <type> "<title>"` | writes a new record; git's `user.name` is its author and the current task is its task |
+| `anb bind <name> <binding>` | binds a record to code, or binds it again after the code changed |
+| `anb start <task>` | makes a task the current task of this working tree |
+| `anb log "<entry>"` | appends a dated entry to the log of the current task |
+| `anb close --outcome "<how it ended>"` | closes the current task and moves it to the archive |
+| `anb archive <name>` | moves a record that has ended to the archive |
+| `anb move <name> --local` | moves a record to `local/`; `--global` moves it to the global notebook and `--shared` brings it back |
+
+## Bindings
+
+A binding is one item of a record's `paths`, and it has one of two shapes:
+
+```yaml
+paths:
+  - crates/anb/src/hook/**
+  - path: crates/anb/src/git.rs#L29-L35
+    checksum: 0e574e0c0e6a14d3
+```
+
+A bare string is a file, a directory or a pattern, written from the repository root in the syntax Claude Code reads in the `paths` of a rule. A directory is written as `dir/**`. A mapping binds lines of one file, named with GitHub's fragment `#L<first>-L<last>`, and holds the checksum of those lines. `anb add --path` and `anb bind` compute the checksum. A rule takes patterns only, and lines belong to a decision.
+
+## Diagnostics
+
+`anb check` reports each problem as `error[code]: what is wrong` with its place in the record. Its `= note:` lines give facts, and its `= help:` lines give a command that runs as written. When a command refuses, or `check` prints a code you do not know, read [references/messages.md](references/messages.md).
+
+A failing binding is `moved`, `modified` or `deleted`. `anb check --fix` rewrites a moved binding that has one new place. For the other two, read the record and the change that the help line names, then repair the record in one of three ways:
+
+1. When it still holds, `anb bind <name> '<path>#L<first>-L<last>'` binds it to the lines as they are now.
+2. When it no longer holds, edit it, or write the record that replaces it with `anb add <type> "<title>" --supersedes <name>`.
+3. When the code it describes is gone, `anb archive <name>` ends it.
+
+## Lines that begin with `agent-notebook:`
+
+A hook that `anb setup` installs adds a text that begins with `agent-notebook:` when a session starts, when a file is first read or changed, and when a message matches a record. The text names the current task with its next step and its last log entry, the rules of this repository, or the records bound to the file in hand, each by its name and title. `anb show <name>` prints any of them whole. Where no hook runs, `anb context` prints the same texts.
+"#;

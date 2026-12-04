@@ -134,6 +134,28 @@ pub fn write(report: &Report, format: Format, out: &mut impl Write) -> io::Resul
 /// # Errors
 /// The first error of writing to `out`.
 pub fn refusal(message: &Message, styled: bool, out: &mut impl Write) -> io::Result<()> {
+    writeln!(
+        out,
+        "{}",
+        drawn_outside_report(message, Level::Error, styled)
+    )
+}
+
+/// Writes one diagnostic at the level the message has by default, with no
+/// excerpt of the file it points into.
+///
+/// # Errors
+/// The first error of writing to `out`.
+pub fn diagnostic(message: &Message, styled: bool, out: &mut impl Write) -> io::Result<()> {
+    writeln!(
+        out,
+        "{}",
+        drawn_outside_report(message, message.level(), styled)
+    )
+}
+
+/// `message` drawn at `level` outside a report.
+fn drawn_outside_report(message: &Message, level: Level, styled: bool) -> String {
     let report = Report {
         diagnostics: Vec::new(),
         changes: Vec::new(),
@@ -146,9 +168,9 @@ pub fn refusal(message: &Message, styled: bool, out: &mut impl Write) -> io::Res
     };
     let diagnostic = Diagnostic {
         message: message.clone(),
-        level: Level::Error,
+        level,
     };
-    writeln!(out, "{}", drawn(&report, &diagnostic))
+    drawn(&report, &diagnostic)
 }
 
 fn full(report: &Report, out: &mut impl Write) -> io::Result<()> {
@@ -657,6 +679,7 @@ fn place(message: &Message) -> Place {
         | Message::NoNotebookAt { .. }
         | Message::NotJson { .. }
         | Message::NotManaged { .. }
+        | Message::SkillDiffers { .. }
         | Message::BadHooks { .. }
         | Message::NoAuthor
         | Message::NoRecord { .. }
