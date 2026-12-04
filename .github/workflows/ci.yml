@@ -42,6 +42,31 @@ jobs:
       # where git makes none sets core.symlinks to false in its own clone.
       - run: git config --global core.symlinks true
       - run: cargo test -p anb --test setup --locked
+      # anb update tells how anb was installed from the path of its own
+      # binary. These steps print where npm and pnpm put that binary, and the
+      # command each links on PATH, for a global install on Windows. Each
+      # installs the published package into a directory of its own under the
+      # runner's temporary directory, from there, so that no file of this
+      # repository configures the package manager.
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - name: Measure where npm puts a global install
+        shell: pwsh
+        working-directory: ${{ runner.temp }}
+        run: |
+          $prefix = Join-Path $env:RUNNER_TEMP npm-global
+          npm install --global --prefix $prefix @supolka/agent-notebook@0.10.0
+          Get-ChildItem -Recurse -File -Filter 'anb*' $prefix | ForEach-Object FullName
+          $env:Path = "$prefix;$env:Path"
+          (Get-Command anb).Source
+      - name: Measure where pnpm puts a global install
+        shell: pwsh
+        working-directory: ${{ runner.temp }}
+        run: |
+          $env:PNPM_HOME = Join-Path $env:RUNNER_TEMP pnpm-home
+          $env:Path = "$env:PNPM_HOME;$env:Path"
+          pnpm add --global @supolka/agent-notebook@0.10.0
+          Get-ChildItem -Recurse -File -Filter 'anb*' $env:PNPM_HOME | ForEach-Object FullName
+          (Get-Command anb).Source
 
   docs:
     runs-on: ubuntu-latest

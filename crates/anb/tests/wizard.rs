@@ -10,6 +10,9 @@ use std::path::Path;
 use std::process::Command;
 use tempfile::TempDir;
 
+#[cfg(unix)]
+mod terminal;
+
 struct Repository {
     dir: TempDir,
 }
@@ -365,161 +368,33 @@ mod without_a_terminal {
 #[cfg(unix)]
 mod on_a_terminal {
     use super::*;
-    use portable_pty::{Child, CommandBuilder, MasterPty, PtySize, native_pty_system};
-    use std::io::{Read, Write};
-    use std::num::NonZeroU16;
-    use std::sync::{Arc, Mutex};
-    use std::time::{Duration, Instant};
+    use crate::terminal::{CTRL_C, ENTER, ESC, Terminal};
 
-    const ROWS: u16 = 60;
+    /// `anb setup` running in `repository`, in a terminal `columns` wide,
+    /// with `NO_COLOR` set to `no_color` or removed.
+    fn open(repository: &Repository, columns: u16, no_color: Option<&str>) -> Terminal {
+        start(
+            repository,
+            columns,
+            no_color,
+            &[env!("CARGO_BIN_EXE_anb"), "setup"],
+        )
+    }
 
-    /// `anb setup` running in a terminal `columns` wide.
-    struct Terminal {
+    /// `argv` running in `repository` as format 2's command line.
+    fn start(
+        repository: &Repository,
         columns: u16,
-        output: Arc<Mutex<Vec<u8>>>,
-        input: Box<dyn Write + Send>,
-        child: Box<dyn Child + Send + Sync>,
-        _master: Box<dyn MasterPty + Send>,
-        _home: TempDir,
+        no_color: Option<&str>,
+        argv: &[&str],
+    ) -> Terminal {
+        Terminal::start(
+            repository.root(),
+            columns,
+            argv,
+            &[("ANB_FORMAT", Some("2")), ("NO_COLOR", no_color)],
+        )
     }
-
-    impl Terminal {
-        fn open(repository: &Repository, columns: u16, no_color: Option<&str>) -> Terminal {
-            Terminal::start(
-                repository,
-                columns,
-                no_color,
-                &[env!("CARGO_BIN_EXE_anb"), "setup"],
-            )
-        }
-
-        /// `argv` running in a terminal `columns` wide.
-        fn start(
-            repository: &Repository,
-            columns: u16,
-            no_color: Option<&str>,
-            argv: &[&str],
-        ) -> Terminal {
-            let pair = native_pty_system()
-                .openpty(PtySize {
-                    rows: ROWS,
-                    cols: columns,
-                    pixel_width: 0,
-                    pixel_height: 0,
-                })
-                .unwrap();
-            let home = TempDir::new().unwrap();
-            let mut command = CommandBuilder::new(argv[0]);
-            command.args(&argv[1..]);
-            command.cwd(repository.root());
-            command.env("HOME", home.path());
-            command.env("TERM", "xterm-256color");
-            command.env("ANB_FORMAT", "2");
-            command.env("GIT_CONFIG_NOSYSTEM", "1");
-            command.env_remove("ANB_NOTEBOOK");
-            command.env_remove("CLICOLOR_FORCE");
-            match no_color {
-                Some(value) => command.env("NO_COLOR", value),
-                None => command.env_remove("NO_COLOR"),
-            }
-            let child = pair.slave.spawn_command(command).unwrap();
-            drop(pair.slave);
-            let output = Arc::new(Mutex::new(Vec::new()));
-            let mut reader = pair.master.try_clone_reader().unwrap();
-            let sink = Arc::clone(&output);
-            std::thread::spawn(move || {
-                let mut buffer = [0; 4096];
-                while let Ok(read) = reader.read(&mut buffer) {
-                    if read == 0 {
-                        break;
-                    }
-                    sink.lock().unwrap().extend_from_slice(&buffer[..read]);
-                }
-            });
-            Terminal {
-                columns,
-                output,
-                input: pair.master.take_writer().unwrap(),
-                child,
-                _master: pair.master,
-                _home: home,
-            }
-        }
-
-        fn bytes(&self) -> Vec<u8> {
-            self.output.lock().unwrap().clone()
-        }
-
-        /// The screen, each row without its trailing spaces, and without
-        /// the empty rows below the last.
-        fn screen(&self) -> String {
-            let mut parser = vt100::Parser::new(
-                NonZeroU16::new(ROWS).unwrap(),
-                NonZeroU16::new(self.columns).unwrap(),
-                0,
-            );
-            parser.process(&self.bytes());
-            let rows: Vec<String> = parser
-                .screen()
-                .contents()
-                .lines()
-                .map(|row| row.trim_end().to_owned())
-                .collect();
-            rows.join("\n").trim_end().to_owned()
-        }
-
-        /// Waits until `ready` holds for the screen, for at most ten
-        /// seconds, and answers with the screen.
-        fn wait_for(&self, ready: impl Fn(&str) -> bool) -> String {
-            let deadline = Instant::now() + Duration::from_secs(10);
-            loop {
-                let screen = self.screen();
-                if ready(&screen) || Instant::now() > deadline {
-                    return screen;
-                }
-                std::thread::sleep(Duration::from_millis(20));
-            }
-        }
-
-        /// Whether the terminal broke a line the program wrote because it
-        /// ran past the last column.
-        fn wrapped(&self) -> bool {
-            let mut parser = vt100::Parser::new(
-                NonZeroU16::new(ROWS).unwrap(),
-                NonZeroU16::new(self.columns).unwrap(),
-                0,
-            );
-            parser.process(&self.bytes());
-            (0..ROWS).any(|row| parser.screen().row_wrapped(row))
-        }
-
-        fn press(&mut self, keys: &str) {
-            self.input.write_all(keys.as_bytes()).unwrap();
-            self.input.flush().unwrap();
-        }
-
-        /// Waits for the process to end and answers with its exit code.
-        fn exit_code(&mut self) -> u32 {
-            let deadline = Instant::now() + Duration::from_secs(10);
-            loop {
-                if let Some(status) = self.child.try_wait().unwrap() {
-                    return status.exit_code();
-                }
-                assert!(Instant::now() < deadline, "{}", self.screen());
-                std::thread::sleep(Duration::from_millis(20));
-            }
-        }
-    }
-
-    impl Drop for Terminal {
-        fn drop(&mut self) {
-            let _ = self.child.kill();
-        }
-    }
-
-    const ENTER: &str = "\r";
-    const ESC: &str = "\x1b";
-    const CTRL_C: &str = "\x03";
 
     const FIRST_QUESTION: &str = "\
 ┌  agent-notebook setup
@@ -599,7 +474,7 @@ mod on_a_terminal {
 
     fn opens_with_what_it_found_and_the_first_question(no_color: bool) {
         let repository = with_claude_codex_and_github();
-        let terminal = Terminal::open(&repository, 100, no_color.then_some("1"));
+        let terminal = open(&repository, 100, no_color.then_some("1"));
         assert_eq!(
             terminal.wait_for(|screen| screen == FIRST_QUESTION),
             FIRST_QUESTION
@@ -608,7 +483,7 @@ mod on_a_terminal {
 
     fn after_four_presses_of_enter_closes_with_the_command_then_its_replies(no_color: bool) {
         let repository = with_claude_codex_and_github();
-        let mut terminal = Terminal::open(&repository, 100, no_color.then_some("1"));
+        let mut terminal = open(&repository, 100, no_color.then_some("1"));
         for question in [
             "◆  Which agents",
             "◆  What does a session",
@@ -635,7 +510,7 @@ mod on_a_terminal {
 
     fn a_cancel_at_the_first_question_writes_nothing_and_exits_with_2(no_color: bool) {
         let repository = with_claude_codex_and_github();
-        let mut terminal = Terminal::open(&repository, 100, no_color.then_some("1"));
+        let mut terminal = open(&repository, 100, no_color.then_some("1"));
         terminal.wait_for(|screen| screen == FIRST_QUESTION);
         terminal.press(ESC);
         assert_eq!(terminal.exit_code(), 2);
@@ -661,7 +536,7 @@ mod on_a_terminal {
     #[test]
     fn ctrl_c_at_a_question_cancels_as_esc_does() {
         let repository = with_claude_codex_and_github();
-        let mut terminal = Terminal::open(&repository, 100, None);
+        let mut terminal = open(&repository, 100, None);
         terminal.wait_for(|screen| screen == FIRST_QUESTION);
         terminal.press(CTRL_C);
         assert_eq!(terminal.exit_code(), 2);
@@ -672,7 +547,7 @@ mod on_a_terminal {
     #[test]
     fn no_to_writing_the_files_writes_nothing_and_exits_with_2() {
         let repository = with_claude_codex_and_github();
-        let mut terminal = Terminal::open(&repository, 100, None);
+        let mut terminal = open(&repository, 100, None);
         for question in [
             "◆  Which agents",
             "◆  What does a session",
@@ -695,7 +570,7 @@ mod on_a_terminal {
     /// `anb setup` with these words after it, run by a shell in the
     /// terminal.
     fn shell(repository: &Repository, words: &str) -> Terminal {
-        Terminal::start(
+        start(
             repository,
             100,
             None,
@@ -731,7 +606,7 @@ mod on_a_terminal {
     #[test]
     fn enter_with_no_agent_selected_answers_none_and_moves_on() {
         let repository = Repository::new();
-        let mut terminal = Terminal::open(&repository, 100, None);
+        let mut terminal = open(&repository, 100, None);
         terminal.wait_for(|screen| screen.contains("◆  Which agents"));
         terminal.press(ENTER);
         let screen = terminal.wait_for(|screen| screen.contains("◆  Where does the check"));
@@ -746,7 +621,7 @@ mod on_a_terminal {
         #[test]
         fn keeps_every_line_inside_the_terminal_and_every_file_whole() {
             let repository = with_claude_codex_and_github();
-            let mut terminal = Terminal::open(&repository, COLUMNS, None);
+            let mut terminal = open(&repository, COLUMNS, None);
             for question in [
                 "◆  Which agents",
                 "◆  What does a session",
@@ -798,7 +673,7 @@ mod on_a_terminal {
         #[test]
         fn writes_no_colour() {
             let repository = with_claude_codex_and_github();
-            let terminal = Terminal::open(&repository, 100, Some("1"));
+            let terminal = open(&repository, 100, Some("1"));
             terminal.wait_for(|screen| screen == FIRST_QUESTION);
             assert!(!styled(&terminal.bytes()));
         }
@@ -806,7 +681,7 @@ mod on_a_terminal {
         #[test]
         fn empty_leaves_the_colour_on_as_in_every_other_output() {
             let repository = with_claude_codex_and_github();
-            let terminal = Terminal::open(&repository, 100, Some(""));
+            let terminal = open(&repository, 100, Some(""));
             terminal.wait_for(|screen| screen == FIRST_QUESTION);
             assert!(styled(&terminal.bytes()));
         }
@@ -814,7 +689,7 @@ mod on_a_terminal {
         #[test]
         fn and_without_it_the_terminal_gets_colour() {
             let repository = with_claude_codex_and_github();
-            let terminal = Terminal::open(&repository, 100, None);
+            let terminal = open(&repository, 100, None);
             terminal.wait_for(|screen| screen == FIRST_QUESTION);
             assert!(styled(&terminal.bytes()));
         }

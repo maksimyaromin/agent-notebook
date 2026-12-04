@@ -415,6 +415,26 @@ fn refusals() -> Vec<Message> {
                     .to_vec(),
             ),
         },
+        Message::NoConsent,
+        Message::UnknownInstall {
+            path: "/home/ada/src/agent-notebook/target/release/anb".to_owned(),
+            version: version("0.12.0"),
+        },
+        Message::UpdateFailed {
+            command: ["npm", "install", "--global", "@supolka/agent-notebook@0.12.0"]
+                .map(str::to_owned)
+                .to_vec(),
+            exit_code: Some(1),
+            detail: None,
+            running: version("0.11.4"),
+        },
+        Message::Shadowed {
+            found: "0.11.4".to_owned(),
+            path: "/usr/local/bin/anb".to_owned(),
+            manager: "npm".to_owned(),
+            version: version("0.12.0"),
+            directory: "/home/ada/.local/share/npm/bin".to_owned(),
+        },
         Message::CurrentFormat { format: 2 },
         Message::UncommittedChanges {
             directory: NOTEBOOK.to_owned(),

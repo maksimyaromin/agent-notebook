@@ -698,6 +698,10 @@ fn place(message: &Message) -> Place {
         | Message::SkillNotManaged { .. }
         | Message::NoClaudeCode
         | Message::NoLinks
+        | Message::NoConsent
+        | Message::UnknownInstall { .. }
+        | Message::UpdateFailed { .. }
+        | Message::Shadowed { .. }
         | Message::SetupDiffers { .. }
         | Message::BadHooks { .. }
         | Message::UnclosedBlock { .. }

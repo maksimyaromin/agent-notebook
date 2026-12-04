@@ -21,6 +21,11 @@ mod required_version;
 mod show;
 mod skill;
 mod start;
+#[cfg(unix)]
+#[path = "../terminal/mod.rs"]
+mod terminal;
+#[cfg(unix)]
+mod update;
 
 use std::fs;
 use std::path::Path;
@@ -116,7 +121,12 @@ impl Repository {
     }
 
     fn command(&self, args: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_anb"));
+        self.command_of(Path::new(env!("CARGO_BIN_EXE_anb")), args)
+    }
+
+    /// The binary at `binary` run with `args` in this repository.
+    fn command_of(&self, binary: &Path, args: &[&str]) -> Command {
+        let mut command = Command::new(binary);
         command
             .current_dir(self.root())
             .args(args)

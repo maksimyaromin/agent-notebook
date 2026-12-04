@@ -10,7 +10,7 @@ pub struct Choice<T> {
     pub value: T,
     pub label: &'static str,
     /// Shown beside the option under the cursor.
-    pub hint: &'static str,
+    pub hint: String,
 }
 
 /// Asks a person, one question after another, inside one frame that
@@ -74,7 +74,7 @@ impl Prompter for Cliclack {
     ) -> Option<Vec<T>> {
         let mut prompt = cliclack::multiselect(question).required(false);
         for choice in choices {
-            prompt = prompt.item(choice.value.clone(), choice.label, choice.hint);
+            prompt = prompt.item(choice.value.clone(), choice.label, &choice.hint);
         }
         prompt.initial_values(selected.to_vec()).interact().ok()
     }
@@ -87,7 +87,7 @@ impl Prompter for Cliclack {
     ) -> Option<T> {
         let mut prompt = cliclack::select(question);
         for choice in choices {
-            prompt = prompt.item(choice.value.clone(), choice.label, choice.hint);
+            prompt = prompt.item(choice.value.clone(), choice.label, &choice.hint);
         }
         prompt.initial_value(selected.clone()).interact().ok()
     }

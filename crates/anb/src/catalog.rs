@@ -25,6 +25,7 @@ use anb_core::write::{
     WorkingFiles, Written,
 };
 use semver::Version;
+use std::path::Path;
 
 pub const ABOUT: &str =
     "agent-notebook: a project's working memory as typed records in plain files";
@@ -133,6 +134,12 @@ pub const WIZARD_GIT_HOOK: &str = "A pre-push hook in this clone";
 pub const WIZARD_WRITES: &str = "This setup writes";
 pub const WIZARD_WRITE: &str = "Write these files?";
 pub const WIZARD_CANCELLED: &str = "Operation cancelled.";
+pub const UPDATE_ABOUT: &str = "Install the version the notebook requires, with a person's consent";
+pub const UPDATE_VERSION_HELP: &str =
+    "The version to install; the notebook's min-version by default";
+pub const UPDATE_YES_HELP: &str = "Install without asking: a person has agreed to it";
+pub const OFFER_INSTALL: &str = "Install now";
+pub const OFFER_DECLINE: &str = "Not now";
 pub const SKILL_ABOUT: &str = "Print the reference skill, or write it into a directory";
 pub const SKILL_DIRECTORY_HELP: &str = "The directory to write SKILL.md and its references into";
 pub const SKILL_CONTENTS: &str = "## Contents";
@@ -315,6 +322,42 @@ pub fn text(message: &Message) -> Text {
         Message::NoClaudeCode => {
             Text::new("`--rules native` hands the rules to Claude Code, and Claude Code is not set up here")
                 .help("`anb setup --agent claude-code --rules native` sets up both")
+        }
+        Message::NoConsent => Text::new("anb update installs only with a person's consent")
+            .note("standard input is not a terminal, so anb cannot ask")
+            .help("ask the person, then run `anb update --yes`"),
+        Message::UnknownInstall { path, version } => {
+            Text::new("anb cannot tell how this anb was installed")
+                .note(path.clone())
+                .help(format!(
+                    "install anb {version} the way this one was installed; with npm: `{}`",
+                    npm_install(version)
+                ))
+        }
+        Message::UpdateFailed {
+            command,
+            exit_code,
+            detail,
+            running,
+        } => update_failed(&command.join(" "), *exit_code, detail.as_deref(), running),
+        Message::Shadowed {
+            found,
+            path,
+            manager,
+            version,
+            directory,
+        } => {
+            let first = Path::new(path)
+                .parent()
+                .map(|directory| directory.display().to_string())
+                .unwrap_or_default();
+            Text::new(format!("the anb on PATH is still anb {found}"))
+                .note(format!(
+                    "{path} comes first on PATH; {manager} installed anb {version} in {directory}"
+                ))
+                .help(format!(
+                    "remove the older anb, or put {directory} before {first} on PATH"
+                ))
         }
         Message::NoLinks => Text::new("git in this clone does not make links")
             .note("core.symlinks is false, so git would check each link out as a file that holds its target")
@@ -726,6 +769,31 @@ pub fn reply(reply: &Reply) -> Vec<Status> {
             word: "Wrote",
             subject: directory.clone(),
             facts: Vec::new(),
+        }],
+        Reply::Installed {
+            version,
+            path,
+            next,
+        } => {
+            let mut lines = vec![Status {
+                word: "Installed",
+                subject: format!("anb {version}"),
+                facts: vec![format!("path: {path}")],
+            }];
+            lines.extend(next.iter().map(|command| Status {
+                word: "Next",
+                subject: shell_words(command),
+                facts: Vec::new(),
+            }));
+            lines
+        }
+        Reply::Unchanged { version, required } => vec![Status {
+            word: "Unchanged",
+            subject: format!("anb {version}"),
+            facts: vec![match required {
+                Some(required) => format!("this notebook requires {required}"),
+                None => "this notebook names no min-version".to_owned(),
+            }],
         }],
         Reply::SetUp {
             found,
@@ -1669,6 +1737,55 @@ pub fn fixed(change: &Change) -> Status {
         subject: change.record.to_string(),
         facts: vec![fact],
     }
+}
+
+fn update_failed(
+    command: &str,
+    code: Option<i32>,
+    detail: Option<&str>,
+    running: &Version,
+) -> Text {
+    let still = format!("anb is still {running}");
+    match (code, detail) {
+        (Some(code), _) => Text::new(format!("`{command}` exited with code {code}"))
+            .note(still)
+            .help("the output above is the package manager's own"),
+        (None, Some(detail)) => Text::new(format!("`{command}` did not start"))
+            .note(detail)
+            .note(still),
+        (None, None) => Text::new(format!("`{command}` was stopped before it exited")).note(still),
+    }
+}
+
+/// The line before the package manager's own output: the command
+/// `anb update` starts.
+#[must_use]
+pub fn running(command: &[String]) -> Status {
+    Status {
+        word: "Running",
+        subject: command.join(" "),
+        facts: Vec::new(),
+    }
+}
+
+/// The question that offers to install the version a notebook requires.
+#[must_use]
+pub fn offer_question(requirement: &Requirement) -> String {
+    let Requirement {
+        required, version, ..
+    } = requirement;
+    format!("anb {required} is required here; this is anb {version}")
+}
+
+/// What the option that installs shows beside itself.
+#[must_use]
+pub fn offer_hint(command: &[String]) -> String {
+    format!("runs {}", command.join(" "))
+}
+
+/// `words` as a POSIX shell reads them back, each quoted where it needs it.
+fn shell_words(words: &[String]) -> String {
+    shlex::try_join(words.iter().map(String::as_str)).unwrap_or_else(|_| words.join(" "))
 }
 
 /// The headline of every message of a `min-version` the running anb does

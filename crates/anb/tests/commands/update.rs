@@ -1,0 +1,572 @@
+//! `anb update`, run by a copy of the binary placed where a global
+//! install of npm or pnpm puts it. A fake package manager and a fake anb
+//! stand on `PATH`: nothing here runs a real package manager.
+
+use super::*;
+use std::os::unix::fs::PermissionsExt;
+use std::path::PathBuf;
+
+/// A package manager that installs anb globally, as the fakes here play it.
+#[derive(Clone, Copy)]
+enum Manager {
+    Npm,
+    Pnpm,
+}
+
+impl Manager {
+    fn program(self) -> &'static str {
+        match self {
+            Manager::Npm => "npm",
+            Manager::Pnpm => "pnpm",
+        }
+    }
+
+    /// Where its global install puts the binary, from the machine's root.
+    fn binary(self) -> &'static str {
+        match self {
+            Manager::Npm => {
+                "prefix/lib/node_modules/@supolka/agent-notebook/node_modules/@supolka/agent-notebook-darwin-arm64/bin/anb"
+            }
+            Manager::Pnpm => {
+                "pnpm-home/store/v11/links/@supolka/agent-notebook-darwin-arm64/0.10.0/5f0c1d2e/node_modules/@supolka/agent-notebook-darwin-arm64/bin/anb"
+            }
+        }
+    }
+
+    /// Where it links the command `anb`, from the machine's root: the
+    /// global prefix's `bin` for npm, `PNPM_HOME` for pnpm.
+    fn bin(self) -> &'static str {
+        match self {
+            Manager::Npm => "prefix/bin",
+            Manager::Pnpm => "pnpm-home",
+        }
+    }
+}
+
+/// A machine of its own: a copy of the binary where a package manager's
+/// global install puts it, a fake of that package manager in `tools`, and
+/// the file where the fake writes its working directory and its arguments.
+struct Machine {
+    _dir: TempDir,
+    /// The temporary directory with its links resolved, as the binary
+    /// finds its own path.
+    root: PathBuf,
+    manager: Manager,
+}
+
+impl Machine {
+    /// A machine whose npm exits with `code`.
+    fn npm(code: i32) -> Machine {
+        Machine::new(Manager::Npm, code)
+    }
+
+    /// A machine whose package manager exits with `code` and, when it
+    /// succeeds, prints a line of its own and links an anb that prints the
+    /// version it installed.
+    fn new(manager: Manager, code: i32) -> Machine {
+        let dir = TempDir::new().unwrap();
+        let machine = Machine {
+            root: dir.path().canonicalize().unwrap(),
+            _dir: dir,
+            manager,
+        };
+        let binary = machine.binary();
+        fs::create_dir_all(binary.parent().unwrap()).unwrap();
+        fs::copy(env!("CARGO_BIN_EXE_anb"), &binary).unwrap();
+        let bin = machine.bin();
+        fs::create_dir_all(&bin).unwrap();
+        fs::create_dir_all(machine.tools()).unwrap();
+        executable(
+            &machine.tools().join(manager.program()),
+            &format!(
+                "#!/bin/sh\n{{ pwd -P; printf '%s\\n' \"$@\"; }} > '{log}'\n\
+                 [ {code} -eq 0 ] || exit {code}\n\
+                 printf '#!/bin/sh\\necho \"anb %s\"\\n' \"${{3##*@}}\" > '{anb}'\n\
+                 chmod +x '{anb}'\n\
+                 echo 'changed 2 packages in 3s'\n",
+                log = machine.log().display(),
+                anb = bin.join("anb").display(),
+            ),
+        );
+        machine
+    }
+
+    fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// The copy of the binary, where the global install put it.
+    fn binary(&self) -> PathBuf {
+        self.root().join(self.manager.binary())
+    }
+
+    /// The directory where the package manager links `anb`.
+    fn bin(&self) -> PathBuf {
+        self.root().join(self.manager.bin())
+    }
+
+    /// The directory of the fake package manager.
+    fn tools(&self) -> PathBuf {
+        self.root().join("tools")
+    }
+
+    fn log(&self) -> PathBuf {
+        self.root().join("manager.log")
+    }
+
+    /// What the package manager was run with: its working directory, then
+    /// its arguments; empty when it did not run.
+    fn manager_run(&self) -> Vec<String> {
+        fs::read_to_string(self.log())
+            .map(|log| log.lines().map(str::to_owned).collect())
+            .unwrap_or_default()
+    }
+
+    /// An anb that prints `version`, in a directory that comes before the
+    /// package manager's on `PATH`.
+    fn shadow(&self, version: &str) -> PathBuf {
+        let directory = self.root().join("usr/local/bin");
+        fs::create_dir_all(&directory).unwrap();
+        executable(
+            &directory.join("anb"),
+            &format!("#!/bin/sh\necho \"anb {version}\"\n"),
+        );
+        directory
+    }
+
+    /// `directories`, then the directory where the package manager links
+    /// `anb`, the fake package manager's and the system's: the `PATH` of
+    /// a run.
+    fn path(&self, directories: &[PathBuf]) -> std::ffi::OsString {
+        std::env::join_paths(directories.iter().cloned().chain([
+            self.bin(),
+            self.tools(),
+            PathBuf::from("/usr/bin"),
+            PathBuf::from("/bin"),
+        ]))
+        .unwrap()
+    }
+
+    /// The copy of the binary run with `args` in `repository`, with
+    /// `path` as `PATH` and no terminal.
+    fn run(&self, repository: &Repository, path: &std::ffi::OsStr, args: &[&str]) -> Output {
+        repository
+            .command_of(&self.binary(), args)
+            .env("PATH", path)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("the binary runs")
+    }
+
+    /// The copy of the binary run with `args` in `repository`, with
+    /// `directories` first on `PATH`.
+    fn update(&self, repository: &Repository, directories: &[PathBuf], args: &[&str]) -> Output {
+        self.run(repository, &self.path(directories), args)
+    }
+}
+
+fn executable(path: &Path, text: &str) {
+    fs::write(path, text).unwrap();
+    fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+/// A repository whose notebook requires `min_version`.
+fn requiring(min_version: &str) -> Repository {
+    let repository = Repository::new();
+    repository.write(
+        ".agent-notebook/config.toml",
+        &format!("format = 2\nmin-version = \"{min_version}\"\n"),
+    );
+    repository
+}
+
+/// A git repository with no notebook.
+fn without_notebook() -> Repository {
+    let repository = Repository::new();
+    fs::remove_dir_all(repository.root().join(".agent-notebook")).unwrap();
+    repository
+}
+
+/// The lines of `text` without their indentation.
+fn trimmed(text: &str) -> Vec<String> {
+    text.lines().map(|line| line.trim().to_owned()).collect()
+}
+
+mod with_yes {
+    use super::*;
+
+    #[test]
+    fn runs_npm_from_the_root_and_reports_the_anb_on_path() {
+        let machine = Machine::npm(0);
+        let output = machine.update(&requiring("999.0.0"), &[], &["update", "--yes"]);
+        assert_eq!(output.status.code(), Some(0), "{output:?}");
+        assert_eq!(
+            machine.manager_run(),
+            [
+                "/",
+                "install",
+                "--global",
+                "@supolka/agent-notebook@999.0.0"
+            ]
+        );
+        assert_eq!(
+            trimmed(&stdout(&output)),
+            [
+                "changed 2 packages in 3s".to_owned(),
+                "Installed anb 999.0.0".to_owned(),
+                format!("path: {}", machine.bin().join("anb").display()),
+            ]
+        );
+    }
+
+    #[test]
+    fn runs_pnpm_for_a_global_pnpm_install() {
+        let machine = Machine::new(Manager::Pnpm, 0);
+        let output = machine.update(&requiring("999.0.0"), &[], &["update", "--yes"]);
+        assert_eq!(output.status.code(), Some(0), "{output:?}");
+        assert_eq!(
+            machine.manager_run(),
+            ["/", "add", "--global", "@supolka/agent-notebook@999.0.0"]
+        );
+    }
+
+    #[test]
+    fn names_pnpm_home_where_an_older_anb_shadows_a_pnpm_install() {
+        let machine = Machine::new(Manager::Pnpm, 0);
+        let older = machine.shadow("0.11.4");
+        let output = machine.update(
+            &requiring("999.0.0"),
+            std::slice::from_ref(&older),
+            &["update", "--yes"],
+        );
+        let lines = trimmed(&stderr(&output));
+        assert_eq!(
+            lines[3],
+            format!(
+                "= note: {} comes first on PATH; pnpm installed anb 999.0.0 in {}",
+                older.join("anb").display(),
+                machine.bin().display()
+            )
+        );
+    }
+
+    #[test]
+    fn names_where_the_package_manager_linked_anb_when_path_finds_none() {
+        let machine = Machine::npm(0);
+        let path = std::env::join_paths([
+            machine.tools(),
+            PathBuf::from("/usr/bin"),
+            PathBuf::from("/bin"),
+        ])
+        .unwrap();
+        let output = machine.run(&requiring("999.0.0"), &path, &["update", "--yes"]);
+        assert_eq!(output.status.code(), Some(0), "{output:?}");
+        assert_eq!(
+            trimmed(&stdout(&output))[1..],
+            [
+                "Installed anb 999.0.0".to_owned(),
+                format!("path: {}", machine.bin().join("anb").display()),
+            ]
+        );
+    }
+
+    #[test]
+    fn with_json_prints_the_reply_alone_on_standard_output() {
+        let machine = Machine::npm(0);
+        let output = machine.update(&requiring("999.0.0"), &[], &["update", "--yes", "--json"]);
+        assert_eq!(output.status.code(), Some(0), "{output:?}");
+        let reply: serde_json::Value = serde_json::from_str(&stdout(&output)).unwrap();
+        assert_eq!(reply["code"], "installed");
+        assert_eq!(reply["version"], "999.0.0");
+        assert!(stderr(&output).contains("changed 2 packages in 3s"));
+    }
+
+    #[test]
+    fn reports_update_failed_when_npm_fails() {
+        let machine = Machine::npm(1);
+        let output = machine.update(&requiring("999.0.0"), &[], &["update", "--yes"]);
+        assert_eq!(
+            trimmed(&stderr(&output)),
+            [
+                "Running npm install --global @supolka/agent-notebook@999.0.0".to_owned(),
+                "error[update-failed]: `npm install --global @supolka/agent-notebook@999.0.0` exited with code 1".to_owned(),
+                "|".to_owned(),
+                format!("= note: anb is still {}", env!("CARGO_PKG_VERSION")),
+                "= help: the output above is the package manager's own".to_owned(),
+            ]
+        );
+        assert_eq!(output.status.code(), Some(2));
+    }
+
+    #[test]
+    fn reports_shadowed_when_an_older_anb_comes_first_on_path() {
+        let machine = Machine::npm(0);
+        let older = machine.shadow("0.11.4");
+        let output = machine.update(
+            &requiring("999.0.0"),
+            std::slice::from_ref(&older),
+            &["update", "--yes"],
+        );
+        assert_eq!(output.status.code(), Some(2));
+        let lines = trimmed(&stderr(&output));
+        assert_eq!(
+            lines[1],
+            "error[shadowed]: the anb on PATH is still anb 0.11.4"
+        );
+        assert_eq!(
+            lines[3..],
+            [
+                format!(
+                    "= note: {} comes first on PATH; npm installed anb 999.0.0 in {}",
+                    older.join("anb").display(),
+                    machine.bin().display()
+                ),
+                format!(
+                    "= help: remove the older anb, or put {} before {} on PATH",
+                    machine.bin().display(),
+                    older.display()
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn installs_the_version_named_where_no_notebook_is() {
+        let machine = Machine::npm(0);
+        let output = machine.update(&without_notebook(), &[], &["update", "1.2.3", "--yes"]);
+        assert_eq!(output.status.code(), Some(0), "{output:?}");
+        assert_eq!(
+            machine.manager_run()[1..],
+            ["install", "--global", "@supolka/agent-notebook@1.2.3"]
+        );
+    }
+
+    #[test]
+    fn refuses_an_install_it_cannot_place_and_runs_nothing() {
+        let machine = Machine::npm(0);
+        let repository = requiring("999.0.0");
+        let output = repository
+            .command(&["update", "--yes"])
+            .env("PATH", machine.path(&[]))
+            .output()
+            .unwrap();
+        assert_eq!(
+            refusal(&output),
+            "error[unknown-install]: anb cannot tell how this anb was installed"
+        );
+        assert_eq!(
+            trimmed(&stderr(&output))[2..],
+            [
+                format!(
+                    "= note: {}",
+                    Path::new(env!("CARGO_BIN_EXE_anb")).canonicalize().unwrap().display()
+                ),
+                "= help: install anb 999.0.0 the way this one was installed; with npm: `npm install --global @supolka/agent-notebook@999.0.0`".to_owned(),
+            ]
+        );
+        assert!(machine.manager_run().is_empty());
+    }
+}
+
+mod without_yes_and_without_a_terminal {
+    use super::*;
+
+    #[test]
+    fn refuses_with_no_consent_and_runs_nothing() {
+        let machine = Machine::npm(0);
+        let output = machine.update(&requiring("999.0.0"), &[], &["update"]);
+        assert_eq!(
+            trimmed(&stderr(&output)),
+            [
+                "error[no-consent]: anb update installs only with a person's consent",
+                "|",
+                "= note: standard input is not a terminal, so anb cannot ask",
+                "= help: ask the person, then run `anb update --yes`",
+            ]
+        );
+        assert_eq!(output.status.code(), Some(2));
+        assert!(machine.manager_run().is_empty());
+    }
+}
+
+mod a_requirement_this_anb_meets {
+    use super::*;
+
+    #[test]
+    fn installs_nothing_and_names_the_requirement() {
+        let machine = Machine::npm(0);
+        let output = machine.update(&requiring("0.0.1"), &[], &["update", "--yes"]);
+        assert_eq!(output.status.code(), Some(0), "{output:?}");
+        assert_eq!(
+            trimmed(&stdout(&output)),
+            [
+                format!("Unchanged anb {}", env!("CARGO_PKG_VERSION")),
+                "this notebook requires 0.0.1".to_owned(),
+            ]
+        );
+        assert!(machine.manager_run().is_empty());
+    }
+
+    #[test]
+    fn is_no_requirement_at_all_where_the_notebook_names_none() {
+        let machine = Machine::npm(0);
+        let output = machine.update(&Repository::new(), &[], &["update"]);
+        assert_eq!(output.status.code(), Some(0), "{output:?}");
+        assert_eq!(
+            trimmed(&stdout(&output))[1],
+            "this notebook names no min-version"
+        );
+        assert!(machine.manager_run().is_empty());
+    }
+}
+
+/// The copy of the binary in a pseudo-terminal, where it can ask.
+mod on_a_terminal {
+    use super::*;
+    use crate::terminal::{ENTER, ESC, Terminal};
+
+    /// Wide enough for the longest path of a temporary directory.
+    const COLUMNS: u16 = 200;
+
+    const REFUSED: [&str; 3] = ["add", "note", "Retries reuse the invoice key"];
+
+    fn run(machine: &Machine, repository: &Repository, args: &[&str]) -> Terminal {
+        let binary = machine.binary();
+        let command: Vec<&str> = std::iter::once(binary.to_str().unwrap())
+            .chain(args.iter().copied())
+            .collect();
+        let path = machine.path(&[]);
+        Terminal::start(
+            repository.root(),
+            COLUMNS,
+            &command,
+            &[("PATH", path.to_str())],
+        )
+    }
+
+    /// The question that offers the install, with the versions of this run.
+    fn question() -> String {
+        format!(
+            "\
+◆  anb 999.0.0 is required here; this is anb {}
+│  ● Install now (runs npm install --global @supolka/agent-notebook@999.0.0)
+│  ○ Not now
+└",
+            env!("CARGO_PKG_VERSION")
+        )
+    }
+
+    #[test]
+    fn a_refused_write_is_followed_by_the_question_to_install() {
+        let machine = Machine::npm(0);
+        let repository = requiring("999.0.0");
+        let terminal = run(&machine, &repository, &REFUSED);
+        let screen = terminal.wait_for(|screen| screen.ends_with(&question()));
+        assert!(screen.starts_with("error[version-too-old]"), "{screen}");
+        assert!(screen.ends_with(&question()), "{screen}");
+    }
+
+    #[test]
+    fn install_now_installs_and_ends_with_the_refused_command() {
+        let machine = Machine::npm(0);
+        let repository = requiring("999.0.0");
+        let mut terminal = run(&machine, &repository, &REFUSED);
+        terminal.wait_for(|screen| screen.ends_with(&question()));
+        terminal.press(ENTER);
+        assert_eq!(terminal.exit_code(), 2);
+        let screen = terminal.screen();
+        let lines: Vec<&str> = screen.lines().map(str::trim).collect();
+        let running = lines
+            .iter()
+            .position(|line| line.starts_with("Running"))
+            .unwrap();
+        assert_eq!(
+            lines[running..running + 4],
+            [
+                "Running npm install --global @supolka/agent-notebook@999.0.0",
+                "changed 2 packages in 3s",
+                "Installed anb 999.0.0",
+                &format!("path: {}", machine.bin().join("anb").display()),
+            ]
+        );
+        let next = lines[running + 4].strip_prefix("Next ").unwrap();
+        assert_eq!(
+            shlex::split(next).unwrap(),
+            ["anb", "add", "note", "Retries reuse the invoice key"]
+        );
+    }
+
+    #[test]
+    fn esc_installs_nothing_and_leaves_the_refusal() {
+        let machine = Machine::npm(0);
+        let repository = requiring("999.0.0");
+        let mut terminal = run(&machine, &repository, &REFUSED);
+        terminal.wait_for(|screen| screen.ends_with(&question()));
+        terminal.press(ESC);
+        assert_eq!(terminal.exit_code(), 2);
+        assert!(machine.manager_run().is_empty());
+        assert!(terminal.screen().starts_with("error[version-too-old]"));
+    }
+
+    #[test]
+    fn not_now_installs_nothing() {
+        let machine = Machine::npm(0);
+        let repository = requiring("999.0.0");
+        let mut terminal = run(&machine, &repository, &REFUSED);
+        terminal.wait_for(|screen| screen.ends_with(&question()));
+        terminal.press("\x1b[B");
+        terminal.wait_for(|screen| screen.contains("● Not now"));
+        terminal.press(ENTER);
+        assert_eq!(terminal.exit_code(), 2);
+        assert!(machine.manager_run().is_empty());
+    }
+
+    #[test]
+    fn update_asks_before_it_installs() {
+        let machine = Machine::npm(0);
+        let repository = requiring("999.0.0");
+        let mut terminal = run(&machine, &repository, &["update"]);
+        let screen = terminal.wait_for(|screen| screen.ends_with(&question()));
+        assert_eq!(screen, question());
+        assert!(machine.manager_run().is_empty());
+        terminal.press(ENTER);
+        assert_eq!(terminal.exit_code(), 0);
+        assert_eq!(machine.manager_run()[0], "/");
+    }
+
+    #[test]
+    fn esc_at_the_question_of_update_installs_nothing_and_exits_with_2() {
+        let machine = Machine::npm(0);
+        let repository = requiring("999.0.0");
+        let mut terminal = run(&machine, &repository, &["update"]);
+        terminal.wait_for(|screen| screen.ends_with(&question()));
+        terminal.press(ESC);
+        assert_eq!(terminal.exit_code(), 2);
+        assert!(machine.manager_run().is_empty());
+    }
+
+    #[test]
+    fn update_with_json_asks_nothing_and_refuses_with_no_consent() {
+        let machine = Machine::npm(0);
+        let repository = requiring("999.0.0");
+        let mut terminal = run(&machine, &repository, &["update", "--json"]);
+        assert_eq!(terminal.exit_code(), 2);
+        let reply: serde_json::Value = serde_json::from_str(&terminal.screen()).unwrap();
+        assert_eq!(reply["code"], "no-consent");
+        assert!(machine.manager_run().is_empty());
+    }
+
+    #[test]
+    fn a_refused_write_with_json_asks_nothing() {
+        let machine = Machine::npm(0);
+        let repository = requiring("999.0.0");
+        let mut terminal = run(
+            &machine,
+            &repository,
+            &["add", "note", "Retries reuse the invoice key", "--json"],
+        );
+        assert_eq!(terminal.exit_code(), 2);
+        let reply: serde_json::Value = serde_json::from_str(&terminal.screen()).unwrap();
+        assert_eq!(reply["code"], "version-too-old");
+    }
+}

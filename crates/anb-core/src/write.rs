@@ -90,6 +90,21 @@ pub enum Reply {
     Wrote {
         directory: String,
     },
+    /// `anb update` installed `version`, and the anb that `PATH` finds
+    /// first is at `path`. `next` is the refused command to run again,
+    /// where the install followed a refused write.
+    Installed {
+        version: semver::Version,
+        path: String,
+        next: Option<Vec<String>>,
+    },
+    /// `anb update` installed nothing: this anb, `version`, meets
+    /// `required`, the notebook's `min-version`, or the notebook names
+    /// none.
+    Unchanged {
+        version: semver::Version,
+        required: Option<semver::Version>,
+    },
     /// `anb setup`: what it found and took, and each file it wrote,
     /// removed or left as it was.
     SetUp {

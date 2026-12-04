@@ -1,7 +1,9 @@
 //! How anb tells the way it was installed from the path of its own binary,
-//! and the command that installs another version the same way.
+//! the command that installs another version the same way, and the
+//! question that offers to run it.
 
-use anb::update::Install;
+use anb::prompter::{Answer, Asked, Scripted};
+use anb::update::{self, Install, Requirement};
 use semver::Version;
 use std::path::Path;
 
@@ -87,4 +89,57 @@ fn a_copied_binary_is_not_placed() {
 #[test]
 fn a_store_directory_that_names_no_store_version_is_not_placed() {
     assert_eq!(command("/Users/alice/store/vintage/links/anb"), None);
+}
+
+mod the_offer {
+    use super::*;
+
+    fn requirement(command: Option<Vec<String>>) -> Requirement {
+        Requirement {
+            required: Version::new(0, 12, 0),
+            version: Version::new(0, 11, 4),
+            command,
+        }
+    }
+
+    fn npm() -> Vec<String> {
+        words(&[
+            "npm",
+            "install",
+            "--global",
+            "@supolka/agent-notebook@0.12.0",
+        ])
+    }
+
+    /// Asks the offer of a version npm installs and answers `answer`: the
+    /// choice, and the prompter with what it was asked.
+    fn answered(answer: Answer) -> (bool, Scripted) {
+        let mut prompter = Scripted::new(vec![answer]);
+        let chosen = update::offer(&mut prompter, &requirement(Some(npm())));
+        (chosen, prompter)
+    }
+
+    #[test]
+    fn opens_with_install_now_selected_and_enter_installs() {
+        let (chosen, prompter) = answered(Answer::Enter);
+        assert_eq!(prompter.asked, [Asked::One { selected: 0 }]);
+        assert!(chosen);
+    }
+
+    #[test]
+    fn not_now_installs_nothing() {
+        assert!(!answered(Answer::Choose(vec![1])).0);
+    }
+
+    #[test]
+    fn a_cancel_installs_nothing() {
+        assert!(!answered(Answer::Cancel).0);
+    }
+
+    #[test]
+    fn is_not_asked_for_an_install_anb_cannot_place() {
+        let mut prompter = Scripted::new(vec![Answer::Enter]);
+        assert!(!update::offer(&mut prompter, &requirement(None)));
+        assert!(prompter.asked.is_empty());
+    }
 }

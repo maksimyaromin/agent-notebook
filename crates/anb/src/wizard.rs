@@ -90,7 +90,7 @@ fn agent_choices() -> Vec<Choice<Agent>> {
             Choice {
                 value: agent,
                 label,
-                hint,
+                hint: hint.to_owned(),
             }
         })
         .collect()
@@ -101,12 +101,12 @@ fn level_choices() -> [Choice<Level>; 2] {
         Choice {
             value: Level::Full,
             label: catalog::WIZARD_LEVEL_FULL,
-            hint: "",
+            hint: String::new(),
         },
         Choice {
             value: Level::Session,
             label: catalog::WIZARD_LEVEL_SESSION,
-            hint: "",
+            hint: String::new(),
         },
     ]
 }
@@ -116,17 +116,17 @@ fn runner_choices() -> [Choice<Runner>; 3] {
         Choice {
             value: Runner::Ci(Forge::Github),
             label: catalog::forge_name(Forge::Github),
-            hint: "",
+            hint: String::new(),
         },
         Choice {
             value: Runner::Ci(Forge::Gitlab),
             label: catalog::forge_name(Forge::Gitlab),
-            hint: "",
+            hint: String::new(),
         },
         Choice {
             value: Runner::PrePush,
             label: catalog::WIZARD_GIT_HOOK,
-            hint: "",
+            hint: String::new(),
         },
     ]
 }

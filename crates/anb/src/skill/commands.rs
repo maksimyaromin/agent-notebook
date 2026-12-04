@@ -218,6 +218,14 @@ fn reply(command: &str) -> Option<String> {
                 unchecked: 0,
             }),
         ),
+        "update" => (
+            "anb update --yes",
+            replied(&Reply::Installed {
+                version: semver::Version::new(0, 12, 0),
+                path: "/home/ada/.local/share/npm/bin/anb".to_owned(),
+                next: None,
+            }),
+        ),
         "archive" => (
             "anb archive note.git-version-floor",
             replied(&Reply::Archived {

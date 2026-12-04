@@ -34,7 +34,7 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 use std::collections::BTreeSet;
 use std::io::{self, ErrorKind, IsTerminal, Read as _, Write};
 use std::path::{Component, Path, PathBuf};
-use std::process::ExitCode;
+use std::process::{ExitCode, Stdio};
 use std::time::{Duration, Instant};
 
 #[derive(Debug, Parser)]
@@ -82,6 +82,8 @@ enum Command {
     Migrate(MigrateArgs),
     #[command(about = catalog::SKILL_ABOUT)]
     Skill(SkillArgs),
+    #[command(about = catalog::UPDATE_ABOUT)]
+    Update(UpdateArgs),
 }
 
 #[derive(Debug, Args)]
@@ -340,6 +342,14 @@ struct MigrateArgs {
 }
 
 #[derive(Debug, Args)]
+struct UpdateArgs {
+    #[arg(value_name = "VERSION", help = catalog::UPDATE_VERSION_HELP)]
+    version: Option<semver::Version>,
+    #[arg(long, help = catalog::UPDATE_YES_HELP)]
+    yes: bool,
+}
+
+#[derive(Debug, Args)]
 struct SkillArgs {
     #[arg(value_name = "DIRECTORY", help = catalog::SKILL_DIRECTORY_HELP)]
     directory: Option<PathBuf>,
@@ -355,9 +365,9 @@ fn field(text: &str) -> Result<(String, String), &'static str> {
 }
 
 /// Whether this run is format 2's: `anb migrate` or `anb help migrate`,
-/// which read format 1, or a command on a notebook written in format 2 or
-/// later, the one `--notebook` names on the command line, else the
-/// project's.
+/// which read format 1, `anb update`, which format 1 does not have, or a
+/// command on a notebook written in format 2 or later, the one
+/// `--notebook` names on the command line, else the project's.
 #[must_use]
 pub fn serves(start: &Path) -> bool {
     let mut args = std::env::args_os().skip(1);
@@ -377,7 +387,7 @@ pub fn serves(start: &Path) -> bool {
         [command, ..] => Some(command),
         [] => None,
     };
-    if command.is_some_and(|command| command == "migrate") {
+    if command.is_some_and(|command| command == "migrate" || command == "update") {
         return true;
     }
     let origin = Origin {
@@ -454,6 +464,7 @@ pub fn main() -> ExitCode {
         Command::Context(args) => run_context(start, &args, json),
         Command::Hook(args) => Ok(run_hook(start, &args)),
         Command::Skill(args) => run_skill(&args, json),
+        Command::Update(args) => run_update(start, &args, json),
     };
     match outcome {
         Ok(exit) => exit,
@@ -467,9 +478,105 @@ pub fn main() -> ExitCode {
         }
         Err(refusal) => {
             let _ = report::refusal(&refusal, styled(&io::stderr()), &mut io::stderr());
+            offer_after(&refusal);
             ExitCode::from(2)
         }
     }
+}
+
+/// After a write refused for the notebook's `min-version`, on a terminal,
+/// the offer to install that version; once it is installed, the refused
+/// command to run again. The write stays refused, whatever the answer.
+fn offer_after(refusal: &Message) {
+    let Message::VersionTooOld {
+        required,
+        version,
+        command: Some(command),
+        ..
+    } = refusal
+    else {
+        return;
+    };
+    if !on_a_terminal() {
+        return;
+    }
+    let requirement = Requirement {
+        required: required.clone(),
+        version: version.clone(),
+        command: Some(command.clone()),
+    };
+    if !update::offer(&mut Cliclack::new(styled(&io::stderr())), &requirement) {
+        return;
+    }
+    let refused = std::iter::once("anb".to_owned())
+        .chain(
+            std::env::args_os()
+                .skip(1)
+                .map(|arg| arg.to_string_lossy().into_owned()),
+        )
+        .collect();
+    let outcome = install(command, required, false).and_then(|mut reply| {
+        if let Reply::Installed { next, .. } = &mut reply {
+            *next = Some(refused);
+        }
+        print_replies(&[reply], false)
+    });
+    if let Err(refusal) = outcome {
+        let _ = report::refusal(&refusal, styled(&io::stderr()), &mut io::stderr());
+    }
+}
+
+/// `anb update`: installs the version named, or the notebook's
+/// `min-version` when this anb does not meet it, the way this anb was
+/// installed, once a person agreed to it.
+fn run_update(start: &Origin, args: &UpdateArgs, json: bool) -> Result<ExitCode, Refusal> {
+    let version = update::version();
+    let target = if let Some(target) = &args.version {
+        target.clone()
+    } else {
+        let location = locate(start, false)?;
+        let tree = WorkingTree::open(location.root.clone());
+        let storage = FsStorage::new(location.directory.clone());
+        let config = settings::load(&storage, &tree, &location.name);
+        let Some(required) = config.unmet_min_version(&version) else {
+            let required = config.min_version.map(|required| required.version);
+            return print_replies(&[Reply::Unchanged { version, required }], json);
+        };
+        required.version.clone()
+    };
+    let command = update::command(&target)?;
+    if !args.yes {
+        if json || !on_a_terminal() {
+            return Err(Box::new(Message::NoConsent));
+        }
+        let requirement = Requirement {
+            required: target.clone(),
+            version,
+            command: Some(command.clone()),
+        };
+        if !update::offer(&mut Cliclack::new(styled(&io::stderr())), &requirement) {
+            return Ok(ExitCode::from(2));
+        }
+    }
+    let reply = install(&command, &target, json)?;
+    print_replies(&[reply], json)
+}
+
+/// Runs `command`, which installs `version`, after the line that names it.
+/// With `json` the package manager's output goes to standard error, so
+/// that standard output holds the reply alone.
+fn install(command: &[String], version: &semver::Version, json: bool) -> Result<Reply, Refusal> {
+    let _ = report::status_line(
+        &catalog::running(command),
+        styled(&io::stderr()),
+        &mut io::stderr(),
+    );
+    let stdout = if json {
+        Stdio::from(io::stderr())
+    } else {
+        Stdio::inherit()
+    };
+    update::run(command, version, stdout)
 }
 
 type Refusal = Box<Message>;

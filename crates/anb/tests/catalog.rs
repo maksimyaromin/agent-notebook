@@ -79,6 +79,14 @@ fn npm_install(version: &str) -> Vec<String> {
         .collect()
 }
 
+fn pnpm_add(version: &str) -> Vec<String> {
+    ["pnpm", "add", "--global"]
+        .map(str::to_owned)
+        .into_iter()
+        .chain([format!("@supolka/agent-notebook@{version}")])
+        .collect()
+}
+
 fn requirement(command: Option<Vec<String>>) -> Requirement {
     Requirement {
         required: version("0.12.0"),
@@ -181,6 +189,36 @@ fn messages() -> Vec<Message> {
         Message::ReadByOlderVersion {
             required: version("0.12.0"),
             version: version("0.11.4"),
+        },
+        Message::NoConsent,
+        Message::UnknownInstall {
+            path: "/Users/bob/src/agent-notebook/target/release/anb".to_owned(),
+            version: version("0.12.0"),
+        },
+        Message::UpdateFailed {
+            command: pnpm_add("0.12.0"),
+            exit_code: Some(1),
+            detail: None,
+            running: version("0.11.4"),
+        },
+        Message::UpdateFailed {
+            command: pnpm_add("0.12.0"),
+            exit_code: None,
+            detail: Some("No such file or directory (os error 2)".to_owned()),
+            running: version("0.11.4"),
+        },
+        Message::UpdateFailed {
+            command: pnpm_add("0.12.0"),
+            exit_code: None,
+            detail: None,
+            running: version("0.11.4"),
+        },
+        Message::Shadowed {
+            found: "0.11.4".to_owned(),
+            path: "/usr/local/bin/anb".to_owned(),
+            manager: "npm".to_owned(),
+            version: version("0.12.0"),
+            directory: "/Users/alice/.nvm/versions/node/v24.22.1/bin".to_owned(),
         },
         bad_config(
             SettingsFile::Team,
@@ -752,6 +790,28 @@ fn replies() -> String {
         Reply::Wrote {
             directory: ".claude/skills/anb".to_owned(),
         },
+        Reply::Installed {
+            version: version("0.12.0"),
+            path: "/Users/alice/.nvm/versions/node/v24.22.1/bin/anb".to_owned(),
+            next: None,
+        },
+        Reply::Installed {
+            version: version("0.12.0"),
+            path: "/Users/alice/.nvm/versions/node/v24.22.1/bin/anb".to_owned(),
+            next: Some(
+                ["anb", "add", "note", "Retries reuse the invoice key"]
+                    .map(str::to_owned)
+                    .to_vec(),
+            ),
+        },
+        Reply::Unchanged {
+            version: version("0.12.0"),
+            required: Some(version("0.12.0")),
+        },
+        Reply::Unchanged {
+            version: version("0.12.0"),
+            required: None,
+        },
         Reply::Added {
             record: decision.clone(),
             record_type: Type::Decision,
@@ -898,6 +958,7 @@ fn replies() -> String {
     let mut out = Vec::new();
     report::replies(&replies, false, false, &mut out).unwrap();
     report::status_line(&catalog::blocking(), false, &mut out).unwrap();
+    report::status_line(&catalog::running(&npm_install("0.12.0")), false, &mut out).unwrap();
     let view = View {
         name: name("decision.order-delete-keeps-invoices"),
         record_type: Type::Rule,
@@ -1281,6 +1342,16 @@ fn wizard_texts() -> String {
     lines.push(catalog::writes_note(&files));
     lines.extend([catalog::WIZARD_WRITE, catalog::WIZARD_CANCELLED].map(str::to_owned));
     lines.push(catalog::setup_command(&plan));
+    let offer = requirement(Some(npm_install("0.12.0")));
+    lines.extend([
+        catalog::offer_question(&offer),
+        format!(
+            "{} ({})",
+            catalog::OFFER_INSTALL,
+            catalog::offer_hint(&npm_install("0.12.0"))
+        ),
+        catalog::OFFER_DECLINE.to_owned(),
+    ]);
     lines.join("\n")
 }
 

@@ -57,6 +57,33 @@ pub enum Message {
         required: Version,
         version: Version,
     },
+    /// `anb update` was run without `--yes` where it cannot ask a person.
+    NoConsent,
+    /// `anb update` cannot tell how the anb at `path` was installed, so it
+    /// cannot install `version` the same way.
+    UnknownInstall {
+        path: String,
+        version: Version,
+    },
+    /// `command`, the package manager's install, failed: it exited with
+    /// `exit_code`, or with `None` it was stopped by a signal or did not start,
+    /// for `detail`, the operating system's reason. `running` is the
+    /// version of this anb, which is still installed.
+    UpdateFailed {
+        command: Vec<String>,
+        exit_code: Option<i32>,
+        detail: Option<String>,
+        running: Version,
+    },
+    /// `manager` installed `version` in `directory`, and the anb that
+    /// `PATH` finds first, at `path`, still prints `found` as its version.
+    Shadowed {
+        found: String,
+        path: String,
+        manager: String,
+        version: Version,
+        directory: String,
+    },
     /// The notebook is written in format 1.
     OlderFormat,
     /// `anb migrate` was given a notebook already written in `format`.
