@@ -10,4 +10,5 @@ pub mod fs_storage;
 pub mod git;
 pub mod report;
 pub mod settings;
+pub mod state;
 pub mod working_tree;

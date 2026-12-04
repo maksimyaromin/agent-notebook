@@ -3,9 +3,14 @@
 
 use crate::catalog::{self, Status, Text};
 use crate::settings;
+use anb_core::binding::Item;
 use anb_core::check::Change;
-use anb_core::message::{Level, Message, Span};
+use anb_core::message::{Level, Location, Message, Span};
+use anb_core::notebook::{self, RecordFile, Reference};
+use anb_core::record::{Name, Type};
+use anb_core::write::Reply;
 use annotate_snippets::{AnnotationKind, Element, Group, Origin, Renderer, Snippet};
+use serde::Serialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::fmt::Write as _;
@@ -153,6 +158,214 @@ fn changes(report: &Report, out: &mut impl Write) -> io::Result<()> {
         status(&catalog::fixed(change), report.styled, out)?;
     }
     Ok(())
+}
+
+/// Writes what a command wrote: status lines, or with `json` one object
+/// per reply.
+///
+/// # Errors
+/// The first error of writing to `out`.
+pub fn replies(
+    replies: &[Reply],
+    json: bool,
+    styled: bool,
+    out: &mut impl Write,
+) -> io::Result<()> {
+    for reply in replies {
+        if json {
+            writeln!(out, "{}", serde_json::to_value(reply).unwrap_or_default())?;
+            continue;
+        }
+        for line in catalog::reply(reply) {
+            status(&line, styled, out)?;
+        }
+    }
+    Ok(())
+}
+
+/// Writes one status line: a reply line, or the line of a wait.
+///
+/// # Errors
+/// The first error of writing to `out`.
+pub fn status_line(line: &Status, styled: bool, out: &mut impl Write) -> io::Result<()> {
+    status(line, styled, out)
+}
+
+/// What `anb show` prints of a record: what its file cannot say about
+/// itself, and the file.
+#[derive(Debug, Clone, Serialize)]
+pub struct View {
+    pub name: Name,
+    #[serde(rename = "type")]
+    pub record_type: Type,
+    pub place: notebook::Place,
+    pub file: String,
+    pub bindings: Vec<BindingStatus>,
+    pub links_to: Vec<Link>,
+    pub superseded_by: Vec<Referral>,
+    pub named_by: Vec<Referral>,
+    /// On a task: the records whose `task` names it.
+    pub records: Vec<Referral>,
+    /// On a task: its working files.
+    pub files: Vec<WorkingFile>,
+    pub text: String,
+}
+
+/// A binding with the code of its diagnostic, or `unchanged`, and the
+/// places a moved or renamed binding is found at.
+#[derive(Debug, Clone, Serialize)]
+pub struct BindingStatus {
+    pub path: String,
+    pub status: String,
+    pub to: Vec<String>,
+}
+
+impl BindingStatus {
+    /// The status of the item `path` under its diagnostic.
+    #[must_use]
+    pub fn of(path: String, diagnostic: Option<&Message>) -> Self {
+        let Some(message) = diagnostic else {
+            return BindingStatus {
+                path,
+                status: "unchanged".to_owned(),
+                to: Vec::new(),
+            };
+        };
+        let to = match message {
+            Message::Moved {
+                places, renamed, ..
+            } => match renamed {
+                Some(renamed) => vec![renamed.to.clone()],
+                None => places.iter().map(Location::path_with_lines).collect(),
+            },
+            Message::Modified {
+                renamed: Some(renamed),
+                ..
+            } => vec![renamed.to.clone()],
+            _ => Vec::new(),
+        };
+        BindingStatus {
+            path,
+            status: code(message),
+            to,
+        }
+    }
+}
+
+/// A name a record refers to, and where the record of that name is filed;
+/// `None` when no record has it.
+#[derive(Debug, Clone, Serialize)]
+pub struct Link {
+    pub record: Name,
+    pub place: Option<notebook::Place>,
+}
+
+/// A record that refers to the shown one, and how.
+#[derive(Debug, Clone, Serialize)]
+pub struct Referral {
+    pub record: Name,
+    pub place: notebook::Place,
+    pub reference: Reference,
+}
+
+/// A file in a task's directory of working files, and its size in bytes.
+#[derive(Debug, Clone, Serialize)]
+pub struct WorkingFile {
+    pub path: String,
+    pub size: usize,
+}
+
+/// Writes `view`: its name, its lines, a blank line and the file; with
+/// `json`, one object.
+///
+/// # Errors
+/// The first error of writing to `out`.
+pub fn show(view: &View, json: bool, out: &mut impl Write) -> io::Result<()> {
+    if json {
+        return writeln!(out, "{}", serde_json::to_value(view).unwrap_or_default());
+    }
+    writeln!(out, "{}", view.name)?;
+    for line in catalog::shown(view) {
+        writeln!(out, "  {line}")?;
+    }
+    writeln!(out)?;
+    write!(out, "{}", view.text)
+}
+
+/// Writes the records `anb list` selected, at most `limit`, and the count
+/// line; with `json`, one object per record and no count.
+///
+/// # Errors
+/// The first error of writing to `out`.
+pub fn list(
+    records: &[&RecordFile],
+    limit: Option<usize>,
+    record_type: Option<Type>,
+    json: bool,
+    out: &mut impl Write,
+) -> io::Result<()> {
+    let printed = limit.map_or(records.len(), |limit| limit.min(records.len()));
+    for file in &records[..printed] {
+        if json {
+            writeln!(out, "{}", record_json(file))?;
+        } else {
+            let record = &file.record;
+            writeln!(
+                out,
+                "{}",
+                catalog::listed_record(record.name(), record.title(), file.place)
+            )?;
+        }
+    }
+    if json {
+        return Ok(());
+    }
+    writeln!(
+        out,
+        "{}",
+        catalog::listed_count(printed, records.len() - printed, record_type)
+    )
+}
+
+/// A record's typed fields as a program reads them.
+fn record_json(file: &RecordFile) -> Value {
+    let record = &file.record;
+    let fields: serde_json::Map<String, Value> = record
+        .declared_fields()
+        .into_iter()
+        .map(|(key, value)| (key.to_owned(), json!(value)))
+        .collect();
+    json!({
+        "name": record.name(),
+        "type": file.record_type,
+        "place": file.place,
+        "file": file.path,
+        "title": record.title(),
+        "author": record.author(),
+        "agent": record.agent(),
+        "created": record.created(),
+        "tags": record.tags(),
+        "task": record.task(),
+        "supersedes": record.supersedes(),
+        "assignee": record.assignee(),
+        "branch": record.branch(),
+        "paths": record.paths().iter().map(|(item, _)| item_text(item)).collect::<Vec<_>>(),
+        "links": record.links().iter().map(|(link, _)| *link).collect::<Vec<_>>(),
+        "fields": fields,
+    })
+}
+
+/// What an item of `paths` names: the string, or the `path` of a mapping.
+#[must_use]
+pub fn item_text(item: &Item) -> String {
+    match item {
+        Item::String(text) => text.clone(),
+        Item::Mapping(entries) => entries
+            .iter()
+            .find(|(key, _)| key == "path")
+            .map(|(_, path)| path.clone())
+            .unwrap_or_default(),
+    }
 }
 
 /// A reply line: the word right-aligned in the twelve columns cargo gives
@@ -379,7 +592,28 @@ fn place(message: &Message) -> Place {
                 _ => None,
             },
         },
-        Message::NewerFormat { .. } | Message::OlderFormat | Message::NoNotebook { .. } => Place {
+        Message::NewerFormat { .. }
+        | Message::OlderFormat
+        | Message::NoNotebook { .. }
+        | Message::NoAuthor
+        | Message::NoRecord { .. }
+        | Message::NameTaken { .. }
+        | Message::Archived { .. }
+        | Message::NotATask { .. }
+        | Message::NoPaths
+        | Message::UndeclaredField { .. }
+        | Message::NoPath { .. }
+        | Message::NoMatch { .. }
+        | Message::Outside { .. }
+        | Message::BadRange { .. }
+        | Message::BlankRange { .. }
+        | Message::AmbiguousLines { .. }
+        | Message::NotText { .. }
+        | Message::LinesOnRule { .. }
+        | Message::AmbiguousBinding { .. }
+        | Message::NoBinding { .. }
+        | Message::NotABinding { .. }
+        | Message::NoSlug { .. } => Place {
             spans: Vec::new(),
             file: None,
             line: None,

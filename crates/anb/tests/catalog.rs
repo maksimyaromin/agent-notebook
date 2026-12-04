@@ -3,14 +3,17 @@
 //! whole tool is reviewed.
 
 use anb::catalog;
-use anb::report::{self, Diagnostic, Format, Report};
+use anb::report::{
+    self, BindingStatus, Diagnostic, Format, Link, Referral, Report, View, WorkingFile,
+};
 use anb_core::binding::{BadBinding, Lines};
 use anb_core::check::{Change, Repair};
 use anb_core::config::{self, ConfigProblem, SettingsFile, Value};
 use anb_core::history::Commit;
 use anb_core::message::{Changes, Form, Level, Location, Message, Renamed, Span};
-use anb_core::notebook::Reference;
+use anb_core::notebook::{Place, Reference};
 use anb_core::record::{Name, Type};
+use anb_core::write::{AuthorSource, Replaced, Reply, Written};
 use std::fmt::Write as _;
 
 const RULE: &str = ".agent-notebook/rules/decision.price-change-leaves-placed-orders.md";
@@ -427,7 +430,236 @@ fn messages() -> Vec<Message> {
             other: name("task.weigh-every-parcel"),
             branch: "fix/abandoned-cart-coupon".to_owned(),
         },
+        Message::NoAuthor,
+        Message::NoRecord {
+            name: "decision.git-answers-in-two-second".to_owned(),
+            nearest: vec![
+                decision.clone(),
+                name("decision.git-asks-for-renames"),
+                name("note.git-history"),
+            ],
+        },
+        Message::NameTaken {
+            name: note.clone(),
+            file: NOTE.to_owned(),
+        },
+        Message::Archived {
+            name: name("decision.carrier-fallback-order"),
+            file: ".agent-notebook/archive/decisions/decision.carrier-fallback-order.md".to_owned(),
+        },
+        Message::NotATask {
+            name: note.clone(),
+            record_type: Type::Note,
+        },
+        Message::NoPaths,
+        Message::UndeclaredField {
+            field: "priority".to_owned(),
+            record_type: Type::Task,
+            declared: vec!["blocked-by".to_owned(), "hold".to_owned()],
+        },
+        Message::UndeclaredField {
+            field: "priority".to_owned(),
+            record_type: Type::Note,
+            declared: Vec::new(),
+        },
+        Message::NoPath {
+            path: "src/constants.ts".to_owned(),
+        },
+        Message::NoMatch {
+            pattern: "src/currency/**".to_owned(),
+        },
+        Message::Outside {
+            path: "../elsewhere.rs".to_owned(),
+            notebook: None,
+        },
+        Message::Outside {
+            path: ".agent-notebook/config.toml".to_owned(),
+            notebook: Some(".agent-notebook/".to_owned()),
+        },
+        Message::BadRange {
+            path: "crates/anb/src/git.rs".to_owned(),
+            lines_in_file: 122,
+            lines: Lines::new(120, 125).unwrap(),
+        },
+        Message::BlankRange {
+            path: "src/lib.rs".to_owned(),
+            lines: Lines::new(4, 6).unwrap(),
+        },
+        Message::AmbiguousLines {
+            path: "src/lib.rs".to_owned(),
+            lines: Lines::new(1, 1).unwrap(),
+            count: 2,
+        },
+        Message::NotText {
+            path: "assets/logo.png".to_owned(),
+        },
+        Message::LinesOnRule {
+            binding: "crates/anb/src/git.rs#L29-L35".to_owned(),
+        },
+        Message::AmbiguousBinding {
+            record: decision.clone(),
+            path: "crates/anb/src/git.rs".to_owned(),
+            bindings: vec![
+                "crates/anb/src/git.rs#L29-L35".to_owned(),
+                "crates/anb/src/git.rs#L40-L41".to_owned(),
+            ],
+            failing: true,
+        },
+        Message::AmbiguousBinding {
+            record: decision.clone(),
+            path: "crates/anb/src/git.rs".to_owned(),
+            bindings: vec![
+                "crates/anb/src/git.rs#L29-L35".to_owned(),
+                "crates/anb/src/git.rs#L40-L41".to_owned(),
+            ],
+            failing: false,
+        },
+        Message::NoBinding {
+            record: decision.clone(),
+            binding: "crates/anb/src/lib.rs".to_owned(),
+            bindings: vec!["crates/anb/src/git.rs#L29-L35".to_owned()],
+        },
+        Message::NotABinding {
+            binding: "https://github.com/rust-lang/cargo/blob/master/Cargo.toml".to_owned(),
+            problem: BadBinding::Url,
+        },
+        Message::NotABinding {
+            binding: "crates/anb/src/git.rs#Lx".to_owned(),
+            problem: BadBinding::NotABinding,
+        },
+        Message::NoSlug {
+            text: "???".to_owned(),
+        },
     ]
+}
+
+/// A sample of every reply, and of what `show` and `list` print.
+fn replies() -> String {
+    let decision = name("decision.git-answers-in-two-seconds");
+    let replies = [
+        Reply::Added {
+            record: decision.clone(),
+            record_type: Type::Decision,
+            file: DECISION.to_owned(),
+            author: "Maksim Yaromin".to_owned(),
+            author_from: AuthorSource::GitUserName,
+            task: Some(name("task.check-asks-git-for-renames")),
+            bindings: vec![Written {
+                path: "crates/anb/src/git.rs#L29-L35".to_owned(),
+                checksum: Some("0e574e0c0e6a14d3".parse().unwrap()),
+            }],
+            archived: Some(name("decision.git-waits-for-ever")),
+        },
+        Reply::Added {
+            record: name("note.built-by-the-pipeline"),
+            record_type: Type::Note,
+            file: ".agent-notebook/notes/note.built-by-the-pipeline.md".to_owned(),
+            author: "Release Pipeline".to_owned(),
+            author_from: AuthorSource::AnbAuthor,
+            task: None,
+            bindings: vec![Written {
+                path: "src/shipping/**".to_owned(),
+                checksum: None,
+            }],
+            archived: None,
+        },
+        Reply::Bound {
+            record: decision.clone(),
+            binding: Written {
+                path: "crates/anb/src/git.rs#L29-L35".to_owned(),
+                checksum: Some("0ac859eabf68986d".parse().unwrap()),
+            },
+            replaced: Some(Replaced::Checksum("0e574e0c0e6a14d3".parse().unwrap())),
+        },
+        Reply::Bound {
+            record: decision.clone(),
+            binding: Written {
+                path: "crates/anb/src/process.rs#L29-L35".to_owned(),
+                checksum: Some("0ac859eabf68986d".parse().unwrap()),
+            },
+            replaced: Some(Replaced::Path("crates/anb/src/git.rs#L29-L35".to_owned())),
+        },
+        Reply::Removed {
+            record: decision.clone(),
+            binding: "crates/anb/src/git.rs#L29-L35".to_owned(),
+        },
+    ];
+    let mut out = Vec::new();
+    report::replies(&replies, false, false, &mut out).unwrap();
+    report::status_line(&catalog::blocking(), false, &mut out).unwrap();
+    let view = View {
+        name: name("decision.price-change-leaves-placed-orders"),
+        record_type: Type::Rule,
+        place: Place::Shared,
+        file: RULE.to_owned(),
+        bindings: vec![
+            BindingStatus {
+                path: "src/catalog/price-list.service.ts".to_owned(),
+                status: "moved".to_owned(),
+                to: vec!["src/pricing/price-catalog.service.ts".to_owned()],
+            },
+            BindingStatus {
+                path: "src/memory/**".to_owned(),
+                status: "unchanged".to_owned(),
+                to: Vec::new(),
+            },
+            BindingStatus {
+                path: "crates/anb/src/git.rs#L29-L35".to_owned(),
+                status: "modified".to_owned(),
+                to: Vec::new(),
+            },
+        ],
+        links_to: vec![
+            Link {
+                record: name("decision.order-snapshot-origins"),
+                place: Some(Place::Archive),
+            },
+            Link {
+                record: name("note.my-draft"),
+                place: Some(Place::Local),
+            },
+            Link {
+                record: name("note.gone"),
+                place: None,
+            },
+        ],
+        superseded_by: vec![Referral {
+            record: name("decision.price-change-forgets-everywhere"),
+            place: Place::Shared,
+            reference: Reference::Supersedes,
+        }],
+        named_by: vec![Referral {
+            record: name("decision.refund-review-keeps-the-receipt"),
+            place: Place::Archive,
+            reference: Reference::Mention,
+        }],
+        records: Vec::new(),
+        files: vec![WorkingFile {
+            path: ".agent-notebook/local/files/task.weigh-every-parcel/stock-research.md".to_owned(),
+            size: 12_345,
+        }],
+        text: "---\ntitle: A price changed in the catalog leaves the totals of placed orders as they were\n---\n".to_owned(),
+    };
+    report::show(&view, false, &mut out).unwrap();
+    let mut text = String::from_utf8(out).unwrap();
+    for line in [
+        catalog::listed_record(
+            &decision,
+            "A git call that does not answer in two seconds is abandoned",
+            Place::Shared,
+        ),
+        catalog::listed_record(
+            &name("task.stock-warning-email"),
+            "The stock warning email is sent per warehouse",
+            Place::Archive,
+        ),
+        catalog::listed_count(1, 0, Some(Type::Rule)),
+        catalog::listed_count(3, 1_204, None),
+        catalog::listed_count(0, 0, Some(Type::Task)),
+    ] {
+        let _ = writeln!(text, "{line}");
+    }
+    text
 }
 
 /// Twelve record lines, each long enough for any span of the samples.
@@ -446,6 +678,56 @@ fn rendered(report: &Report, format: Format) -> String {
     let mut out = Vec::new();
     report::write(report, format, &mut out).unwrap();
     String::from_utf8(out).unwrap()
+}
+
+/// Every help text of the command line, one per line.
+fn helps() -> String {
+    [
+        catalog::ABOUT,
+        catalog::CHECK_ABOUT,
+        catalog::FIX_HELP,
+        catalog::OUTPUT_FORMAT_HELP,
+        catalog::OUTPUT_FILE_HELP,
+        catalog::ADD_ABOUT,
+        catalog::TYPE_HELP,
+        catalog::TITLE_HELP,
+        catalog::BODY_HELP,
+        catalog::BODY_FILE_HELP,
+        catalog::PATH_HELP,
+        catalog::LINK_HELP,
+        catalog::TAG_HELP,
+        catalog::FIELD_HELP,
+        catalog::FIELD_FORM,
+        catalog::TASK_HELP,
+        catalog::NO_TASK_HELP,
+        catalog::SUPERSEDES_HELP,
+        catalog::ASSIGNEE_HELP,
+        catalog::NAME_HELP,
+        catalog::AGENT_HELP,
+        catalog::LOCAL_HELP,
+        catalog::GLOBAL_HELP,
+        catalog::JSON_HELP,
+        catalog::BIND_ABOUT,
+        catalog::RECORD_HELP,
+        catalog::BINDINGS_HELP,
+        catalog::REPLACE_HELP,
+        catalog::REMOVE_HELP,
+        catalog::SHOW_ABOUT,
+        catalog::SHOW_GLOBAL_HELP,
+        catalog::LIST_ABOUT,
+        catalog::LIST_TEXT_HELP,
+        catalog::LIST_TAG_HELP,
+        catalog::LIST_AUTHOR_HELP,
+        catalog::LIST_ASSIGNEE_HELP,
+        catalog::LIST_PATH_HELP,
+        catalog::LIST_TASK_HELP,
+        catalog::LIST_FIELD_HELP,
+        catalog::ARCHIVE_HELP,
+        catalog::LIST_LOCAL_HELP,
+        catalog::LIST_GLOBAL_HELP,
+        catalog::LIMIT_HELP,
+    ]
+    .join("\n")
 }
 
 #[test]
@@ -502,19 +784,13 @@ fn every_text_of_the_catalog() {
         styled: false,
         source: &|_| Some(record_lines()),
     };
-    let help = [
-        catalog::ABOUT,
-        catalog::CHECK_ABOUT,
-        catalog::FIX_HELP,
-        catalog::OUTPUT_FORMAT_HELP,
-        catalog::OUTPUT_FILE_HELP,
-    ]
-    .join("\n");
+    let help = helps();
     insta::assert_snapshot!(format!(
-        "{}\n{}\n{}\n{help}\n",
+        "{}\n{}\n{}\n{}\n{help}\n",
         rendered(&report, Format::Full),
         rendered(&report, Format::Concise),
         rendered(&clean, Format::Full),
+        replies(),
     ));
 }
 

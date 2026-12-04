@@ -11,7 +11,8 @@ use std::collections::BTreeMap;
 pub(crate) mod mention;
 
 /// Where a record is filed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum Place {
     /// The working set that is committed with the code.
     Shared,
@@ -126,14 +127,83 @@ impl Notebook {
         self.files
             .iter()
             .filter(|file| file.place != Place::Archive)
-            .filter(|file| {
-                file.record
-                    .paths()
-                    .iter()
-                    .filter_map(|(item, _)| Binding::parse(item).ok())
-                    .any(|binding| covers(&binding, path))
-            })
+            .filter(|file| file.is_bound_to(path))
             .collect()
+    }
+
+    /// The file that holds `name`, a record or a file whose text is not one;
+    /// the first in the order the notebook reads them.
+    #[must_use]
+    pub fn file_of(&self, name: &Name) -> Option<&str> {
+        self.names
+            .get(name)
+            .and_then(|files| files.first())
+            .map(|(_, file)| file.as_str())
+    }
+
+    /// The `count` names of the notebook nearest `text` by edit distance,
+    /// nearest first.
+    #[must_use]
+    pub fn nearest(&self, text: &str, count: usize) -> Vec<Name> {
+        let mut names: Vec<(usize, &Name)> = self
+            .names
+            .keys()
+            .map(|name| (edit_distance(text, name.as_str()), name))
+            .collect();
+        names.sort();
+        names
+            .into_iter()
+            .take(count)
+            .map(|(_, name)| name.clone())
+            .collect()
+    }
+
+    /// The names `file` refers to, each once with the first way it refers
+    /// to it, and the record of that name when there is one.
+    #[must_use]
+    pub fn targets(&self, file: &RecordFile) -> Vec<Target<'_>> {
+        let mut targets: Vec<Target<'_>> = Vec::new();
+        for (name, reference) in references(&file.record) {
+            if &name != file.record.name() && !targets.iter().any(|known| known.name == name) {
+                let record = self.find(&name);
+                targets.push(Target {
+                    name,
+                    reference,
+                    record,
+                });
+            }
+        }
+        targets
+    }
+
+    /// The records `query` selects, newest first, then by name.
+    #[must_use]
+    pub fn select(&self, query: &Query) -> Vec<&RecordFile> {
+        let mut selected: Vec<&RecordFile> = self
+            .files
+            .iter()
+            .filter(|file| query.places.contains(&file.place))
+            .filter(|file| query.selects(file))
+            .collect();
+        selected.sort_by(|a, b| {
+            b.record
+                .created()
+                .cmp(a.record.created())
+                .then_with(|| a.record.name().cmp(b.record.name()))
+        });
+        selected
+    }
+
+    /// The one open task that names `branch` in its `branch` field.
+    #[must_use]
+    pub fn task_on_branch(&self, branch: &str) -> Option<&RecordFile> {
+        let mut tasks = self.files.iter().filter(|file| {
+            file.place != Place::Archive
+                && file.record_type == Type::Task
+                && file.record.branch() == Some(branch)
+        });
+        let task = tasks.next()?;
+        tasks.next().is_none().then_some(task)
     }
 
     /// The records that refer to `name`, archived ones too, one entry for
@@ -152,6 +222,107 @@ impl Notebook {
             })
             .collect()
     }
+}
+
+impl RecordFile {
+    /// Whether a binding of this record covers `path`: a pattern that
+    /// matches it, or lines of it.
+    #[must_use]
+    pub fn is_bound_to(&self, path: &str) -> bool {
+        self.record
+            .paths()
+            .iter()
+            .filter_map(|(item, _)| Binding::parse(item).ok())
+            .any(|binding| covers(&binding, path))
+    }
+}
+
+/// A name a record refers to, and the record of that name when there is one.
+#[derive(Debug, Clone)]
+pub struct Target<'a> {
+    pub name: Name,
+    pub reference: Reference,
+    pub record: Option<&'a RecordFile>,
+}
+
+/// What `Notebook::select` selects: the records of `places` that pass
+/// every filter that is set.
+#[derive(Debug, Clone, Default)]
+pub struct Query {
+    pub places: Vec<Place>,
+    pub record_type: Option<Type>,
+    /// Each part must begin a word of the record's name or title, ignoring
+    /// case.
+    pub text: Vec<String>,
+    pub tag: Option<String>,
+    pub author: Option<String>,
+    pub assignee: Option<String>,
+    /// A file's path from the repository root that a binding covers.
+    pub path: Option<String>,
+    pub task: Option<Name>,
+    /// A declared field the record carries, with the value it has when one
+    /// is given.
+    pub fields: Vec<(String, Option<String>)>,
+}
+
+impl Query {
+    fn selects(&self, file: &RecordFile) -> bool {
+        let record = &file.record;
+        self.record_type
+            .is_none_or(|wanted| file.record_type == wanted)
+            && self.text.iter().all(|part| begins_a_word(record, part))
+            && self
+                .tag
+                .as_ref()
+                .is_none_or(|tag| record.tags().contains(&tag.as_str()))
+            && self
+                .author
+                .as_ref()
+                .is_none_or(|author| record.author() == author)
+            && self
+                .assignee
+                .as_ref()
+                .is_none_or(|assignee| record.assignee() == Some(assignee.as_str()))
+            && self.path.as_ref().is_none_or(|path| file.is_bound_to(path))
+            && self
+                .task
+                .as_ref()
+                .is_none_or(|task| record.task().as_ref() == Some(task))
+            && self.fields.iter().all(|(name, value)| {
+                record.declared_fields().iter().any(|(key, held)| {
+                    key == name && value.as_ref().is_none_or(|value| held == value)
+                })
+            })
+    }
+}
+
+/// Whether `part` begins a word of the record's name or title, ignoring
+/// case. A word is a run of letters and digits.
+fn begins_a_word(record: &Record, part: &str) -> bool {
+    let part = part.to_lowercase();
+    [record.name().as_str(), record.title()]
+        .into_iter()
+        .flat_map(|text| text.split(|character: char| !character.is_alphanumeric()))
+        .any(|word| word.to_lowercase().starts_with(&part))
+}
+
+/// The Levenshtein distance between two texts, in characters.
+pub(crate) fn edit_distance(from: &str, to: &str) -> usize {
+    let to: Vec<char> = to.chars().collect();
+    let mut previous: Vec<usize> = (0..=to.len()).collect();
+    for (row, a) in from.chars().enumerate() {
+        let mut current = vec![row + 1];
+        for (column, b) in to.iter().enumerate() {
+            let substitution = previous[column] + usize::from(a != *b);
+            current.push(
+                substitution
+                    .min(previous[column + 1] + 1)
+                    .min(current[column] + 1),
+            );
+        }
+        previous = current;
+    }
+    previous[to.len()]
 }
 
 /// How one record refers to another.
@@ -203,7 +374,7 @@ fn covers(binding: &Binding, path: &str) -> bool {
     }
 }
 
-fn type_directory(record_type: Type) -> &'static str {
+pub(crate) fn type_directory(record_type: Type) -> &'static str {
     match record_type {
         Type::Task => "tasks",
         Type::Rule => "rules",

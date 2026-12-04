@@ -629,6 +629,42 @@ fn the_task_list_items_of_a_task_are_its_steps_in_order() {
 }
 
 #[test]
+fn a_task_list_item_inside_a_fenced_code_block_is_a_quotation_and_no_step() {
+    let text = note(WELL_FORMED)
+        + "- [x] write the parser\n\n```markdown\n- [ ] an item the parser reads\n```\n\n- [ ] test the parser\n";
+    let steps: Vec<String> = record("task.parser", &text)
+        .steps()
+        .into_iter()
+        .map(|step| step.text)
+        .collect();
+    assert_eq!(steps, ["write the parser", "test the parser"]);
+}
+
+#[test]
+fn a_fence_indented_under_a_list_item_quotes_its_lines_as_well() {
+    let text = note(WELL_FORMED)
+        + "- [ ] write the parser, which reads\n\n  ```markdown\n  - [ ] an item\n  ```\n\n- [ ] test the parser\n";
+    let steps: Vec<String> = record("task.parser", &text)
+        .steps()
+        .into_iter()
+        .map(|step| step.text)
+        .collect();
+    assert_eq!(steps, ["write the parser, which reads", "test the parser"]);
+}
+
+#[test]
+fn a_fence_with_an_info_string_inside_a_fence_does_not_close_it() {
+    let text = note(WELL_FORMED)
+        + "```markdown\n```rust\n- [ ] still quoted\n```\n- [ ] test the parser\n";
+    let steps: Vec<String> = record("task.parser", &text)
+        .steps()
+        .into_iter()
+        .map(|step| step.text)
+        .collect();
+    assert_eq!(steps, ["test the parser"]);
+}
+
+#[test]
 fn a_record_without_task_list_items_or_dated_items_has_no_steps_and_no_log() {
     let note = record("note.guest-checkout-option", NOTE);
     assert!(note.steps().is_empty());

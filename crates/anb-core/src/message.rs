@@ -218,6 +218,104 @@ pub enum Message {
         other: Name,
         branch: String,
     },
+    /// git names no user and `ANB_AUTHOR` is empty.
+    NoAuthor,
+    /// No record is named `name`; `nearest` holds the names nearest it.
+    NoRecord {
+        name: String,
+        nearest: Vec<Name>,
+    },
+    /// A new record would take `name`, which the record in `file` has.
+    #[serde(rename = "duplicate-name")]
+    NameTaken {
+        name: Name,
+        file: String,
+    },
+    /// The record is in the archive, where nothing is written to it.
+    Archived {
+        name: Name,
+        file: String,
+    },
+    NotATask {
+        name: Name,
+        #[serde(rename = "type")]
+        record_type: Type,
+    },
+    /// A task was given a binding.
+    NoPaths,
+    /// `declared` holds the fields declared for `record_type`.
+    UndeclaredField {
+        field: String,
+        #[serde(rename = "type")]
+        record_type: Type,
+        declared: Vec<String>,
+    },
+    /// A binding names a path where nothing is.
+    NoPath {
+        path: String,
+    },
+    NoMatch {
+        pattern: String,
+    },
+    /// A binding names a path outside the repository, or inside the
+    /// notebook's directory `notebook`.
+    Outside {
+        path: String,
+        notebook: Option<String>,
+    },
+    BadRange {
+        path: String,
+        lines_in_file: usize,
+        lines: Lines,
+    },
+    /// Every line of the range is blank.
+    #[serde(rename = "bad-range")]
+    BlankRange {
+        path: String,
+        lines: Lines,
+    },
+    /// The bound lines occur `count` times in their file.
+    AmbiguousLines {
+        path: String,
+        lines: Lines,
+        count: usize,
+    },
+    /// The file has a zero byte in its first 8,000 bytes.
+    NotText {
+        path: String,
+    },
+    /// A rule was given a binding to lines.
+    #[serde(rename = "rule-with-lines")]
+    LinesOnRule {
+        binding: String,
+    },
+    /// The record has several failing bindings to `path`, or several
+    /// bindings that `--replace` names; `bindings` holds each.
+    AmbiguousBinding {
+        record: Name,
+        path: String,
+        bindings: Vec<String>,
+        /// Whether the bindings are the record's failing ones.
+        failing: bool,
+    },
+    /// The record has no binding `binding`; `bindings` holds those it has.
+    NoBinding {
+        record: Name,
+        binding: String,
+        bindings: Vec<String>,
+    },
+    /// A binding given to a command is neither a path nor a pattern.
+    #[serde(rename = "bad-binding")]
+    NotABinding {
+        binding: String,
+        #[serde(flatten)]
+        problem: BadBinding,
+    },
+    /// `text`, a title or a name, gives no slug.
+    #[serde(rename = "bad-name")]
+    NoSlug {
+        text: String,
+    },
 }
 
 impl Message {

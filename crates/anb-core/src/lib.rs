@@ -27,6 +27,7 @@ pub mod message;
 pub mod notebook;
 pub mod record;
 pub mod tree;
+pub mod write;
 
 mod storage;
 

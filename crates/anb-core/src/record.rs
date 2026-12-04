@@ -218,6 +218,27 @@ impl Record {
         })
     }
 
+    /// A new record of the three required fields and `body`. The other
+    /// fields are set afterwards, each in its place.
+    ///
+    /// # Errors
+    /// The messages the record would give with these values.
+    pub fn new(
+        name: Name,
+        title: &str,
+        author: &str,
+        created: &str,
+        body: &str,
+    ) -> Result<Self, Unplaced> {
+        let text = format!(
+            "{FENCE}\ntitle: {}\nauthor: {}\ncreated: {}\n{FENCE}\n{body}",
+            encode(title),
+            encode(author),
+            encode(created)
+        );
+        Self::parse(name, &text)
+    }
+
     /// The text of the file.
     #[must_use]
     pub fn print(&self) -> String {
@@ -270,6 +291,63 @@ impl Record {
         let layout = &field.layout[index];
         let mut lines = field.raw[..layout.lines.start].to_owned();
         lines.push_str(&item_lines(item, layout.indent, line_end));
+        lines.push_str(&field.raw[layout.lines.end..]);
+        self.replace(key, &lines)
+    }
+
+    /// Removes the field `key` and its lines; a record without it is
+    /// unchanged.
+    ///
+    /// # Errors
+    /// The messages the record would give without the field, and then the
+    /// record is unchanged.
+    pub fn remove(&mut self, key: &str) -> Result<(), Unplaced> {
+        let mut text = self.open_fence.clone();
+        for field in self.fields.iter().filter(|field| field.key != key) {
+            text.push_str(&field.raw);
+        }
+        text.push_str(&self.close_fence);
+        text.push_str(&self.body);
+        *self = Self::parse(self.name.clone(), &text)?;
+        Ok(())
+    }
+
+    /// Adds `item` after the last item of a list field, at that item's
+    /// indentation. Only the new item's lines are added.
+    ///
+    /// # Errors
+    /// The messages the record would give with the item, and then the
+    /// record is unchanged.
+    pub fn add_item(&mut self, key: &str, item: &Item) -> Result<(), Unplaced> {
+        let line_end = self.line_end();
+        let Some((field, last)) = self
+            .field(key)
+            .and_then(|field| field.layout.last().map(|last| (field, last)))
+        else {
+            return self.set_items(key, std::slice::from_ref(item));
+        };
+        let mut lines = field.raw[..last.lines.end].to_owned();
+        lines.push_str(&item_lines(item, last.indent, line_end));
+        lines.push_str(&field.raw[last.lines.end..]);
+        self.replace(key, &lines)
+    }
+
+    /// Removes the item at `index` of a list field, and the field with its
+    /// last item. Only the item's lines are removed.
+    ///
+    /// # Errors
+    /// The messages the record would give without the item, and then the
+    /// record is unchanged.
+    ///
+    /// # Panics
+    /// When the field has no item at `index`.
+    pub fn remove_item(&mut self, key: &str, index: usize) -> Result<(), Unplaced> {
+        let field = self.field(key).expect("the field holds the item");
+        if field.layout.len() == 1 {
+            return self.remove(key);
+        }
+        let layout = &field.layout[index];
+        let mut lines = field.raw[..layout.lines.start].to_owned();
         lines.push_str(&field.raw[layout.lines.end..]);
         self.replace(key, &lines)
     }
@@ -438,25 +516,24 @@ impl Record {
         log
     }
 
-    /// The task-list items of the body, in order.
+    /// The task-list items of the body, in order. An item inside a fenced
+    /// code block is a quotation and no step.
     #[must_use]
     pub fn steps(&self) -> Vec<Step> {
-        self.body
-            .lines()
-            .filter_map(|line| {
-                let item = line.trim_start().strip_prefix("- [")?;
-                let (mark, text) = item.split_once("] ")?;
-                let done = match mark {
-                    " " => false,
-                    "x" | "X" => true,
-                    _ => return None,
-                };
-                Some(Step {
-                    done,
-                    text: text.to_owned(),
-                })
-            })
-            .collect()
+        let mut fence: Option<usize> = None;
+        let mut steps = Vec::new();
+        for line in self.body.lines() {
+            let indented = line.trim_start();
+            let rest = indented.trim_start_matches('`');
+            let run = indented.len() - rest.len();
+            match fence {
+                Some(opener) if run >= opener && rest.trim().is_empty() => fence = None,
+                Some(_) => {}
+                None if run >= FENCE_RUN => fence = Some(run),
+                None => steps.extend(read_step(line)),
+            }
+        }
+        steps
     }
 
     /// Everything after the frontmatter, as written.
@@ -745,6 +822,25 @@ impl Scan<'_> {
             value.to_owned()
         })
     }
+}
+
+/// A fence opens at a line-leading run of this many backticks or more, and
+/// closes at a line-leading run at least as long.
+const FENCE_RUN: usize = 3;
+
+/// `- [ ] text` or `- [x] text`, at any indentation.
+fn read_step(line: &str) -> Option<Step> {
+    let item = line.trim_start().strip_prefix("- [")?;
+    let (mark, text) = item.split_once("] ")?;
+    let done = match mark {
+        " " => false,
+        "x" | "X" => true,
+        _ => return None,
+    };
+    Some(Step {
+        done,
+        text: text.to_owned(),
+    })
 }
 
 /// `- <date> <author>[/<agent>]: <text>`.

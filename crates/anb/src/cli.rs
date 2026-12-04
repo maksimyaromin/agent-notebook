@@ -3,19 +3,24 @@
 
 use crate::catalog;
 use crate::fs_storage::{FsStorage, NOTEBOOK_DIR, project_anchor};
-use crate::git::GitHistory;
-use crate::report::{self, Diagnostic, Format, Report};
+use crate::git::{self, GitHistory};
+use crate::report::{
+    self, BindingStatus, Diagnostic, Format, Link, Referral, Report, View, WorkingFile,
+};
 use crate::settings;
+use crate::state;
 use crate::working_tree::WorkingTree;
+use anb_core::StorageError;
+use anb_core::check;
 use anb_core::config::{Config, FORMAT};
 use anb_core::history::{History, NoHistory};
 use anb_core::message::Message;
-use anb_core::notebook::{Notebook, Place, RecordFile};
-use anb_core::record::Type;
-use anb_core::tree::{Tree, TreeError};
-use anb_core::{StorageError, check};
+use anb_core::notebook::{Notebook, Place, Query, RecordFile, Reference};
+use anb_core::record::{Name, Type};
+use anb_core::tree::{MemoryTree, Tree, TreeError};
+use anb_core::write::{self, AuthorSource, Draft, Reply};
 use clap::{Args, Parser, Subcommand};
-use std::io::{self, ErrorKind, IsTerminal, Write};
+use std::io::{self, ErrorKind, IsTerminal, Read as _, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -24,12 +29,22 @@ use std::process::ExitCode;
 pub struct Cli {
     #[command(subcommand)]
     command: Command,
+    #[arg(long, global = true, help = catalog::JSON_HELP)]
+    json: bool,
 }
 
 #[derive(Debug, Subcommand)]
 enum Command {
     #[command(about = catalog::CHECK_ABOUT)]
     Check(CheckArgs),
+    #[command(about = catalog::ADD_ABOUT)]
+    Add(AddArgs),
+    #[command(about = catalog::BIND_ABOUT)]
+    Bind(BindArgs),
+    #[command(about = catalog::SHOW_ABOUT)]
+    Show(ShowArgs),
+    #[command(about = catalog::LIST_ABOUT)]
+    List(ListArgs),
 }
 
 #[derive(Debug, Args)]
@@ -40,6 +55,95 @@ struct CheckArgs {
     output_format: Format,
     #[arg(long, value_name = "PATH", help = catalog::OUTPUT_FILE_HELP)]
     output_file: Option<PathBuf>,
+}
+
+#[derive(Debug, Args)]
+struct AddArgs {
+    #[arg(value_name = "TYPE", value_parser = clap::builder::PossibleValuesParser::new(Type::WORDS), help = catalog::TYPE_HELP)]
+    record_type: String,
+    #[arg(help = catalog::TITLE_HELP)]
+    title: String,
+    #[arg(long, value_name = "TEXT", conflicts_with = "body_file", help = catalog::BODY_HELP)]
+    body: Option<String>,
+    #[arg(long, value_name = "PATH", help = catalog::BODY_FILE_HELP)]
+    body_file: Option<PathBuf>,
+    #[arg(long = "path", value_name = "BINDING", conflicts_with = "global", help = catalog::PATH_HELP)]
+    paths: Vec<String>,
+    #[arg(long = "link", value_name = "TARGET", help = catalog::LINK_HELP)]
+    links: Vec<String>,
+    #[arg(long = "tag", value_name = "TAG", help = catalog::TAG_HELP)]
+    tags: Vec<String>,
+    #[arg(long = "field", value_name = "NAME=VALUE", value_parser = field, help = catalog::FIELD_HELP)]
+    fields: Vec<(String, String)>,
+    #[arg(long, value_name = "NAME", conflicts_with = "no_task", help = catalog::TASK_HELP)]
+    task: Option<String>,
+    #[arg(long, help = catalog::NO_TASK_HELP)]
+    no_task: bool,
+    #[arg(long, value_name = "NAME", help = catalog::SUPERSEDES_HELP)]
+    supersedes: Option<String>,
+    #[arg(long, value_name = "NAME", help = catalog::ASSIGNEE_HELP)]
+    assignee: Option<String>,
+    #[arg(long, value_name = "SLUG", help = catalog::NAME_HELP)]
+    name: Option<String>,
+    #[arg(long, value_name = "NAME", help = catalog::AGENT_HELP)]
+    agent: Option<String>,
+    #[arg(long, conflicts_with = "global", help = catalog::LOCAL_HELP)]
+    local: bool,
+    #[arg(long, help = catalog::GLOBAL_HELP)]
+    global: bool,
+}
+
+#[derive(Debug, Args)]
+struct BindArgs {
+    #[arg(value_name = "RECORD", help = catalog::RECORD_HELP)]
+    record: String,
+    #[arg(value_name = "BINDING", required_unless_present = "remove", help = catalog::BINDINGS_HELP)]
+    bindings: Vec<String>,
+    #[arg(long, value_name = "BINDING", help = catalog::REPLACE_HELP)]
+    replace: Option<String>,
+    #[arg(long, value_name = "BINDING", conflicts_with_all = ["bindings", "replace"], help = catalog::REMOVE_HELP)]
+    remove: Option<String>,
+}
+
+#[derive(Debug, Args)]
+struct ShowArgs {
+    #[arg(value_name = "NAME", help = catalog::RECORD_HELP)]
+    name: String,
+    #[arg(long, help = catalog::SHOW_GLOBAL_HELP)]
+    global: bool,
+}
+
+#[derive(Debug, Args)]
+struct ListArgs {
+    #[arg(value_name = "TEXT", help = catalog::LIST_TEXT_HELP)]
+    words: Vec<String>,
+    #[arg(long, value_name = "TAG", help = catalog::LIST_TAG_HELP)]
+    tag: Option<String>,
+    #[arg(long, value_name = "NAME", help = catalog::LIST_AUTHOR_HELP)]
+    author: Option<String>,
+    #[arg(long, value_name = "NAME", help = catalog::LIST_ASSIGNEE_HELP)]
+    assignee: Option<String>,
+    #[arg(long, value_name = "PATH", help = catalog::LIST_PATH_HELP)]
+    path: Option<String>,
+    #[arg(long, value_name = "NAME", help = catalog::LIST_TASK_HELP)]
+    task: Option<String>,
+    #[arg(long = "field", value_name = "NAME[=VALUE]", help = catalog::LIST_FIELD_HELP)]
+    fields: Vec<String>,
+    #[arg(long, help = catalog::ARCHIVE_HELP)]
+    archive: bool,
+    #[arg(long, conflicts_with = "global", help = catalog::LIST_LOCAL_HELP)]
+    local: bool,
+    #[arg(long, help = catalog::LIST_GLOBAL_HELP)]
+    global: bool,
+    #[arg(long, value_name = "N", help = catalog::LIMIT_HELP)]
+    limit: Option<usize>,
+}
+
+/// `--field`'s `name=value`.
+fn field(text: &str) -> Result<(String, String), &'static str> {
+    text.split_once('=')
+        .map(|(name, value)| (name.to_owned(), value.to_owned()))
+        .ok_or(catalog::FIELD_FORM)
 }
 
 /// Whether the notebook of the project `start` belongs to is written in
@@ -56,11 +160,29 @@ pub fn serves(start: &Path) -> bool {
 pub fn main() -> ExitCode {
     let cli = Cli::parse();
     let start = std::env::current_dir().unwrap_or_default();
+    let json = cli.json;
     let outcome = match cli.command {
-        Command::Check(args) => run_check(&start, &args),
+        Command::Check(mut args) => {
+            if json {
+                args.output_format = Format::Json;
+            }
+            run_check(&start, &args)
+        }
+        Command::Add(args) => run_add(&start, &args, json),
+        Command::Bind(args) => run_bind(&start, &args, json),
+        Command::Show(args) => run_show(&start, &args, json),
+        Command::List(args) => run_list(&start, &args, json),
     };
     match outcome {
         Ok(exit) => exit,
+        Err(refusal) if json => {
+            let _ = writeln!(
+                io::stdout(),
+                "{}",
+                serde_json::to_value(&*refusal).unwrap_or_default()
+            );
+            ExitCode::from(2)
+        }
         Err(refusal) => {
             let _ = report::refusal(&refusal, styled(&io::stderr()), &mut io::stderr());
             ExitCode::from(2)
@@ -68,22 +190,441 @@ pub fn main() -> ExitCode {
     }
 }
 
-/// `anb check`: exits 1 when an error is left, 0 otherwise.
-fn run_check(start: &Path, args: &CheckArgs) -> Result<ExitCode, Box<Message>> {
-    let root = project_anchor(start).to_path_buf();
-    let directory = root.join(NOTEBOOK_DIR);
-    if !directory.is_dir() {
+type Refusal = Box<Message>;
+
+/// A notebook on disk: the repository it stands in, its directory, and
+/// the name messages give the directory.
+struct Location {
+    root: PathBuf,
+    directory: PathBuf,
+    name: String,
+}
+
+/// The notebook of the project `start` belongs to, or with `global` the
+/// global notebook in the home directory.
+fn locate(start: &Path, global: bool) -> Result<Location, Refusal> {
+    let location = if global {
+        let Some(home) = std::env::var_os("HOME").filter(|home| !home.is_empty()) else {
+            return Err(Box::new(Message::NoNotebook {
+                directory: "~".to_owned(),
+            }));
+        };
+        let home = PathBuf::from(home);
+        Location {
+            directory: home.join(NOTEBOOK_DIR),
+            root: home,
+            name: format!("~/{NOTEBOOK_DIR}"),
+        }
+    } else {
+        let root = project_anchor(start).to_path_buf();
+        Location {
+            directory: root.join(NOTEBOOK_DIR),
+            root,
+            name: NOTEBOOK_DIR.to_owned(),
+        }
+    };
+    if !location.directory.is_dir() {
         return Err(Box::new(Message::NoNotebook {
-            directory: start.display().to_string(),
+            directory: if global {
+                location.root.display().to_string()
+            } else {
+                start.display().to_string()
+            },
         }));
     }
-    let mut storage = FsStorage::new(directory);
-    let tree = WorkingTree::open(root.clone());
-    let config = settings::load(&storage, &tree);
+    Ok(location)
+}
+
+/// The notebook's storage and settings, refused when the notebook is
+/// written in another format.
+fn open(location: &Location, tree: &impl Tree) -> Result<(FsStorage, Config), Refusal> {
+    let storage = FsStorage::new(location.directory.clone());
+    let config = settings::load(&storage, tree);
     if config.format < FORMAT {
         return Err(Box::new(Message::OlderFormat));
     }
     config.ensure_writable()?;
+    Ok((storage, config))
+}
+
+fn read_notebook(storage: &FsStorage, location: &Location) -> Result<Notebook, Refusal> {
+    Notebook::load(storage, &location.name).map_err(|error| unreadable(&location.root, error))
+}
+
+/// The notebook's lock; a wait for it is announced on standard error.
+fn lock(location: &Location) -> Result<state::Lock, Refusal> {
+    state::lock(&location.directory, || {
+        let _ = report::status_line(
+            &catalog::blocking(),
+            styled(&io::stderr()),
+            &mut io::stderr(),
+        );
+    })
+    .map_err(|error| {
+        Box::new(Message::Unwritable {
+            path: format!("{}/local/state/lock", location.name),
+            detail: error.to_string(),
+        })
+    })
+}
+
+/// `anb add`.
+fn run_add(start: &Path, args: &AddArgs, json: bool) -> Result<ExitCode, Refusal> {
+    let location = locate(start, args.global)?;
+    if args.global {
+        return add(&location, &MemoryTree::new(), args, json);
+    }
+    let tree = WorkingTree::open(location.root.clone());
+    add(&location, &tree, args, json)
+}
+
+fn add(
+    location: &Location,
+    tree: &impl Tree,
+    args: &AddArgs,
+    json: bool,
+) -> Result<ExitCode, Refusal> {
+    let (mut storage, config) = open(location, tree)?;
+    let (author, author_from) = author()?;
+    let body = body(args)?;
+    let _lock = lock(location)?;
+    let notebook = read_notebook(&storage, location)?;
+    let named =
+        |text: &String| write::existing(&notebook, text).map(|file| file.record.name().clone());
+    let task = match (&args.task, args.no_task) {
+        (Some(task), _) => Some(named(task)?),
+        (None, true) => None,
+        (None, false) => current_task(location, &notebook),
+    };
+    let draft = Draft {
+        record_type: record_type(&args.record_type),
+        title: args.title.clone(),
+        body,
+        name: args.name.clone(),
+        author,
+        author_from,
+        agent: args.agent.clone().or_else(|| {
+            std::env::var("ANB_AGENT")
+                .ok()
+                .filter(|agent| !agent.is_empty())
+        }),
+        created: jiff::Zoned::now().date().to_string(),
+        task,
+        supersedes: args.supersedes.as_ref().map(named).transpose()?,
+        assignee: args.assignee.clone(),
+        paths: args.paths.clone(),
+        links: args.links.clone(),
+        tags: args.tags.clone(),
+        fields: args.fields.clone(),
+        local: args.local,
+    };
+    let reply = write::add(&mut storage, &notebook, tree, &config, &draft)?;
+    print_replies(&[reply], json)
+}
+
+/// The author of a new record: `ANB_AUTHOR` when it is set, else git's
+/// `user.name`.
+fn author() -> Result<(String, AuthorSource), Refusal> {
+    if let Some(author) = std::env::var("ANB_AUTHOR")
+        .ok()
+        .filter(|author| !author.is_empty())
+    {
+        return Ok((author, AuthorSource::AnbAuthor));
+    }
+    git::user_name()
+        .map(|author| (author, AuthorSource::GitUserName))
+        .ok_or_else(|| Box::new(Message::NoAuthor))
+}
+
+/// The body of a new record: `--body`, or the file `--body-file` names,
+/// `-` for standard input.
+fn body(args: &AddArgs) -> Result<String, Refusal> {
+    if let Some(body) = &args.body {
+        return Ok(body.clone());
+    }
+    let Some(path) = &args.body_file else {
+        return Ok(String::new());
+    };
+    let unreadable = |error: io::Error| {
+        Box::new(Message::Unreadable {
+            path: path.display().to_string(),
+            detail: error.to_string(),
+        })
+    };
+    if path.as_os_str() == "-" {
+        let mut text = String::new();
+        io::stdin().read_to_string(&mut text).map_err(unreadable)?;
+        return Ok(text);
+    }
+    std::fs::read_to_string(path).map_err(unreadable)
+}
+
+/// The current task of this working tree: the one `local/state/task` names
+/// while its branch is checked out, else the one open task that names the
+/// branch.
+fn current_task(location: &Location, notebook: &Notebook) -> Option<Name> {
+    let branch = git::branch(&location.root);
+    let from_state = state::current_task(&location.directory, branch.as_deref())
+        .and_then(|task| Name::parse(&task).ok())
+        .filter(|task| notebook.find(task).is_some());
+    from_state.or_else(|| {
+        notebook
+            .task_on_branch(branch.as_deref()?)
+            .map(|task| task.record.name().clone())
+    })
+}
+
+fn record_type(word: &str) -> Type {
+    Type::ALL
+        .into_iter()
+        .find(|record_type| record_type.word() == word)
+        .unwrap_or(Type::Note)
+}
+
+/// `anb bind`.
+fn run_bind(start: &Path, args: &BindArgs, json: bool) -> Result<ExitCode, Refusal> {
+    let location = locate(start, false)?;
+    let tree = WorkingTree::open(location.root.clone());
+    match GitHistory::open(&location.root) {
+        Some(history) => bind(&location, &tree, &history, args, json),
+        None => bind(&location, &tree, &NoHistory, args, json),
+    }
+}
+
+fn bind(
+    location: &Location,
+    tree: &impl Tree,
+    history: &impl History,
+    args: &BindArgs,
+    json: bool,
+) -> Result<ExitCode, Refusal> {
+    let (mut storage, _) = open(location, tree)?;
+    let _lock = lock(location)?;
+    let notebook = read_notebook(&storage, location)?;
+    let replies = match &args.remove {
+        Some(binding) => vec![write::unbind(
+            &mut storage,
+            &notebook,
+            &args.record,
+            binding,
+        )?],
+        None => write::bind(
+            &mut storage,
+            &notebook,
+            tree,
+            history,
+            &args.record,
+            &args.bindings,
+            args.replace.as_deref(),
+        )?,
+    };
+    print_replies(&replies, json)
+}
+
+fn print_replies(replies: &[Reply], json: bool) -> Result<ExitCode, Refusal> {
+    let mut stdout = io::stdout().lock();
+    let written = report::replies(replies, json, styled(&io::stdout()), &mut stdout);
+    finish(written.and_then(|()| stdout.flush()))
+}
+
+/// `anb show`: the record of that name in the project's notebook, or with
+/// `--global` in the global one when the project has none.
+fn run_show(start: &Path, args: &ShowArgs, json: bool) -> Result<ExitCode, Refusal> {
+    let view = match project_view(start, &args.name) {
+        Ok(view) => view,
+        Err(_) if args.global => global_view(start, &args.name)?,
+        Err(refusal) => return Err(refusal),
+    };
+    let mut stdout = io::stdout().lock();
+    finish(report::show(&view, json, &mut stdout).and_then(|()| stdout.flush()))
+}
+
+fn project_view(start: &Path, name: &str) -> Result<View, Refusal> {
+    let location = locate(start, false)?;
+    let tree = WorkingTree::open(location.root.clone());
+    let (storage, _) = open(&location, &tree)?;
+    let notebook = read_notebook(&storage, &location)?;
+    let file = write::existing(&notebook, name)?;
+    match GitHistory::open(&location.root) {
+        Some(history) => view(&location, &notebook, file, &tree, &history),
+        None => view(&location, &notebook, file, &tree, &NoHistory),
+    }
+}
+
+fn global_view(start: &Path, name: &str) -> Result<View, Refusal> {
+    let location = locate(start, true)?;
+    let tree = MemoryTree::new();
+    let (storage, _) = open(&location, &tree)?;
+    let notebook = read_notebook(&storage, &location)?;
+    let file = write::existing(&notebook, name)?;
+    view(&location, &notebook, file, &tree, &NoHistory)
+}
+
+/// What `anb show` prints of `file`.
+fn view(
+    location: &Location,
+    notebook: &Notebook,
+    file: &RecordFile,
+    tree: &impl Tree,
+    history: &impl History,
+) -> Result<View, Refusal> {
+    let record = &file.record;
+    let diagnostics = check::bindings(notebook, tree, history, file).map_err(tree_unreadable)?;
+    let bindings = record
+        .paths()
+        .iter()
+        .zip(&diagnostics)
+        .map(|((item, _), diagnostic)| {
+            BindingStatus::of(report::item_text(item), diagnostic.as_ref())
+        })
+        .collect();
+    let links_to = notebook
+        .targets(file)
+        .into_iter()
+        .map(|target| Link {
+            record: target.name,
+            place: target.record.map(|record| record.place),
+        })
+        .collect();
+    let mut superseded_by = Vec::new();
+    let mut named_by = Vec::new();
+    let mut records = Vec::new();
+    for referrer in notebook.referrers(record.name()) {
+        let referral = Referral {
+            record: referrer.file.record.name().clone(),
+            place: referrer.file.place,
+            reference: referrer.reference,
+        };
+        let list = match referrer.reference {
+            Reference::Supersedes => &mut superseded_by,
+            Reference::Task if file.record_type == Type::Task => &mut records,
+            _ => &mut named_by,
+        };
+        if !list
+            .iter()
+            .any(|known: &Referral| known.record == referral.record)
+        {
+            list.push(referral);
+        }
+    }
+    Ok(View {
+        name: record.name().clone(),
+        record_type: file.record_type,
+        place: file.place,
+        file: file.path.clone(),
+        bindings,
+        links_to,
+        superseded_by,
+        named_by,
+        records,
+        files: working_files(location, file),
+        text: record.print(),
+    })
+}
+
+/// The files in a task's directory of working files, `local/files/<task>/`.
+fn working_files(location: &Location, file: &RecordFile) -> Vec<WorkingFile> {
+    if file.record_type != Type::Task {
+        return Vec::new();
+    }
+    let name = file.record.name().to_string();
+    let directory = location.directory.join("local/files").join(&name);
+    let Ok(entries) = std::fs::read_dir(directory) else {
+        return Vec::new();
+    };
+    let mut files: Vec<WorkingFile> = entries
+        .filter_map(Result::ok)
+        .filter_map(|entry| {
+            let metadata = entry.metadata().ok().filter(std::fs::Metadata::is_file)?;
+            let base = entry.file_name().to_string_lossy().into_owned();
+            Some(WorkingFile {
+                path: format!("{}/local/files/{name}/{base}", location.name),
+                size: usize::try_from(metadata.len()).unwrap_or(usize::MAX),
+            })
+        })
+        .collect();
+    files.sort_by(|a, b| a.path.cmp(&b.path));
+    files
+}
+
+/// `anb list`.
+fn run_list(start: &Path, args: &ListArgs, json: bool) -> Result<ExitCode, Refusal> {
+    let location = locate(start, args.global)?;
+    let tree = MemoryTree::new();
+    let (storage, _) = open(&location, &tree)?;
+    let notebook = read_notebook(&storage, &location)?;
+    let mut words = args.words.iter().peekable();
+    let record_type = words
+        .next_if(|word| plural(word).is_some())
+        .and_then(|word| plural(word));
+    let mut places = if args.local {
+        vec![Place::Local]
+    } else {
+        vec![Place::Shared, Place::Local]
+    };
+    if args.archive {
+        places.push(Place::Archive);
+    }
+    let query = Query {
+        places,
+        record_type,
+        text: words
+            .flat_map(|word| word.split_whitespace())
+            .map(str::to_owned)
+            .collect(),
+        tag: args.tag.clone(),
+        author: args.author.clone(),
+        assignee: args.assignee.clone(),
+        path: args.path.clone(),
+        task: args
+            .task
+            .as_ref()
+            .map(|task| write::existing(&notebook, task).map(|file| file.record.name().clone()))
+            .transpose()?,
+        fields: args
+            .fields
+            .iter()
+            .map(|field| match field.split_once('=') {
+                Some((name, value)) => (name.to_owned(), Some(value.to_owned())),
+                None => (field.clone(), None),
+            })
+            .collect(),
+    };
+    let selected = notebook.select(&query);
+    let mut stdout = io::stdout().lock();
+    let written = report::list(&selected, args.limit, record_type, json, &mut stdout);
+    finish(written.and_then(|()| stdout.flush()))
+}
+
+/// The type a plural word of `anb list` names.
+fn plural(word: &str) -> Option<Type> {
+    Type::ALL
+        .into_iter()
+        .find(|record_type| word.strip_suffix('s') == Some(record_type.word()))
+}
+
+/// Exit code 0 when the reply was written; a closed pipe is no failure.
+fn finish(written: io::Result<()>) -> Result<ExitCode, Refusal> {
+    match written {
+        Err(error) if error.kind() != ErrorKind::BrokenPipe => Err(Box::new(Message::Unwritable {
+            path: catalog::STANDARD_OUTPUT.to_owned(),
+            detail: error.to_string(),
+        })),
+        _ => Ok(ExitCode::SUCCESS),
+    }
+}
+
+/// `anb check`: exits 1 when an error is left, 0 otherwise.
+fn run_check(start: &Path, args: &CheckArgs) -> Result<ExitCode, Box<Message>> {
+    let location = locate(start, false)?;
+    let root = location.root.clone();
+    let tree = WorkingTree::open(root.clone());
+    let (mut storage, config) = open(&location, &tree)?;
+    let _lock = if args.fix {
+        Some(lock(&location)?)
+    } else {
+        None
+    };
     match GitHistory::open(&root) {
         Some(history) => checked(&root, &mut storage, &tree, &history, true, &config, args),
         None => checked(&root, &mut storage, &tree, &NoHistory, false, &config, args),

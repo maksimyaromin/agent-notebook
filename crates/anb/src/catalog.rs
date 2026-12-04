@@ -5,14 +5,16 @@
 //! message cannot exist without its sentence. [`report`](crate::report)
 //! lays the words out.
 
+use crate::report::{BindingStatus, View};
 use crate::settings;
 use anb_core::binding::BadBinding;
 use anb_core::check::{Change, Repair};
 use anb_core::config::{self, ConfigProblem, SettingsFile, Value};
 use anb_core::history::Commit;
 use anb_core::message::{Changes, Form, Location, Message, Renamed};
-use anb_core::notebook::Reference;
+use anb_core::notebook::{Place, Reference};
 use anb_core::record::{BUILT_IN_FIELDS, Name, Type};
+use anb_core::write::{AuthorSource, Replaced, Reply};
 
 pub const ABOUT: &str =
     "agent-notebook: a project's working memory as typed records in plain files";
@@ -21,6 +23,48 @@ pub const FIX_HELP: &str = "Apply every repair that needs no judgment, then repo
 pub const OUTPUT_FORMAT_HELP: &str = "The encoding of the report";
 pub const OUTPUT_FILE_HELP: &str =
     "Write the report to this file, and the concise report to standard output";
+
+pub const ADD_ABOUT: &str = "Write a new record";
+pub const TYPE_HELP: &str = "The type of the record";
+pub const TITLE_HELP: &str = "The title, the one line a reader gets before opening the file";
+pub const BODY_HELP: &str = "The body of the record";
+pub const BODY_FILE_HELP: &str = "Read the body from this file, or from standard input with -";
+pub const PATH_HELP: &str =
+    "Bind the record to a path or a pattern, or to lines as <path>#L<first>-L<last>";
+pub const LINK_HELP: &str = "Link a record name, a URL or a path of the repository";
+pub const TAG_HELP: &str = "Tag the record";
+pub const FIELD_HELP: &str = "Set a declared field";
+pub const FIELD_FORM: &str = "a field is written as <name>=<value>";
+pub const TASK_HELP: &str = "Name the task the record comes from; the current task by default";
+pub const NO_TASK_HELP: &str = "Name no task, not even the current one";
+pub const SUPERSEDES_HELP: &str = "Name the record this one replaces, which moves to the archive";
+pub const ASSIGNEE_HELP: &str = "Name the person who works on the task";
+pub const NAME_HELP: &str = "Name the record with this slug instead of the title's";
+pub const AGENT_HELP: &str = "Name the agent that writes the record; ANB_AGENT by default";
+pub const LOCAL_HELP: &str = "Write the record under local/, on this machine only";
+pub const GLOBAL_HELP: &str = "Write the record in the global notebook in the home directory";
+pub const JSON_HELP: &str = "Print the typed fields as JSON";
+pub const BIND_ABOUT: &str = "Write or replace a binding of a record and compute its checksum";
+pub const RECORD_HELP: &str = "The name of the record";
+pub const BINDINGS_HELP: &str = "A path or a pattern, or lines as <path>#L<first>-L<last>";
+pub const REPLACE_HELP: &str = "The binding the first new binding replaces";
+pub const REMOVE_HELP: &str = "Remove this binding from the record";
+pub const SHOW_ABOUT: &str = "Print a record with what its file cannot say about itself";
+pub const SHOW_GLOBAL_HELP: &str =
+    "Look in the global notebook as well, when the project has no record of that name";
+pub const LIST_ABOUT: &str = "List records by type, text, tag, person, path, task or field";
+pub const LIST_TEXT_HELP: &str = "tasks, rules, decisions or notes, then text whose every part begins a word of the name or the title";
+pub const LIST_TAG_HELP: &str = "Select the records with this tag";
+pub const LIST_AUTHOR_HELP: &str = "Select the records this person wrote";
+pub const LIST_ASSIGNEE_HELP: &str = "Select the tasks assigned to this person";
+pub const LIST_PATH_HELP: &str = "Select the records bound to this file";
+pub const LIST_TASK_HELP: &str = "Select the records that name this task";
+pub const LIST_FIELD_HELP: &str =
+    "Select the records that carry a declared field, or carry it with a value as <name>=<value>";
+pub const ARCHIVE_HELP: &str = "List the archive as well";
+pub const LIST_LOCAL_HELP: &str = "List only the records under local/";
+pub const LIST_GLOBAL_HELP: &str = "List the global notebook in the home directory";
+pub const LIMIT_HELP: &str = "Print at most this many records";
 
 /// Where a report goes when no file is named.
 pub const STANDARD_OUTPUT: &str = "standard output";
@@ -84,6 +128,7 @@ pub struct Status {
 
 /// The words of `message`.
 #[must_use]
+#[allow(clippy::too_many_lines)]
 pub fn text(message: &Message) -> Text {
     match message {
         Message::BadConfig { file, problem } => bad_config(file, problem),
@@ -182,7 +227,317 @@ pub fn text(message: &Message) -> Text {
             branch,
             ..
         } => shared_branch(record, other, branch),
+        Message::NoAuthor => Text::new("no author")
+            .note("git user.name is not set and ANB_AUTHOR is empty")
+            .help("run `git config user.name \"<your name>\"`"),
+        Message::NoRecord { name, nearest } => {
+            let mut text = Text::new(format!("no record is named {name}"))
+                .help("`anb list <text>` finds records");
+            text.notes = nearest.iter().map(ToString::to_string).collect();
+            text
+        }
+        Message::NameTaken { name, file } => Text::new(format!("a record named {name} exists"))
+            .note(file.clone())
+            .help("choose another title, or pass --name"),
+        Message::Archived { name, file } => Text::new(format!("{name} is in the archive"))
+            .note(file.clone())
+            .help(format!(
+                "`anb restore {name}` brings it back to the working set"
+            )),
+        Message::NotATask { name, record_type } => {
+            Text::new(format!("{name} is a {}", record_type.word()))
+                .help("this command takes a task")
+        }
+        Message::NoPaths => Text::new("a task has no paths")
+            .help("name the code with --link; the task's branch and commits say what it changed"),
+        Message::UndeclaredField {
+            field,
+            record_type,
+            declared,
+        } => undeclared_field(field, *record_type, declared),
+        Message::NoPath { path } => Text::new(format!("{path} does not exist"))
+            .help("a path is written from the root of the repository"),
+        Message::NoMatch { pattern } => Text::new(format!("the pattern {pattern} matches no file"))
+            .help("correct the pattern; it is matched against the files git lists"),
+        Message::Outside {
+            path,
+            notebook: None,
+        } => Text::new(format!("{path} is outside the repository"))
+            .help("bind a file of the repository, written from its root"),
+        Message::Outside {
+            path,
+            notebook: Some(notebook),
+        } => Text::new(format!("{path} is inside {notebook}"))
+            .help("a record names another record in links"),
+        Message::BadRange {
+            path,
+            lines_in_file,
+            lines,
+        } => Text::new(format!(
+            "{path} has {} lines; the range is L{}-L{}",
+            number(*lines_in_file),
+            lines.first(),
+            lines.last()
+        ))
+        .help("bind lines the file has"),
+        Message::BlankRange { path, lines } => Text::new(format!(
+            "lines {}-{} of {path} are blank",
+            lines.first(),
+            lines.last()
+        ))
+        .help("bind lines that hold text"),
+        Message::AmbiguousLines { path, lines, count } => Text::new(format!(
+            "lines {}-{} of {path} occur {} times in the file",
+            lines.first(),
+            lines.last(),
+            number(*count)
+        ))
+        .help("bind a wider range"),
+        Message::NotText { path } => Text::new(format!("anb cannot bind lines of {path}"))
+            .note("it contains a zero byte")
+            .help("bind the file without lines"),
+        Message::LinesOnRule { .. } => {
+            Text::new("a rule is bound to patterns, and this binding has lines")
+                .help("bind the rule to the file, or add a decision")
+        }
+        Message::AmbiguousBinding {
+            record,
+            path,
+            bindings,
+            failing,
+        } => ambiguous_binding(record, path, bindings, *failing),
+        Message::NoBinding {
+            record,
+            binding,
+            bindings,
+        } => {
+            let mut text = Text::new(format!("{record} is not bound to {binding}"))
+                .help(format!("`anb show {record}` prints its bindings"));
+            text.notes = listed(bindings.iter().cloned(), bindings.len(), "bindings");
+            text
+        }
+        Message::NotABinding {
+            problem: BadBinding::Url,
+            ..
+        } => Text::new("a URL is not a binding").help("pass it with --link"),
+        Message::NotABinding { binding, .. } => Text::new(format!("{binding} is not a binding"))
+            .help("pass a path or a pattern, and #L<first>-L<last> after a path for lines"),
+        Message::NoSlug { text } => Text::new(format!("\"{text}\" gives no name"))
+            .help("pass --name with lowercase letters, digits and hyphens"),
     }
+}
+
+/// The status line `anb` prints while it waits for another writer.
+#[must_use]
+pub fn blocking() -> Status {
+    Status {
+        word: "Blocking",
+        subject: "waiting for the notebook lock".to_owned(),
+        facts: Vec::new(),
+    }
+}
+
+/// The status lines of what a command wrote.
+#[must_use]
+pub fn reply(reply: &Reply) -> Vec<Status> {
+    match reply {
+        Reply::Added {
+            record,
+            file,
+            author,
+            author_from,
+            task,
+            bindings,
+            archived,
+            ..
+        } => {
+            let source = match author_from {
+                AuthorSource::GitUserName => "git user.name",
+                AuthorSource::AnbAuthor => "ANB_AUTHOR",
+            };
+            let mut facts = vec![file.clone(), format!("author: {author} ({source})")];
+            facts.extend(task.iter().map(|task| format!("task: {task}")));
+            let mut lines = vec![Status {
+                word: "Added",
+                subject: record.to_string(),
+                facts,
+            }];
+            lines.extend(bindings.iter().map(|binding| {
+                Status {
+                    word: "Bound",
+                    subject: binding.path.clone(),
+                    facts: binding
+                        .checksum
+                        .iter()
+                        .map(|checksum| format!("checksum: {checksum}"))
+                        .collect(),
+                }
+            }));
+            lines.extend(archived.iter().map(|archived| Status {
+                word: "Archived",
+                subject: archived.to_string(),
+                facts: Vec::new(),
+            }));
+            lines
+        }
+        Reply::Bound {
+            record,
+            binding,
+            replaced,
+        } => {
+            let mut facts = vec![format!("path: {}", binding.path)];
+            facts.extend(
+                binding
+                    .checksum
+                    .iter()
+                    .map(|checksum| format!("checksum: {checksum}")),
+            );
+            facts.extend(replaced.iter().map(|replaced| match replaced {
+                Replaced::Checksum(checksum) => format!("replaces checksum: {checksum}"),
+                Replaced::Path(path) => format!("replaces path: {path}"),
+            }));
+            vec![Status {
+                word: "Bound",
+                subject: record.to_string(),
+                facts,
+            }]
+        }
+        Reply::Removed { record, binding } => vec![Status {
+            word: "Removed",
+            subject: binding.clone(),
+            facts: vec![format!("from {record}")],
+        }],
+    }
+}
+
+/// The lines `anb show` prints above a record's file, each a label and a
+/// value.
+#[must_use]
+pub fn shown(view: &View) -> Vec<String> {
+    let mut lines = vec![
+        format!("type: {}", view.record_type.word()),
+        format!("file: {}", view.file),
+    ];
+    for binding in &view.bindings {
+        lines.push(format!(
+            "bound to: {}{}",
+            binding.path,
+            binding_status(binding)
+        ));
+    }
+    for target in &view.links_to {
+        lines.push(format!("links to: {}{}", target.record, mark(target.place)));
+    }
+    for referrer in &view.superseded_by {
+        lines.push(format!(
+            "superseded by: {}{}",
+            referrer.record,
+            mark(Some(referrer.place))
+        ));
+    }
+    for referrer in &view.named_by {
+        lines.push(format!(
+            "named by: {}{}",
+            referrer.record,
+            mark(Some(referrer.place))
+        ));
+    }
+    for referrer in &view.records {
+        lines.push(format!(
+            "records: {}{}",
+            referrer.record,
+            mark(Some(referrer.place))
+        ));
+    }
+    for file in &view.files {
+        lines.push(format!(
+            "files: {} ({})",
+            file.path,
+            count(file.size, "byte", "bytes")
+        ));
+    }
+    lines
+}
+
+/// What follows a binding's path in `anb show`: nothing when it passes.
+fn binding_status(binding: &BindingStatus) -> String {
+    match binding.status.as_str() {
+        "unchanged" => String::new(),
+        "moved" => format!(" (moved to {})", joined(&binding.to)),
+        "modified" if !binding.to.is_empty() => {
+            format!(" (modified, now in {})", joined(&binding.to))
+        }
+        status => format!(" ({status})"),
+    }
+}
+
+/// The mark of a record outside the working set; `None` is a name no
+/// record has.
+fn mark(place: Option<Place>) -> &'static str {
+    match place {
+        Some(Place::Shared) => "",
+        Some(Place::Archive) => " (archived)",
+        Some(Place::Local) => " (local)",
+        None => " (no record)",
+    }
+}
+
+/// One line of `anb list`: the name, two spaces and the title, and the
+/// mark of an archived record.
+#[must_use]
+pub fn listed_record(name: &Name, title: &str, place: Place) -> String {
+    format!("{name}  {title}{}", mark(Some(place)))
+}
+
+/// The last line of `anb list`: how many records it printed, and how many
+/// the limit left out.
+#[must_use]
+pub fn listed_count(printed: usize, left_out: usize, record_type: Option<Type>) -> String {
+    let (one, many) = match record_type {
+        None => ("record", "records"),
+        Some(Type::Task) => ("task", "tasks"),
+        Some(Type::Rule) => ("rule", "rules"),
+        Some(Type::Decision) => ("decision", "decisions"),
+        Some(Type::Note) => ("note", "notes"),
+    };
+    let printed = count(printed, one, many);
+    if left_out == 0 {
+        return printed;
+    }
+    format!("{printed}, {} more: pass --limit", number(left_out))
+}
+
+fn undeclared_field(field: &str, record_type: Type, declared: &[String]) -> Text {
+    let kind = record_type.word();
+    let note = if declared.is_empty() {
+        format!("no field is declared for a {kind}")
+    } else {
+        format!("the declared fields for a {kind}: {}", joined(declared))
+    };
+    Text::new(format!("`{field}` is not a declared field"))
+        .note(note)
+        .help(format!(
+            "declare it under [fields.{field}] in .agent-notebook/config.toml"
+        ))
+}
+
+fn ambiguous_binding(record: &Name, path: &str, bindings: &[String], failing: bool) -> Text {
+    let kind = if failing {
+        "failing bindings"
+    } else {
+        "bindings"
+    };
+    let mut text = Text::new(format!(
+        "{record} has {} {kind} to {path}",
+        number(bindings.len())
+    ))
+    .help(if failing {
+        "pass --replace with the lines of the one to replace"
+    } else {
+        "name the binding with its lines"
+    });
+    text.notes = listed(bindings.iter().cloned(), bindings.len(), "bindings");
+    text
 }
 
 /// The summary of a check: its counts, and how many errors `--fix` repairs.

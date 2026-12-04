@@ -47,6 +47,21 @@ pub fn user_name() -> Option<String> {
     (!name.is_empty()).then(|| name.to_owned())
 }
 
+/// The branch checked out in the repository at `root`; `None` on a
+/// detached head or without git.
+#[must_use]
+pub fn branch(root: &Path) -> Option<String> {
+    let bytes = answered(
+        Command::new("git")
+            .current_dir(root)
+            .args(["symbolic-ref", "--quiet", "--short", "HEAD"]),
+        String::new(),
+    )?;
+    let branch = String::from_utf8(bytes).ok()?;
+    let branch = branch.trim();
+    (!branch.is_empty()).then(|| branch.to_owned())
+}
+
 /// What `command` writes to stdout when it is given `query` and finishes
 /// successfully inside [`DEADLINE`]; `None` for every other outcome,
 /// including a child that ran out of time and was killed for it.

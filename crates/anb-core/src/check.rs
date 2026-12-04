@@ -14,7 +14,7 @@ use crate::config::Config;
 use crate::history::History;
 use crate::message::{Form, Level, Message, Span};
 use crate::notebook::mention::mentions;
-use crate::notebook::{Notebook, Place, RecordFile, Reference};
+use crate::notebook::{Notebook, Place, RecordFile, Reference, edit_distance};
 use crate::record::{BUILT_IN_FIELDS, Name, Position, Type};
 use crate::tree::{Kind, Tree, TreeError};
 use assessment::{Finding, Status};
@@ -122,6 +122,29 @@ pub fn check(
     Ok(messages)
 }
 
+/// The diagnostic of each item of the `paths` of `file`, in their order;
+/// `None` for an item that passes. The items of an archived record are
+/// not checked and pass.
+///
+/// # Errors
+/// The first [`TreeError`] of a listing, or of a read other than a file
+/// that is missing.
+pub fn bindings(
+    notebook: &Notebook,
+    tree: &impl Tree,
+    history: &impl History,
+    file: &RecordFile,
+) -> Result<Vec<Option<Message>>, TreeError> {
+    let mut found = vec![None; file.record.paths().len()];
+    for assessed in assessment::assess(notebook, tree, history)? {
+        if assessed.file.path == file.path {
+            let index = assessed.index;
+            found[index] = assessed.message();
+        }
+    }
+    Ok(found)
+}
+
 /// The records outside the archive, in the order of the notebook.
 fn live(notebook: &Notebook) -> impl Iterator<Item = &RecordFile> {
     notebook
@@ -217,25 +240,6 @@ fn near(key: &str, config: &Config) -> Option<String> {
         .filter(|(distance, _)| *distance <= allowed)
         .min_by_key(|(distance, _)| *distance)
         .map(|(_, field)| field.to_owned())
-}
-
-/// The Levenshtein distance between two texts, in characters.
-fn edit_distance(from: &str, to: &str) -> usize {
-    let to: Vec<char> = to.chars().collect();
-    let mut previous: Vec<usize> = (0..=to.len()).collect();
-    for (row, a) in from.chars().enumerate() {
-        let mut current = vec![row + 1];
-        for (column, b) in to.iter().enumerate() {
-            let substitution = previous[column] + usize::from(a != *b);
-            current.push(
-                substitution
-                    .min(previous[column + 1] + 1)
-                    .min(current[column] + 1),
-            );
-        }
-        previous = current;
-    }
-    previous[to.len()]
 }
 
 /// The references of a record that resolve to nothing: a record named in

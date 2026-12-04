@@ -1,6 +1,6 @@
 ---
 source: crates/anb/tests/catalog.rs
-expression: "format!(\"{}\\n{}\\n{}\\n{help}\\n\", rendered(&report, Format::Full),\nrendered(&report, Format::Concise), rendered(&clean, Format::Full),)"
+expression: "format!(\"{}\\n{}\\n{}\\n{}\\n{help}\\n\", rendered(&report, Format::Full),\nrendered(&report, Format::Concise), rendered(&clean, Format::Full),\nreplies(),)"
 ---
        Fixed decision.price-change-leaves-placed-orders
              src/catalog/price-list.service.ts -> src/pricing/price-catalog.service.ts
@@ -363,7 +363,113 @@ warning[shared-branch]: task.abandoned-cart-loses-coupon and task.weigh-every-pa
   |
   = help: a session on this branch cannot tell which task is current; remove the branch from one
 
-     Summary 19,526 records, 1 binding: 39 errors, 12 warnings
+error[no-author]: no author
+ |
+ = note: git user.name is not set and ANB_AUTHOR is empty
+ = help: run `git config user.name "<your name>"`
+
+error[no-record]: no record is named decision.git-answers-in-two-second
+ |
+ = note: decision.git-answers-in-two-seconds
+ = note: decision.git-asks-for-renames
+ = note: note.git-history
+ = help: `anb list <text>` finds records
+
+error[duplicate-name]: a record named note.parcel-scale exists
+ |
+ = note: .agent-notebook/notes/note.parcel-scale.md
+ = help: choose another title, or pass --name
+
+error[archived]: decision.carrier-fallback-order is in the archive
+ |
+ = note: .agent-notebook/archive/decisions/decision.carrier-fallback-order.md
+ = help: `anb restore decision.carrier-fallback-order` brings it back to the working set
+
+error[not-a-task]: note.parcel-scale is a note
+ |
+ = help: this command takes a task
+
+error[no-paths]: a task has no paths
+ |
+ = help: name the code with --link; the task's branch and commits say what it changed
+
+error[undeclared-field]: `priority` is not a declared field
+ |
+ = note: the declared fields for a task: blocked-by and hold
+ = help: declare it under [fields.priority] in .agent-notebook/config.toml
+
+error[undeclared-field]: `priority` is not a declared field
+ |
+ = note: no field is declared for a note
+ = help: declare it under [fields.priority] in .agent-notebook/config.toml
+
+error[no-path]: src/constants.ts does not exist
+ |
+ = help: a path is written from the root of the repository
+
+error[no-match]: the pattern src/currency/** matches no file
+ |
+ = help: correct the pattern; it is matched against the files git lists
+
+error[outside]: ../elsewhere.rs is outside the repository
+ |
+ = help: bind a file of the repository, written from its root
+
+error[outside]: .agent-notebook/config.toml is inside .agent-notebook/
+ |
+ = help: a record names another record in links
+
+error[bad-range]: crates/anb/src/git.rs has 122 lines; the range is L120-L125
+ |
+ = help: bind lines the file has
+
+error[bad-range]: lines 4-6 of src/lib.rs are blank
+ |
+ = help: bind lines that hold text
+
+error[ambiguous-lines]: lines 1-1 of src/lib.rs occur 2 times in the file
+ |
+ = help: bind a wider range
+
+error[not-text]: anb cannot bind lines of assets/logo.png
+ |
+ = note: it contains a zero byte
+ = help: bind the file without lines
+
+error[rule-with-lines]: a rule is bound to patterns, and this binding has lines
+ |
+ = help: bind the rule to the file, or add a decision
+
+error[ambiguous-binding]: decision.git-answers-in-two-seconds has 2 failing bindings to crates/anb/src/git.rs
+ |
+ = note: crates/anb/src/git.rs#L29-L35
+ = note: crates/anb/src/git.rs#L40-L41
+ = help: pass --replace with the lines of the one to replace
+
+error[ambiguous-binding]: decision.git-answers-in-two-seconds has 2 bindings to crates/anb/src/git.rs
+ |
+ = note: crates/anb/src/git.rs#L29-L35
+ = note: crates/anb/src/git.rs#L40-L41
+ = help: name the binding with its lines
+
+error[no-binding]: decision.git-answers-in-two-seconds is not bound to crates/anb/src/lib.rs
+ |
+ = note: crates/anb/src/git.rs#L29-L35
+ = help: `anb show decision.git-answers-in-two-seconds` prints its bindings
+
+error[bad-binding]: a URL is not a binding
+ |
+ = help: pass it with --link
+
+error[bad-binding]: crates/anb/src/git.rs#Lx is not a binding
+ |
+ = help: pass a path or a pattern, and #L<first>-L<last> after a path for lines
+
+error[bad-name]: "???" gives no name
+ |
+ = help: pass --name with lowercase letters, digits and hyphens
+
+     Summary 19,526 records, 1 binding: 62 errors, 12 warnings
              6 errors can be fixed with `anb check --fix`
 
        Fixed decision.price-change-leaves-placed-orders
@@ -423,7 +529,30 @@ reports/gl-code-quality-report.json: error[unwritable] reports/gl-code-quality-r
 .agent-notebook/rules/: error[rules-over-limit] the titles of the rules without paths total 4,212 characters; the limit is 4,000
 .agent-notebook/rules/: error[rules-over-limit] the titles of the rules without paths total 4,212 characters; the limit is 4,000
 .agent-notebook/tasks/task.abandoned-cart-loses-coupon.md:7:9: warning[shared-branch] task.abandoned-cart-loses-coupon and task.weigh-every-parcel both name the branch fix/abandoned-cart-coupon
-     Summary 19,526 records, 1 binding: 39 errors, 12 warnings
+error[no-author] no author
+error[no-record] no record is named decision.git-answers-in-two-second
+error[duplicate-name] a record named note.parcel-scale exists
+error[archived] decision.carrier-fallback-order is in the archive
+error[not-a-task] note.parcel-scale is a note
+error[no-paths] a task has no paths
+error[undeclared-field] `priority` is not a declared field
+error[undeclared-field] `priority` is not a declared field
+error[no-path] src/constants.ts does not exist
+error[no-match] the pattern src/currency/** matches no file
+error[outside] ../elsewhere.rs is outside the repository
+error[outside] .agent-notebook/config.toml is inside .agent-notebook/
+error[bad-range] crates/anb/src/git.rs has 122 lines; the range is L120-L125
+error[bad-range] lines 4-6 of src/lib.rs are blank
+error[ambiguous-lines] lines 1-1 of src/lib.rs occur 2 times in the file
+error[not-text] anb cannot bind lines of assets/logo.png
+error[rule-with-lines] a rule is bound to patterns, and this binding has lines
+error[ambiguous-binding] decision.git-answers-in-two-seconds has 2 failing bindings to crates/anb/src/git.rs
+error[ambiguous-binding] decision.git-answers-in-two-seconds has 2 bindings to crates/anb/src/git.rs
+error[no-binding] decision.git-answers-in-two-seconds is not bound to crates/anb/src/lib.rs
+error[bad-binding] a URL is not a binding
+error[bad-binding] crates/anb/src/git.rs#Lx is not a binding
+error[bad-name] "???" gives no name
+     Summary 19,526 records, 1 binding: 62 errors, 12 warnings
              6 errors can be fixed with `anb check --fix`
 
 warning[bad-config]: delivery.rules cannot be "lists"
@@ -433,8 +562,90 @@ warning[bad-config]: delivery.rules cannot be "lists"
 
      Summary 1 record, 0 bindings: 0 errors, 1 warning
 
+       Added decision.git-answers-in-two-seconds
+             .agent-notebook/decisions/decision.git-answers-in-two-seconds.md
+             author: Maksim Yaromin (git user.name)
+             task: task.check-asks-git-for-renames
+       Bound crates/anb/src/git.rs#L29-L35
+             checksum: 0e574e0c0e6a14d3
+    Archived decision.git-waits-for-ever
+       Added note.built-by-the-pipeline
+             .agent-notebook/notes/note.built-by-the-pipeline.md
+             author: Release Pipeline (ANB_AUTHOR)
+       Bound src/shipping/**
+       Bound decision.git-answers-in-two-seconds
+             path: crates/anb/src/git.rs#L29-L35
+             checksum: 0ac859eabf68986d
+             replaces checksum: 0e574e0c0e6a14d3
+       Bound decision.git-answers-in-two-seconds
+             path: crates/anb/src/process.rs#L29-L35
+             checksum: 0ac859eabf68986d
+             replaces path: crates/anb/src/git.rs#L29-L35
+     Removed crates/anb/src/git.rs#L29-L35
+             from decision.git-answers-in-two-seconds
+    Blocking waiting for the notebook lock
+decision.price-change-leaves-placed-orders
+  type: rule
+  file: .agent-notebook/rules/decision.price-change-leaves-placed-orders.md
+  bound to: src/catalog/price-list.service.ts (moved to src/pricing/price-catalog.service.ts)
+  bound to: src/memory/**
+  bound to: crates/anb/src/git.rs#L29-L35 (modified)
+  links to: decision.order-snapshot-origins (archived)
+  links to: note.my-draft (local)
+  links to: note.gone (no record)
+  superseded by: decision.price-change-forgets-everywhere
+  named by: decision.refund-review-keeps-the-receipt (archived)
+  files: .agent-notebook/local/files/task.weigh-every-parcel/stock-research.md (12,345 bytes)
+
+---
+title: A price changed in the catalog leaves the totals of placed orders as they were
+---
+decision.git-answers-in-two-seconds  A git call that does not answer in two seconds is abandoned
+task.stock-warning-email  The stock warning email is sent per warehouse (archived)
+1 rule
+3 records, 1,204 more: pass --limit
+0 tasks
+
 agent-notebook: a project's working memory as typed records in plain files
 Check every record and binding of the notebook against the code
 Apply every repair that needs no judgment, then report what is left
 The encoding of the report
 Write the report to this file, and the concise report to standard output
+Write a new record
+The type of the record
+The title, the one line a reader gets before opening the file
+The body of the record
+Read the body from this file, or from standard input with -
+Bind the record to a path or a pattern, or to lines as <path>#L<first>-L<last>
+Link a record name, a URL or a path of the repository
+Tag the record
+Set a declared field
+a field is written as <name>=<value>
+Name the task the record comes from; the current task by default
+Name no task, not even the current one
+Name the record this one replaces, which moves to the archive
+Name the person who works on the task
+Name the record with this slug instead of the title's
+Name the agent that writes the record; ANB_AGENT by default
+Write the record under local/, on this machine only
+Write the record in the global notebook in the home directory
+Print the typed fields as JSON
+Write or replace a binding of a record and compute its checksum
+The name of the record
+A path or a pattern, or lines as <path>#L<first>-L<last>
+The binding the first new binding replaces
+Remove this binding from the record
+Print a record with what its file cannot say about itself
+Look in the global notebook as well, when the project has no record of that name
+List records by type, text, tag, person, path, task or field
+tasks, rules, decisions or notes, then text whose every part begins a word of the name or the title
+Select the records with this tag
+Select the records this person wrote
+Select the tasks assigned to this person
+Select the records bound to this file
+Select the records that name this task
+Select the records that carry a declared field, or carry it with a value as <name>=<value>
+List the archive as well
+List only the records under local/
+List the global notebook in the home directory
+Print at most this many records

@@ -140,7 +140,8 @@ impl Lines {
 
     /// The range from the fragment GitHub writes after `#`, without its
     /// leading `L`: `29-L35` or `29`.
-    fn read(fragment: &str) -> Option<Self> {
+    #[must_use]
+    pub fn read(fragment: &str) -> Option<Self> {
         let number = |digits: &str| {
             digits
                 .bytes()
