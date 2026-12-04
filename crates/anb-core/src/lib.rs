@@ -22,6 +22,7 @@ pub mod binding;
 pub mod config;
 pub mod format1;
 pub mod message;
+pub mod record;
 
 mod storage;
 

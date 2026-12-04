@@ -27,7 +27,7 @@ fn problems(config: &Config) -> Vec<(SettingsFile, ConfigProblem)> {
         .iter()
         .filter_map(|message| match message {
             Message::BadConfig { file, problem } => Some((file.clone(), (**problem).clone())),
-            Message::NewerFormat { .. } => None,
+            _ => None,
         })
         .collect()
 }

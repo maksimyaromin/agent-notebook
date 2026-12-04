@@ -8,13 +8,15 @@
 //! leaves the value before it in force; loading never fails.
 
 use crate::message::Message;
+use serde::Serialize;
 use std::collections::BTreeMap;
 
 /// The format this build writes.
 pub const FORMAT: u32 = 2;
 
 /// A value of a settings file, as the host's parser read it.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(untagged)]
 pub enum Value {
     Boolean(bool),
     Integer(i64),
@@ -42,7 +44,8 @@ pub enum Content {
 }
 
 /// One of the files a setting can come from.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum SettingsFile {
     /// A file named in `extends`, by its path in the repository.
     Extended(String),
@@ -52,7 +55,8 @@ pub enum SettingsFile {
     Local,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "problem", rename_all = "kebab-case")]
 pub enum ConfigProblem {
     /// `applies` is the value in force after the file: the default, or what
     /// an earlier file set; `None` where the setting has no value.
@@ -84,7 +88,8 @@ pub enum ConfigProblem {
 }
 
 /// The form a value must have.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum Form {
     Boolean,
     /// A whole number of 0 or more.
