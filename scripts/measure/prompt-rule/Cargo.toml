@@ -1,0 +1,18 @@
+[package]
+name = "prompt-rule"
+description = "How often the records the prompt rule names are opened later in the same session, on messages people typed. Not shipped."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+anb.path = "../../../crates/anb"
+anb-core.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

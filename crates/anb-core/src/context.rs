@@ -344,9 +344,7 @@ mod matching {
 }
 
 /// The records whose names and titles share words with `message`, at most
-/// `limits.prompt`, best first, `delivered` skipped. A word is a run of
-/// letters and digits, lowercased; the notebook's own vocabulary decides
-/// which words are too common to tell records apart.
+/// `limits.prompt`, best first, `delivered` skipped.
 #[must_use]
 pub fn prompt(
     notebook: &Notebook,
@@ -354,57 +352,109 @@ pub fn prompt(
     delivered: &BTreeSet<Name>,
     config: &Config,
 ) -> Vec<Titled> {
-    let vocabulary: Vec<(&RecordFile, BTreeSet<String>)> = notebook
-        .records()
-        .iter()
-        .map(|file| (file, record_words(file)))
-        .collect();
-    let mut carriers: BTreeMap<&str, usize> = BTreeMap::new();
-    for word in vocabulary.iter().flat_map(|(_, words)| words) {
-        *carriers.entry(word).or_default() += 1;
-    }
-    let common = matching::COMMON_FLOOR.max(vocabulary.len() / matching::COMMON_SHARE);
-    let asked = words(message);
-    let mut matches: Vec<Match> = vocabulary
-        .iter()
-        .filter(|(file, _)| is_candidate(file) && !delivered.contains(file.record.name()))
-        .filter_map(|(file, words)| {
-            let counts: Vec<usize> = words
-                .intersection(&asked)
-                .map(|word| carriers[word.as_str()])
-                .filter(|count| *count <= common)
-                .collect();
-            (counts.len() >= matching::WORDS_TO_MATCH).then(|| Match {
-                file,
-                words: counts.len(),
-                carriers: counts.iter().sum(),
-            })
-        })
-        .collect();
-    matches.sort_by(|a, b| {
-        b.words
-            .cmp(&a.words)
-            .then(a.carriers.cmp(&b.carriers))
-            .then_with(|| b.file.record.created().cmp(a.file.record.created()))
-            .then_with(|| a.file.record.name().cmp(b.file.record.name()))
-    });
     let limit = usize::try_from(config.limits.prompt).unwrap_or(usize::MAX);
-    matches
+    Vocabulary::of(notebook)
+        .matches(message)
         .into_iter()
-        .take(limit)
-        .map(|found| Titled {
-            name: found.file.record.name().clone(),
-            title: found.file.record.title().to_owned(),
+        .filter(|found| {
+            found.shared >= matching::WORDS_TO_MATCH && !delivered.contains(&found.record.name)
         })
+        .take(limit)
+        .map(|found| found.record)
         .collect()
 }
 
-/// A record a message matched: how many of its words the message holds,
-/// and how many records carry those words in all, fewer for rarer words.
-struct Match<'a> {
+/// The words of a notebook's names and titles, and how many records carry
+/// each. A word is a run of letters and digits, lowercased; the notebook's
+/// own vocabulary decides which words are too common to tell records apart.
+pub struct Vocabulary<'a> {
+    records: Vec<(&'a RecordFile, BTreeSet<String>)>,
+    carriers: BTreeMap<String, usize>,
+    common: usize,
+}
+
+/// A record that shares a word with a message.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Match {
+    pub record: Titled,
+    /// The record's words the message holds, common words left out.
+    pub shared: usize,
+    /// The record's words, common words left out.
+    pub words: usize,
+}
+
+impl<'a> Vocabulary<'a> {
+    #[must_use]
+    pub fn of(notebook: &'a Notebook) -> Self {
+        let records: Vec<(&RecordFile, BTreeSet<String>)> = notebook
+            .records()
+            .iter()
+            .map(|file| (file, record_words(file)))
+            .collect();
+        let mut carriers: BTreeMap<String, usize> = BTreeMap::new();
+        for word in records.iter().flat_map(|(_, words)| words) {
+            *carriers.entry(word.clone()).or_default() += 1;
+        }
+        let common = matching::COMMON_FLOOR.max(records.len() / matching::COMMON_SHARE);
+        Self {
+            records,
+            carriers,
+            common,
+        }
+    }
+
+    /// Every candidate record that shares at least one word with
+    /// `message`, best first: more shared words, then rarer ones, then
+    /// newer, then by name.
+    #[must_use]
+    pub fn matches(&self, message: &str) -> Vec<Match> {
+        let asked = words(message);
+        let mut ranked: Vec<Ranked> = self
+            .records
+            .iter()
+            .filter(|(file, _)| is_candidate(file))
+            .filter_map(|(file, words)| {
+                let uncommon: Vec<&String> = words
+                    .iter()
+                    .filter(|word| self.carriers[*word] <= self.common)
+                    .collect();
+                let shared: Vec<&String> = uncommon
+                    .iter()
+                    .copied()
+                    .filter(|word| asked.contains(*word))
+                    .collect();
+                (!shared.is_empty()).then(|| Ranked {
+                    file,
+                    carriers: shared.iter().map(|word| self.carriers[*word]).sum(),
+                    found: Match {
+                        record: Titled {
+                            name: file.record.name().clone(),
+                            title: file.record.title().to_owned(),
+                        },
+                        shared: shared.len(),
+                        words: uncommon.len(),
+                    },
+                })
+            })
+            .collect();
+        ranked.sort_by(|a, b| {
+            b.found
+                .shared
+                .cmp(&a.found.shared)
+                .then(a.carriers.cmp(&b.carriers))
+                .then_with(|| b.file.record.created().cmp(a.file.record.created()))
+                .then_with(|| a.file.record.name().cmp(b.file.record.name()))
+        });
+        ranked.into_iter().map(|ranked| ranked.found).collect()
+    }
+}
+
+/// A match with what orders it: how many records carry its shared words in
+/// all, fewer for rarer words.
+struct Ranked<'a> {
     file: &'a RecordFile,
-    words: usize,
     carriers: usize,
+    found: Match,
 }
 
 /// A record the prompt rule may return: a decision, a note or a rule that

@@ -814,6 +814,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "prompt-rule"
+version = "0.10.0"
+dependencies = [
+ "anb",
+ "anb-core",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "proptest"
 version = "1.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

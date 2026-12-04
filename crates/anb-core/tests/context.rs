@@ -5,7 +5,7 @@
 use anb_core::MemoryStorage;
 use anb_core::config::{Config, Content, KeyLines, Table, Value};
 use anb_core::context::{
-    BindingStatus, BoundRecord, CurrentTask, SessionTask, prompt, session, touch,
+    BindingStatus, BoundRecord, CurrentTask, SessionTask, Vocabulary, prompt, session, touch,
 };
 use anb_core::message::Titled;
 use anb_core::notebook::Notebook;
@@ -713,6 +713,34 @@ mod the_prompt_rule {
         assert_eq!(
             matched(&files, "which cache keys exist", &Config::default()),
             ["decision.cache-b-region", "decision.cache-a-tenant"]
+        );
+    }
+
+    #[test]
+    fn the_vocabulary_counts_for_each_record_the_words_a_message_shares_with_it_and_the_words_it_has()
+     {
+        let files = vec![
+            (
+                "decisions/decision.refunds-go-to-the-card.md",
+                titled("Refunds go to the card that paid"),
+            ),
+            (
+                "notes/note.webhooks-retry-for-a-day.md",
+                titled("Payment webhooks are retried for a day"),
+            ),
+        ];
+        let notebook = load(&files);
+        let found: Vec<(String, usize, usize)> = Vocabulary::of(&notebook)
+            .matches("do webhooks retry refunds")
+            .into_iter()
+            .map(|found| (found.record.name.to_string(), found.shared, found.words))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                ("note.webhooks-retry-for-a-day".to_owned(), 2, 8),
+                ("decision.refunds-go-to-the-card".to_owned(), 1, 6),
+            ]
         );
     }
 }
