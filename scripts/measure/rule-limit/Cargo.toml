@@ -1,0 +1,18 @@
+[package]
+name = "rule-limit"
+description = "How many characters one percent of a context window holds, for the title lines of a notebook's rules. Not shipped."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+anb.path = "../../../crates/anb"
+anb-core.workspace = true
+tiktoken-rs = "0.12.1"
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true
