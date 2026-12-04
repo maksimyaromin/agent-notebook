@@ -176,7 +176,9 @@ impl Recovery {
             NotebookError::Storage(StorageError::NotUtf8 { .. }) => {
                 recovery.tries.push("anb check".to_owned());
             }
-            NotebookError::CannotSupersede { .. } | NotebookError::Storage(_) => {}
+            NotebookError::CannotSupersede { .. }
+            | NotebookError::NewerFormat { .. }
+            | NotebookError::Storage(_) => {}
         }
         if subject.verb == "import" {
             // A failed import may name a source file that never entered

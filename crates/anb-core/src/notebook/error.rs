@@ -96,6 +96,11 @@ pub enum NotebookError {
         id: String,
         questions: Vec<String>,
     },
+    /// A later anb wrote the notebook, in a format this build does not
+    /// read; `notebook` is where it lives.
+    NewerFormat {
+        notebook: String,
+    },
     Storage(StorageError),
 }
 
@@ -120,6 +125,7 @@ impl NotebookError {
             NotebookError::CannotSupersede { .. } => "cannot-supersede",
             NotebookError::WouldCycle { .. } => "would-cycle",
             NotebookError::OpenQuestions { .. } => "open-questions",
+            NotebookError::NewerFormat { .. } => "newer-format",
             // The command-level code and the Check finding share one
             // vocabulary.
             NotebookError::Storage(StorageError::NotUtf8 { .. }) => "not-utf8",
@@ -208,6 +214,15 @@ impl std::fmt::Display for NotebookError {
                     f,
                     "`{id}` has {} bound to it; close each or clear its task first",
                     counted(questions.len(), "open question")
+                )
+            }
+            NotebookError::NewerFormat { notebook } => {
+                // anb-core takes the workspace version, as the binary does,
+                // so this is the version of the anb that was run.
+                let version = env!("CARGO_PKG_VERSION");
+                write!(
+                    f,
+                    "the notebook at `{notebook}` is in a newer format than anb {version} reads; nothing was written, and anb needs an update to work with it"
                 )
             }
             NotebookError::Storage(error) => error.fmt(f),

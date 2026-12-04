@@ -103,6 +103,8 @@ fn invoked(cli: Cli, actions: &actions::Actions) -> Result<(String, ExitCode), N
         anb::session::resolve(cli.session.clone())?
     };
     let locations = locations::Locations::resolve(&cli)?;
+    // Before the lock: taking it creates files in the notebook.
+    refuse_newer_formats(&locations)?;
     let mut storage = FsStorage::new(locations.root.clone());
     let user = locations
         .global
@@ -160,6 +162,20 @@ fn invoked(cli: Cli, actions: &actions::Actions) -> Result<(String, ExitCode), N
         json::toon(&document)
     };
     Ok((output, exit))
+}
+
+/// The first notebook of this call that a later anb wrote, refused. A later
+/// anb moves a project's personal records into the project's notebook, so a
+/// personal store is refused with the project it belongs to.
+fn refuse_newer_formats(locations: &locations::Locations) -> Result<(), NotebookError> {
+    for root in std::iter::once(&locations.root)
+        .chain(locations.global.iter())
+        .chain(locations.personal.iter())
+        .chain(locations.project.iter())
+    {
+        anb_core::guard_format(&FsStorage::new(root.clone()), &root.display().to_string())?;
+    }
+    Ok(())
 }
 
 /// The compact-JSON renderings carry no newline of their own; the terminal
