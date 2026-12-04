@@ -10,8 +10,8 @@ use std::process::Stdio;
 mod codex;
 mod pi;
 
-/// Events written from the shapes Claude Code documents, each naming the
-/// working directory `/home/user/my-project`.
+/// Events of Claude Code sessions, each naming the working directory
+/// `/home/user/my-project`.
 const EVENTS: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/tests/fixtures/harness/claude-code"
@@ -33,6 +33,14 @@ fn event(repository: &Repository, name: &str) -> Value {
         let relative = path.strip_prefix(DOCUMENTED_DIRECTORY).unwrap();
         event["tool_input"]["file_path"] = json!(format!("{root}{relative}"));
     }
+    event
+}
+
+/// The event of the fixture of `tool`, as if the tool touched `path` in
+/// `repository`.
+fn touching(repository: &Repository, tool: &str, path: &str) -> Value {
+    let mut event = event(repository, &format!("pre-tool-use-{tool}"));
+    event["tool_input"]["file_path"] = json!(repository.root().join(path));
     event
 }
 
@@ -241,10 +249,13 @@ mod a_session_start {
         let mut command = repository.command(&["hook", "--agent", "claude-code"]);
         command.env("CLAUDE_ENV_FILE", &environment);
         let event = event(&repository, "session-start-startup");
+        let session = event["session_id"].as_str().unwrap();
         assert_eq!(Repository::fed(command, &event).status.code(), Some(0));
         assert_eq!(
             fs::read_to_string(&environment).unwrap(),
-            "export NODE_ENV=production\nexport ANB_SESSION=abc123\nexport ANB_AGENT=claude-code\n"
+            format!(
+                "export NODE_ENV=production\nexport ANB_SESSION={session}\nexport ANB_AGENT=claude-code\n"
+            )
         );
     }
 }
@@ -313,11 +324,54 @@ mod every_event {
     }
 
     #[test]
+    fn that_brings_no_text_prints_nothing() {
+        let repository = with_rules();
+        for name in [
+            "pre-tool-use-bash",
+            "instructions-loaded-session-start",
+            "instructions-loaded-compact",
+            "pre-compact-manual",
+            "post-compact-manual",
+        ] {
+            let output = repository.hook(&event(&repository, name));
+            assert_eq!(output.status.code(), Some(0), "{name}");
+            assert_eq!(stdout(&output), "", "{name}");
+        }
+    }
+
+    #[test]
+    fn whose_input_does_not_end_within_the_deadline_gives_up_with_nothing_printed() {
+        let repository = with_rules();
+        let mut child = repository
+            .command(&["hook", "--agent", "claude-code"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .expect("the binary runs");
+        let mut input = child.stdin.take().unwrap();
+        input
+            .write_all(b"{\"hook_event_name\": \"SessionStart\"")
+            .unwrap();
+        let waited = std::time::Instant::now();
+        while child.try_wait().unwrap().is_none() {
+            assert!(
+                waited.elapsed() < std::time::Duration::from_secs(10),
+                "the hook still waits for its input"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        drop(input);
+        let output = child.wait_with_output().unwrap();
+        assert_eq!(output.status.code(), Some(0));
+        assert_eq!(stdout(&output), "");
+    }
+
+    #[test]
     fn prints_nothing_when_it_brings_nothing() {
         let repository = with_rules();
-        let mut read = event(&repository, "pre-tool-use-read");
+        let mut read = touching(&repository, "read", "src/index.ts");
         read["tool_input"]["file_path"] = json!(repository.root().join("README.md"));
-        let mut bash = event(&repository, "pre-tool-use-read");
+        let mut bash = touching(&repository, "read", "src/index.ts");
         bash["tool_name"] = json!("Bash");
         bash["tool_input"] = json!({ "command": "cat src/index.ts" });
         let mut prompt = event(&repository, "user-prompt-submit");
@@ -379,7 +433,7 @@ mod a_prompt {
     #[test]
     fn leaves_out_a_record_the_first_touch_of_a_file_gave() {
         let repository = with_rules();
-        repository.hook(&event(&repository, "pre-tool-use-edit"));
+        repository.hook(&touching(&repository, "edit", "src/index.ts"));
         let event = asking(&repository, "does the index export one module?");
         assert_eq!(added(&repository.hook(&event), &event), "");
     }
@@ -396,7 +450,7 @@ mod a_first_touch {
     fn by_read_edit_or_write_gives_the_records_bound_to_the_file_once_in_a_session() {
         for tool in ["read", "edit", "write"] {
             let repository = with_rules();
-            let event = event(&repository, &format!("pre-tool-use-{tool}"));
+            let event = touching(&repository, tool, "src/index.ts");
             assert_eq!(
                 added(&repository.hook(&event), &event),
                 FIRST_TOUCH,
@@ -410,9 +464,13 @@ mod a_first_touch {
     fn is_given_again_after_the_session_is_cleared_or_compacted() {
         for source in ["clear", "compact"] {
             let repository = with_rules();
-            let touch = event(&repository, "pre-tool-use-read");
-            repository.hook(&touch);
-            repository.hook(&event(&repository, &format!("session-start-{source}")));
+            repository.hook(&touching(&repository, "read", "src/index.ts"));
+            let start = event(&repository, &format!("session-start-{source}"));
+            repository.hook(&start);
+            // After /clear Claude Code names the session anew, and the touches
+            // that follow carry the new name.
+            let mut touch = touching(&repository, "read", "src/index.ts");
+            touch["session_id"] = start["session_id"].clone();
             assert_eq!(
                 added(&repository.hook(&touch), &touch),
                 FIRST_TOUCH,
@@ -424,7 +482,7 @@ mod a_first_touch {
     #[test]
     fn is_not_given_again_after_the_session_is_resumed() {
         let repository = with_rules();
-        let touch = event(&repository, "pre-tool-use-read");
+        let touch = touching(&repository, "read", "src/index.ts");
         repository.hook(&touch);
         repository.hook(&event(&repository, "session-start-resume"));
         assert_eq!(added(&repository.hook(&touch), &touch), "");
@@ -533,7 +591,7 @@ Your rules (2), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
         let repository = with_three_kinds_of_rules();
         rules_delivered(&repository, "off");
         assert_eq!(session_text(&repository), "agent-notebook: no current task");
-        let event = event(&repository, "pre-tool-use-read");
+        let event = touching(&repository, "read", "src/index.ts");
         assert_eq!(
             added(&repository.hook(&event), &event),
             "agent-notebook: 1 decision is bound to src/index.ts
@@ -633,7 +691,7 @@ Run `anb setup`: 1 link for rules is missing."
         rules_delivered(&repository, "native");
         link_shared(&repository);
         link_local(&repository);
-        let event = event(&repository, "pre-tool-use-write");
+        let event = touching(&repository, "write", "src/index.ts");
         assert_eq!(
             added(&repository.hook(&event), &event),
             "agent-notebook: 1 decision is bound to src/index.ts
@@ -645,7 +703,7 @@ Read it before you change what it describes: .agent-notebook/decisions/decision.
     #[test]
     fn bound_to_a_touched_file_arrive_with_their_type_when_the_hook_lists_rules() {
         let repository = with_three_kinds_of_rules();
-        let event = event(&repository, "pre-tool-use-write");
+        let event = touching(&repository, "write", "src/index.ts");
         assert_eq!(
             added(&repository.hook(&event), &event),
             "agent-notebook: 2 records are bound to src/index.ts
@@ -755,7 +813,7 @@ mod a_text_over_the_cap {
                 "",
             );
         }
-        let event = event(&repository, "pre-tool-use-read");
+        let event = touching(&repository, "read", "src/index.ts");
         let first = added(&repository.hook(&event), &event);
         assert!(length(&first) <= CAP, "{}", length(&first));
         assert!(

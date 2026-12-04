@@ -13,6 +13,22 @@ use std::path::{Path, PathBuf};
 
 pub struct Codex;
 
+impl Codex {
+    /// The name `anb` knows Codex by, in `--agent` and in `ANB_AGENT`.
+    pub const AGENT: &str = "codex";
+
+    /// The thread of the Codex session that runs this command. Codex names
+    /// it in `CODEX_THREAD_ID` to every shell command it runs, and its hooks
+    /// receive the same id as `session_id`, which stands in for the
+    /// `ANB_SESSION` a Codex hook has no way to export.
+    #[must_use]
+    pub fn thread() -> Option<String> {
+        std::env::var("CODEX_THREAD_ID")
+            .ok()
+            .filter(|thread| !thread.is_empty())
+    }
+}
+
 /// Where Codex reads a trusted project's hooks, from the repository root.
 const HOOKS_JSON: &str = ".codex/hooks.json";
 
@@ -79,8 +95,10 @@ impl Harness for Codex {
 impl Hooks for Codex {
     /// Codex's hooks page caps a hook text at roughly 2,500 tokens and
     /// replaces a longer one with a preview and a file path. Codex counts a
-    /// text's tokens as its UTF-8 bytes divided by four, and no character
-    /// takes more than four bytes, so 2,500 characters always fit.
+    /// text's tokens as its UTF-8 bytes divided by four, so the cut falls
+    /// after 10,000 bytes: Codex 0.172.0 passed a text of 10,000 one-byte
+    /// characters whole and replaced one of 10,001. No character takes more
+    /// than four bytes, so 2,500 characters always fit.
     fn cap(&self) -> usize {
         2_500
     }
@@ -127,7 +145,8 @@ impl Hooks for Codex {
     }
 
     /// Codex's hooks page documents no way for a hook to set a variable
-    /// for the commands of the session.
+    /// for the commands of the session; Codex names the session to them
+    /// itself, as [`Codex::thread`] reads.
     fn export_session(&self, _session: &str) {}
 }
 

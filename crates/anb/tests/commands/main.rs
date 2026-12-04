@@ -126,6 +126,8 @@ impl Repository {
             .env_remove("ANB_NOTEBOOK")
             .env_remove("ANB_AUTHOR")
             .env_remove("ANB_AGENT")
+            .env_remove("ANB_SESSION")
+            .env_remove("CODEX_THREAD_ID")
             .env_remove("NO_COLOR");
         command
     }

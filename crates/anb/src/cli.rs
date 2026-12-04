@@ -35,7 +35,7 @@ use std::collections::BTreeSet;
 use std::io::{self, ErrorKind, IsTerminal, Read as _, Write};
 use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 #[derive(Debug, Parser)]
 #[command(name = "anb", version, about = catalog::ABOUT)]
@@ -718,11 +718,13 @@ fn current_task_of(location: &Location, notebook: &Notebook, session: Option<&st
     state::current_task(&location.directory, notebook, session, branch.as_deref())
 }
 
-/// The session the harness reported to this command, in `ANB_SESSION`.
+/// The session the harness reported to this command: `ANB_SESSION`, which
+/// the hooks of Claude Code and Pi export, else the thread of Codex.
 fn session() -> Option<String> {
     std::env::var("ANB_SESSION")
         .ok()
         .filter(|session| !session.is_empty())
+        .or_else(Codex::thread)
 }
 
 fn record_type(word: &str) -> Type {
@@ -866,13 +868,17 @@ fn entry(text: &str) -> Result<Entry, Refusal> {
     })
 }
 
-/// `--agent` when it is given, else `ANB_AGENT`.
+/// `--agent` when it is given, else `ANB_AGENT`, else Codex in a command
+/// that Codex runs.
 fn agent(given: Option<&String>) -> Option<String> {
-    given.cloned().or_else(|| {
-        std::env::var("ANB_AGENT")
-            .ok()
-            .filter(|agent| !agent.is_empty())
-    })
+    given
+        .cloned()
+        .or_else(|| {
+            std::env::var("ANB_AGENT")
+                .ok()
+                .filter(|agent| !agent.is_empty())
+        })
+        .or_else(|| Codex::thread().map(|_| Codex::AGENT.to_owned()))
 }
 
 /// The task `named` names, else the current task.
@@ -1558,12 +1564,21 @@ fn run_context(start: &Origin, args: &ContextArgs, json: bool) -> Result<ExitCod
 /// its harness reads. It prints nothing when there is nothing to deliver
 /// and always exits 0, so a hook never stops the session it runs in.
 fn run_hook(start: &Origin, args: &HookArgs) -> ExitCode {
+    let begun = Instant::now();
     let agent = args.agent;
     let harness = agent.harness();
-    let mut input = Vec::new();
-    if io::stdin().read_to_end(&mut input).is_err() {
+    // The input has no size limit. The events of Claude Code and Codex that
+    // anb reads were recorded at 279 to 860 bytes, prompts and patches
+    // included, but a prompt, a patch or the content of a file the agent
+    // writes has no bound of its own, and a limit would drop the first touch
+    // of a large file. The deadline bounds the wait instead.
+    let read = within(HOOK_DEADLINE, || {
+        let mut input = Vec::new();
+        io::stdin().read_to_end(&mut input).map(|_| input)
+    });
+    let Some(Ok(input)) = read else {
         return ExitCode::SUCCESS;
-    }
+    };
     let Some(event) = harness.event(&input) else {
         return ExitCode::SUCCESS;
     };
@@ -1578,15 +1593,18 @@ fn run_hook(start: &Origin, args: &HookArgs) -> ExitCode {
         notebook: start.notebook.clone(),
     };
     let moment = event.moment.clone();
-    let printed = reply_within(harness.as_ref(), &moment, HOOK_DEADLINE, move || {
+    let left = HOOK_DEADLINE.saturating_sub(begun.elapsed());
+    let printed = reply_within(harness.as_ref(), &moment, left, move || {
         brought(&origin, agent.harness().as_ref(), &event)
     });
     let _ = write!(io::stdout(), "{printed}");
     ExitCode::SUCCESS
 }
 
-/// How long `anb hook` works on an event before it prints nothing and
-/// exits 0, leaving the session to go on without the text: 2 seconds, 2.4
+/// How long `anb hook` works on an event, from reading it to its reply,
+/// before it prints nothing and exits 0, leaving the session to go on
+/// without the text. The wait for the end of the event counts, so a harness
+/// that never closes the hook's input gets nothing back. 2 seconds, 2.4
 /// times the slowest run, 815 milliseconds, that a form of `anb context`
 /// took on a notebook of 4,330 records.
 const HOOK_DEADLINE: Duration = Duration::from_secs(2);

@@ -62,6 +62,25 @@ fn names_the_agent_after_the_author_and_replies_with_the_entry() {
 }
 
 #[test]
+fn names_codex_as_the_agent_in_a_command_codex_runs() {
+    let repository = with_current_task();
+    let logged = repository
+        .command(&["log", "The coupon prefix stays SHOP."])
+        .env("CODEX_THREAD_ID", "01a2412c-7dcb-7091-8624-9dd8119cd250")
+        .output()
+        .unwrap();
+    assert_eq!(
+        stdout(&logged),
+        format!(
+            "      Logged task.weigh-every-parcel
+             {} Alice Baker/codex: The coupon prefix stays SHOP.
+",
+            today()
+        )
+    );
+}
+
+#[test]
 fn indents_the_continuation_lines_of_a_text_by_two_spaces() {
     let repository = with_current_task();
     repository.anb(&[

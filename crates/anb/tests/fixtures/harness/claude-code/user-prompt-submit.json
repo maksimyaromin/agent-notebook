@@ -1,8 +1,9 @@
 {
-  "session_id": "abc123",
-  "transcript_path": "/home/user/.claude/projects/-home-user-my-project/00893aaf-19fa-41d2-8238-13269b9b3ca0.jsonl",
+  "session_id": "b77fd00e-f5d4-442b-94a4-13fef619cba2",
+  "transcript_path": "/home/user/.claude/projects/-home-user-my-project/b77fd00e-f5d4-442b-94a4-13fef619cba2.jsonl",
   "cwd": "/home/user/my-project",
-  "permission_mode": "default",
+  "prompt_id": "3e709a68-5348-4404-80a8-0a27fbe74caf",
+  "permission_mode": "bypassPermissions",
   "hook_event_name": "UserPromptSubmit",
-  "prompt": "Write a function to calculate the factorial of a number"
+  "prompt": "Read src/cart.ts and reply with its first line. Then answer two questions about the text a hook added to this message: does it end with END-10001, and does a file path stand in place of part of it? Quote the path if there is one."
 }

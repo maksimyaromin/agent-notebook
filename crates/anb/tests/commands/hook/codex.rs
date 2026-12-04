@@ -4,8 +4,8 @@
 
 use super::*;
 
-/// Events written from the shapes Codex documents, each naming the working
-/// directory `/home/user/my-project`.
+/// Events of Codex sessions, each naming the working directory
+/// `/home/user/my-project`.
 const EVENTS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/harness/codex");
 
 /// The event of the fixture `name`, as it reaches a hook run in
@@ -26,7 +26,8 @@ fn added(repository: &Repository, event: &Value) -> String {
 }
 
 /// A repository with a rule that names no path, a decision bound to
-/// `src/index.ts` and one bound to `src/module.ts` and `src/legacy.ts`.
+/// `src/index.ts`, one bound to `src/cart.ts` and one bound to
+/// `src/orders.ts` and `src/legacy.ts`.
 fn with_records() -> Repository {
     let repository = Repository::new();
     repository.record(
@@ -44,15 +45,23 @@ fn with_records() -> Repository {
         "",
     );
     repository.record(
-        ".agent-notebook/decisions/decision.legacy-code-moves-to-modules.md",
-        "Legacy code moves to src/modules",
+        ".agent-notebook/decisions/decision.a-cart-holds-fifty-items.md",
+        "A cart holds at most fifty items",
         "2026-12-02",
-        "paths:\n  - src/module.ts\n  - src/legacy.ts\n",
+        "paths:\n  - src/cart.ts\n",
         "",
     );
-    repository.write("src/index.ts", "export * from './module';\n");
-    repository.write("src/module.ts", "export const answer = 41;\n");
-    repository.write("src/legacy.ts", "export const legacy = true;\n");
+    repository.record(
+        ".agent-notebook/decisions/decision.order-numbers-keep-their-prefix.md",
+        "Order numbers keep their prefix",
+        "2026-12-02",
+        "paths:\n  - src/orders.ts\n  - src/legacy.ts\n",
+        "",
+    );
+    repository.write("src/index.ts", "export * from './cart';\n");
+    repository.write("src/cart.ts", "export const MAX_ITEMS = 50;\n");
+    repository.write("src/orders.ts", "export const ORDER_PREFIX = \"ORD\";\n");
+    repository.write("src/legacy.ts", "export const LEGACY_CHECKOUT = true;\n");
     repository
 }
 
@@ -90,14 +99,14 @@ fn a_patch_gives_the_records_bound_to_each_file_it_adds_changes_moves_or_deletes
     let repository = with_records();
     for (record, title, path) in [
         (
-            "decision.greetings-are-constants",
-            "Greetings are constants",
-            "src/greeting.ts",
+            "decision.coupons-carry-the-shop-prefix",
+            "Coupons carry the shop prefix",
+            "src/coupon.ts",
         ),
         (
-            "decision.modules-export-one-value",
-            "A module exports one value",
-            "src/modules/main.ts",
+            "decision.orders-live-in-their-own-module",
+            "Orders live in their own module",
+            "src/orders/index.ts",
         ),
     ] {
         repository.record(
@@ -111,25 +120,61 @@ fn a_patch_gives_the_records_bound_to_each_file_it_adds_changes_moves_or_deletes
     let event = event(&repository, "pre-tool-use-apply-patch");
     assert_eq!(
         added(&repository, &event),
-        "agent-notebook: 1 decision is bound to src/greeting.ts
-  decision  decision.greetings-are-constants: Greetings are constants
+        "agent-notebook: 1 decision is bound to src/coupon.ts
+  decision  decision.coupons-carry-the-shop-prefix: Coupons carry the shop prefix
     The code it is bound to no longer exists. Read it as history until it is bound again.
-Read it before you change what it describes: .agent-notebook/decisions/decision.greetings-are-constants.md
+Read it before you change what it describes: .agent-notebook/decisions/decision.coupons-carry-the-shop-prefix.md
 
-agent-notebook: 1 decision is bound to src/index.ts
-  decision  decision.index-exports-one-module: The index exports one module
-Read it before you change what it describes: .agent-notebook/decisions/decision.index-exports-one-module.md
+agent-notebook: 1 decision is bound to src/cart.ts
+  decision  decision.a-cart-holds-fifty-items: A cart holds at most fifty items
+Read it before you change what it describes: .agent-notebook/decisions/decision.a-cart-holds-fifty-items.md
 
-agent-notebook: 1 decision is bound to src/module.ts
-  decision  decision.legacy-code-moves-to-modules: Legacy code moves to src/modules
-Read it before you change what it describes: .agent-notebook/decisions/decision.legacy-code-moves-to-modules.md
+agent-notebook: 1 decision is bound to src/orders.ts
+  decision  decision.order-numbers-keep-their-prefix: Order numbers keep their prefix
+Read it before you change what it describes: .agent-notebook/decisions/decision.order-numbers-keep-their-prefix.md
 
-agent-notebook: 1 decision is bound to src/modules/main.ts
-  decision  decision.modules-export-one-value: A module exports one value
+agent-notebook: 1 decision is bound to src/orders/index.ts
+  decision  decision.orders-live-in-their-own-module: Orders live in their own module
     The code it is bound to no longer exists. Read it as history until it is bound again.
-Read it before you change what it describes: .agent-notebook/decisions/decision.modules-export-one-value.md"
+Read it before you change what it describes: .agent-notebook/decisions/decision.orders-live-in-their-own-module.md"
     );
     assert_eq!(added(&repository, &event), "");
+}
+
+#[test]
+fn a_session_start_names_the_task_a_command_of_the_same_codex_thread_started() {
+    let repository = with_records();
+    for task in ["task.ship-coupons", "task.ship-gift-cards"] {
+        repository.record(
+            &format!(".agent-notebook/tasks/{task}.md"),
+            "Ship",
+            "2026-12-03",
+            "",
+            "",
+        );
+    }
+    let event = event(&repository, "session-start-compact");
+    let thread = event["session_id"].as_str().unwrap();
+    let mut in_thread = repository.command(&["start", "task.ship-gift-cards"]);
+    assert!(
+        in_thread
+            .env("CODEX_THREAD_ID", thread)
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    assert!(
+        repository
+            .anb(&["start", "task.ship-coupons"])
+            .status
+            .success()
+    );
+    let text = added(&repository, &event);
+    assert!(
+        text.starts_with("agent-notebook: the current task is task.ship-gift-cards\n"),
+        "{text}"
+    );
 }
 
 #[test]
@@ -140,10 +185,23 @@ fn a_shell_command_brings_nothing() {
 }
 
 #[test]
+fn an_event_after_a_tool_or_around_a_compaction_brings_nothing() {
+    let repository = with_records();
+    for name in [
+        "post-tool-use-bash",
+        "post-tool-use-apply-patch",
+        "pre-compact-auto",
+        "post-compact-auto",
+    ] {
+        assert_eq!(added(&repository, &event(&repository, name)), "", "{name}");
+    }
+}
+
+#[test]
 fn a_patch_whose_texts_pass_the_cap_names_records_up_to_it_and_the_rest_at_the_next_patches() {
     let repository = with_records();
     let title = "A decision whose title runs long enough to fill the cap ".repeat(4);
-    for (file, prefix) in [("src/index.ts", "index"), ("src/legacy.ts", "legacy")] {
+    for (file, prefix) in [("src/cart.ts", "cart"), ("src/legacy.ts", "legacy")] {
         for decision in 0..12 {
             repository.record(
                 &format!(".agent-notebook/decisions/decision.{prefix}-{decision:02}.md"),
@@ -168,12 +226,12 @@ fn a_patch_whose_texts_pass_the_cap_names_records_up_to_it_and_the_rest_at_the_n
         }));
     }
     named.sort();
-    let mut expected: Vec<String> = ["index", "legacy"]
+    let mut expected: Vec<String> = ["cart", "legacy"]
         .iter()
         .flat_map(|prefix| (0..12).map(move |decision| format!("decision.{prefix}-{decision:02}")))
         .chain([
-            "decision.index-exports-one-module".to_owned(),
-            "decision.legacy-code-moves-to-modules".to_owned(),
+            "decision.a-cart-holds-fifty-items".to_owned(),
+            "decision.order-numbers-keep-their-prefix".to_owned(),
         ])
         .collect();
     expected.sort();
