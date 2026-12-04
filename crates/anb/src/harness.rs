@@ -3,8 +3,10 @@
 //! reply's text.
 
 mod claude_code;
+mod pi;
 
 pub use claude_code::ClaudeCode;
+pub use pi::Pi;
 
 use anb_core::config::Delivery;
 use anb_core::message::Message;
@@ -57,7 +59,8 @@ pub trait Harness {
     /// on, and for input that is not an event.
     fn event(&self, input: &[u8]) -> Option<Event>;
 
-    /// The reply that hands `text` to the session at `moment`.
+    /// What `anb hook` prints to hand `text` to the session at `moment`,
+    /// its line ending included.
     fn reply(&self, moment: &Moment, text: &str) -> String;
 
     /// Names `session`, and this harness as the agent, to the commands the

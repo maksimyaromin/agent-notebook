@@ -1,0 +1,6 @@
+{
+  "event": "session_start",
+  "source": "startup",
+  "session": "01938a2e-5c4f-7d21-9b3e-2f6a8c1d4e70",
+  "cwd": "/home/user/my-project"
+}

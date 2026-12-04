@@ -1,0 +1,15 @@
+{
+  "event": "tool",
+  "tool": "edit",
+  "input": {
+    "path": "/home/user/my-project/src/index.ts",
+    "edits": [
+      {
+        "oldText": "export * from './module';",
+        "newText": "export * from './module.js';"
+      }
+    ]
+  },
+  "session": "01938a2e-5c4f-7d21-9b3e-2f6a8c1d4e70",
+  "cwd": "/home/user/my-project"
+}

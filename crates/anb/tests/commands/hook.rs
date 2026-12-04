@@ -7,6 +7,8 @@ use serde_json::{Value, json};
 use std::io::Write as _;
 use std::process::Stdio;
 
+mod pi;
+
 /// Events written from the shapes Claude Code documents, each naming the
 /// working directory `/home/user/my-project`.
 const EVENTS: &str = concat!(

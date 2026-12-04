@@ -6,7 +6,7 @@ use crate::fs_storage::{
     FsStorage, NOTEBOOK_DIR, NOTEBOOK_ENV, personal_root, project_anchor, user_root,
 };
 use crate::git::{self, GitHistory};
-use crate::harness::{ClaudeCode, Directories, Event, Harness, Moment, RuleLinks};
+use crate::harness::{ClaudeCode, Directories, Event, Harness, Moment, Pi, RuleLinks};
 use crate::report::{
     self, BindingStatus, Diagnostic, Format, Link, Referral, Report, View, WorkingFile,
 };
@@ -229,12 +229,14 @@ struct HookArgs {
 #[derive(Debug, Clone, Copy, ValueEnum)]
 enum Agent {
     ClaudeCode,
+    Pi,
 }
 
 impl Agent {
     fn harness(self) -> Box<dyn Harness> {
         match self {
             Agent::ClaudeCode => Box::new(ClaudeCode),
+            Agent::Pi => Box::new(Pi),
         }
     }
 }
@@ -1240,7 +1242,7 @@ fn run_hook(start: &Origin, args: &HookArgs) -> ExitCode {
     };
     let text = hook_text(&origin, harness.as_ref(), &event);
     if !text.is_empty() {
-        let _ = writeln!(io::stdout(), "{}", harness.reply(&event.moment, &text));
+        let _ = write!(io::stdout(), "{}", harness.reply(&event.moment, &text));
     }
     ExitCode::SUCCESS
 }

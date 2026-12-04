@@ -1,7 +1,8 @@
-//! The Claude Code adapter's own parts in a repository: its hook entries
-//! in `.claude/settings.json`, beside whatever else the file holds.
+//! The adapters' own parts in a repository: Claude Code's hook entries in
+//! `.claude/settings.json`, beside whatever else the file holds, and Pi's
+//! extension in `.pi/extensions/`.
 
-use anb::harness::{ClaudeCode, Edit, Harness};
+use anb::harness::{ClaudeCode, Edit, Harness, Pi};
 use anb_core::config::{Config, Delivery};
 use anb_core::message::Message;
 use serde_json::{Value, json};
@@ -278,5 +279,102 @@ mod rule_links {
             ".claude/rules/agent-notebook -> ../../.agent-notebook/rules"
         );
         assert_eq!(linked(&places).map(|links| links.missing()), Some(3));
+    }
+}
+
+/// The extension anb writes for Pi: a file of its own, which nothing but
+/// anb edits.
+mod pi_extension {
+    use super::*;
+
+    const EXTENSION: &str = ".pi/extensions/agent-notebook.ts";
+
+    /// The extension as the repository keeps it, which an installation
+    /// writes byte for byte.
+    const TEXT: &str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/src/harness/pi/agent-notebook.ts"
+    ));
+
+    fn extension(repository: &Path) -> Option<String> {
+        fs::read_to_string(repository.join(EXTENSION)).ok()
+    }
+
+    fn repository_with(extension: &str) -> TempDir {
+        let repository = TempDir::new().unwrap();
+        fs::create_dir_all(repository.path().join(".pi/extensions")).unwrap();
+        fs::write(repository.path().join(EXTENSION), extension).unwrap();
+        repository
+    }
+
+    /// An extension of the same name that a team wrote itself.
+    const TEAM_EXTENSION: &str = "export default function (pi) {}\n";
+
+    #[test]
+    fn installed_into_a_repository_writes_the_extension_byte_for_byte() {
+        let repository = TempDir::new().unwrap();
+        assert_eq!(Pi.install(repository.path(), &full()), Ok(Edit::Wrote));
+        assert_eq!(extension(repository.path()).as_deref(), Some(TEXT));
+        assert!(TEXT.starts_with("// managed-by: anb\n"));
+    }
+
+    #[test]
+    fn installed_again_leaves_the_file_as_it_is() {
+        let repository = TempDir::new().unwrap();
+        Pi.install(repository.path(), &full()).unwrap();
+        assert_eq!(Pi.install(repository.path(), &full()), Ok(Edit::Unchanged));
+        assert_eq!(extension(repository.path()).as_deref(), Some(TEXT));
+    }
+
+    #[test]
+    fn installed_over_an_earlier_extension_of_anb_replaces_it() {
+        let repository = repository_with("// managed-by: anb\nexport default function (pi) {}\n");
+        assert_eq!(Pi.install(repository.path(), &full()), Ok(Edit::Wrote));
+        assert_eq!(extension(repository.path()).as_deref(), Some(TEXT));
+    }
+
+    #[test]
+    fn installed_with_every_moment_switched_off_writes_nothing() {
+        let repository = TempDir::new().unwrap();
+        let silent = Delivery {
+            session_start: false,
+            first_touch: false,
+            prompt: false,
+            ..full()
+        };
+        assert_eq!(Pi.install(repository.path(), &silent), Ok(Edit::Unchanged));
+        assert_eq!(extension(repository.path()), None);
+    }
+
+    #[test]
+    fn installed_over_an_extension_anb_did_not_write_is_refused_and_leaves_it() {
+        let repository = repository_with(TEAM_EXTENSION);
+        let refusal = Pi.install(repository.path(), &full()).unwrap_err();
+        let Message::NotManaged { file, .. } = *refusal else {
+            panic!("{refusal:?}");
+        };
+        assert_eq!(file, EXTENSION);
+        assert_eq!(
+            extension(repository.path()).as_deref(),
+            Some(TEAM_EXTENSION)
+        );
+    }
+
+    #[test]
+    fn removed_takes_the_extension_away() {
+        let repository = TempDir::new().unwrap();
+        Pi.install(repository.path(), &full()).unwrap();
+        assert_eq!(Pi.remove(repository.path()), Ok(Edit::Removed));
+        assert_eq!(extension(repository.path()), None);
+    }
+
+    #[test]
+    fn removed_leaves_an_extension_anb_did_not_write() {
+        let repository = repository_with(TEAM_EXTENSION);
+        assert_eq!(Pi.remove(repository.path()), Ok(Edit::Unchanged));
+        assert_eq!(
+            extension(repository.path()).as_deref(),
+            Some(TEAM_EXTENSION)
+        );
     }
 }

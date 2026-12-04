@@ -176,10 +176,10 @@ impl Harness for ClaudeCode {
             Moment::Touch { .. } => "PreToolUse",
             Moment::Prompt { .. } => "UserPromptSubmit",
         };
-        json!({
+        let reply = json!({
             "hookSpecificOutput": { "hookEventName": event, "additionalContext": text }
-        })
-        .to_string()
+        });
+        format!("{reply}\n")
     }
 
     /// Claude Code loads the rule files under `.claude/rules/` of the
