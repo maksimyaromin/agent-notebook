@@ -105,7 +105,7 @@ fn config(team: &[(&str, Value)]) -> Config {
         };
         inner.insert(setting.to_owned(), value.clone());
     }
-    Config::from_layers(Content::Table(table), Content::Missing, |_| {
+    Config::from_layers(DIRECTORY, Content::Table(table), Content::Missing, |_| {
         Content::Missing
     })
 }
@@ -127,7 +127,9 @@ fn with_priority() -> Config {
     ]);
     let fields = Table::from([("priority".to_owned(), Value::Table(declaration))]);
     let team = Table::from([("fields".to_owned(), Value::Table(fields))]);
-    Config::from_layers(Content::Table(team), Content::Missing, |_| Content::Missing)
+    Config::from_layers(DIRECTORY, Content::Table(team), Content::Missing, |_| {
+        Content::Missing
+    })
 }
 
 mod the_real_case {
@@ -780,6 +782,7 @@ mod the_shape_of_records {
                 value: "7".to_owned(),
                 form: Form::OneOf,
                 values: ["0", "1", "2", "3", "4"].map(str::to_owned).to_vec(),
+                settings: Some(format!("{DIRECTORY}/config.toml")),
             }]
         );
     }
@@ -831,6 +834,7 @@ mod the_shape_of_records {
                 at: span(task, 5, 1, 7),
                 field: "priorty".to_owned(),
                 near: Some("priority".to_owned()),
+                settings: Some(format!("{DIRECTORY}/config.toml")),
             }]
         );
     }
@@ -1110,6 +1114,7 @@ mod the_notebook_as_a_whole {
             found(&rules(&TITLES), &with_limit(646)),
             [Message::RulesOverLimit {
                 directory: format!("{DIRECTORY}/rules/"),
+                settings: format!("{DIRECTORY}/config.toml"),
                 size: 647,
                 limit: 646,
                 rules: 11,

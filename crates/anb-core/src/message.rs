@@ -16,9 +16,11 @@ use serde::{Serialize, Serializer};
 #[serde(remote = "Self", tag = "code", rename_all = "kebab-case")]
 pub enum Message {
     /// A settings file has a key or a value the format does not take; the
-    /// value that applied before it stays in force.
+    /// value that applied before it stays in force. `directory` is the
+    /// notebook's, from the repository root.
     BadConfig {
         file: SettingsFile,
+        directory: String,
         #[serde(flatten)]
         problem: Box<ConfigProblem>,
     },
@@ -31,6 +33,12 @@ pub enum Message {
     /// No notebook is in `directory` or a directory above it.
     NoNotebook {
         directory: String,
+    },
+    /// No notebook is at `path`, the directory `--notebook`, `ANB_NOTEBOOK`
+    /// or `--global` names.
+    #[serde(rename = "no-notebook")]
+    NoNotebookAt {
+        path: String,
     },
     /// A file the command needs cannot be read; `detail` is the operating
     /// system's reason.
@@ -85,13 +93,20 @@ pub enum Message {
         /// of them.
         #[serde(skip_serializing_if = "Vec::is_empty")]
         values: Vec<String>,
+        /// The settings file that declares the field, for a declared field.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        settings: Option<String>,
     },
+    /// `settings` is the notebook's settings file, where a field is
+    /// declared; `None` for a key a field cannot be named.
     UnknownField {
         record: Name,
         #[serde(flatten)]
         at: Span,
         field: String,
         near: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        settings: Option<String>,
     },
     /// `declared_on` holds the types a declared field is declared for, and
     /// is `None` for a built-in field.
@@ -205,8 +220,10 @@ pub enum Message {
     },
     /// `size` counts the characters of the title lines of the `rules`
     /// rules that name no path; `directory` is where rules are filed.
+    /// `settings` is the notebook's settings file, which sets the limit.
     RulesOverLimit {
         directory: String,
+        settings: String,
         size: usize,
         limit: usize,
         rules: usize,

@@ -214,3 +214,110 @@ mod the_flag {
         assert!(!repository.exists("project-notes/notes/note.search-is-cached.md"));
     }
 }
+
+/// What the messages say of the notebook's files is said of the notebook
+/// in use, not of `.agent-notebook`.
+mod the_messages {
+    use super::*;
+
+    fn checked(repository: &Repository) -> String {
+        let output = run(
+            repository,
+            ".",
+            &["--notebook", "project-notes", "check"],
+            None,
+        );
+        stdout(&output)
+    }
+
+    #[test]
+    fn of_a_missing_notebook_name_the_directory_looked_for() {
+        let repository = elsewhere();
+        let refused = repository
+            .command(&["--notebook", "notes", "list"])
+            .current_dir(repository.root().join("src"))
+            .env("ANB_FORMAT", "2")
+            .output()
+            .unwrap();
+        let looked_for = repository
+            .root()
+            .canonicalize()
+            .unwrap()
+            .join("src")
+            .join("notes");
+        assert!(
+            stderr(&refused).contains(&format!(" = note: looked for {}\n", looked_for.display())),
+            "{refused:?}"
+        );
+    }
+
+    #[test]
+    fn of_a_bad_setting_name_the_notebook_s_settings_file() {
+        let repository = elsewhere();
+        repository.write(
+            "project-notes/config.toml",
+            "format = 2\n\n[limits]\nrulez = 1\n",
+        );
+        let report = checked(&repository);
+        assert!(report.contains("--> project-notes/config.toml"), "{report}");
+    }
+
+    #[test]
+    fn of_rules_over_the_limit_name_the_notebook_s_settings_file() {
+        let repository = elsewhere();
+        repository.write(
+            "project-notes/config.toml",
+            "format = 2\n\n[limits]\nrules = 10\n",
+        );
+        repository.record(
+            "project-notes/rules/decision.ship-only-paid-orders.md",
+            "Never ship an order before it is paid",
+            "2026-12-02",
+            "",
+            "",
+        );
+        let report = checked(&repository);
+        assert!(
+            report.contains("or raise limits.rules in project-notes/config.toml\n"),
+            "{report}"
+        );
+    }
+
+    #[test]
+    fn of_a_value_a_declared_field_does_not_take_name_the_notebook_s_settings_file() {
+        let repository = elsewhere();
+        repository.write(
+            "project-notes/config.toml",
+            "format = 2\n\n[fields.priority]\non = [\"note\"]\nvalues = [\"1\", \"2\"]\n",
+        );
+        repository.record(
+            "project-notes/notes/note.priority.md",
+            "A note with a priority",
+            "2026-12-02",
+            "priority: 7\n",
+            "",
+        );
+        let report = checked(&repository);
+        assert!(
+            report.contains("to the values of [fields.priority] in project-notes/config.toml\n"),
+            "{report}"
+        );
+    }
+
+    #[test]
+    fn of_an_unknown_field_name_the_notebook_s_settings_file() {
+        let repository = elsewhere();
+        repository.record(
+            "project-notes/notes/note.colour.md",
+            "A note with a colour",
+            "2026-12-02",
+            "colour: blue\n",
+            "",
+        );
+        let report = checked(&repository);
+        assert!(
+            report.contains("declare it under [fields.colour] in project-notes/config.toml\n"),
+            "{report}"
+        );
+    }
+}

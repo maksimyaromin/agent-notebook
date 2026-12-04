@@ -268,6 +268,7 @@ fn a_title_whose_quoted_value_holds_a_line_break_is_not_one_line() {
             value: "The chat stock warning\nfollows the quota".to_owned(),
             form: Form::OneLine,
             values: Vec::new(),
+            settings: None,
         }]
     );
 }
@@ -282,6 +283,7 @@ fn a_built_in_field_spelled_with_a_capital_is_an_unknown_field_near_the_built_in
         at: span(2, 1, 5),
         field: "Title".to_owned(),
         near: Some("title".to_owned()),
+        settings: None,
     }));
 }
 
@@ -386,6 +388,7 @@ fn built_in_values_out_of_their_form_are_bad_values() {
                 value: "03.11.2026".to_owned(),
                 form: Form::Date,
                 values: Vec::new(),
+                settings: None,
             },
             Message::BadValue {
                 record: record_name.clone(),
@@ -394,6 +397,7 @@ fn built_in_values_out_of_their_form_are_bad_values() {
                 value: "Domain Model".to_owned(),
                 form: Form::Tags,
                 values: Vec::new(),
+                settings: None,
             },
             Message::BadValue {
                 record: record_name,
@@ -402,6 +406,7 @@ fn built_in_values_out_of_their_form_are_bad_values() {
                 value: "the-cart-task".to_owned(),
                 form: Form::Name,
                 values: Vec::new(),
+                settings: None,
             },
         ]
     );

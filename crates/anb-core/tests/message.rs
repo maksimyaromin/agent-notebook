@@ -21,6 +21,7 @@ fn a_diagnostic_serializes_to_its_code_its_place_and_its_fields() {
         value: "03.11.2026".to_owned(),
         form: Form::Date,
         values: Vec::new(),
+        settings: None,
     };
     assert_eq!(
         serde_json::to_value(&message).unwrap(),
@@ -73,6 +74,7 @@ fn a_bad_binding_serializes_its_problem_beside_its_place() {
 fn a_settings_problem_serializes_to_its_code_its_file_and_its_problem() {
     let message = Message::BadConfig {
         file: SettingsFile::Team,
+        directory: ".agent-notebook".to_owned(),
         problem: Box::new(ConfigProblem::NotASetting {
             key: "limits.rulez".to_owned(),
         }),
@@ -83,6 +85,7 @@ fn a_settings_problem_serializes_to_its_code_its_file_and_its_problem() {
             "code": "bad-config",
             "level": "warning",
             "file": "team",
+            "directory": ".agent-notebook",
             "problem": "not-a-setting",
             "key": "limits.rulez",
         })

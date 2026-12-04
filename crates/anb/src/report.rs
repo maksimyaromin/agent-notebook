@@ -283,6 +283,26 @@ pub struct WorkingFile {
     pub size: usize,
 }
 
+/// Writes the text of one moment of a session, or with `json` its facts
+/// as one object.
+///
+/// # Errors
+/// The first error of writing to `out`.
+pub fn context(
+    text: &[String],
+    facts: &impl Serialize,
+    json: bool,
+    out: &mut impl Write,
+) -> io::Result<()> {
+    if json {
+        return writeln!(out, "{}", serde_json::to_value(facts).unwrap_or_default());
+    }
+    for line in text {
+        writeln!(out, "{line}")?;
+    }
+    Ok(())
+}
+
 /// Writes `view`: its name, its lines, a blank line and the file; with
 /// `json`, one object.
 ///
@@ -591,10 +611,11 @@ fn place(message: &Message) -> Place {
         Message::RulesOverLimit { directory, .. } => file(directory),
         Message::BadConfig {
             file: settings_file,
+            directory,
             problem,
         } => Place {
             spans: Vec::new(),
-            file: Some(settings::path(settings_file)),
+            file: Some(settings::path(settings_file, directory)),
             line: match **problem {
                 anb_core::config::ConfigProblem::Malformed { line } => Some(line),
                 _ => None,
@@ -603,6 +624,7 @@ fn place(message: &Message) -> Place {
         Message::NewerFormat { .. }
         | Message::OlderFormat
         | Message::NoNotebook { .. }
+        | Message::NoNotebookAt { .. }
         | Message::NoAuthor
         | Message::NoRecord { .. }
         | Message::NameTaken { .. }

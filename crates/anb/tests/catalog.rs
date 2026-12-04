@@ -9,6 +9,7 @@ use anb::report::{
 use anb_core::binding::{BadBinding, Lines};
 use anb_core::check::{Change, Repair};
 use anb_core::config::{self, ConfigProblem, SettingsFile, Value};
+use anb_core::context::{self, BoundRecord, Session, SessionTask, Task, Touch};
 use anb_core::history::Commit;
 use anb_core::message::{Changes, Form, Level, Location, Message, Referrer, Renamed, Span, Titled};
 use anb_core::notebook::{Place, Reference};
@@ -66,6 +67,7 @@ fn place(path: &str, first: usize, last: usize) -> Location {
 fn bad_config(file: SettingsFile, problem: ConfigProblem) -> Message {
     Message::BadConfig {
         file,
+        directory: ".agent-notebook".to_owned(),
         problem: Box::new(problem),
     }
 }
@@ -137,6 +139,9 @@ fn messages() -> Vec<Message> {
         Message::NoNotebook {
             directory: "/home/dev/project".to_owned(),
         },
+        Message::NoNotebookAt {
+            path: "/home/dev/project/project-notes".to_owned(),
+        },
         Message::Unreadable {
             path: NOTE.to_owned(),
             detail: "Permission denied (os error 13)".to_owned(),
@@ -181,6 +186,7 @@ fn messages() -> Vec<Message> {
             value: "03.11.2026".to_owned(),
             form: Form::Date,
             values: Vec::new(),
+            settings: None,
         },
         Message::BadValue {
             record: task.clone(),
@@ -189,24 +195,28 @@ fn messages() -> Vec<Message> {
             value: "urgent".to_owned(),
             form: Form::OneOf,
             values: vec!["1".to_owned(), "2".to_owned(), "3".to_owned()],
+            settings: Some(".agent-notebook/config.toml".to_owned()),
         },
         Message::UnknownField {
             record: task.clone(),
             at: span(TASK, 9, 1, 7),
             field: "priorty".to_owned(),
             near: Some("priority".to_owned()),
+            settings: Some(".agent-notebook/config.toml".to_owned()),
         },
         Message::UnknownField {
             record: task.clone(),
             at: span(TASK, 3, 1, 6),
             field: "titel".to_owned(),
             near: Some("title".to_owned()),
+            settings: Some(".agent-notebook/config.toml".to_owned()),
         },
         Message::UnknownField {
             record: task.clone(),
             at: span(TASK, 10, 1, 8),
             field: "estimate".to_owned(),
             near: None,
+            settings: Some(".agent-notebook/config.toml".to_owned()),
         },
         Message::MisplacedField {
             record: note.clone(),
@@ -414,12 +424,14 @@ fn messages() -> Vec<Message> {
         },
         Message::RulesOverLimit {
             directory: ".agent-notebook/rules/".to_owned(),
+            settings: ".agent-notebook/config.toml".to_owned(),
             size: 4212,
             limit: 4000,
             rules: 68,
         },
         Message::RulesOverLimit {
             directory: ".agent-notebook/rules/".to_owned(),
+            settings: ".agent-notebook/config.toml".to_owned(),
             size: 4212,
             limit: 4000,
             rules: 1,
@@ -944,8 +956,133 @@ fn helps() -> String {
         catalog::MOVE_SHARED_HELP,
         catalog::MOVE_LOCAL_HELP,
         catalog::MOVE_GLOBAL_HELP,
+        catalog::CONTEXT_ABOUT,
+        catalog::CONTEXT_PATHS_HELP,
+        catalog::CONTEXT_PROMPT_HELP,
     ]
     .join("\n")
+}
+
+/// Every session text: the session start in each of its forms, the first
+/// touch with every fact a binding can bring, and the prompt's lines.
+#[allow(clippy::too_many_lines)]
+fn session_texts() -> String {
+    let entry = |date: &str, text: &str| Entry {
+        date: date.to_owned(),
+        author: "Bob Carter".to_owned(),
+        agent: Some("claude-code".to_owned()),
+        text: text.to_owned(),
+    };
+    let task = Task {
+        name: name("task.abandoned-cart-loses-coupon"),
+        title: "An abandoned cart loses its coupon".to_owned(),
+        file: TASK.to_owned(),
+        assignee: Some("Bob Carter".to_owned()),
+        next_step: Some(NextStep {
+            position: 2,
+            count: 3,
+            text: "meter the aborted turn".to_owned(),
+        }),
+        log: vec![
+            entry("2026-11-11", "Reproduced on main."),
+            entry(
+                "2026-11-12",
+                "The meter runs before the abort.\nThe fix is in review.",
+            ),
+        ],
+    };
+    let started = Session {
+        task: SessionTask::One(Box::new(task)),
+        rules: vec!["Never ship an order before its payment is captured".to_owned()],
+        personal: vec!["Never push without the owner's word".to_owned()],
+        errors: Some(2),
+    };
+    let several = Session {
+        task: SessionTask::Several {
+            branch: "fix/shipping".to_owned(),
+            tasks: vec![
+                name("task.abandoned-cart-loses-coupon"),
+                name("task.weigh-every-parcel"),
+                name("task.weigh-tool-calls"),
+            ],
+        },
+        rules: Vec::new(),
+        personal: Vec::new(),
+        errors: Some(1),
+    };
+    let bound =
+        |record: &str, record_type: Type, file: &str, status: context::BindingStatus| BoundRecord {
+            name: name(record),
+            title: "A git call that does not answer in two seconds is abandoned".to_owned(),
+            record_type,
+            file: file.to_owned(),
+            status,
+        };
+    let touched = Touch {
+        path: "crates/anb/src/git.rs".to_owned(),
+        records: vec![
+            bound(
+                "decision.git-answers-in-two-seconds",
+                Type::Rule,
+                RULE,
+                context::BindingStatus::Unchanged,
+            ),
+            bound(
+                "decision.git-answers-in-two-seconds",
+                Type::Decision,
+                DECISION,
+                context::BindingStatus::Modified,
+            ),
+            bound(
+                "decision.git-answers-in-two-seconds",
+                Type::Decision,
+                DECISION,
+                context::BindingStatus::Moved,
+            ),
+            bound(
+                "decision.git-answers-in-two-seconds",
+                Type::Decision,
+                DECISION,
+                context::BindingStatus::Deleted,
+            ),
+        ],
+        notes: 2,
+    };
+    let one = Touch {
+        path: "crates/anb/src/git.rs".to_owned(),
+        records: vec![bound(
+            "decision.git-answers-in-two-seconds",
+            Type::Decision,
+            DECISION,
+            context::BindingStatus::Unchanged,
+        )],
+        notes: 1,
+    };
+    let notes_only = Touch {
+        path: "crates/anb/src/git.rs".to_owned(),
+        records: Vec::new(),
+        notes: 1,
+    };
+    let matched = |record: &str| Titled {
+        name: name(record),
+        title: "A git call that does not answer in two seconds is abandoned".to_owned(),
+    };
+    [
+        catalog::session_start(&started, ".agent-notebook"),
+        catalog::session_start(&several, ".agent-notebook"),
+        catalog::first_touch(&touched),
+        catalog::first_touch(&one),
+        catalog::first_touch(&notes_only),
+        catalog::prompt(&[matched("decision.git-answers-in-two-seconds")]),
+        catalog::prompt(&[
+            matched("decision.git-answers-in-two-seconds"),
+            matched("decision.git-answers-in-five-seconds"),
+        ]),
+    ]
+    .iter()
+    .map(|lines| lines.join("\n"))
+    .collect::<Vec<_>>()
+    .join("\n\n")
 }
 
 #[test]
@@ -1004,11 +1141,12 @@ fn every_text_of_the_catalog() {
     };
     let help = helps();
     insta::assert_snapshot!(format!(
-        "{}\n{}\n{}\n{}\n{help}\n",
+        "{}\n{}\n{}\n{}\n{help}\n\n{}\n",
         rendered(&report, Format::Full),
         rendered(&report, Format::Concise),
         rendered(&clean, Format::Full),
         replies(),
+        session_texts(),
     ));
 }
 
@@ -1045,6 +1183,7 @@ mod a_list_of_more_than_three {
             value: "urgent".to_owned(),
             form: Form::OneOf,
             values: ["1", "2", "3", "4", "5"].map(str::to_owned).to_vec(),
+            settings: Some(".agent-notebook/config.toml".to_owned()),
         });
         assert_eq!(
             text.label.as_deref(),

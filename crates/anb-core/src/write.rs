@@ -221,7 +221,7 @@ pub fn add(
         .as_ref()
         .map(|replaced| writable(notebook, replaced.as_str()))
         .transpose()?;
-    let settings = format!("{}/config.toml", notebook.directory());
+    let settings = notebook.settings_file();
     for (field, _) in &draft.fields {
         declared(config, &settings, field, draft.record_type)?;
     }
@@ -234,8 +234,8 @@ pub fn add(
         .map(|text| resolve(notebook, tree, draft.record_type, text))
         .collect::<Result<Vec<Binding>, Refusal>>()?;
     let file = record_path(notebook, draft, &name);
-    let record =
-        compose(&name, draft, &bindings, config).map_err(|messages| first(messages, &file))?;
+    let record = compose(&name, draft, &bindings, config, &settings)
+        .map_err(|messages| first(messages, &file))?;
     storage
         .write(storage_path(notebook, &file), &record.print())
         .map_err(|error| unwritable(&error))?;
@@ -617,7 +617,7 @@ pub fn restore(
     Ok(replies)
 }
 
-fn next_step(record: &Record) -> Option<NextStep> {
+pub(crate) fn next_step(record: &Record) -> Option<NextStep> {
     let steps = record.steps();
     let position = steps.iter().position(|step| !step.done)?;
     Some(NextStep {
@@ -962,7 +962,7 @@ impl<'a> Notebooks<'a> {
     /// field the settings of its destination do not declare for its type.
     fn undeclared(&self, record: &Located<'_>, to_global: bool) -> Result<(), Refusal> {
         let config = self.config(to_global);
-        let settings = format!("{}/config.toml", self.notebook(to_global).directory());
+        let settings = self.notebook(to_global).settings_file();
         let record_type = record.file.record_type;
         for (field, _) in record.file.record.declared_fields() {
             declared(config, &settings, field, record_type)?;
@@ -1415,13 +1415,14 @@ fn declared(
 }
 
 /// The record of `draft`, every field in its place. A field that its type
-/// may not carry or a value its declaration does not take is reported in
-/// the record's file.
+/// may not carry or a value its declaration in `settings` does not take is
+/// reported in the record's file.
 fn compose(
     name: &Name,
     draft: &Draft,
     bindings: &[Binding],
     config: &Config,
+    settings: &str,
 ) -> Result<Record, Vec<Message>> {
     let unplaced = |unplaced: crate::record::Unplaced| unplaced.place("");
     let mut body = draft.body.clone();
@@ -1465,7 +1466,7 @@ fn compose(
     if !links.is_empty() {
         record.set_items("links", &links).map_err(unplaced)?;
     }
-    let misplaced = misplaced(&record, draft.record_type, config);
+    let misplaced = misplaced(&record, draft.record_type, config, settings);
     if misplaced.is_empty() {
         Ok(record)
     } else {
@@ -1474,8 +1475,8 @@ fn compose(
 }
 
 /// The fields of a new record that its type may not carry, and the declared
-/// values out of their declaration.
-fn misplaced(record: &Record, record_type: Type, config: &Config) -> Vec<Message> {
+/// values out of their declaration in `settings`.
+fn misplaced(record: &Record, record_type: Type, config: &Config, settings: &str) -> Vec<Message> {
     let mut messages = Vec::new();
     let for_task = [("supersedes", false), ("assignee", true)];
     for (key, task_only) in for_task {
@@ -1506,6 +1507,7 @@ fn misplaced(record: &Record, record_type: Type, config: &Config) -> Vec<Message
                 value: value.to_owned(),
                 form: crate::message::Form::OneOf,
                 values: values.clone(),
+                settings: Some(settings.to_owned()),
             });
         }
     }

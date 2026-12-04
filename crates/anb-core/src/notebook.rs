@@ -111,6 +111,12 @@ impl Notebook {
         &self.directory
     }
 
+    /// The path of the team's settings file from the repository root.
+    #[must_use]
+    pub fn settings_file(&self) -> String {
+        format!("{}/config.toml", self.directory)
+    }
+
     /// Every record, in the order the notebook reads them: the working set,
     /// the archive, then `local/` and its archive, each by type and name.
     #[must_use]
@@ -417,7 +423,7 @@ fn references(record: &Record) -> Vec<(Name, Reference)> {
     fields.chain(links).chain(mentions).collect()
 }
 
-fn covers(binding: &Binding, path: &str) -> bool {
+pub(crate) fn covers(binding: &Binding, path: &str) -> bool {
     match binding {
         Binding::Pattern(pattern) => pattern.matches(path),
         Binding::Lines { path: file, .. } => file == path,

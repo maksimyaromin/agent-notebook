@@ -222,13 +222,19 @@ impl Config {
     /// Layers the team's file, the files it extends and the local file over
     /// the defaults. `read_extended` is asked for each path of `extends`
     /// that stays inside the repository, in the order they are listed.
+    /// `directory` is the notebook's directory from the repository root, as
+    /// messages name it.
     #[must_use]
     pub fn from_layers(
+        directory: &str,
         team: Content,
         local: Content,
         mut read_extended: impl FnMut(&str) -> Content,
     ) -> Config {
-        let mut layering = Layering::default();
+        let mut layering = Layering {
+            directory: directory.to_owned(),
+            ..Layering::default()
+        };
         let team = layering.table(&SettingsFile::Team, team);
         let extends = team
             .as_ref()
@@ -398,6 +404,7 @@ const FIELDS: &str = "fields";
 
 #[derive(Default)]
 struct Layering {
+    directory: String,
     config: Config,
     /// The extended file each declared field came from, while it came from one.
     declared_in: BTreeMap<String, String>,
@@ -407,6 +414,7 @@ impl Layering {
     fn report(&mut self, file: &SettingsFile, problem: ConfigProblem) {
         self.config.problems.push(Message::BadConfig {
             file: file.clone(),
+            directory: self.directory.clone(),
             problem: Box::new(problem),
         });
     }

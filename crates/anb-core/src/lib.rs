@@ -21,6 +21,7 @@
 pub mod binding;
 pub mod check;
 pub mod config;
+pub mod context;
 pub mod format1;
 pub mod history;
 pub mod message;

@@ -3,6 +3,7 @@
 //! and one file for each session.
 
 use crate::fs_storage::create_directory_tree;
+use anb_core::context::CurrentTask;
 use anb_core::notebook::Notebook;
 use anb_core::record::{Name, Type};
 use std::fs::{self, File, OpenOptions, TryLockError};
@@ -40,18 +41,6 @@ pub fn lock(notebook: &Path, waiting: impl FnOnce()) -> io::Result<Lock> {
         Err(TryLockError::Error(error)) => return Err(error),
     }
     Ok(Lock { _file: file })
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum CurrentTask {
-    One(Name),
-    None,
-    /// More than one open task names the checked-out branch, and neither
-    /// the session nor the working tree chose one.
-    Several {
-        branch: String,
-        tasks: Vec<Name>,
-    },
 }
 
 /// The current task: the open task the file of `session` names, else the

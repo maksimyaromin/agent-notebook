@@ -5,13 +5,15 @@
 //! message cannot exist without its sentence. [`report`](crate::report)
 //! lays the words out.
 
+use crate::fs_storage::NOTEBOOK_DIR;
 use crate::report::{BindingStatus, View};
 use crate::settings;
 use anb_core::binding::BadBinding;
 use anb_core::check::{Change, Repair};
 use anb_core::config::{self, ConfigProblem, SettingsFile, Value};
+use anb_core::context::{self, Session, SessionTask, Touch};
 use anb_core::history::Commit;
-use anb_core::message::{Changes, Form, Location, Message, Referrer, Renamed};
+use anb_core::message::{Changes, Form, Location, Message, Referrer, Renamed, Titled};
 use anb_core::notebook::{Place, Reference};
 use anb_core::record::{BUILT_IN_FIELDS, Entry, Name, Type};
 use anb_core::write::{AuthorSource, GitChange, NextStep, Replaced, Reply, WorkingFiles, Written};
@@ -87,6 +89,11 @@ pub const MOVE_NAMES_HELP: &str = "The names of the records, moved together";
 pub const MOVE_SHARED_HELP: &str = "Move them to the shared notebook, committed with the code";
 pub const MOVE_LOCAL_HELP: &str = "Move them under local/, on this machine only";
 pub const MOVE_GLOBAL_HELP: &str = "Move them to the global notebook in the home directory";
+pub const CONTEXT_ABOUT: &str =
+    "Print the text a session starts with, or what a file or a message brings to it";
+pub const CONTEXT_PATHS_HELP: &str = "Print the rules and decisions bound to these files instead";
+pub const CONTEXT_PROMPT_HELP: &str =
+    "Print the records whose names and titles share words with this message instead";
 
 /// Where a report goes when no file is named.
 pub const STANDARD_OUTPUT: &str = "standard output";
@@ -153,7 +160,11 @@ pub struct Status {
 #[allow(clippy::too_many_lines)]
 pub fn text(message: &Message) -> Text {
     match message {
-        Message::BadConfig { file, problem } => bad_config(file, problem),
+        Message::BadConfig {
+            file,
+            directory,
+            problem,
+        } => bad_config(file, directory, problem),
         Message::NewerFormat { format } => Text::new(format!(
             "this notebook is format {format}; this anb writes format {}",
             config::FORMAT
@@ -163,8 +174,11 @@ pub fn text(message: &Message) -> Text {
             .help("`anb migrate --dry-run` shows what migration changes"),
         Message::NoNotebook { directory } => Text::new("no notebook here")
             .note(format!(
-                "looked for .agent-notebook in {directory} and above"
+                "looked for {NOTEBOOK_DIR} in {directory} and above"
             ))
+            .help("`anb setup` creates one"),
+        Message::NoNotebookAt { path } => Text::new("no notebook here")
+            .note(format!("looked for {path}"))
             .help("`anb setup` creates one"),
         Message::Unreadable { path, detail } => Text::new(format!("{path} cannot be read"))
             .note(detail.clone())
@@ -183,9 +197,15 @@ pub fn text(message: &Message) -> Text {
             value,
             form,
             values,
+            settings,
             ..
-        } => bad_value(field, value, *form, values),
-        Message::UnknownField { field, near, .. } => unknown_field(field, near.as_deref()),
+        } => bad_value(field, value, *form, values, settings.as_deref()),
+        Message::UnknownField {
+            field,
+            near,
+            settings,
+            ..
+        } => unknown_field(field, near.as_deref(), settings.as_deref()),
         Message::MisplacedField {
             field,
             record_type,
@@ -241,8 +261,12 @@ pub fn text(message: &Message) -> Text {
             ..
         } => deleted(*record_type, *pattern, removed_in.as_ref()),
         Message::RulesOverLimit {
-            size, limit, rules, ..
-        } => rules_over_limit(*size, *limit, *rules),
+            settings,
+            size,
+            limit,
+            rules,
+            ..
+        } => rules_over_limit(settings, *size, *limit, *rules),
         Message::SharedBranch {
             record,
             other,
@@ -969,8 +993,9 @@ pub fn fixed(change: &Change) -> Status {
     }
 }
 
-fn bad_config(file: &SettingsFile, problem: &ConfigProblem) -> Text {
-    let path = settings::path(file);
+fn bad_config(file: &SettingsFile, directory: &str, problem: &ConfigProblem) -> Text {
+    let path = settings::path(file, directory);
+    let team = settings::path(&SettingsFile::Team, directory);
     match problem {
         ConfigProblem::BadValue {
             key,
@@ -992,20 +1017,20 @@ fn bad_config(file: &SettingsFile, problem: &ConfigProblem) -> Text {
         ConfigProblem::Ignored { key } if *file == SettingsFile::Local => Text::new(format!(
             "{key} is set by the team and is ignored in local/config.toml"
         ))
-        .help("set it in .agent-notebook/config.toml"),
+        .help(format!("set it in {team}")),
         ConfigProblem::Ignored { key } => {
             Text::new(format!("{key} is ignored in an extended file"))
-                .help("set it in .agent-notebook/config.toml")
+                .help(format!("set it in {team}"))
         }
-        ConfigProblem::Redeclared { field, first } => Text::new(format!(
-            "{path} declares {field} differently from {first}"
-        ))
-        .note(format!("the declaration in {path} applies"))
-        .help(
-            "declare the field the same way in both files, or once in .agent-notebook/config.toml",
-        ),
+        ConfigProblem::Redeclared { field, first } => {
+            Text::new(format!("{path} declares {field} differently from {first}"))
+                .note(format!("the declaration in {path} applies"))
+                .help(format!(
+                    "declare the field the same way in both files, or once in {team}"
+                ))
+        }
         ConfigProblem::Missing => Text::new(format!("{path} is not found"))
-            .note("extends in .agent-notebook/config.toml names it")
+            .note(format!("extends in {team} names it"))
             .help("correct the path in extends, or add the file"),
         ConfigProblem::Malformed { line } => Text::new(format!("{path} is not valid TOML"))
             .note(format!(
@@ -1041,7 +1066,9 @@ fn duplicate_name(name: &Name, files: &[String]) -> Text {
     text
 }
 
-fn unknown_field(field: &str, near: Option<&str>) -> Text {
+/// `settings` is the notebook's settings file; `None` for a key that cannot
+/// name a field, where it is called config.toml.
+fn unknown_field(field: &str, near: Option<&str>, settings: Option<&str>) -> Text {
     let text = Text::new(format!("`{field}` is not a field"))
         .label("neither built in nor declared in config.toml");
     match near {
@@ -1050,7 +1077,8 @@ fn unknown_field(field: &str, near: Option<&str>) -> Text {
         }
         Some(near) => text.help(format!("a declared field has a similar name: `{near}`")),
         None => text.help(format!(
-            "declare it under [fields.{field}] in .agent-notebook/config.toml"
+            "declare it under [fields.{field}] in {}",
+            settings.unwrap_or("config.toml")
         )),
     }
 }
@@ -1103,7 +1131,7 @@ fn superseded_twice(target: &Name, superseders: usize) -> Text {
     text
 }
 
-fn rules_over_limit(size: usize, limit: usize, rules: usize) -> Text {
+fn rules_over_limit(settings: &str, size: usize, limit: usize, rules: usize) -> Text {
     let note = if rules == 1 {
         "1 rule has no paths, so every session lists it".to_owned()
     } else {
@@ -1118,9 +1146,9 @@ fn rules_over_limit(size: usize, limit: usize, rules: usize) -> Text {
         number(limit)
     ))
     .note(note)
-    .help(
-        "bind a rule to the paths it concerns, archive a rule that no longer applies, or raise limits.rules in .agent-notebook/config.toml",
-    )
+    .help(format!(
+        "bind a rule to the paths it concerns, archive a rule that no longer applies, or raise limits.rules in {settings}"
+    ))
 }
 
 fn shared_branch(record: &Name, other: &Name, branch: &str) -> Text {
@@ -1130,13 +1158,21 @@ fn shared_branch(record: &Name, other: &Name, branch: &str) -> Text {
     .help("a session on this branch cannot tell which task is current; remove the branch from one")
 }
 
-fn bad_value(field: &str, value: &str, form: Form, values: &[String]) -> Text {
+/// `settings` is the file that declares the field, for a declared field.
+fn bad_value(
+    field: &str,
+    value: &str,
+    form: Form,
+    values: &[String],
+    settings: Option<&str>,
+) -> Text {
     let text = Text::new(format!("{field} cannot be \"{value}\""));
     if form == Form::OneOf {
         return text
             .label(format!("expected one of {}", joined(values)))
             .help(format!(
-                "use one of these values, or add this one to the values of [fields.{field}] in .agent-notebook/config.toml"
+                "use one of these values, or add this one to the values of [fields.{field}] in {}",
+                settings.unwrap_or("config.toml")
             ));
     }
     text.label(format!("expected {}", form_words(form)))
@@ -1342,6 +1378,202 @@ fn value_words(value: &Value) -> String {
                 .join(", ")
         ),
     }
+}
+
+/// The session-start text: the current task, the rules that name no path,
+/// this machine's rules and the errors of the check, a blank line between
+/// parts. `directory` is the notebook's, from the repository root.
+#[must_use]
+pub fn session_start(session: &Session, directory: &str) -> Vec<String> {
+    let mut lines = current_task(&session.task);
+    if !session.rules.is_empty() {
+        lines.push(String::new());
+        lines.push(format!(
+            "Rules of this repository ({}). Each is a file in {directory}/rules/ that gives its reason.",
+            number(session.rules.len())
+        ));
+        lines.extend(session.rules.iter().map(|title| rule_line(title)));
+    }
+    if !session.personal.is_empty() {
+        lines.push(String::new());
+        lines.push(format!(
+            "Your rules ({}), from {directory}/local/rules/ and ~/{NOTEBOOK_DIR}/rules/.",
+            number(session.personal.len())
+        ));
+        lines.extend(session.personal.iter().map(|title| rule_line(title)));
+    }
+    if let Some(errors) = session.errors.filter(|errors| *errors > 0) {
+        lines.push(String::new());
+        lines.push(format!(
+            "Check: {}. Run `anb check`.",
+            count(errors, "error", "errors")
+        ));
+    }
+    lines
+}
+
+/// The line of one rule. Its size, a line end included, is what
+/// [`context::rule_lines_size`] counts against `limits.rules`.
+fn rule_line(title: &str) -> String {
+    format!("  {title}")
+}
+
+fn current_task(task: &SessionTask) -> Vec<String> {
+    match task {
+        SessionTask::None => vec!["agent-notebook: no current task".to_owned()],
+        SessionTask::Several { tasks, .. } => {
+            let names: Vec<&str> = tasks.iter().map(Name::as_str).collect();
+            vec![format!(
+                "agent-notebook: {} name this branch, {}; `anb start <name>` chooses",
+                tasks_count(tasks.len()),
+                joined(&names)
+            )]
+        }
+        SessionTask::One(task) => {
+            let mut lines = vec![
+                format!("agent-notebook: the current task is {}", task.name),
+                format!("  Title: {}", task.title),
+            ];
+            lines.extend(
+                task.assignee
+                    .iter()
+                    .map(|assignee| format!("  Assignee: {assignee}")),
+            );
+            lines.extend(task.next_step.iter().map(|step| {
+                format!(
+                    "  Next step ({} of {}): {}",
+                    step.position, step.count, step.text
+                )
+            }));
+            let last = task.log.len().saturating_sub(1);
+            for (index, entry) in task.log.iter().enumerate() {
+                let label = if index == last {
+                    "Last log entry"
+                } else {
+                    "Log entry"
+                };
+                lines.extend(logged(label, entry));
+            }
+            lines.push(format!("  File: {}", task.file));
+            lines
+        }
+    }
+}
+
+/// A log entry under its label, a continuation line indented below it.
+fn logged(label: &str, entry: &Entry) -> Vec<String> {
+    let who = match &entry.agent {
+        Some(agent) => format!("{}/{agent}", entry.author),
+        None => entry.author.clone(),
+    };
+    let mut text = entry.text.lines();
+    let mut lines = vec![format!(
+        "  {label} ({}, {who}): {}",
+        entry.date,
+        text.next().unwrap_or_default()
+    )];
+    lines.extend(text.map(|line| format!("    {line}")));
+    lines
+}
+
+fn tasks_count(count: usize) -> String {
+    match count {
+        2 => "two tasks".to_owned(),
+        _ => format!("{} tasks", number(count)),
+    }
+}
+
+/// The type column of a first touch fits its longest word, decision, and
+/// two spaces.
+const TYPE_COLUMN: usize = 10;
+
+/// The first-touch text of a file: the rules and decisions bound to it,
+/// each with what has become of its binding, and the count of its notes.
+/// Nothing when nothing is bound.
+#[must_use]
+pub fn first_touch(touch: &Touch) -> Vec<String> {
+    let path = &touch.path;
+    let notes = (touch.notes > 0).then(|| {
+        let bound = if touch.notes == 1 {
+            "1 note is bound here".to_owned()
+        } else {
+            format!("{} notes are bound here", number(touch.notes))
+        };
+        format!("{bound}: `anb list notes --path {path}`")
+    });
+    let mut lines = match &touch.records[..] {
+        [] => {
+            return notes
+                .map(|notes| vec![format!("agent-notebook: {notes}")])
+                .unwrap_or_default();
+        }
+        [record] => vec![format!(
+            "agent-notebook: 1 {} is bound to {path}",
+            record.record_type.word()
+        )],
+        records => vec![format!(
+            "agent-notebook: {} records are bound to {path}",
+            number(records.len())
+        )],
+    };
+    for record in &touch.records {
+        lines.push(format!(
+            "  {:<TYPE_COLUMN$}{}: {}",
+            record.record_type.word(),
+            record.name,
+            record.title
+        ));
+        match record.status {
+            context::BindingStatus::Unchanged => {}
+            context::BindingStatus::Modified => lines.push(format!(
+                "    Its lines in {path} have changed since it was written. Read it as history until it is bound again."
+            )),
+            context::BindingStatus::Moved => lines.push(
+                "    The code it is bound to has moved. `anb check --fix` rewrites the binding."
+                    .to_owned(),
+            ),
+            context::BindingStatus::Deleted => lines.push(
+                "    The code it is bound to no longer exists. Read it as history until it is bound again."
+                    .to_owned(),
+            ),
+        }
+    }
+    let files: Vec<&str> = touch
+        .records
+        .iter()
+        .map(|record| record.file.as_str())
+        .collect();
+    lines.push(match &files[..] {
+        [file] => format!("Read it before you change what it describes: {file}"),
+        files => format!(
+            "Read them before you change what they describe: {}",
+            files.join(", ")
+        ),
+    });
+    lines.extend(notes);
+    lines
+}
+
+/// What the prompt rule adds to a message: the records it matched, or
+/// nothing.
+#[must_use]
+pub fn prompt(records: &[Titled]) -> Vec<String> {
+    let first = match records.len() {
+        0 => return Vec::new(),
+        1 => "agent-notebook: 1 record matches this message".to_owned(),
+        count => format!(
+            "agent-notebook: {} records match this message",
+            number(count)
+        ),
+    };
+    let mut lines = vec![first];
+    lines.extend(
+        records
+            .iter()
+            .map(|record| format!("  {}: {}", record.name, record.title)),
+    );
+    lines.push("`anb show <name>` prints a record.".to_owned());
+    lines
 }
 
 /// Up to three items, then a count of the rest; `total` counts them all.

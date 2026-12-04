@@ -8,12 +8,13 @@ use crate::report::{
     self, BindingStatus, Diagnostic, Format, Link, Referral, Report, View, WorkingFile,
 };
 use crate::settings;
-use crate::state::{self, CurrentTask};
+use crate::state;
 use crate::working_tree::WorkingTree;
 use anb_core::StorageError;
 use anb_core::check;
 use anb_core::config::CloseRecords;
 use anb_core::config::{Config, FORMAT};
+use anb_core::context::{self, CurrentTask};
 use anb_core::history::{History, NoHistory};
 use anb_core::message::Message;
 use anb_core::notebook::{Notebook, Place, Query, RecordFile, Reference};
@@ -21,8 +22,9 @@ use anb_core::record::{Entry, Name, Type};
 use anb_core::tree::{MemoryTree, Tree, TreeError};
 use anb_core::write::{self, AuthorSource, Destination, Draft, Opened, Reply, WorkingFiles};
 use clap::{Args, Parser, Subcommand};
+use std::collections::BTreeSet;
 use std::io::{self, ErrorKind, IsTerminal, Read as _, Write};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
 
 #[derive(Debug, Parser)]
@@ -60,6 +62,8 @@ enum Command {
     Restore(NamesArgs),
     #[command(about = catalog::MOVE_ABOUT)]
     Move(MoveArgs),
+    #[command(about = catalog::CONTEXT_ABOUT)]
+    Context(ContextArgs),
 }
 
 #[derive(Debug, Args)]
@@ -199,6 +203,14 @@ struct MoveArgs {
     global: bool,
 }
 
+#[derive(Debug, Args)]
+struct ContextArgs {
+    #[arg(value_name = "PATH", help = catalog::CONTEXT_PATHS_HELP)]
+    paths: Vec<PathBuf>,
+    #[arg(long, value_name = "TEXT", conflicts_with = "paths", help = catalog::CONTEXT_PROMPT_HELP)]
+    prompt: Option<String>,
+}
+
 /// `--field`'s `name=value`.
 fn field(text: &str) -> Result<(String, String), &'static str> {
     text.split_once('=')
@@ -243,11 +255,21 @@ impl Origin {
             return self.directory.join(named);
         }
         let root = project_anchor(&self.directory);
-        match std::env::var_os(NOTEBOOK_ENV).filter(|named| !named.is_empty()) {
+        match notebook_variable() {
             Some(named) => root.join(named),
             None => root.join(NOTEBOOK_DIR),
         }
     }
+
+    /// Whether `--notebook` or `ANB_NOTEBOOK` names the notebook, so that
+    /// no directory above is searched.
+    fn names_notebook(&self) -> bool {
+        self.notebook.is_some() || notebook_variable().is_some()
+    }
+}
+
+fn notebook_variable() -> Option<std::ffi::OsString> {
+    std::env::var_os(NOTEBOOK_ENV).filter(|named| !named.is_empty())
 }
 
 /// The entry point of the format 2 command line. A wrong command line exits
@@ -278,6 +300,7 @@ pub fn main() -> ExitCode {
         Command::Close(args) => run_close(start, &args, json),
         Command::Archive(args) => run_archive_or_restore(start, &args, json, write::archive),
         Command::Restore(args) => run_archive_or_restore(start, &args, json, write::restore),
+        Command::Context(args) => run_context(start, &args, json),
     };
     match outcome {
         Ok(exit) => exit,
@@ -330,16 +353,17 @@ fn locate(start: &Origin, global: bool) -> Result<Location, Refusal> {
             root,
         }
     };
-    if !location.directory.is_dir() {
-        return Err(Box::new(Message::NoNotebook {
-            directory: if global {
-                location.root.display().to_string()
-            } else {
-                start.directory.display().to_string()
-            },
+    if location.directory.is_dir() {
+        return Ok(location);
+    }
+    if global || start.names_notebook() {
+        return Err(Box::new(Message::NoNotebookAt {
+            path: location.directory.display().to_string(),
         }));
     }
-    Ok(location)
+    Err(Box::new(Message::NoNotebook {
+        directory: start.directory.display().to_string(),
+    }))
 }
 
 /// `directory` as messages name it: from the repository root when it is
@@ -358,7 +382,7 @@ fn relative_name(root: &Path, directory: &Path) -> String {
 /// understands it.
 fn open(location: &Location, tree: &impl Tree) -> Result<(FsStorage, Config), Refusal> {
     let storage = FsStorage::new(location.directory.clone());
-    let config = settings::load(&storage, tree);
+    let config = settings::load(&storage, tree, &location.name);
     if config.format < FORMAT {
         return Err(Box::new(Message::OlderFormat));
     }
@@ -902,6 +926,106 @@ fn same_directory(one: &Path, other: &Path) -> bool {
     match (one.canonicalize(), other.canonicalize()) {
         (Ok(one), Ok(other)) => one == other,
         _ => false,
+    }
+}
+
+/// `anb context`: the session-start text; with paths, the first-touch text
+/// of each; with `--prompt`, what the message brings. Every text is
+/// printed whole, whatever the `delivery` settings are.
+fn run_context(start: &Origin, args: &ContextArgs, json: bool) -> Result<ExitCode, Refusal> {
+    let location = locate(start, false)?;
+    let tree = WorkingTree::open(location.root.clone());
+    let (storage, config) = open(&location, &tree)?;
+    let notebook = read_notebook(&storage, &location)?;
+    let none = BTreeSet::new();
+    let mut stdout = io::stdout().lock();
+    let written = if let Some(message) = &args.prompt {
+        let records = context::prompt(&notebook, message, &none, &config);
+        report::context(&catalog::prompt(&records), &records, json, &mut stdout)
+    } else if args.paths.is_empty() {
+        let global = global_notebook(start, &location)?;
+        let current = current_task(&location, &notebook);
+        let person = author().ok().map(|(person, _)| person);
+        let session = context::session(
+            &notebook,
+            global.as_ref(),
+            &tree,
+            &current,
+            person.as_deref(),
+            &config,
+        )
+        .map_err(tree_unreadable)?;
+        let text = catalog::session_start(&session, &location.name);
+        report::context(&text, &session, json, &mut stdout)
+    } else {
+        let mut touches = Vec::new();
+        for path in &args.paths {
+            let path = repository_path(&location.root, &start.directory, path)?;
+            touches.push(context::touch(&notebook, &tree, &path, &none).map_err(tree_unreadable)?);
+        }
+        let mut text: Vec<String> = Vec::new();
+        for lines in touches.iter().map(catalog::first_touch) {
+            if lines.is_empty() {
+                continue;
+            }
+            if !text.is_empty() {
+                text.push(String::new());
+            }
+            text.extend(lines);
+        }
+        report::context(&text, &touches, json, &mut stdout)
+    };
+    finish(written.and_then(|()| stdout.flush()))
+}
+
+/// The global notebook, when it exists, is not the project's own and is
+/// written in format 2 or later. A global notebook of format 1 is left out
+/// until it is migrated.
+fn global_notebook(start: &Origin, project: &Location) -> Result<Option<Notebook>, Refusal> {
+    let Ok(global) = locate(start, true) else {
+        return Ok(None);
+    };
+    if same_directory(&global.directory, &project.directory) {
+        return Ok(None);
+    }
+    let storage = FsStorage::new(global.directory.clone());
+    if settings::format(&storage).is_none_or(|format| format < i64::from(FORMAT)) {
+        return Ok(None);
+    }
+    read_notebook(&storage, &global).map(Some)
+}
+
+/// `path`, given from the working directory `directory` or absolute, as a
+/// path from the repository root `root` with `/` between its parts.
+fn repository_path(root: &Path, directory: &Path, path: &Path) -> Result<String, Refusal> {
+    let mut parts: Vec<&std::ffi::OsStr> = Vec::new();
+    let joined = directory.join(path);
+    for component in joined.components() {
+        match component {
+            Component::ParentDir => {
+                parts.pop();
+            }
+            Component::Normal(part) => parts.push(part),
+            Component::CurDir | Component::RootDir | Component::Prefix(_) => {}
+        }
+    }
+    let root: Vec<&std::ffi::OsStr> = root
+        .components()
+        .filter_map(|component| match component {
+            Component::Normal(part) => Some(part),
+            _ => None,
+        })
+        .collect();
+    match parts.strip_prefix(&root[..]) {
+        Some(inside) if !inside.is_empty() => Ok(inside
+            .iter()
+            .map(|part| part.to_string_lossy())
+            .collect::<Vec<_>>()
+            .join("/")),
+        _ => Err(Box::new(Message::Outside {
+            path: path.display().to_string(),
+            notebook: None,
+        })),
     }
 }
 

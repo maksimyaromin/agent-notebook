@@ -15,6 +15,7 @@ fn load_with(notebook: &[(&str, &str)], repository: &[(&str, &str)]) -> Config {
     settings::load(
         &MemoryStorage::from_files(notebook.iter().copied()),
         &MemoryTree::from_files(repository.iter().copied()),
+        ".agent-notebook",
     )
 }
 
@@ -27,7 +28,7 @@ fn problems(config: &Config) -> Vec<(SettingsFile, ConfigProblem)> {
         .problems
         .iter()
         .filter_map(|message| match message {
-            Message::BadConfig { file, problem } => Some((file.clone(), (**problem).clone())),
+            Message::BadConfig { file, problem, .. } => Some((file.clone(), (**problem).clone())),
             _ => None,
         })
         .collect()

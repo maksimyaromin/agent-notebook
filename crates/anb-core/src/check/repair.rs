@@ -73,7 +73,7 @@ fn plan<'a>(
             .any(|(replaced, _)| replaced.path == file.path)
     };
     let mut repairs: Vec<(&RecordFile, usize, Item, Repair, bool)> = Vec::new();
-    for assessed in assessment::assess(notebook, tree, history)? {
+    for assessed in assessment::assess(notebook, notebook.records().iter(), tree, history)? {
         if is_superseded(assessed.file) {
             continue;
         }

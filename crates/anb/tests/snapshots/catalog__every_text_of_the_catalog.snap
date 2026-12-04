@@ -1,6 +1,6 @@
 ---
 source: crates/anb/tests/catalog.rs
-expression: "format!(\"{}\\n{}\\n{}\\n{}\\n{help}\\n\", rendered(&report, Format::Full),\nrendered(&report, Format::Concise), rendered(&clean, Format::Full),\nreplies(),)"
+expression: "format!(\"{}\\n{}\\n{}\\n{}\\n{help}\\n\\n{}\\n\", rendered(&report, Format::Full),\nrendered(&report, Format::Concise), rendered(&clean, Format::Full), replies(),\nsession_texts(),)"
 ---
        Fixed decision.price-change-leaves-placed-orders
              src/catalog/price-list.service.ts -> src/pricing/price-catalog.service.ts
@@ -60,6 +60,11 @@ error[older-format]: this notebook is format 1
 error[no-notebook]: no notebook here
  |
  = note: looked for .agent-notebook in /home/dev/project and above
+ = help: `anb setup` creates one
+
+error[no-notebook]: no notebook here
+ |
+ = note: looked for /home/dev/project/project-notes
  = help: `anb setup` creates one
 
 error[unreadable]: .agent-notebook/notes/note.parcel-scale.md cannot be read
@@ -556,7 +561,7 @@ error[duplicate-name]: a record named decision.prompts-are-in-english exists
  = note: ~/.agent-notebook/archive/decisions/decision.prompts-are-in-english.md
  = help: keep the record where it is
 
-     Summary 19,526 records, 1 binding: 79 errors, 12 warnings
+     Summary 19,526 records, 1 binding: 80 errors, 12 warnings
              6 errors can be fixed with `anb check --fix`
 
        Fixed decision.price-change-leaves-placed-orders
@@ -576,6 +581,7 @@ error[duplicate-name]: a record named decision.prompts-are-in-english exists
 .agent-notebook/local/config.toml: warning[bad-config] .agent-notebook/local/config.toml cannot be read
 error[newer-format] this notebook is format 3; this anb writes format 2
 error[older-format] this notebook is format 1
+error[no-notebook] no notebook here
 error[no-notebook] no notebook here
 .agent-notebook/notes/note.parcel-scale.md: error[unreadable] .agent-notebook/notes/note.parcel-scale.md cannot be read
 reports/gl-code-quality-report.json: error[unwritable] reports/gl-code-quality-report.json cannot be written
@@ -656,7 +662,7 @@ error[project-reference] decision.prompts-are-in-english refers to 2 records of 
 error[project-reference] 1 record of this project refers to decision.prompts-are-in-english
 error[project-reference] 2 records of the global notebook refer to decision.prompts-are-in-english
 error[duplicate-name] a record named decision.prompts-are-in-english exists
-     Summary 19,526 records, 1 binding: 79 errors, 12 warnings
+     Summary 19,526 records, 1 binding: 80 errors, 12 warnings
              6 errors can be fixed with `anb check --fix`
 
 warning[bad-config]: delivery.rules cannot be "lists"
@@ -818,3 +824,54 @@ The names of the records, moved together
 Move them to the shared notebook, committed with the code
 Move them under local/, on this machine only
 Move them to the global notebook in the home directory
+Print the text a session starts with, or what a file or a message brings to it
+Print the rules and decisions bound to these files instead
+Print the records whose names and titles share words with this message instead
+
+agent-notebook: the current task is task.abandoned-cart-loses-coupon
+  Title: An abandoned cart loses its coupon
+  Assignee: Bob Carter
+  Next step (2 of 3): meter the aborted turn
+  Log entry (2026-11-11, Bob Carter/claude-code): Reproduced on main.
+  Last log entry (2026-11-12, Bob Carter/claude-code): The meter runs before the abort.
+    The fix is in review.
+  File: .agent-notebook/tasks/task.abandoned-cart-loses-coupon.md
+
+Rules of this repository (1). Each is a file in .agent-notebook/rules/ that gives its reason.
+  Never ship an order before its payment is captured
+
+Your rules (1), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
+  Never push without the owner's word
+
+Check: 2 errors. Run `anb check`.
+
+agent-notebook: 3 tasks name this branch, task.abandoned-cart-loses-coupon, task.weigh-every-parcel and task.weigh-tool-calls; `anb start <name>` chooses
+
+Check: 1 error. Run `anb check`.
+
+agent-notebook: 4 records are bound to crates/anb/src/git.rs
+  rule      decision.git-answers-in-two-seconds: A git call that does not answer in two seconds is abandoned
+  decision  decision.git-answers-in-two-seconds: A git call that does not answer in two seconds is abandoned
+    Its lines in crates/anb/src/git.rs have changed since it was written. Read it as history until it is bound again.
+  decision  decision.git-answers-in-two-seconds: A git call that does not answer in two seconds is abandoned
+    The code it is bound to has moved. `anb check --fix` rewrites the binding.
+  decision  decision.git-answers-in-two-seconds: A git call that does not answer in two seconds is abandoned
+    The code it is bound to no longer exists. Read it as history until it is bound again.
+Read them before you change what they describe: .agent-notebook/rules/decision.price-change-leaves-placed-orders.md, .agent-notebook/decisions/decision.git-answers-in-two-seconds.md, .agent-notebook/decisions/decision.git-answers-in-two-seconds.md, .agent-notebook/decisions/decision.git-answers-in-two-seconds.md
+2 notes are bound here: `anb list notes --path crates/anb/src/git.rs`
+
+agent-notebook: 1 decision is bound to crates/anb/src/git.rs
+  decision  decision.git-answers-in-two-seconds: A git call that does not answer in two seconds is abandoned
+Read it before you change what it describes: .agent-notebook/decisions/decision.git-answers-in-two-seconds.md
+1 note is bound here: `anb list notes --path crates/anb/src/git.rs`
+
+agent-notebook: 1 note is bound here: `anb list notes --path crates/anb/src/git.rs`
+
+agent-notebook: 1 record matches this message
+  decision.git-answers-in-two-seconds: A git call that does not answer in two seconds is abandoned
+`anb show <name>` prints a record.
+
+agent-notebook: 2 records match this message
+  decision.git-answers-in-two-seconds: A git call that does not answer in two seconds is abandoned
+  decision.git-answers-in-five-seconds: A git call that does not answer in two seconds is abandoned
+`anb show <name>` prints a record.

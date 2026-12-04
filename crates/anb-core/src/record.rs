@@ -751,6 +751,7 @@ impl Scan<'_> {
                     .iter()
                     .find(|field| **field == normalized)
                     .map(|field| (*field).to_owned()),
+                settings: None,
             });
         }
         Some((key, value))
@@ -997,6 +998,7 @@ fn check_shape(name: &Name, field: &Field) -> Option<Message> {
                 value: value.clone(),
                 form,
                 values: Vec::new(),
+                settings: None,
             }),
     }
 }

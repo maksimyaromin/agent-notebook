@@ -11,6 +11,7 @@ mod repair;
 pub use repair::{Change, FixError, Repair, fix, fixable};
 
 use crate::config::Config;
+use crate::context;
 use crate::history::History;
 use crate::message::{Form, Level, Message, Span};
 use crate::notebook::mention::mentions;
@@ -25,9 +26,6 @@ use std::collections::BTreeMap;
 /// a measured default, the title lines of the rules without paths are held
 /// to it, since a session-start text that passes it is cut short.
 const HOOK_TEXT_CAP: usize = 10_000;
-
-/// A rule without paths is listed as two spaces, its title and a line end.
-const TITLE_LINE_MARGIN: usize = 3;
 
 /// A diagnostic lists this many places, then counts the rest.
 const PLACES_SHOWN: usize = 3;
@@ -107,11 +105,12 @@ pub fn check(
 ) -> Result<Vec<Message>, TreeError> {
     let mut messages = config.problems.clone();
     messages.extend(notebook.messages().iter().cloned());
+    let settings = notebook.settings_file();
     for file in live(notebook) {
-        messages.extend(fields(file, config));
+        messages.extend(fields(file, config, &settings));
         messages.extend(references(notebook, tree, file));
     }
-    for assessed in assessment::assess(notebook, tree, history)? {
+    for assessed in assessment::assess(notebook, live(notebook), tree, history)? {
         messages.extend(assessed.message());
     }
     messages.extend(cycles(notebook));
@@ -136,11 +135,9 @@ pub fn bindings(
     file: &RecordFile,
 ) -> Result<Vec<Option<Message>>, TreeError> {
     let mut found = vec![None; file.record.paths().len()];
-    for assessed in assessment::assess(notebook, tree, history)? {
-        if assessed.file.path == file.path {
-            let index = assessed.index;
-            found[index] = assessed.message();
-        }
+    for assessed in assessment::assess(notebook, std::iter::once(file), tree, history)? {
+        let index = assessed.index;
+        found[index] = assessed.message();
     }
     Ok(found)
 }
@@ -158,8 +155,9 @@ fn span(file: &RecordFile, at: Position) -> Span {
 }
 
 /// The fields of a record that its type may not carry, that nobody
-/// declared, or whose value its declaration does not take.
-fn fields(file: &RecordFile, config: &Config) -> Vec<Message> {
+/// declared, or whose value its declaration does not take. `settings` is
+/// the notebook's settings file, where fields are declared.
+fn fields(file: &RecordFile, config: &Config, settings: &str) -> Vec<Message> {
     let record = &file.record;
     let mut messages = Vec::new();
     for (key, at) in record.keys() {
@@ -182,6 +180,7 @@ fn fields(file: &RecordFile, config: &Config) -> Vec<Message> {
                 at: span(file, at),
                 field: key.to_owned(),
                 near: near(key, config),
+                settings: Some(settings.to_owned()),
             });
             continue;
         };
@@ -208,6 +207,7 @@ fn fields(file: &RecordFile, config: &Config) -> Vec<Message> {
                 value: value.to_owned(),
                 form: Form::OneOf,
                 values: values.clone(),
+                settings: Some(settings.to_owned()),
             });
         }
     }
@@ -432,20 +432,17 @@ fn superseded(notebook: &Notebook) -> Vec<Message> {
 
 /// The title lines of the rules without paths, held to `limits.rules`.
 fn rules_over_limit(notebook: &Notebook, config: &Config) -> Option<Message> {
-    let titles: Vec<&str> = live(notebook)
-        .filter(|file| file.record_type == Type::Rule && file.record.paths().is_empty())
+    let titles: Vec<&str> = context::rules_without_paths(notebook)
         .map(|file| file.record.title())
         .collect();
-    let size = titles
-        .iter()
-        .map(|title| title.chars().count() + TITLE_LINE_MARGIN)
-        .sum();
+    let size = context::rule_lines_size(titles.iter().copied());
     let limit = config
         .limits
         .rules
         .map_or(HOOK_TEXT_CAP, |limit| limit as usize);
     (size > limit).then(|| Message::RulesOverLimit {
         directory: format!("{}/rules/", notebook.directory()),
+        settings: notebook.settings_file(),
         size,
         limit,
         rules: titles.len(),

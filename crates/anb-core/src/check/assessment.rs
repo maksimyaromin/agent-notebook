@@ -2,7 +2,6 @@
 //! the algorithm that finds bound lines again, and what history adds to a
 //! binding that fails.
 
-use super::live;
 use crate::binding::{
     BadBinding, Binding, BindingError, Checksum, Item, Lines, Pattern, checksum, locate,
 };
@@ -77,10 +76,11 @@ struct Missing {
     file_exists: bool,
 }
 
-/// Every item of `paths` of the records outside the archive, tasks aside:
-/// a task has no paths, which the check of its fields reports.
+/// Every item of `paths` of `files` outside the archive, tasks aside: a
+/// task has no paths, which the check of its fields reports.
 pub(super) fn assess<'a>(
-    notebook: &'a Notebook,
+    notebook: &Notebook,
+    files: impl Iterator<Item = &'a RecordFile>,
     tree: &impl Tree,
     history: &impl History,
 ) -> Result<Vec<Assessed<'a>>, TreeError> {
@@ -92,7 +92,9 @@ pub(super) fn assess<'a>(
     };
     let mut assessed = Vec::new();
     let mut missing = Vec::new();
-    for file in live(notebook).filter(|file| file.record_type != Type::Task) {
+    let assessed_files =
+        files.filter(|file| !file.place.is_archive() && file.record_type != Type::Task);
+    for file in assessed_files {
         for (index, (item, at)) in file.record.paths().iter().enumerate() {
             let finding = match Binding::parse(item) {
                 Err(BindingError::Bad(problem)) => Finding::Bad(problem),

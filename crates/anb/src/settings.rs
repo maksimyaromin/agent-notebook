@@ -1,7 +1,6 @@
 //! Reads a notebook's settings files as TOML and hands their tables to the
 //! Core, which layers them.
 
-use crate::fs_storage::NOTEBOOK_DIR;
 use anb_core::config::{Config, Content, SettingsFile, Table, Value};
 use anb_core::tree::{Tree, TreeError};
 use anb_core::{Storage, StorageError};
@@ -9,13 +8,15 @@ use anb_core::{Storage, StorageError};
 const TEAM_FILE: &str = "config.toml";
 const LOCAL_FILE: &str = "local/config.toml";
 
-/// The settings of the notebook behind `notebook`. An extended file is
-/// named by its path in the repository, so it is read from `repository`.
-/// A file that cannot be read is reported in [`Config::problems`], never
-/// refused: a session start has to work with a broken settings file.
+/// The settings of the notebook behind `notebook`, whose directory from the
+/// repository root is `directory`. An extended file is named by its path
+/// in the repository, so it is read from `repository`. A file that cannot
+/// be read is reported in [`Config::problems`], never refused: a session
+/// start has to work with a broken settings file.
 #[must_use]
-pub fn load(notebook: &impl Storage, repository: &impl Tree) -> Config {
+pub fn load(notebook: &impl Storage, repository: &impl Tree, directory: &str) -> Config {
     Config::from_layers(
+        directory,
         read(notebook, TEAM_FILE),
         read(notebook, LOCAL_FILE),
         |path| match repository.read(path) {
@@ -34,13 +35,14 @@ pub fn format(notebook: &impl Storage) -> Option<i64> {
     table.get("format")?.as_integer()
 }
 
-/// The path of a settings file from the repository root.
+/// The path from the repository root of a settings file of the notebook in
+/// `directory`.
 #[must_use]
-pub fn path(file: &SettingsFile) -> String {
+pub fn path(file: &SettingsFile, directory: &str) -> String {
     match file {
         SettingsFile::Extended(path) => path.clone(),
-        SettingsFile::Team => format!("{NOTEBOOK_DIR}/{TEAM_FILE}"),
-        SettingsFile::Local => format!("{NOTEBOOK_DIR}/{LOCAL_FILE}"),
+        SettingsFile::Team => format!("{directory}/{TEAM_FILE}"),
+        SettingsFile::Local => format!("{directory}/{LOCAL_FILE}"),
     }
 }
 

@@ -6,6 +6,7 @@ mod add;
 mod archive;
 mod bind;
 mod close;
+mod context;
 mod current_task;
 mod list;
 mod lock;
