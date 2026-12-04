@@ -6,8 +6,7 @@ use anb_core::format1::RecordFile;
 use serde_json::Value;
 use std::fs;
 use std::path::Path;
-use std::process::{Command, Output, Stdio};
-use std::time::{Duration, Instant};
+use std::process::{Command, Output};
 use tempfile::TempDir;
 
 fn run(project: &Path, arguments: &[&str]) -> Output {
@@ -68,38 +67,6 @@ fn import_preview_creates_no_notebook_and_import_reads_a_directory_relative_to_t
 }
 
 #[test]
-fn migration_reports_its_recoverable_original_without_changing_record_history() {
-    let project = TempDir::new().unwrap();
-    let mut storage = FsStorage::new(project.path().join(".agent-notebook"));
-    storage.write("notes/note.history.md", note()).unwrap();
-    let preview = successful_json(&run(project.path(), &["migrate", "--check", "--json"]));
-    assert_eq!(
-        preview["paths"],
-        serde_json::json!(["notes/note.history.md"])
-    );
-    assert!(preview["backup"].is_null());
-    assert!(
-        !project
-            .path()
-            .join(".agent-notebook/.migrations.tmp")
-            .exists()
-    );
-    let result = successful_json(&run(project.path(), &["migrate", "--json"]));
-    let journal: Value =
-        serde_json::from_str(&storage.read(result["backup"].as_str().unwrap()).unwrap()).unwrap();
-    assert_eq!(journal["notes/note.history.md"], note());
-    let text = storage.read("notes/note.history.md").unwrap();
-    assert_eq!(
-        RecordFile::parse(&text).field("updated"),
-        Some("2019-01-02")
-    );
-    assert_eq!(
-        RecordFile::parse(&text).body(),
-        RecordFile::parse(note()).body()
-    );
-}
-
-#[test]
 fn global_import_refuses_work_records_before_creating_any_file() {
     let project = TempDir::new().unwrap();
     let mut source = FsStorage::new(project.path().join("source"));
@@ -136,72 +103,4 @@ fn an_invalid_import_does_not_suggest_reading_a_record_that_was_never_imported()
             .join(".agent-notebook/notes/note.history.md")
             .exists()
     );
-}
-
-#[cfg(unix)]
-#[test]
-fn migration_refuses_a_symlinked_journal_directory_before_changing_records() {
-    let project = TempDir::new().unwrap();
-    let outside = TempDir::new().unwrap();
-    let mut storage = FsStorage::new(project.path().join(".agent-notebook"));
-    storage.write("notes/note.history.md", note()).unwrap();
-    std::os::unix::fs::symlink(
-        outside.path(),
-        project.path().join(".agent-notebook/.migrations.tmp"),
-    )
-    .unwrap();
-    let output = run(project.path(), &["migrate", "--json"]);
-    assert!(!output.status.success());
-    assert_eq!(storage.read("notes/note.history.md").unwrap(), note());
-    assert!(fs::read_dir(outside.path()).unwrap().next().is_none());
-}
-
-#[test]
-fn a_killed_migration_leaves_a_readable_journal_and_resumes_on_the_next_command() {
-    let project = TempDir::new().unwrap();
-    let root = project.path().join(".agent-notebook");
-    fs::create_dir_all(root.join("notes")).unwrap();
-    let originals: std::collections::BTreeMap<String, String> = (0..200)
-        .map(|index| {
-            (
-                format!("notes/note.item-{index}.md"),
-                note().replace("note.history", &format!("note.item-{index}")),
-            )
-        })
-        .collect();
-    for (path, text) in &originals {
-        fs::write(root.join(path), text).unwrap();
-    }
-    let mut child = command(project.path())
-        .args(["migrate", "--json"])
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .unwrap();
-    let journal = root.join(".migrations.tmp/00000001.json");
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while !journal.exists() && Instant::now() < deadline {
-        if child.try_wait().unwrap().is_some() {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(2));
-    }
-    let killed = child.kill();
-    let status = child.wait().unwrap();
-    assert!(journal.exists(), "the command did not publish its journal");
-    assert!(
-        killed.is_ok() && !status.success(),
-        "the test must interrupt a running migration"
-    );
-    let saved: std::collections::BTreeMap<String, String> =
-        serde_json::from_str(&fs::read_to_string(&journal).unwrap()).unwrap();
-    assert_eq!(saved.len(), 200);
-    assert_eq!(saved, originals);
-    successful_json(&run(project.path(), &["migrate", "--json"]));
-    for (path, text) in &originals {
-        assert_eq!(
-            fs::read_to_string(root.join(path)).unwrap(),
-            RecordFile::parse(text).normalize()
-        );
-    }
 }

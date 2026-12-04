@@ -2,7 +2,9 @@
 //! each command that builds the adapters, calls the Core and prints.
 
 use crate::catalog;
-use crate::fs_storage::{FsStorage, NOTEBOOK_DIR, NOTEBOOK_ENV, project_anchor};
+use crate::fs_storage::{
+    FsStorage, NOTEBOOK_DIR, NOTEBOOK_ENV, personal_root, project_anchor, user_root,
+};
 use crate::git::{self, GitHistory};
 use crate::report::{
     self, BindingStatus, Diagnostic, Format, Link, Referral, Report, View, WorkingFile,
@@ -17,6 +19,7 @@ use anb_core::config::{Config, FORMAT};
 use anb_core::context::{self, CurrentTask};
 use anb_core::history::{History, NoHistory};
 use anb_core::message::Message;
+use anb_core::migrate;
 use anb_core::notebook::{Notebook, Place, Query, RecordFile, Reference};
 use anb_core::record::{Entry, Name, Type};
 use anb_core::tree::{MemoryTree, Tree, TreeError};
@@ -64,6 +67,8 @@ enum Command {
     Move(MoveArgs),
     #[command(about = catalog::CONTEXT_ABOUT)]
     Context(ContextArgs),
+    #[command(about = catalog::MIGRATE_ABOUT)]
+    Migrate(MigrateArgs),
 }
 
 #[derive(Debug, Args)]
@@ -211,6 +216,14 @@ struct ContextArgs {
     prompt: Option<String>,
 }
 
+#[derive(Debug, Args)]
+struct MigrateArgs {
+    #[arg(long, help = catalog::MIGRATE_GLOBAL_HELP)]
+    global: bool,
+    #[arg(long, help = catalog::DRY_RUN_HELP)]
+    dry_run: bool,
+}
+
 /// `--field`'s `name=value`.
 fn field(text: &str) -> Result<(String, String), &'static str> {
     text.split_once('=')
@@ -218,18 +231,25 @@ fn field(text: &str) -> Result<(String, String), &'static str> {
         .ok_or(catalog::FIELD_FORM)
 }
 
-/// Whether the notebook this run names is written in format 2 or later:
-/// the one `--notebook` names on the command line, else the project's.
+/// Whether this run is format 2's: `anb migrate`, which reads format 1,
+/// or a command on a notebook written in format 2 or later, the one
+/// `--notebook` names on the command line, else the project's.
 #[must_use]
 pub fn serves(start: &Path) -> bool {
     let mut args = std::env::args_os().skip(1);
     let mut named = None;
+    let mut command = None;
     while let Some(arg) = args.next() {
         if arg == "--notebook" {
             named = args.next().map(PathBuf::from);
         } else if let Some(path) = arg.to_str().and_then(|arg| arg.strip_prefix("--notebook=")) {
             named = Some(PathBuf::from(path));
+        } else if command.is_none() && !arg.to_string_lossy().starts_with('-') {
+            command = Some(arg);
         }
+    }
+    if command.is_some_and(|command| command == "migrate") {
+        return true;
     }
     let origin = Origin {
         directory: start.to_path_buf(),
@@ -295,6 +315,7 @@ pub fn main() -> ExitCode {
         Command::Show(args) => run_show(start, &args, json),
         Command::List(args) => run_list(start, &args, json),
         Command::Move(args) => run_move(start, &args, json),
+        Command::Migrate(args) => run_migrate(start, &args, json),
         Command::Start(args) => run_start(start, &args, json),
         Command::Log(args) => run_log(start, &args, json),
         Command::Close(args) => run_close(start, &args, json),
@@ -866,6 +887,169 @@ fn working_files(location: &Location, file: &RecordFile) -> Vec<WorkingFile> {
     files
 }
 
+/// `anb migrate`. The run writes only when the migration can be undone:
+/// in a project, git holds every file of the notebook or the changes of a
+/// migration that began; the global notebook, which is in no repository,
+/// is copied beside itself first. It never writes over a journal of 0.10
+/// that holds files to recover.
+fn run_migrate(start: &Origin, args: &MigrateArgs, json: bool) -> Result<ExitCode, Refusal> {
+    let location = locate(start, args.global)?;
+    let mut storage = FsStorage::new(location.directory.clone());
+    if let Some(format) = settings::format(&storage).filter(|format| *format >= i64::from(FORMAT)) {
+        return Err(Box::new(Message::CurrentFormat {
+            format: u32::try_from(format).unwrap_or(u32::MAX),
+        }));
+    }
+    let unreadable = |error| unreadable(&location.root, error);
+    let journals = migrate::unfinished(&storage).map_err(unreadable)?;
+    if !journals.is_empty() {
+        return Err(Box::new(Message::UnfinishedMigration {
+            directory: location.name.clone(),
+            journals: journals
+                .iter()
+                .map(|journal| format!("{}/{journal}", location.name))
+                .collect(),
+        }));
+    }
+    let store = if args.global {
+        None
+    } else {
+        let home = std::env::var_os("HOME").map(PathBuf::from);
+        user_root(home.as_deref())
+            .ok()
+            .and_then(|user| personal_root(&location.root, &user).ok())
+            .filter(|store| store.is_dir())
+    };
+    let personal_name = store
+        .as_ref()
+        .map(|store| store.display().to_string())
+        .unwrap_or_default();
+    let mut personal = store.map(FsStorage::new);
+    let copy = args.global.then(|| {
+        (
+            location
+                .directory
+                .with_file_name(format!("{NOTEBOOK_DIR}.format-1")),
+            format!("~/{NOTEBOOK_DIR}.format-1"),
+        )
+    });
+    let copy_name = copy.as_ref().map(|(_, name)| name.as_str());
+    // A code link of the global notebook names a path of no one project,
+    // so none is looked up and each becomes a binding as written.
+    let tree: Box<dyn Tree> = if args.global {
+        Box::new(MemoryTree::new())
+    } else {
+        Box::new(WorkingTree::open(location.root.clone()))
+    };
+    let plan = |storage: &FsStorage, personal: Option<&FsStorage>| {
+        migrate::plan(
+            storage,
+            personal.map(|store| store as &dyn anb_core::Storage),
+            tree.as_ref(),
+        )
+        .map_err(unreadable)
+    };
+    if args.dry_run {
+        let planned = plan(&storage, personal.as_ref())?;
+        return print_replies(
+            &[planned.reply(&location.name, &personal_name, copy_name, true)],
+            json,
+        );
+    }
+    let begun = migrate::begun(&storage).map_err(unreadable)?;
+    if !begun {
+        undoable(&location, copy.as_ref())?;
+    }
+    let _lock = lock(&location)?;
+    if let (Some((path, name)), false) = (&copy, begun) {
+        copied(&location.directory, path).map_err(|error| {
+            Box::new(Message::Unwritable {
+                path: name.clone(),
+                detail: error.to_string(),
+            })
+        })?;
+    }
+    let planned = plan(&storage, personal.as_ref())?;
+    migrate::apply(
+        &mut storage,
+        personal
+            .as_mut()
+            .map(|store| store as &mut dyn anb_core::Storage),
+        &planned,
+    )
+    .map_err(|error| unwritable(&location.root, error))?;
+    for directory in migrate::FORMAT_1_DIRECTORIES {
+        let _ = std::fs::remove_dir(location.directory.join(directory));
+    }
+    print_replies(
+        &[planned.reply(&location.name, &personal_name, copy_name, false)],
+        json,
+    )
+}
+
+/// Refuses a migration that could not be undone: a copy of the global
+/// notebook would be written over an earlier one, or git does not hold
+/// every file of the project's notebook.
+fn undoable(location: &Location, copy: Option<&(PathBuf, String)>) -> Result<(), Refusal> {
+    if let Some((path, name)) = copy {
+        if path.exists() {
+            return Err(Box::new(Message::CopyExists { copy: name.clone() }));
+        }
+        return Ok(());
+    }
+    match git::uncommitted(&location.root, &location.directory) {
+        None => Err(Box::new(Message::NoRepository {
+            directory: location.name.clone(),
+        })),
+        Some(files) if !files.is_empty() => Err(Box::new(Message::UncommittedChanges {
+            directory: location.name.clone(),
+            files,
+        })),
+        Some(_) => Ok(()),
+    }
+}
+
+/// Copies the directory `from` to `to` through a sibling with a `.tmp`
+/// suffix, renamed into place when whole: a copy that stopped half way is
+/// never at `to`, and the next run starts it again.
+fn copied(from: &Path, to: &Path) -> io::Result<()> {
+    let mut partial = to.as_os_str().to_owned();
+    partial.push(".tmp");
+    let partial = PathBuf::from(partial);
+    if partial.exists() {
+        std::fs::remove_dir_all(&partial)?;
+    }
+    copy_directory(from, &partial)?;
+    std::fs::rename(&partial, to)
+}
+
+fn copy_directory(from: &Path, to: &Path) -> io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let target = to.join(entry.file_name());
+        let kind = entry.file_type()?;
+        if kind.is_dir() {
+            copy_directory(&entry.path(), &target)?;
+        } else if kind.is_symlink() {
+            copy_link(&entry.path(), &target)?;
+        } else {
+            std::fs::copy(entry.path(), &target)?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+fn copy_link(from: &Path, to: &Path) -> io::Result<()> {
+    std::os::unix::fs::symlink(std::fs::read_link(from)?, to)
+}
+
+#[cfg(not(unix))]
+fn copy_link(from: &Path, to: &Path) -> io::Result<()> {
+    std::fs::copy(from, to).map(|_| ())
+}
+
 /// `anb move`. The global notebook is read when the move goes there, or
 /// when a name is not in the project's notebook.
 fn run_move(start: &Origin, args: &MoveArgs, json: bool) -> Result<ExitCode, Refusal> {
@@ -1242,6 +1426,18 @@ fn unreadable(root: &Path, error: StorageError) -> Box<Message> {
         .strip_prefix(root)
         .map_or(path.clone(), |relative| relative.display().to_string());
     Box::new(Message::Unreadable { path, detail })
+}
+
+fn unwritable(root: &Path, error: StorageError) -> Box<Message> {
+    let (path, detail) = match error {
+        StorageError::NotFound { path } => (path, ErrorKind::NotFound.to_string()),
+        StorageError::NotUtf8 { path } => (path, ErrorKind::InvalidData.to_string()),
+        StorageError::Io { path, detail } => (path, detail),
+    };
+    let path = Path::new(&path)
+        .strip_prefix(root)
+        .map_or(path.clone(), |relative| relative.display().to_string());
+    Box::new(Message::Unwritable { path, detail })
 }
 
 fn tree_unreadable(error: TreeError) -> Box<Message> {

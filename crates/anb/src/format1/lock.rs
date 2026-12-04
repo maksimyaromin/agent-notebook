@@ -93,7 +93,7 @@ fn creates(command: &Command) -> bool {
 /// Classification precedes validation, so even a refused write is locked.
 fn writes(command: &Command) -> bool {
     match command {
-        Command::Import { check, .. } | Command::Migrate { check } => !check,
+        Command::Import { check, .. } => !check,
         Command::Add(_)
         | Command::Start { .. }
         | Command::Submit { .. }

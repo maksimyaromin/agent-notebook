@@ -33,7 +33,6 @@ pub fn value_with(reply: &Reply, transform: impl Fn(&mut Value)) -> Value {
     let mut document = match reply {
         Reply::Started { started, record } => started_value(started, record),
         Reply::Imported(batch) => batch_value("import", batch),
-        Reply::Migrated(batch) => batch_value("migrate", batch),
         Reply::Recalled(recalled) => return recall_value(recalled, &transform),
         Reply::Created { command, created } => created_value(command, created),
         Reply::Moved {
@@ -134,7 +133,7 @@ fn batch_value(command: &str, batch: &anb_core::format1::FileBatch) -> Value {
         ("paths", json!(batch.paths)),
         ("unchanged", json!(batch.unchanged)),
         ("backup", json!(batch.backup)),
-        ("notice", json!((command == "migrate").then_some("YAML quotes delimit text. If an older file used surrounding quotes as literal characters, verify that value before applying migration; backups preserve the original bytes."))),
+        ("notice", Value::Null),
     ]))
 }
 

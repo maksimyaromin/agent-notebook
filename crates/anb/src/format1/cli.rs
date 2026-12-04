@@ -186,13 +186,6 @@ pub enum Command {
         #[arg(long)]
         check: bool,
     },
-    /// Normalize record envelopes to YAML, keeping recoverable originals and all record history.
-    /// YAML quotes delimit text; review older values that used surrounding quotes literally.
-    Migrate {
-        /// Validate and list envelope changes without writing files or backups.
-        #[arg(long)]
-        check: bool,
-    },
     /// List stale work, unresolved references and other items needing attention.
     Debt {
         /// Every row; the listing is bounded by default.

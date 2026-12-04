@@ -219,7 +219,6 @@ fn the_lock_is_taken_by_every_writing_verb_and_by_no_reading_one() {
         &["delete", "task.absent"],
         &["edit", "task.absent", "--title", "New"],
         &["import", "absent.json"],
-        &["migrate"],
     ];
     let reads = [
         &["ready"][..],
@@ -234,7 +233,6 @@ fn the_lock_is_taken_by_every_writing_verb_and_by_no_reading_one() {
         &["recall"],
         &["hook"],
         &["import", "absent.json", "--check"],
-        &["migrate", "--check"],
     ];
     every_verb_is_classified(&writes, &reads);
 

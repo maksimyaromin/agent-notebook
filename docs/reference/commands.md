@@ -222,14 +222,6 @@ Arguments: `<DIR>`
 |---|---|
 | `--check` | Validate the complete result and list new files without writing them |
 
-### anb migrate
-
-Normalize record envelopes to YAML, keeping recoverable originals and all record history. YAML quotes delimit text; review older values that used surrounding quotes literally
-
-| Flag | Meaning |
-|---|---|
-| `--check` | Validate and list envelope changes without writing files or backups |
-
 ### anb debt
 
 List stale work, unresolved references and other items needing attention

@@ -30,6 +30,33 @@ pub enum Message {
     },
     /// The notebook is written in format 1.
     OlderFormat,
+    /// `anb migrate` was given a notebook already written in `format`.
+    CurrentFormat {
+        format: u32,
+    },
+    /// `anb migrate` found changes git has not committed in `directory`,
+    /// the notebook's directory; `files` are their paths from the
+    /// repository root.
+    UncommittedChanges {
+        directory: String,
+        files: Vec<String>,
+    },
+    /// `anb migrate` found no git repository around `directory`, the
+    /// notebook's directory.
+    NoRepository {
+        directory: String,
+    },
+    /// `anb migrate` found journals of 0.10 migrations that did not finish
+    /// in `directory`, the notebook's directory.
+    UnfinishedMigration {
+        directory: String,
+        journals: Vec<String>,
+    },
+    /// `anb migrate --global` found `copy`, where it copies the global
+    /// notebook before it writes.
+    CopyExists {
+        copy: String,
+    },
     /// No notebook is in `directory` or a directory above it.
     NoNotebook {
         directory: String,

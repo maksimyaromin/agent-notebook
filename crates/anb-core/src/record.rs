@@ -596,6 +596,49 @@ impl Record {
     }
 }
 
+/// The value of one field of a file [`compose`] writes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FieldValue {
+    /// One line. `written` is the text another file gave the value, kept
+    /// when a reader takes it back as the same value.
+    Line {
+        value: String,
+        written: Option<String>,
+    },
+    /// The items of `paths` or `links`.
+    Items(Vec<Item>),
+}
+
+/// The text of a record file: `fields` in the order a new field is
+/// written, fields of the same place in the order given, then `body`.
+#[must_use]
+pub fn compose(fields: &[(String, FieldValue)], body: &str) -> String {
+    let mut ordered: Vec<&(String, FieldValue)> = fields.iter().collect();
+    ordered.sort_by_key(|(key, _)| rank(key));
+    let mut text = format!("{FENCE}\n");
+    for (key, value) in ordered {
+        match value {
+            FieldValue::Line { value, written } => {
+                let line = written
+                    .as_deref()
+                    .filter(|written| decoded(written).as_deref() == Some(value))
+                    .map_or_else(|| encode(value), str::to_owned);
+                let _ = writeln!(text, "{key}: {line}");
+            }
+            FieldValue::Items(items) => {
+                let _ = writeln!(text, "{key}:");
+                for item in items {
+                    text.push_str(&item_lines(item, 2, "\n"));
+                }
+            }
+        }
+    }
+    text.push_str(FENCE);
+    text.push('\n');
+    text.push_str(body);
+    text
+}
+
 /// The built-in fields in the order a new field is written.
 pub const BUILT_IN_FIELDS: [&str; 11] = [
     "title",
@@ -811,24 +854,29 @@ impl Scan<'_> {
         (items, layout)
     }
 
-    /// The value a YAML reader takes from `value`: a plain scalar, a
-    /// double-quoted one with escapes, or a single-quoted one. A plain value
-    /// a YAML reader would read as something else is reported.
+    /// The value a YAML reader takes from `value`. A plain value a YAML
+    /// reader would read as something else is reported.
     fn decode(&mut self, line: &Line, value: &str) -> String {
-        let decoded = if value.starts_with('"') {
-            serde_json::from_str::<String>(value).ok()
-        } else if let Some(inner) = value.strip_prefix('\'') {
-            inner
-                .strip_suffix('\'')
-                .filter(|inner| !inner.replace("''", "").contains('\''))
-                .map(|inner| inner.replace("''", "'"))
-        } else {
-            reads_as_written(value).then(|| value.to_owned())
-        };
-        decoded.unwrap_or_else(|| {
+        decoded(value).unwrap_or_else(|| {
             self.report(line.span(value), Form::Quoted);
             value.to_owned()
         })
+    }
+}
+
+/// The value a YAML reader takes from `written`: a plain scalar, a
+/// double-quoted one with escapes, or a single-quoted one; `None` for a
+/// plain value a YAML reader would read as something else.
+fn decoded(written: &str) -> Option<String> {
+    if written.starts_with('"') {
+        serde_json::from_str::<String>(written).ok()
+    } else if let Some(inner) = written.strip_prefix('\'') {
+        inner
+            .strip_suffix('\'')
+            .filter(|inner| !inner.replace("''", "").contains('\''))
+            .map(|inner| inner.replace("''", "'"))
+    } else {
+        reads_as_written(written).then(|| written.to_owned())
     }
 }
 

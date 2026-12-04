@@ -25,6 +25,7 @@ pub mod context;
 pub mod format1;
 pub mod history;
 pub mod message;
+pub mod migrate;
 pub mod notebook;
 pub mod record;
 pub mod tree;

@@ -14,6 +14,7 @@ use anb_core::config::{self, ConfigProblem, SettingsFile, Value};
 use anb_core::context::{self, Session, SessionTask, Touch};
 use anb_core::history::Commit;
 use anb_core::message::{Changes, Form, Location, Message, Referrer, Renamed, Titled};
+use anb_core::migrate::{FieldChange, Rewrite};
 use anb_core::notebook::{Place, Reference};
 use anb_core::record::{BUILT_IN_FIELDS, Entry, Name, Type};
 use anb_core::write::{AuthorSource, GitChange, NextStep, Replaced, Reply, WorkingFiles, Written};
@@ -83,6 +84,10 @@ pub const KEEP_RECORDS_HELP: &str = "Keep the records that name the task in the 
 pub const START_ABOUT: &str = "Make a task the current task";
 pub const START_TASK_HELP: &str =
     "The task's name, or text whose every part begins a word of its name or title";
+pub const MIGRATE_ABOUT: &str = "Rewrite a format 1 notebook in format 2";
+pub const MIGRATE_GLOBAL_HELP: &str =
+    "Migrate the global notebook in the home directory, after a copy of it beside it";
+pub const DRY_RUN_HELP: &str = "Print every move and every field change, and write nothing";
 pub const MOVE_ABOUT: &str =
     "Move records between the shared notebook, local/ and the global notebook";
 pub const MOVE_NAMES_HELP: &str = "The names of the records, moved together";
@@ -172,6 +177,28 @@ pub fn text(message: &Message) -> Text {
         .help("install a newer anb"),
         Message::OlderFormat => Text::new("this notebook is format 1")
             .help("`anb migrate --dry-run` shows what migration changes"),
+        Message::CurrentFormat { format } => {
+            Text::new(format!("this notebook is format {format} already"))
+        }
+        Message::UncommittedChanges { directory, files } => {
+            let mut text =
+                Text::new(format!("{directory} has uncommitted changes")).help(MIGRATE_UNDO);
+            text.notes = listed(files.iter().cloned(), files.len(), "files");
+            text
+        }
+        Message::NoRepository { directory } => {
+            Text::new(format!("{directory} is not in a git repository")).help(MIGRATE_UNDO)
+        }
+        Message::UnfinishedMigration { directory, journals } => {
+            let mut text = Text::new(format!(
+                "{directory} holds a migration of 0.10 that did not finish"
+            ))
+            .help("finish it with 0.10's `anb migrate`, which reads its journal, then migrate again");
+            text.notes = listed(journals.iter().cloned(), journals.len(), "journals");
+            text
+        }
+        Message::CopyExists { copy } => Text::new(format!("{copy} exists already"))
+            .help("the migration copies the global notebook there before it writes; move the earlier copy aside"),
         Message::NoNotebook { directory } => Text::new("no notebook here")
             .note(format!(
                 "looked for {NOTEBOOK_DIR} in {directory} and above"
@@ -478,6 +505,7 @@ pub fn blocking() -> Status {
 
 /// The status lines of what a command wrote.
 #[must_use]
+#[allow(clippy::too_many_lines)]
 pub fn reply(reply: &Reply) -> Vec<Status> {
     match reply {
         Reply::Added {
@@ -566,7 +594,161 @@ pub fn reply(reply: &Reply) -> Vec<Status> {
                 next_step.as_ref(),
             ),
         }],
+        Reply::Migrated {
+            notebook,
+            copy,
+            records,
+            settings,
+            fields,
+            removed,
+            dry_run,
+        } => {
+            let mut lines: Vec<Status> = copy
+                .iter()
+                .map(|copy| Status {
+                    word: if *dry_run { "Copying" } else { "Copied" },
+                    subject: format!("{notebook} to {copy}"),
+                    facts: vec![format!("undo: replace {notebook} with the copy")],
+                })
+                .collect();
+            if *dry_run {
+                lines.extend(migration_plan(records, settings, fields, removed));
+            } else {
+                let next = if copy.is_some() {
+                    format!("anb check --notebook {notebook}")
+                } else {
+                    "anb check".to_owned()
+                };
+                lines.extend(migrated(records, settings, fields, next));
+            }
+            lines
+        }
     }
+}
+
+/// The reply of a migration: the records by place and type, the
+/// settings it wrote, and `next`, the check to run.
+fn migrated(records: &[Rewrite], settings: &str, fields: &[String], next: String) -> Vec<Status> {
+    let places = [
+        (Place::Shared, "working set"),
+        (Place::Archive, "archive"),
+        (Place::Local, "local"),
+        (Place::LocalArchive, "local archive"),
+    ];
+    let mut facts = Vec::new();
+    for (place, label) in places {
+        let filed: Vec<&Rewrite> = records
+            .iter()
+            .filter(|found| found.place == place)
+            .collect();
+        if filed.is_empty() {
+            continue;
+        }
+        let of = |record_type: Type, one, many| {
+            count(
+                filed
+                    .iter()
+                    .filter(|found| found.record_type == record_type)
+                    .count(),
+                one,
+                many,
+            )
+        };
+        facts.push(format!(
+            "{label}: {}, {}, {}, {}",
+            of(Type::Task, "task", "tasks"),
+            of(Type::Rule, "rule", "rules"),
+            of(Type::Decision, "decision", "decisions"),
+            of(Type::Note, "note", "notes"),
+        ));
+    }
+    vec![
+        Status {
+            word: "Migrated",
+            subject: format!(
+                "{} to format {}",
+                count(records.len(), "record", "records"),
+                config::FORMAT
+            ),
+            facts,
+        },
+        Status {
+            word: "Wrote",
+            subject: settings.to_owned(),
+            facts: declared(fields),
+        },
+        Status {
+            word: "Next",
+            subject: next,
+            facts: Vec::new(),
+        },
+    ]
+}
+
+/// What `anb migrate --dry-run` prints: every record with what becomes of
+/// its fields, the files removed and the settings written.
+fn migration_plan(
+    records: &[Rewrite],
+    settings: &str,
+    fields: &[String],
+    removed: &[String],
+) -> Vec<Status> {
+    let mut lines: Vec<Status> = records
+        .iter()
+        .map(|found| {
+            let mut facts = if found.from == found.to {
+                vec![found.to.clone()]
+            } else {
+                vec![format!("from: {}", found.from), format!("to: {}", found.to)]
+            };
+            facts.extend(found.changes.iter().map(field_change));
+            Status {
+                word: "Migrating",
+                subject: found.record.to_string(),
+                facts,
+            }
+        })
+        .collect();
+    if !removed.is_empty() {
+        lines.push(Status {
+            word: "Removing",
+            subject: count(removed.len(), "file of 0.10", "files of 0.10"),
+            facts: removed.to_vec(),
+        });
+    }
+    lines.push(Status {
+        word: "Writing",
+        subject: settings.to_owned(),
+        facts: declared(fields),
+    });
+    lines
+}
+
+fn field_change(change: &FieldChange) -> String {
+    match change {
+        FieldChange::Dropped { field, .. } => format!("{field}: dropped"),
+        FieldChange::Renamed { field, to } => format!("{field}: now {to}"),
+        FieldChange::Tagged { field, tag } => format!("{field}: now the tag {tag}"),
+        FieldChange::Linked { field, target } => format!("{field}: now a link to {target}"),
+        FieldChange::Bound { field, binding } => format!("{field}: now the binding {binding}"),
+    }
+}
+
+/// The fact of the fields a settings file declares, if it declares any.
+fn declared(fields: &[String]) -> Vec<String> {
+    if fields.is_empty() {
+        return Vec::new();
+    }
+    let declared = if fields.len() == 1 {
+        "field declared"
+    } else {
+        "fields declared"
+    };
+    vec![format!(
+        "{} {declared}: {}",
+        number(fields.len()),
+        fields.join(", ")
+    )]
 }
 
 fn bound(record: &Name, binding: &Written, replaced: Option<&Replaced>) -> Status {
@@ -752,6 +934,7 @@ pub fn reply_warning(reply: &Reply) -> Option<String> {
         } else {
             format!("{} steps are unchecked", number(*unchecked))
         }),
+        Reply::Migrated { dry_run: true, .. } => Some("--dry-run: nothing was written".to_owned()),
         _ => None,
     }
 }
@@ -852,6 +1035,10 @@ pub fn listed_count(printed: usize, left_out: usize, record_type: Option<Type>) 
     }
     format!("{printed}, {} more: pass --limit", number(left_out))
 }
+
+/// The help of a migration refused because git could not undo it.
+const MIGRATE_UNDO: &str =
+    "commit the notebook first, so that the migration is one diff that `git restore` undoes";
 
 /// The help of a move refused for references that would break.
 const MOVE_REFERENCES: &str = "move those records in the same command, or remove the references";

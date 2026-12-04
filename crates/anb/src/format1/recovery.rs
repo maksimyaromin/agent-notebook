@@ -47,7 +47,6 @@ pub fn subject(command: &Command) -> Subject {
         Command::Status { .. } => ("status", None),
         Command::Check { .. } => ("check", None),
         Command::Import { .. } => ("import", None),
-        Command::Migrate { .. } => ("migrate", None),
         Command::Debt { .. } => ("debt", None),
         Command::Archive { id } => ("archive", Some(id)),
         Command::Restore { id } => ("restore", Some(id)),

@@ -86,6 +86,21 @@ pub enum Reply {
         to: String,
         git: GitChange,
     },
+    Migrated {
+        /// The notebook's directory.
+        notebook: String,
+        /// The copy of a notebook that is in no git repository, made
+        /// before the migration writes.
+        copy: Option<String>,
+        records: Vec<crate::migrate::Rewrite>,
+        /// The settings file the migration writes.
+        settings: String,
+        /// The fields the settings declare.
+        fields: Vec<String>,
+        /// The files of 0.10 the migration removes.
+        removed: Vec<String>,
+        dry_run: bool,
+    },
 }
 
 /// The directory of a task's working files under `local/files/`.

@@ -11,6 +11,7 @@ mod current_task;
 mod list;
 mod lock;
 mod log;
+mod migrate;
 mod r#move;
 mod newer_format;
 mod notebook;

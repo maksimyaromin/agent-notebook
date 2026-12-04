@@ -25,7 +25,7 @@ pub enum Place {
 }
 
 impl Place {
-    const ALL: [Place; 4] = [
+    pub(crate) const ALL: [Place; 4] = [
         Place::Shared,
         Place::Archive,
         Place::Local,

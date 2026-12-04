@@ -125,7 +125,6 @@ pub enum Reply {
         record: View,
     },
     Imported(anb_core::format1::FileBatch),
-    Migrated(anb_core::format1::FileBatch),
     Recalled(Box<Recall>),
     Created {
         command: &'static str,
@@ -321,7 +320,6 @@ pub fn execute(
             let source = import_source(&project_dir.join(dir), audience)?;
             Ok(Reply::Imported(notebook.import(&source, check)?))
         }
-        Command::Migrate { check } => Ok(Reply::Migrated(notebook.migrate(check)?)),
         Command::Recall { text, all, whose } => {
             let by = named(whose, notebook.config()?.scope(), identity.as_deref())?;
             recalled(

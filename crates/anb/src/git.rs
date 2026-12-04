@@ -62,6 +62,31 @@ pub fn branch(root: &Path) -> Option<String> {
     (!branch.is_empty()).then(|| branch.to_owned())
 }
 
+/// The paths, from the root of the repository at `root`, of the changes
+/// git has not committed under `path`, untracked files included; `None`
+/// when `root` is in no repository.
+#[must_use]
+pub fn uncommitted(root: &Path, path: &Path) -> Option<Vec<String>> {
+    let bytes = answered(
+        Command::new("git")
+            .current_dir(root)
+            .args(["status", "--porcelain", "-z", "--untracked-files=all", "--"])
+            .arg(path),
+        String::new(),
+    )?;
+    let status = String::from_utf8(bytes).ok()?;
+    let mut paths = Vec::new();
+    let mut entries = status.split('\0').filter(|entry| !entry.is_empty());
+    while let Some(entry) = entries.next() {
+        let (code, changed) = entry.split_at_checked(3)?;
+        paths.push(changed.to_owned());
+        if code.starts_with(['R', 'C']) {
+            entries.next();
+        }
+    }
+    Some(paths)
+}
+
 /// Whether `branch` is the default branch of the repository at `root`:
 /// the branch `origin`'s HEAD names, else, where no remote names one,
 /// `init.defaultBranch`, `main` or `master`.

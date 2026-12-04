@@ -50,7 +50,6 @@ fn writes_work(command: &Command) -> bool {
         | Command::Unblock { .. } => true,
         Command::Comment { .. }
         | Command::Import { .. }
-        | Command::Migrate { .. }
         | Command::Recall { .. }
         | Command::Hook
         | Command::Retire { .. }

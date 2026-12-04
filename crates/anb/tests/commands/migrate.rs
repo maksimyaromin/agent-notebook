@@ -1,0 +1,418 @@
+use super::*;
+
+/// A git repository whose notebook is written in format 1, every file
+/// committed.
+fn format_1(files: &[(&str, &str)]) -> Repository {
+    let repository = Repository::new();
+    fs::remove_file(repository.root().join(".agent-notebook/config.toml")).unwrap();
+    repository.write(".agent-notebook/config", "budget: 2000\n");
+    repository.write(
+        ".agent-notebook/.gitignore",
+        "# A run's leavings, not the project's history.\n.lock\n*.tmp\n",
+    );
+    for (path, text) in files {
+        repository.write(&format!(".agent-notebook/{path}"), text);
+    }
+    repository.commit("Maksim Yaromin", "2026-11-19", "the notebook in format 1");
+    repository
+}
+
+const OPEN_TASK: &str = "---
+id: task.parse-the-fences
+type: task
+state: open
+title: Parse the fences
+by: Maksim Yaromin
+priority: 2
+created: 2026-11-19
+---
+";
+
+const CLOSED_TASK: &str = "---
+id: task.lex-the-fences
+type: task
+state: closed
+title: Lex the fences
+by: Maksim Yaromin
+created: 2026-11-18
+---
+";
+
+const RULE: &str = "---
+id: decision.fences-once
+type: decision
+state: active
+kind: rule
+title: Fences are parsed once
+by: Maksim Yaromin
+link: code src/fences
+created: 2026-11-19
+---
+Two parsers disagreed on a fence.
+";
+
+#[test]
+fn migrates_a_committed_notebook_and_counts_its_records_by_place_and_type() {
+    let repository = format_1(&[
+        ("tasks/task.parse-the-fences.md", OPEN_TASK),
+        ("tasks/task.lex-the-fences.md", CLOSED_TASK),
+        ("decisions/decision.fences-once.md", RULE),
+    ]);
+    let migrated = repository.anb(&["migrate"]);
+    assert_eq!(migrated.status.code(), Some(0), "{migrated:?}");
+    assert_eq!(
+        stdout(&migrated),
+        "    Migrated 3 records to format 2
+             working set: 1 task, 1 rule, 0 decisions, 0 notes
+             archive: 1 task, 0 rules, 0 decisions, 0 notes
+       Wrote .agent-notebook/config.toml
+             1 field declared: priority
+        Next anb check
+"
+    );
+    assert_eq!(
+        repository.read(".agent-notebook/archive/tasks/task.lex-the-fences.md"),
+        "---\ntitle: Lex the fences\nauthor: Maksim Yaromin\ncreated: 2026-11-18\n---\n"
+    );
+}
+
+#[test]
+fn a_migrated_notebook_passes_the_check_once_its_bound_paths_exist() {
+    let repository = format_1(&[
+        ("tasks/task.parse-the-fences.md", OPEN_TASK),
+        ("decisions/decision.fences-once.md", RULE),
+    ]);
+    repository.write("src/fences/open.rs", "fn open() {}\n");
+    repository.commit("Maksim Yaromin", "2026-11-19", "the fences");
+    let migrated = repository.anb(&["migrate"]);
+    assert_eq!(migrated.status.code(), Some(0), "{migrated:?}");
+    let checked = repository.anb(&["check"]);
+    assert_eq!(checked.status.code(), Some(0), "{checked:?}");
+}
+
+#[test]
+fn a_dry_run_prints_every_move_and_field_change_and_writes_nothing() {
+    let repository = format_1(&[("decisions/decision.fences-once.md", RULE)]);
+    repository.write("src/fences/open.rs", "fn open() {}\n");
+    repository.commit("Maksim Yaromin", "2026-11-19", "the fences");
+    let planned = repository.anb(&["migrate", "--dry-run"]);
+    assert_eq!(planned.status.code(), Some(0), "{planned:?}");
+    assert_eq!(
+        stdout(&planned),
+        "   Migrating decision.fences-once
+             from: .agent-notebook/decisions/decision.fences-once.md
+             to: .agent-notebook/rules/decision.fences-once.md
+             id: dropped
+             type: dropped
+             state: dropped
+             kind: dropped
+             by: now author
+             link: now the binding src/fences/**
+     Writing .agent-notebook/config.toml
+warning: --dry-run: nothing was written
+"
+    );
+    assert_eq!(
+        repository.git(&["status", "--porcelain", "--untracked-files=all"]),
+        ""
+    );
+}
+
+#[test]
+fn refuses_a_notebook_with_uncommitted_changes_and_writes_nothing() {
+    let repository = format_1(&[("tasks/task.parse-the-fences.md", OPEN_TASK)]);
+    let edited = OPEN_TASK.replace("priority: 2", "priority: 1");
+    repository.write(".agent-notebook/tasks/task.parse-the-fences.md", &edited);
+    let refused = repository.anb(&["migrate"]);
+    assert_eq!(
+        refusal(&refused),
+        "error[uncommitted-changes]: .agent-notebook has uncommitted changes"
+    );
+    assert_eq!(
+        repository.read(".agent-notebook/tasks/task.parse-the-fences.md"),
+        edited
+    );
+    assert!(!repository.exists(".agent-notebook/config.toml"));
+}
+
+#[test]
+fn refuses_a_notebook_outside_a_git_repository() {
+    let repository = format_1(&[("tasks/task.parse-the-fences.md", OPEN_TASK)]);
+    fs::remove_dir_all(repository.root().join(".git")).unwrap();
+    let refused = repository.anb(&["migrate"]);
+    assert_eq!(
+        refusal(&refused),
+        "error[no-repository]: .agent-notebook is not in a git repository"
+    );
+}
+
+#[test]
+fn git_undoes_the_whole_migration() {
+    let repository = format_1(&[
+        ("tasks/task.parse-the-fences.md", OPEN_TASK),
+        ("tasks/task.lex-the-fences.md", CLOSED_TASK),
+        ("decisions/decision.fences-once.md", RULE),
+    ]);
+    repository.anb(&["migrate"]);
+    repository.git(&["restore", "."]);
+    repository.git(&["clean", "--force", "-d", "--quiet"]);
+    assert_eq!(
+        repository.git(&["status", "--porcelain", "--untracked-files=all"]),
+        ""
+    );
+    assert_eq!(
+        repository.read(".agent-notebook/tasks/task.parse-the-fences.md"),
+        OPEN_TASK
+    );
+}
+
+#[test]
+fn a_migration_that_began_is_finished_by_running_it_again() {
+    let repository = format_1(&[
+        ("tasks/task.parse-the-fences.md", OPEN_TASK),
+        ("tasks/task.lex-the-fences.md", CLOSED_TASK),
+    ]);
+    repository.write(".agent-notebook/config", "format: 2\n");
+    repository.write(
+        ".agent-notebook/archive/tasks/task.lex-the-fences.md",
+        "---\ntitle: Lex the fences\nauthor: Maksim Yaromin\ncreated: 2026-11-18\n---\n",
+    );
+    let migrated = repository.anb(&["migrate"]);
+    assert_eq!(migrated.status.code(), Some(0), "{migrated:?}");
+    assert!(!repository.exists(".agent-notebook/tasks/task.lex-the-fences.md"));
+    assert_eq!(
+        repository.read(".agent-notebook/config.toml"),
+        "format = 2\n\n[fields.priority]\non = [\"task\"]\nvalues = [\"0\", \"1\", \"2\", \"3\", \"4\"]\n"
+    );
+}
+
+#[test]
+fn a_notebook_in_format_2_is_refused() {
+    let repository = Repository::new();
+    let refused = repository.anb(&["migrate"]);
+    assert_eq!(
+        refusal(&refused),
+        "error[current-format]: this notebook is format 2 already"
+    );
+}
+
+#[test]
+fn personal_records_of_the_project_move_under_local() {
+    let repository = format_1(&[("tasks/task.parse-the-fences.md", OPEN_TASK)]);
+    let home = TempDir::new().unwrap();
+    let store =
+        anb::fs_storage::personal_root(repository.root(), &home.path().join(".agent-notebook"))
+            .unwrap();
+    fs::create_dir_all(store.join("notes")).unwrap();
+    fs::write(
+        store.join("notes/note.my-shortcuts.md"),
+        "---\nid: note.my-shortcuts\ntype: note\nstate: active\ntitle: My shortcuts\nby: Maksim Yaromin\ncreated: 2026-11-19\n---\n",
+    )
+    .unwrap();
+    let migrated = repository
+        .command(&["migrate"])
+        .env("HOME", home.path())
+        .output()
+        .unwrap();
+    assert_eq!(migrated.status.code(), Some(0), "{migrated:?}");
+    assert_eq!(
+        repository.read(".agent-notebook/local/notes/note.my-shortcuts.md"),
+        "---\ntitle: My shortcuts\nauthor: Maksim Yaromin\ncreated: 2026-11-19\n---\n"
+    );
+    assert!(!store.join("notes/note.my-shortcuts.md").exists());
+    assert_eq!(
+        repository.git(&[
+            "status",
+            "--porcelain",
+            "--untracked-files=all",
+            "--",
+            ".agent-notebook/local"
+        ]),
+        ""
+    );
+}
+
+#[test]
+fn refuses_a_notebook_holding_an_unfinished_migration_of_0_10_and_writes_nothing() {
+    let repository = format_1(&[("tasks/task.parse-the-fences.md", OPEN_TASK)]);
+    repository.write(
+        ".agent-notebook/.migrations.tmp/00000001.json",
+        "{\"tasks/task.parse-the-fences.md\": \"the original\"}",
+    );
+    let refused = repository.anb(&["migrate"]);
+    assert_eq!(
+        refusal(&refused),
+        "error[unfinished-migration]: .agent-notebook holds a migration of 0.10 that did not finish"
+    );
+    assert!(stderr(&refused).contains("note: .agent-notebook/.migrations.tmp/00000001.json"));
+    assert!(repository.exists(".agent-notebook/.migrations.tmp/00000001.json"));
+    assert!(!repository.exists(".agent-notebook/config.toml"));
+}
+
+#[test]
+fn a_finished_migration_of_0_10_is_removed_with_its_directory() {
+    let repository = format_1(&[("tasks/task.parse-the-fences.md", OPEN_TASK)]);
+    repository.write(".agent-notebook/.migrations.tmp/00000001.json", "{}");
+    repository.write(
+        ".agent-notebook/.migrations.tmp/00000001.json.done",
+        "complete\n",
+    );
+    let migrated = repository.anb(&["migrate"]);
+    assert_eq!(migrated.status.code(), Some(0), "{migrated:?}");
+    assert!(!repository.exists(".agent-notebook/.migrations.tmp"));
+}
+
+mod the_global_notebook {
+    use super::*;
+
+    const RULE_IN_HOME: &str = "---
+id: decision.answer-in-english
+type: decision
+state: active
+kind: rule
+title: Answer in English
+by: Maksim Yaromin
+created: 2026-11-19
+---
+";
+
+    const NOTE_IN_HOME: &str = "---
+id: note.shortcuts
+type: note
+state: active
+title: Shortcuts
+by: Maksim Yaromin
+created: 2026-11-19
+---
+";
+
+    const PERSONAL_NOTE: &str = "---
+id: note.my-draft
+type: note
+state: active
+title: My draft
+by: Maksim Yaromin
+created: 2026-11-19
+---
+";
+
+    /// A home directory outside any git repository whose global notebook
+    /// is written in format 1, with one project's personal store.
+    fn home() -> TempDir {
+        let home = TempDir::new().unwrap();
+        for (path, text) in [
+            ("config", "budget: 2000\n"),
+            ("decisions/decision.answer-in-english.md", RULE_IN_HOME),
+            ("notes/note.shortcuts.md", NOTE_IN_HOME),
+            ("projects/0123abcd/notes/note.my-draft.md", PERSONAL_NOTE),
+        ] {
+            let file = home.path().join(".agent-notebook").join(path);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, text).unwrap();
+        }
+        home
+    }
+
+    fn anb(home: &Path, args: &[&str]) -> Output {
+        Command::new(env!("CARGO_BIN_EXE_anb"))
+            .current_dir(home)
+            .args(args)
+            .env("HOME", home)
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_CEILING_DIRECTORIES", home.parent().unwrap())
+            .env_remove("ANB_FORMAT")
+            .env_remove("ANB_NOTEBOOK")
+            .env_remove("NO_COLOR")
+            .output()
+            .unwrap()
+    }
+
+    fn read(home: &Path, path: &str) -> String {
+        fs::read_to_string(home.join(path)).unwrap()
+    }
+
+    #[test]
+    fn is_copied_beside_itself_and_then_migrated() {
+        let home = home();
+        let migrated = anb(home.path(), &["migrate", "--global"]);
+        assert_eq!(migrated.status.code(), Some(0), "{migrated:?}");
+        assert_eq!(
+            stdout(&migrated),
+            "      Copied ~/.agent-notebook to ~/.agent-notebook.format-1
+             undo: replace ~/.agent-notebook with the copy
+    Migrated 2 records to format 2
+             working set: 0 tasks, 1 rule, 0 decisions, 1 note
+       Wrote ~/.agent-notebook/config.toml
+        Next anb check --notebook ~/.agent-notebook
+"
+        );
+        assert_eq!(
+            read(
+                home.path(),
+                ".agent-notebook/rules/decision.answer-in-english.md"
+            ),
+            "---\ntitle: Answer in English\nauthor: Maksim Yaromin\ncreated: 2026-11-19\n---\n"
+        );
+        for (path, text) in [
+            ("decisions/decision.answer-in-english.md", RULE_IN_HOME),
+            ("notes/note.shortcuts.md", NOTE_IN_HOME),
+            ("projects/0123abcd/notes/note.my-draft.md", PERSONAL_NOTE),
+            ("config", "budget: 2000\n"),
+        ] {
+            assert_eq!(
+                read(home.path(), &format!(".agent-notebook.format-1/{path}")),
+                text
+            );
+        }
+        assert_eq!(
+            read(
+                home.path(),
+                ".agent-notebook/projects/0123abcd/notes/note.my-draft.md"
+            ),
+            PERSONAL_NOTE
+        );
+    }
+
+    #[test]
+    fn is_refused_while_an_earlier_copy_is_in_the_way() {
+        let home = home();
+        fs::create_dir_all(home.path().join(".agent-notebook.format-1/notes")).unwrap();
+        let refused = anb(home.path(), &["migrate", "--global"]);
+        assert_eq!(
+            refusal(&refused),
+            "error[copy-exists]: ~/.agent-notebook.format-1 exists already"
+        );
+        assert_eq!(
+            read(
+                home.path(),
+                ".agent-notebook/decisions/decision.answer-in-english.md"
+            ),
+            RULE_IN_HOME
+        );
+        assert!(!home.path().join(".agent-notebook/config.toml").exists());
+    }
+
+    #[test]
+    fn a_migration_that_began_is_finished_beside_the_copy_it_made() {
+        let home = home();
+        let first = anb(home.path(), &["migrate", "--global"]);
+        assert_eq!(first.status.code(), Some(0), "{first:?}");
+        fs::remove_file(home.path().join(".agent-notebook/config.toml")).unwrap();
+        fs::write(
+            home.path().join(".agent-notebook/notes/note.late.md"),
+            NOTE_IN_HOME.replace("note.shortcuts", "note.late"),
+        )
+        .unwrap();
+        let again = anb(home.path(), &["migrate", "--global"]);
+        assert_eq!(again.status.code(), Some(0), "{again:?}");
+        assert!(home.path().join(".agent-notebook/config.toml").exists());
+        assert!(!read(home.path(), ".agent-notebook/notes/note.late.md").contains("id:"));
+        assert_eq!(
+            read(
+                home.path(),
+                ".agent-notebook.format-1/notes/note.shortcuts.md"
+            ),
+            NOTE_IN_HOME
+        );
+    }
+}

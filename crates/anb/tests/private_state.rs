@@ -41,42 +41,6 @@ fn private_directories_ignore_their_contents_without_replacing_project_rules() {
 }
 
 #[test]
-fn migration_journals_stay_ignored_with_custom_project_rules() {
-    let project = TempDir::new().unwrap();
-    assert!(git(project.path(), &["init", "--quiet"]));
-    fs::write(project.path().join(".gitignore"), "scratch/\n").unwrap();
-    let mut storage = FsStorage::new(project.path().to_owned());
-    storage.write("notes/note.history.md", "---\nid: note.history\ntype: note\nstate: active\ntitle: History: original evidence\ncreated: 2018-09-10\nupdated: 2019-01-02\n---\nSource body.\r\nNo final newline").unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_anb"))
-        .args([
-            "--notebook",
-            project.path().to_str().unwrap(),
-            "migrate",
-            "--json",
-        ])
-        .env("HOME", project.path())
-        .env_remove("ANB_NOTEBOOK")
-        .env_remove("ANB_SESSION")
-        .env_remove("CODEX_THREAD_ID")
-        .output()
-        .unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    let reply: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    let journal = reply["backup"]
-        .as_str()
-        .expect("normalization saved original bytes");
-    assert!(git(project.path(), &["check-ignore", "--quiet", journal]));
-    assert_eq!(
-        fs::read_to_string(project.path().join(".gitignore")).unwrap(),
-        "scratch/\n"
-    );
-}
-
-#[test]
 fn an_incompatible_private_ignore_file_refuses_metadata_without_rewriting_user_rules() {
     for directory in [".sessions.tmp", ".migrations.tmp"] {
         for rules in ["!*.json\n", " *\n", "*\n!*.json\n", ""] {

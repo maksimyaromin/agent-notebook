@@ -564,6 +564,7 @@ impl Place {
     }
 }
 
+#[allow(clippy::too_many_lines)]
 fn place(message: &Message) -> Place {
     let at = |span: &Span| Place {
         spans: vec![span.clone()],
@@ -623,6 +624,11 @@ fn place(message: &Message) -> Place {
         },
         Message::NewerFormat { .. }
         | Message::OlderFormat
+        | Message::CurrentFormat { .. }
+        | Message::UncommittedChanges { .. }
+        | Message::NoRepository { .. }
+        | Message::UnfinishedMigration { .. }
+        | Message::CopyExists { .. }
         | Message::NoNotebook { .. }
         | Message::NoNotebookAt { .. }
         | Message::NoAuthor

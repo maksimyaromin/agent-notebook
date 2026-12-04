@@ -12,6 +12,7 @@ use anb_core::config::{self, ConfigProblem, SettingsFile, Value};
 use anb_core::context::{self, BoundRecord, Session, SessionTask, Task, Touch};
 use anb_core::history::Commit;
 use anb_core::message::{Changes, Form, Level, Location, Message, Referrer, Renamed, Span, Titled};
+use anb_core::migrate::{FieldChange, Rewrite};
 use anb_core::notebook::{Place, Reference};
 use anb_core::record::{Entry, Name, Type};
 use anb_core::write::{AuthorSource, GitChange, NextStep, Replaced, Reply, WorkingFiles, Written};
@@ -136,6 +137,27 @@ fn messages() -> Vec<Message> {
         bad_config(SettingsFile::Local, ConfigProblem::Unreadable),
         Message::NewerFormat { format: 3 },
         Message::OlderFormat,
+        Message::CurrentFormat { format: 2 },
+        Message::UncommittedChanges {
+            directory: ".agent-notebook".to_owned(),
+            files: vec![
+                ".agent-notebook/tasks/task.cart-stock-warning.md".to_owned(),
+                ".agent-notebook/tasks/task.weigh-every-parcel.md".to_owned(),
+                ".agent-notebook/notes/note.parcel-scale.md".to_owned(),
+                ".agent-notebook/notes/note.vendor-quote-for-search.md".to_owned(),
+                ".agent-notebook/decisions/decision.search-vendor-shortlist.md".to_owned(),
+            ],
+        },
+        Message::NoRepository {
+            directory: ".agent-notebook".to_owned(),
+        },
+        Message::UnfinishedMigration {
+            directory: ".agent-notebook".to_owned(),
+            journals: vec![".agent-notebook/.migrations.tmp/00000002.json".to_owned()],
+        },
+        Message::CopyExists {
+            copy: "~/.agent-notebook.format-1".to_owned(),
+        },
         Message::NoNotebook {
             directory: "/home/dev/project".to_owned(),
         },
@@ -652,7 +674,7 @@ fn messages() -> Vec<Message> {
 /// A sample of every reply, and of what `show` and `list` print.
 fn replies() -> String {
     let decision = name("decision.git-answers-in-two-seconds");
-    let replies = [
+    let mut replies = vec![
         Reply::Added {
             record: decision.clone(),
             record_type: Type::Decision,
@@ -795,6 +817,7 @@ fn replies() -> String {
             git: GitChange::Nothing,
         },
     ];
+    replies.extend(migrations());
     let mut out = Vec::new();
     report::replies(&replies, false, false, &mut out).unwrap();
     report::status_line(&catalog::blocking(), false, &mut out).unwrap();
@@ -871,6 +894,119 @@ fn replies() -> String {
         let _ = writeln!(text, "{line}");
     }
     text
+}
+
+/// A migration of a notebook of 433 records, the global notebook's
+/// migration and its dry run, and a dry run of two records with every
+/// change a field can undergo.
+fn migrations() -> Vec<Reply> {
+    let counted = [
+        (Place::Shared, Type::Task, 64),
+        (Place::Shared, Type::Rule, 19),
+        (Place::Shared, Type::Decision, 17),
+        (Place::Shared, Type::Note, 25),
+        (Place::Archive, Type::Task, 220),
+        (Place::Archive, Type::Rule, 7),
+        (Place::Archive, Type::Decision, 66),
+        (Place::Archive, Type::Note, 15),
+    ];
+    let mut records = Vec::new();
+    for (place, record_type, count) in counted {
+        for index in 0..count {
+            records.push(Rewrite {
+                record: name(&format!("{}.record-{index}", record_type.word())),
+                record_type,
+                place,
+                from: String::new(),
+                to: String::new(),
+                changes: Vec::new(),
+            });
+        }
+    }
+    let migrated = Reply::Migrated {
+        notebook: ".agent-notebook".to_owned(),
+        copy: None,
+        records,
+        settings: ".agent-notebook/config.toml".to_owned(),
+        fields: ["priority", "blocked-by", "to", "reason", "hold", "closed"]
+            .map(str::to_owned)
+            .to_vec(),
+        removed: vec![".agent-notebook/.lock".to_owned()],
+        dry_run: false,
+    };
+    let dropped = |field: &str, value: &str| FieldChange::Dropped {
+        field: field.to_owned(),
+        value: value.to_owned(),
+    };
+    let global = Reply::Migrated {
+        notebook: "~/.agent-notebook".to_owned(),
+        copy: Some("~/.agent-notebook.format-1".to_owned()),
+        records: Vec::new(),
+        settings: "~/.agent-notebook/config.toml".to_owned(),
+        fields: Vec::new(),
+        removed: Vec::new(),
+        dry_run: false,
+    };
+    let global_planned = Reply::Migrated {
+        notebook: "~/.agent-notebook".to_owned(),
+        copy: Some("~/.agent-notebook.format-1".to_owned()),
+        records: Vec::new(),
+        settings: "~/.agent-notebook/config.toml".to_owned(),
+        fields: Vec::new(),
+        removed: Vec::new(),
+        dry_run: true,
+    };
+    let planned = Reply::Migrated {
+        notebook: ".agent-notebook".to_owned(),
+        copy: None,
+        records: vec![
+            Rewrite {
+                record: name("decision.price-change-leaves-placed-orders"),
+                record_type: Type::Rule,
+                place: Place::Shared,
+                from: ".agent-notebook/decisions/decision.price-change-leaves-placed-orders.md"
+                    .to_owned(),
+                to: RULE.to_owned(),
+                changes: vec![
+                    dropped("id", "decision.price-change-leaves-placed-orders"),
+                    dropped("type", "decision"),
+                    dropped("state", "active"),
+                    dropped("kind", "rule"),
+                    FieldChange::Renamed {
+                        field: "by".to_owned(),
+                        to: "author".to_owned(),
+                    },
+                    FieldChange::Bound {
+                        field: "link".to_owned(),
+                        binding: "src/memory/**".to_owned(),
+                    },
+                    FieldChange::Linked {
+                        field: "link".to_owned(),
+                        target: "https://tracker.example.com/0/1/2".to_owned(),
+                    },
+                ],
+            },
+            Rewrite {
+                record: name("question.who-pays-for-retries"),
+                record_type: Type::Note,
+                place: Place::Shared,
+                from: ".agent-notebook/notes/question.who-pays-for-retries.md".to_owned(),
+                to: ".agent-notebook/notes/question.who-pays-for-retries.md".to_owned(),
+                changes: vec![FieldChange::Tagged {
+                    field: "type".to_owned(),
+                    tag: "question".to_owned(),
+                }],
+            },
+        ],
+        settings: ".agent-notebook/config.toml".to_owned(),
+        fields: vec!["priority".to_owned()],
+        removed: vec![
+            ".agent-notebook/.lock".to_owned(),
+            ".agent-notebook/.sessions.tmp/0952.json".to_owned(),
+        ],
+        dry_run: true,
+    };
+    vec![migrated, global, global_planned, planned]
 }
 
 /// Twelve record lines, each long enough for any span of the samples.
@@ -959,6 +1095,9 @@ fn helps() -> String {
         catalog::CONTEXT_ABOUT,
         catalog::CONTEXT_PATHS_HELP,
         catalog::CONTEXT_PROMPT_HELP,
+        catalog::MIGRATE_ABOUT,
+        catalog::MIGRATE_GLOBAL_HELP,
+        catalog::DRY_RUN_HELP,
     ]
     .join("\n")
 }

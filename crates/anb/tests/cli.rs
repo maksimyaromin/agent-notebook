@@ -5798,7 +5798,6 @@ mod the_global_scope {
         &["recall"],
         &["hook"],
         &["import", "records.json"],
-        &["migrate"],
     ];
 
     /// The verb refused the user's notebook for a reason of its own: setup

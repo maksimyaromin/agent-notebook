@@ -57,6 +57,29 @@ error[older-format]: this notebook is format 1
  |
  = help: `anb migrate --dry-run` shows what migration changes
 
+error[current-format]: this notebook is format 2 already
+
+error[uncommitted-changes]: .agent-notebook has uncommitted changes
+ |
+ = note: .agent-notebook/tasks/task.cart-stock-warning.md
+ = note: .agent-notebook/tasks/task.weigh-every-parcel.md
+ = note: .agent-notebook/notes/note.parcel-scale.md
+ = note: and 2 more files
+ = help: commit the notebook first, so that the migration is one diff that `git restore` undoes
+
+error[no-repository]: .agent-notebook is not in a git repository
+ |
+ = help: commit the notebook first, so that the migration is one diff that `git restore` undoes
+
+error[unfinished-migration]: .agent-notebook holds a migration of 0.10 that did not finish
+ |
+ = note: .agent-notebook/.migrations.tmp/00000002.json
+ = help: finish it with 0.10's `anb migrate`, which reads its journal, then migrate again
+
+error[copy-exists]: ~/.agent-notebook.format-1 exists already
+ |
+ = help: the migration copies the global notebook there before it writes; move the earlier copy aside
+
 error[no-notebook]: no notebook here
  |
  = note: looked for .agent-notebook in /home/dev/project and above
@@ -561,7 +584,7 @@ error[duplicate-name]: a record named decision.prompts-are-in-english exists
  = note: ~/.agent-notebook/archive/decisions/decision.prompts-are-in-english.md
  = help: keep the record where it is
 
-     Summary 19,526 records, 1 binding: 80 errors, 12 warnings
+     Summary 19,526 records, 1 binding: 85 errors, 12 warnings
              6 errors can be fixed with `anb check --fix`
 
        Fixed decision.price-change-leaves-placed-orders
@@ -581,6 +604,11 @@ error[duplicate-name]: a record named decision.prompts-are-in-english exists
 .agent-notebook/local/config.toml: warning[bad-config] .agent-notebook/local/config.toml cannot be read
 error[newer-format] this notebook is format 3; this anb writes format 2
 error[older-format] this notebook is format 1
+error[current-format] this notebook is format 2 already
+error[uncommitted-changes] .agent-notebook has uncommitted changes
+error[no-repository] .agent-notebook is not in a git repository
+error[unfinished-migration] .agent-notebook holds a migration of 0.10 that did not finish
+error[copy-exists] ~/.agent-notebook.format-1 exists already
 error[no-notebook] no notebook here
 error[no-notebook] no notebook here
 .agent-notebook/notes/note.parcel-scale.md: error[unreadable] .agent-notebook/notes/note.parcel-scale.md cannot be read
@@ -662,7 +690,7 @@ error[project-reference] decision.prompts-are-in-english refers to 2 records of 
 error[project-reference] 1 record of this project refers to decision.prompts-are-in-english
 error[project-reference] 2 records of the global notebook refer to decision.prompts-are-in-english
 error[duplicate-name] a record named decision.prompts-are-in-english exists
-     Summary 19,526 records, 1 binding: 80 errors, 12 warnings
+     Summary 19,526 records, 1 binding: 85 errors, 12 warnings
              6 errors can be fixed with `anb check --fix`
 
 warning[bad-config]: delivery.rules cannot be "lists"
@@ -739,6 +767,40 @@ warning: 2 steps are unchecked
              from: .agent-notebook/local/decisions/decision.prompts-are-in-english.md
              to: ~/.agent-notebook/decisions/decision.prompts-are-in-english.md
              git: nothing; neither place is committed
+    Migrated 93 records to format 2
+             working set: 12 tasks, 6 rules, 9 decisions, 7 notes
+             archive: 40 tasks, 2 rules, 14 decisions, 3 notes
+       Wrote .agent-notebook/config.toml
+             6 fields declared: priority, blocked-by, to, reason, hold, closed
+        Next anb check
+      Copied ~/.agent-notebook to ~/.agent-notebook.format-1
+             undo: replace ~/.agent-notebook with the copy
+    Migrated 0 records to format 2
+       Wrote ~/.agent-notebook/config.toml
+        Next anb check --notebook ~/.agent-notebook
+     Copying ~/.agent-notebook to ~/.agent-notebook.format-1
+             undo: replace ~/.agent-notebook with the copy
+     Writing ~/.agent-notebook/config.toml
+warning: --dry-run: nothing was written
+   Migrating decision.price-change-leaves-placed-orders
+             from: .agent-notebook/decisions/decision.price-change-leaves-placed-orders.md
+             to: .agent-notebook/rules/decision.price-change-leaves-placed-orders.md
+             id: dropped
+             type: dropped
+             state: dropped
+             kind: dropped
+             by: now author
+             link: now the binding src/memory/**
+             link: now a link to https://tracker.example.com/0/1/2
+   Migrating question.who-pays-for-retries
+             .agent-notebook/notes/question.who-pays-for-retries.md
+             type: now the tag question
+    Removing 2 files of 0.10
+             .agent-notebook/.lock
+             .agent-notebook/.sessions.tmp/0952.json
+     Writing .agent-notebook/config.toml
+             1 field declared: priority
+warning: --dry-run: nothing was written
     Blocking waiting for the notebook lock
 decision.price-change-leaves-placed-orders
   type: rule
@@ -827,6 +889,9 @@ Move them to the global notebook in the home directory
 Print the text a session starts with, or what a file or a message brings to it
 Print the rules and decisions bound to these files instead
 Print the records whose names and titles share words with this message instead
+Rewrite a format 1 notebook in format 2
+Migrate the global notebook in the home directory, after a copy of it beside it
+Print every move and every field change, and write nothing
 
 agent-notebook: the current task is task.abandoned-cart-loses-coupon
   Title: An abandoned cart loses its coupon
