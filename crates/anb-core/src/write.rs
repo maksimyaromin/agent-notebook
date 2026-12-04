@@ -8,7 +8,7 @@ use crate::binding::{BadBinding, Binding, Checksum, Item, Lines, Pattern, checks
 use crate::check;
 use crate::config::Config;
 use crate::history::History;
-use crate::message::Message;
+use crate::message::{Message, Referrer};
 use crate::notebook::{Notebook, Place, RecordFile};
 use crate::record::{Name, Record, Type};
 use crate::tree::{Kind, Tree, TreeError, is_text};
@@ -42,6 +42,37 @@ pub enum Reply {
         record: Name,
         binding: String,
     },
+    Moved {
+        record: Name,
+        from: String,
+        to: String,
+        git: GitChange,
+    },
+}
+
+/// What git sees of a moved record in the next commit: the shared working
+/// set is committed, `local/` and the global notebook never are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum GitChange {
+    NewFile,
+    DeletedFile,
+    Nothing,
+}
+
+/// Where `move` puts a record.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Destination {
+    Shared,
+    Local,
+    Global,
+}
+
+/// A notebook as `move` reads and writes it.
+pub struct Opened<'a, S> {
+    pub storage: &'a mut S,
+    pub notebook: &'a Notebook,
+    pub config: &'a Config,
 }
 
 /// Where the author of a new record was found.
@@ -135,8 +166,9 @@ pub fn add(
         .as_ref()
         .map(|replaced| writable(notebook, replaced.as_str()))
         .transpose()?;
+    let settings = format!("{}/config.toml", notebook.directory());
     for (field, _) in &draft.fields {
-        declared(config, field, draft.record_type)?;
+        declared(config, &settings, field, draft.record_type)?;
     }
     let bindings = draft
         .paths
@@ -264,6 +296,361 @@ pub fn unbind(
         record: file.record.name().clone(),
         binding: item_text(&items[index]),
     })
+}
+
+/// Moves the records named `names` to `destination`, each file unchanged.
+/// A name is looked up in `project`, then in `global`. The names are
+/// checked as one move before anything is written, so a record and the
+/// records it refers to move together.
+///
+/// # Errors
+/// The message of the first rule the move breaks, [`Message::NoNotebook`]
+/// for a move to the global notebook without one, and the first error of
+/// the storage.
+pub fn r#move(
+    project: &mut Opened<'_, impl Storage>,
+    mut global: Option<&mut Opened<'_, impl Storage>>,
+    names: &[String],
+    destination: Destination,
+) -> Result<Vec<Reply>, Refusal> {
+    if destination == Destination::Global && global.is_none() {
+        return Err(Box::new(Message::NoNotebook {
+            directory: "~".to_owned(),
+        }));
+    }
+    let global_side = global
+        .as_ref()
+        .map(|global| (global.notebook, global.config));
+    let notebooks = Notebooks {
+        project: (project.notebook, project.config),
+        global: global_side,
+    };
+    let records = notebooks.named(names)?;
+    for record in &records {
+        notebooks.admit(record, &records, destination)?;
+    }
+    let mut replies = Vec::new();
+    for record in &records {
+        let to = destination_path(record.file, destination);
+        let from = storage_path(notebooks.notebook(record.global), &record.file.path);
+        match (record.global, destination, global.as_mut()) {
+            (false, Destination::Global, Some(global)) => {
+                transfer(&mut *project.storage, from, &mut *global.storage, &to)?;
+            }
+            (true, _, Some(global)) => {
+                transfer(&mut *global.storage, from, &mut *project.storage, &to)?;
+            }
+            _ => relocate(&mut *project.storage, from, &to)?,
+        }
+        let directory = notebooks
+            .notebook(destination == Destination::Global)
+            .directory();
+        replies.push(Reply::Moved {
+            record: record.file.record.name().clone(),
+            from: record.file.path.clone(),
+            to: format!("{directory}/{to}"),
+            git: git_change(record, destination),
+        });
+    }
+    Ok(replies)
+}
+
+/// A record a move takes, and whether it is in the global notebook.
+struct Located<'a> {
+    file: &'a RecordFile,
+    global: bool,
+}
+
+/// The two notebooks a move reads, each with its settings.
+struct Notebooks<'a> {
+    project: (&'a Notebook, &'a Config),
+    global: Option<(&'a Notebook, &'a Config)>,
+}
+
+impl<'a> Notebooks<'a> {
+    fn notebook(&self, global: bool) -> &'a Notebook {
+        match (global, self.global) {
+            (true, Some((notebook, _))) => notebook,
+            _ => self.project.0,
+        }
+    }
+
+    fn config(&self, global: bool) -> &'a Config {
+        match (global, self.global) {
+            (true, Some((_, config))) => config,
+            _ => self.project.1,
+        }
+    }
+
+    /// The records `names` name, each once, outside the archive.
+    fn named(&self, names: &[String]) -> Result<Vec<Located<'a>>, Refusal> {
+        let mut records: Vec<Located<'a>> = Vec::new();
+        for text in names {
+            let found = Name::parse(text).ok().and_then(|name| {
+                let in_project = self.project.0.find(&name).map(|file| Located {
+                    file,
+                    global: false,
+                });
+                in_project.or_else(|| {
+                    let (global, _) = self.global?;
+                    global
+                        .find(&name)
+                        .map(|file| Located { file, global: true })
+                })
+            });
+            let Some(record) = found else {
+                return Err(Box::new(Message::NoRecord {
+                    name: text.clone(),
+                    nearest: self.project.0.nearest(text, NEAREST),
+                }));
+            };
+            if record.file.place == Place::Archive {
+                return Err(Box::new(Message::Archived {
+                    name: record.file.record.name().clone(),
+                    file: record.file.path.clone(),
+                }));
+            }
+            let name = record.file.record.name();
+            if !records.iter().any(|known| known.file.record.name() == name) {
+                records.push(record);
+            }
+        }
+        Ok(records)
+    }
+
+    /// Refuses the move of `record` to `destination` when the destination
+    /// has its name, or when a reference would break that `check` reports
+    /// after the move. The records of `together` move with it.
+    fn admit(
+        &self,
+        record: &Located<'_>,
+        together: &[Located<'_>],
+        destination: Destination,
+    ) -> Result<(), Refusal> {
+        let name = record.file.record.name();
+        let to_global = destination == Destination::Global;
+        let stays = |other: &Name| {
+            !together
+                .iter()
+                .any(|known| known.file.record.name() == other)
+        };
+        if let Some(file) = self.destination_file(record, destination) {
+            return Err(Box::new(Message::NameInDestination {
+                name: name.clone(),
+                file,
+            }));
+        }
+        match destination {
+            Destination::Local => self.committed_referrers(record, &stays)?,
+            Destination::Shared => self.local_targets(record, &stays)?,
+            Destination::Global => {}
+        }
+        if record.global != to_global {
+            self.left_behind(record, &stays)?;
+            self.undeclared(record, to_global)?;
+        }
+        Ok(())
+    }
+
+    /// The file that holds the name of `record` where `destination` would
+    /// put it.
+    fn destination_file(&self, record: &Located<'_>, destination: Destination) -> Option<String> {
+        let to_global = destination == Destination::Global;
+        if record.global != to_global {
+            let file = self
+                .notebook(to_global)
+                .file_of(record.file.record.name())?;
+            return Some(file.to_owned());
+        }
+        let here = match destination {
+            Destination::Shared => record.file.place == Place::Shared,
+            Destination::Local => record.file.place == Place::Local,
+            Destination::Global => true,
+        };
+        here.then(|| record.file.path.clone())
+    }
+
+    /// Refuses a move under `local/` of a record that records of the shared
+    /// working set refer to.
+    fn committed_referrers(
+        &self,
+        record: &Located<'_>,
+        stays: &impl Fn(&Name) -> bool,
+    ) -> Result<(), Refusal> {
+        let referrers = referrers(self.project.0, record.file.record.name(), |file| {
+            file.place == Place::Shared && stays(file.record.name())
+        });
+        if referrers.is_empty() {
+            return Ok(());
+        }
+        Err(Box::new(Message::CommittedReferrers {
+            name: record.file.record.name().clone(),
+            referrers,
+        }))
+    }
+
+    /// Refuses a move to the shared working set of a record that refers to
+    /// a record or a path that exists only under `local/`.
+    fn local_targets(
+        &self,
+        record: &Located<'_>,
+        stays: &impl Fn(&Name) -> bool,
+    ) -> Result<(), Refusal> {
+        let project = self.project.0;
+        let name = record.file.record.name();
+        let targets: Vec<Name> = project
+            .targets(record.file)
+            .into_iter()
+            .filter(|target| {
+                target.record.is_some_and(|file| file.place == Place::Local) && stays(&target.name)
+            })
+            .map(|target| target.name)
+            .collect();
+        if !targets.is_empty() {
+            return Err(Box::new(Message::LocalTargets {
+                name: name.clone(),
+                targets,
+            }));
+        }
+        if let Some(path) = record
+            .file
+            .local_paths(project.directory())
+            .into_iter()
+            .next()
+        {
+            return Err(Box::new(Message::LocalPath {
+                name: name.clone(),
+                path,
+            }));
+        }
+        Ok(())
+    }
+
+    /// Refuses a move into or out of the global notebook that takes paths of
+    /// this repository along, or leaves a reference across the two notebooks.
+    fn left_behind(
+        &self,
+        record: &Located<'_>,
+        stays: &impl Fn(&Name) -> bool,
+    ) -> Result<(), Refusal> {
+        let name = record.file.record.name();
+        let paths: Vec<String> = record
+            .file
+            .record
+            .paths()
+            .iter()
+            .map(|(item, _)| item_text(item))
+            .collect();
+        if !paths.is_empty() {
+            return Err(Box::new(Message::BoundToPaths {
+                name: name.clone(),
+                paths,
+            }));
+        }
+        let source = self.notebook(record.global);
+        let targets: Vec<Name> = source
+            .targets(record.file)
+            .into_iter()
+            .filter(|target| target.record.is_some() && stays(&target.name))
+            .map(|target| target.name)
+            .collect();
+        if !targets.is_empty() {
+            return Err(Box::new(Message::TargetsLeftBehind {
+                name: name.clone(),
+                targets,
+                global: record.global,
+            }));
+        }
+        let referrers = referrers(source, name, |file| {
+            file.place != Place::Archive && stays(file.record.name())
+        });
+        if !referrers.is_empty() {
+            return Err(Box::new(Message::ReferrersLeftBehind {
+                name: name.clone(),
+                referrers,
+                global: record.global,
+            }));
+        }
+        Ok(())
+    }
+
+    /// Refuses a move into or out of the global notebook of a record with a
+    /// field the settings of its destination do not declare for its type.
+    fn undeclared(&self, record: &Located<'_>, to_global: bool) -> Result<(), Refusal> {
+        let config = self.config(to_global);
+        let settings = format!("{}/config.toml", self.notebook(to_global).directory());
+        let record_type = record.file.record_type;
+        for (field, _) in record.file.record.declared_fields() {
+            declared(config, &settings, field, record_type)?;
+        }
+        Ok(())
+    }
+}
+
+/// The records of `notebook` that `counts` and that refer to `name`, each
+/// once with the first way it refers to it.
+fn referrers(
+    notebook: &Notebook,
+    name: &Name,
+    counts: impl Fn(&RecordFile) -> bool,
+) -> Vec<Referrer> {
+    let mut found: Vec<Referrer> = Vec::new();
+    for referrer in notebook.referrers(name) {
+        let record = referrer.file.record.name();
+        if counts(referrer.file) && !found.iter().any(|known| &known.record == record) {
+            found.push(Referrer {
+                record: record.clone(),
+                reference: referrer.reference,
+            });
+        }
+    }
+    found
+}
+
+/// The path in its notebook that `destination` gives the file of `file`.
+fn destination_path(file: &RecordFile, destination: Destination) -> String {
+    let local = if destination == Destination::Local {
+        "local/"
+    } else {
+        ""
+    };
+    format!(
+        "{local}{}/{}.md",
+        crate::notebook::type_directory(file.record_type),
+        file.record.name()
+    )
+}
+
+fn git_change(record: &Located<'_>, destination: Destination) -> GitChange {
+    let from_shared = !record.global && record.file.place == Place::Shared;
+    match (from_shared, destination == Destination::Shared) {
+        (false, true) => GitChange::NewFile,
+        (true, false) => GitChange::DeletedFile,
+        _ => GitChange::Nothing,
+    }
+}
+
+fn relocate(storage: &mut impl Storage, from: &str, to: &str) -> Result<(), Refusal> {
+    let moved = storage
+        .read(from)
+        .and_then(|text| storage.write(to, &text))
+        .and_then(|()| storage.remove(from));
+    moved.map_err(|error| unwritable(&error))
+}
+
+/// Moves a file from one notebook to another: written in the second before
+/// it is removed from the first, so a failure leaves the record readable.
+fn transfer(
+    source: &mut impl Storage,
+    from: &str,
+    destination: &mut impl Storage,
+    to: &str,
+) -> Result<(), Refusal> {
+    let moved = source
+        .read(from)
+        .and_then(|text| destination.write(to, &text))
+        .and_then(|()| source.remove(from));
+    moved.map_err(|error| unwritable(&error))
 }
 
 /// The record named `text`, wherever it is filed.
@@ -616,8 +1003,14 @@ fn slug(title: &str) -> String {
     }
 }
 
-/// The field `field` as `config` declares it for `record_type`.
-fn declared(config: &Config, field: &str, record_type: Type) -> Result<(), Refusal> {
+/// The field `field` as `config`, read from the file `settings`, declares
+/// it for `record_type`.
+fn declared(
+    config: &Config,
+    settings: &str,
+    field: &str,
+    record_type: Type,
+) -> Result<(), Refusal> {
     let on_type = |declaration: &crate::config::DeclaredField| {
         declaration.on.iter().any(|word| word == record_type.word())
     };
@@ -626,6 +1019,7 @@ fn declared(config: &Config, field: &str, record_type: Type) -> Result<(), Refus
     }
     Err(Box::new(Message::UndeclaredField {
         field: field.to_owned(),
+        settings: settings.to_owned(),
         record_type,
         declared: config
             .fields

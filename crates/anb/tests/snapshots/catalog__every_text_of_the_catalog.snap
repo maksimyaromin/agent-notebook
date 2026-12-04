@@ -401,7 +401,7 @@ error[undeclared-field]: `priority` is not a declared field
 error[undeclared-field]: `priority` is not a declared field
  |
  = note: no field is declared for a note
- = help: declare it under [fields.priority] in .agent-notebook/config.toml
+ = help: declare it under [fields.priority] in ~/.agent-notebook/config.toml
 
 error[no-path]: src/constants.ts does not exist
  |
@@ -469,7 +469,59 @@ error[bad-name]: "???" gives no name
  |
  = help: pass --name with lowercase letters, digits and hyphens
 
-     Summary 19,526 records, 1 binding: 62 errors, 12 warnings
+error[local-reference]: 2 committed records refer to decision.search-vendor-shortlist
+ |
+ = note: task.choose-a-search-vendor names it in links
+ = note: decision.search-index-is-rebuilt-nightly mentions it in its body
+ = help: move those records in the same command, or remove the references
+
+error[local-reference]: note.vendor-quote-for-search refers to task.compare-search-vendors, which exists only under local/
+ |
+ = help: move both: `anb move note.vendor-quote-for-search task.compare-search-vendors --shared`
+
+error[local-reference]: note.vendor-quote-for-search refers to 2 records that exist only under local/
+ |
+ = note: task.compare-search-vendors
+ = note: note.vendor-contacts
+ = help: move them together: `anb move note.vendor-quote-for-search task.compare-search-vendors note.vendor-contacts --shared`
+
+error[local-reference]: note.vendor-quote-for-search refers to a file under local/
+ |
+ = note: .agent-notebook/local/files/task.compare-search-vendors/quote.pdf
+ = help: remove the reference; a committed record cannot refer to a file under local/
+
+error[project-reference]: decision.shipping-follows-parcel-weight is bound to paths of this repository
+ |
+ = note: src/shipping/parcel-weight.utils.ts
+ = help: the global notebook stands in no repository; keep the record here, or remove its paths first
+
+error[project-reference]: decision.prompts-are-in-english refers to task.translate-the-prompts, a record of this project
+ |
+ = help: move those records in the same command, or remove the references
+
+error[project-reference]: decision.prompts-are-in-english refers to 2 records of the global notebook
+ |
+ = note: note.prompt-style
+ = note: decision.prompts-in-any-language
+ = help: move those records in the same command, or remove the references
+
+error[project-reference]: 1 record of this project refers to decision.prompts-are-in-english
+ |
+ = note: task.translate-the-prompts names it in task
+ = help: move those records in the same command, or remove the references
+
+error[project-reference]: 2 records of the global notebook refer to decision.prompts-are-in-english
+ |
+ = note: note.prompt-style names it in links
+ = note: decision.prompts-in-any-language names it in supersedes
+ = help: move those records in the same command, or remove the references
+
+error[duplicate-name]: a record named decision.prompts-are-in-english exists
+ |
+ = note: ~/.agent-notebook/archive/decisions/decision.prompts-are-in-english.md
+ = help: keep the record where it is
+
+     Summary 19,526 records, 1 binding: 72 errors, 12 warnings
              6 errors can be fixed with `anb check --fix`
 
        Fixed decision.price-change-leaves-placed-orders
@@ -552,7 +604,17 @@ error[no-binding] decision.git-answers-in-two-seconds is not bound to crates/anb
 error[bad-binding] a URL is not a binding
 error[bad-binding] crates/anb/src/git.rs#Lx is not a binding
 error[bad-name] "???" gives no name
-     Summary 19,526 records, 1 binding: 62 errors, 12 warnings
+error[local-reference] 2 committed records refer to decision.search-vendor-shortlist
+error[local-reference] note.vendor-quote-for-search refers to task.compare-search-vendors, which exists only under local/
+error[local-reference] note.vendor-quote-for-search refers to 2 records that exist only under local/
+error[local-reference] note.vendor-quote-for-search refers to a file under local/
+error[project-reference] decision.shipping-follows-parcel-weight is bound to paths of this repository
+error[project-reference] decision.prompts-are-in-english refers to task.translate-the-prompts, a record of this project
+error[project-reference] decision.prompts-are-in-english refers to 2 records of the global notebook
+error[project-reference] 1 record of this project refers to decision.prompts-are-in-english
+error[project-reference] 2 records of the global notebook refer to decision.prompts-are-in-english
+error[duplicate-name] a record named decision.prompts-are-in-english exists
+     Summary 19,526 records, 1 binding: 72 errors, 12 warnings
              6 errors can be fixed with `anb check --fix`
 
 warning[bad-config]: delivery.rules cannot be "lists"
@@ -583,6 +645,18 @@ warning[bad-config]: delivery.rules cannot be "lists"
              replaces path: crates/anb/src/git.rs#L29-L35
      Removed crates/anb/src/git.rs#L29-L35
              from decision.git-answers-in-two-seconds
+       Moved note.vendor-quote-for-search
+             from: .agent-notebook/local/notes/note.vendor-quote-for-search.md
+             to: .agent-notebook/notes/note.vendor-quote-for-search.md
+             git: a new file; it reaches the team when it is committed
+       Moved decision.search-vendor-shortlist
+             from: .agent-notebook/decisions/decision.search-vendor-shortlist.md
+             to: .agent-notebook/local/decisions/decision.search-vendor-shortlist.md
+             git: a deleted file; earlier commits still contain the record
+       Moved decision.prompts-are-in-english
+             from: .agent-notebook/local/decisions/decision.prompts-are-in-english.md
+             to: ~/.agent-notebook/decisions/decision.prompts-are-in-english.md
+             git: nothing; neither place is committed
     Blocking waiting for the notebook lock
 decision.price-change-leaves-placed-orders
   type: rule
@@ -649,3 +723,9 @@ List the archive as well
 List only the records under local/
 List the global notebook in the home directory
 Print at most this many records
+Use the notebook in this directory instead of .agent-notebook; ANB_NOTEBOOK by default
+Move records between the shared notebook, local/ and the global notebook
+The names of the records, moved together
+Move them to the shared notebook, committed with the code
+Move them under local/, on this machine only
+Move them to the global notebook in the home directory

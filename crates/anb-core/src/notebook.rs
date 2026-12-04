@@ -225,6 +225,36 @@ impl Notebook {
 }
 
 impl RecordFile {
+    /// The paths under `local/` of the notebook in `directory` that this
+    /// record links or is bound to, each once.
+    #[must_use]
+    pub fn local_paths(&self, directory: &str) -> Vec<String> {
+        let local_files = format!("{directory}/local/");
+        let bound = self
+            .record
+            .paths()
+            .iter()
+            .filter_map(|(item, _)| Binding::parse(item).ok())
+            .map(|binding| match binding {
+                Binding::Pattern(pattern) => pattern.as_str().to_owned(),
+                Binding::Lines { path, .. } => path,
+            });
+        let mut paths: Vec<String> = Vec::new();
+        for path in self
+            .record
+            .links()
+            .into_iter()
+            .map(|(link, _)| link.to_owned())
+            .chain(bound)
+            .filter(|path| path.starts_with(&local_files))
+        {
+            if !paths.contains(&path) {
+                paths.push(path);
+            }
+        }
+        paths
+    }
+
     /// Whether a binding of this record covers `path`: a pattern that
     /// matches it, or lines of it.
     #[must_use]
@@ -441,29 +471,13 @@ impl Loading<'_> {
     /// path under it. The archive is
     /// checked for its files' shape and names only.
     fn report_local_references(&mut self) {
-        let local_files = format!("{}/local/", self.directory);
         for file in self.files.iter().filter(|file| file.place == Place::Shared) {
             let names = references(&file.record)
                 .into_iter()
                 .map(|(name, _)| name)
                 .filter(|name| self.only_local(name))
                 .map(|name| name.to_string());
-            let bound = file
-                .record
-                .paths()
-                .iter()
-                .filter_map(|(item, _)| Binding::parse(item).ok())
-                .map(|binding| match binding {
-                    Binding::Pattern(pattern) => pattern.as_str().to_owned(),
-                    Binding::Lines { path, .. } => path,
-                });
-            let paths = file
-                .record
-                .links()
-                .into_iter()
-                .map(|(link, _)| link.to_owned())
-                .chain(bound)
-                .filter(|path| path.starts_with(&local_files));
+            let paths = file.local_paths(self.directory);
             let mut targets: Vec<String> = Vec::new();
             for target in names.chain(paths) {
                 if !targets.contains(&target) {

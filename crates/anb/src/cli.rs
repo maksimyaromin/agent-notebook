@@ -2,7 +2,7 @@
 //! each command that builds the adapters, calls the Core and prints.
 
 use crate::catalog;
-use crate::fs_storage::{FsStorage, NOTEBOOK_DIR, project_anchor};
+use crate::fs_storage::{FsStorage, NOTEBOOK_DIR, NOTEBOOK_ENV, project_anchor};
 use crate::git::{self, GitHistory};
 use crate::report::{
     self, BindingStatus, Diagnostic, Format, Link, Referral, Report, View, WorkingFile,
@@ -18,7 +18,7 @@ use anb_core::message::Message;
 use anb_core::notebook::{Notebook, Place, Query, RecordFile, Reference};
 use anb_core::record::{Name, Type};
 use anb_core::tree::{MemoryTree, Tree, TreeError};
-use anb_core::write::{self, AuthorSource, Draft, Reply};
+use anb_core::write::{self, AuthorSource, Destination, Draft, Opened, Reply};
 use clap::{Args, Parser, Subcommand};
 use std::io::{self, ErrorKind, IsTerminal, Read as _, Write};
 use std::path::{Path, PathBuf};
@@ -31,6 +31,8 @@ pub struct Cli {
     command: Command,
     #[arg(long, global = true, help = catalog::JSON_HELP)]
     json: bool,
+    #[arg(long, global = true, value_name = "PATH", help = catalog::NOTEBOOK_HELP)]
+    notebook: Option<PathBuf>,
 }
 
 #[derive(Debug, Subcommand)]
@@ -45,6 +47,8 @@ enum Command {
     Show(ShowArgs),
     #[command(about = catalog::LIST_ABOUT)]
     List(ListArgs),
+    #[command(about = catalog::MOVE_ABOUT)]
+    Move(MoveArgs),
 }
 
 #[derive(Debug, Args)]
@@ -89,7 +93,7 @@ struct AddArgs {
     agent: Option<String>,
     #[arg(long, conflicts_with = "global", help = catalog::LOCAL_HELP)]
     local: bool,
-    #[arg(long, help = catalog::GLOBAL_HELP)]
+    #[arg(long, conflicts_with = "notebook", help = catalog::GLOBAL_HELP)]
     global: bool,
 }
 
@@ -109,7 +113,7 @@ struct BindArgs {
 struct ShowArgs {
     #[arg(value_name = "NAME", help = catalog::RECORD_HELP)]
     name: String,
-    #[arg(long, help = catalog::SHOW_GLOBAL_HELP)]
+    #[arg(long, conflicts_with = "notebook", help = catalog::SHOW_GLOBAL_HELP)]
     global: bool,
 }
 
@@ -133,10 +137,23 @@ struct ListArgs {
     archive: bool,
     #[arg(long, conflicts_with = "global", help = catalog::LIST_LOCAL_HELP)]
     local: bool,
-    #[arg(long, help = catalog::LIST_GLOBAL_HELP)]
+    #[arg(long, conflicts_with = "notebook", help = catalog::LIST_GLOBAL_HELP)]
     global: bool,
     #[arg(long, value_name = "N", help = catalog::LIMIT_HELP)]
     limit: Option<usize>,
+}
+
+#[derive(Debug, Args)]
+#[command(group = clap::ArgGroup::new("destination").required(true))]
+struct MoveArgs {
+    #[arg(value_name = "NAME", required = true, help = catalog::MOVE_NAMES_HELP)]
+    names: Vec<String>,
+    #[arg(long, group = "destination", help = catalog::MOVE_SHARED_HELP)]
+    shared: bool,
+    #[arg(long, group = "destination", help = catalog::MOVE_LOCAL_HELP)]
+    local: bool,
+    #[arg(long, group = "destination", help = catalog::MOVE_GLOBAL_HELP)]
+    global: bool,
 }
 
 /// `--field`'s `name=value`.
@@ -146,12 +163,48 @@ fn field(text: &str) -> Result<(String, String), &'static str> {
         .ok_or(catalog::FIELD_FORM)
 }
 
-/// Whether the notebook of the project `start` belongs to is written in
-/// format 2 or later.
+/// Whether the notebook this run names is written in format 2 or later:
+/// the one `--notebook` names on the command line, else the project's.
 #[must_use]
 pub fn serves(start: &Path) -> bool {
-    let notebook = FsStorage::new(project_anchor(start).join(NOTEBOOK_DIR));
+    let mut args = std::env::args_os().skip(1);
+    let mut named = None;
+    while let Some(arg) = args.next() {
+        if arg == "--notebook" {
+            named = args.next().map(PathBuf::from);
+        } else if let Some(path) = arg.to_str().and_then(|arg| arg.strip_prefix("--notebook=")) {
+            named = Some(PathBuf::from(path));
+        }
+    }
+    let origin = Origin {
+        directory: start.to_path_buf(),
+        notebook: named,
+    };
+    let notebook = FsStorage::new(origin.project_notebook());
     settings::format(&notebook).is_some_and(|format| format >= i64::from(FORMAT))
+}
+
+/// Where a command runs, and the notebook directory its command line names.
+struct Origin {
+    directory: PathBuf,
+    notebook: Option<PathBuf>,
+}
+
+impl Origin {
+    /// The project's notebook: `--notebook` from the working directory,
+    /// else `ANB_NOTEBOOK` from the root of the repository, else
+    /// `.agent-notebook` there. The variable is exported once and outlives
+    /// every `cd`, which is why it is not read from the working directory.
+    fn project_notebook(&self) -> PathBuf {
+        if let Some(named) = &self.notebook {
+            return self.directory.join(named);
+        }
+        let root = project_anchor(&self.directory);
+        match std::env::var_os(NOTEBOOK_ENV).filter(|named| !named.is_empty()) {
+            Some(named) => root.join(named),
+            None => root.join(NOTEBOOK_DIR),
+        }
+    }
 }
 
 /// The entry point of the format 2 command line. A wrong command line exits
@@ -159,19 +212,24 @@ pub fn serves(start: &Path) -> bool {
 #[must_use]
 pub fn main() -> ExitCode {
     let cli = Cli::parse();
-    let start = std::env::current_dir().unwrap_or_default();
+    let origin = Origin {
+        directory: std::env::current_dir().unwrap_or_default(),
+        notebook: cli.notebook,
+    };
+    let start = &origin;
     let json = cli.json;
     let outcome = match cli.command {
         Command::Check(mut args) => {
             if json {
                 args.output_format = Format::Json;
             }
-            run_check(&start, &args)
+            run_check(start, &args)
         }
-        Command::Add(args) => run_add(&start, &args, json),
-        Command::Bind(args) => run_bind(&start, &args, json),
-        Command::Show(args) => run_show(&start, &args, json),
-        Command::List(args) => run_list(&start, &args, json),
+        Command::Add(args) => run_add(start, &args, json),
+        Command::Bind(args) => run_bind(start, &args, json),
+        Command::Show(args) => run_show(start, &args, json),
+        Command::List(args) => run_list(start, &args, json),
+        Command::Move(args) => run_move(start, &args, json),
     };
     match outcome {
         Ok(exit) => exit,
@@ -200,9 +258,9 @@ struct Location {
     name: String,
 }
 
-/// The notebook of the project `start` belongs to, or with `global` the
+/// The notebook of the project `start` runs in, or with `global` the
 /// global notebook in the home directory.
-fn locate(start: &Path, global: bool) -> Result<Location, Refusal> {
+fn locate(start: &Origin, global: bool) -> Result<Location, Refusal> {
     let location = if global {
         let Some(home) = std::env::var_os("HOME").filter(|home| !home.is_empty()) else {
             return Err(Box::new(Message::NoNotebook {
@@ -216,11 +274,12 @@ fn locate(start: &Path, global: bool) -> Result<Location, Refusal> {
             name: format!("~/{NOTEBOOK_DIR}"),
         }
     } else {
-        let root = project_anchor(start).to_path_buf();
+        let root = project_anchor(&start.directory).to_path_buf();
+        let directory = start.project_notebook();
         Location {
-            directory: root.join(NOTEBOOK_DIR),
+            name: relative_name(&root, &directory),
+            directory,
             root,
-            name: NOTEBOOK_DIR.to_owned(),
         }
     };
     if !location.directory.is_dir() {
@@ -228,21 +287,40 @@ fn locate(start: &Path, global: bool) -> Result<Location, Refusal> {
             directory: if global {
                 location.root.display().to_string()
             } else {
-                start.display().to_string()
+                start.directory.display().to_string()
             },
         }));
     }
     Ok(location)
 }
 
-/// The notebook's storage and settings, refused when the notebook is
-/// written in another format.
+/// `directory` as messages name it: from the repository root when it is
+/// inside the repository, else whole.
+fn relative_name(root: &Path, directory: &Path) -> String {
+    let canonical = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    let directory = canonical(directory);
+    match directory.strip_prefix(canonical(root)) {
+        Ok(relative) => relative.display().to_string(),
+        Err(_) => directory.display().to_string(),
+    }
+}
+
+/// The notebook's storage and settings to read, refused when the notebook
+/// is written in format 1. A newer format is read as far as this build
+/// understands it.
 fn open(location: &Location, tree: &impl Tree) -> Result<(FsStorage, Config), Refusal> {
     let storage = FsStorage::new(location.directory.clone());
     let config = settings::load(&storage, tree);
     if config.format < FORMAT {
         return Err(Box::new(Message::OlderFormat));
     }
+    Ok((storage, config))
+}
+
+/// The notebook's storage and settings to write, refused as well when the
+/// notebook is written in a format newer than this build writes.
+fn open_to_write(location: &Location, tree: &impl Tree) -> Result<(FsStorage, Config), Refusal> {
+    let (storage, config) = open(location, tree)?;
     config.ensure_writable()?;
     Ok((storage, config))
 }
@@ -269,7 +347,7 @@ fn lock(location: &Location) -> Result<state::Lock, Refusal> {
 }
 
 /// `anb add`.
-fn run_add(start: &Path, args: &AddArgs, json: bool) -> Result<ExitCode, Refusal> {
+fn run_add(start: &Origin, args: &AddArgs, json: bool) -> Result<ExitCode, Refusal> {
     let location = locate(start, args.global)?;
     if args.global {
         return add(&location, &MemoryTree::new(), args, json);
@@ -284,7 +362,7 @@ fn add(
     args: &AddArgs,
     json: bool,
 ) -> Result<ExitCode, Refusal> {
-    let (mut storage, config) = open(location, tree)?;
+    let (mut storage, config) = open_to_write(location, tree)?;
     let (author, author_from) = author()?;
     let body = body(args)?;
     let _lock = lock(location)?;
@@ -382,7 +460,7 @@ fn record_type(word: &str) -> Type {
 }
 
 /// `anb bind`.
-fn run_bind(start: &Path, args: &BindArgs, json: bool) -> Result<ExitCode, Refusal> {
+fn run_bind(start: &Origin, args: &BindArgs, json: bool) -> Result<ExitCode, Refusal> {
     let location = locate(start, false)?;
     let tree = WorkingTree::open(location.root.clone());
     match GitHistory::open(&location.root) {
@@ -398,7 +476,7 @@ fn bind(
     args: &BindArgs,
     json: bool,
 ) -> Result<ExitCode, Refusal> {
-    let (mut storage, _) = open(location, tree)?;
+    let (mut storage, _) = open_to_write(location, tree)?;
     let _lock = lock(location)?;
     let notebook = read_notebook(&storage, location)?;
     let replies = match &args.remove {
@@ -429,7 +507,7 @@ fn print_replies(replies: &[Reply], json: bool) -> Result<ExitCode, Refusal> {
 
 /// `anb show`: the record of that name in the project's notebook, or with
 /// `--global` in the global one when the project has none.
-fn run_show(start: &Path, args: &ShowArgs, json: bool) -> Result<ExitCode, Refusal> {
+fn run_show(start: &Origin, args: &ShowArgs, json: bool) -> Result<ExitCode, Refusal> {
     let view = match project_view(start, &args.name) {
         Ok(view) => view,
         Err(_) if args.global => global_view(start, &args.name)?,
@@ -439,7 +517,7 @@ fn run_show(start: &Path, args: &ShowArgs, json: bool) -> Result<ExitCode, Refus
     finish(report::show(&view, json, &mut stdout).and_then(|()| stdout.flush()))
 }
 
-fn project_view(start: &Path, name: &str) -> Result<View, Refusal> {
+fn project_view(start: &Origin, name: &str) -> Result<View, Refusal> {
     let location = locate(start, false)?;
     let tree = WorkingTree::open(location.root.clone());
     let (storage, _) = open(&location, &tree)?;
@@ -451,7 +529,7 @@ fn project_view(start: &Path, name: &str) -> Result<View, Refusal> {
     }
 }
 
-fn global_view(start: &Path, name: &str) -> Result<View, Refusal> {
+fn global_view(start: &Origin, name: &str) -> Result<View, Refusal> {
     let location = locate(start, true)?;
     let tree = MemoryTree::new();
     let (storage, _) = open(&location, &tree)?;
@@ -547,8 +625,71 @@ fn working_files(location: &Location, file: &RecordFile) -> Vec<WorkingFile> {
     files
 }
 
+/// `anb move`. The global notebook is read when the move goes there, or
+/// when a name is not in the project's notebook.
+fn run_move(start: &Origin, args: &MoveArgs, json: bool) -> Result<ExitCode, Refusal> {
+    let destination = if args.shared {
+        Destination::Shared
+    } else if args.local {
+        Destination::Local
+    } else {
+        Destination::Global
+    };
+    let location = locate(start, false)?;
+    let tree = WorkingTree::open(location.root.clone());
+    let (mut storage, config) = open_to_write(&location, &tree)?;
+    let _lock = lock(&location)?;
+    let notebook = read_notebook(&storage, &location)?;
+    let mut project = Opened {
+        storage: &mut storage,
+        notebook: &notebook,
+        config: &config,
+    };
+    let outside_project = |text: &String| {
+        Name::parse(text)
+            .ok()
+            .and_then(|name| notebook.find(&name))
+            .is_none()
+    };
+    if destination != Destination::Global && !args.names.iter().any(outside_project) {
+        let replies = write::r#move(
+            &mut project,
+            None::<&mut Opened<'_, FsStorage>>,
+            &args.names,
+            destination,
+        )?;
+        return print_replies(&replies, json);
+    }
+    let global = locate(start, true)?;
+    let empty = MemoryTree::new();
+    let (mut global_storage, global_config) = open_to_write(&global, &empty)?;
+    let _global_lock = if same_directory(&global.directory, &location.directory) {
+        None
+    } else {
+        Some(lock(&global)?)
+    };
+    let global_notebook = read_notebook(&global_storage, &global)?;
+    let mut global = Opened {
+        storage: &mut global_storage,
+        notebook: &global_notebook,
+        config: &global_config,
+    };
+    let replies = write::r#move(&mut project, Some(&mut global), &args.names, destination)?;
+    print_replies(&replies, json)
+}
+
+/// Whether two paths name the same directory: the global notebook is the
+/// project's own when a command runs in the home directory, and its lock
+/// is already held.
+fn same_directory(one: &Path, other: &Path) -> bool {
+    match (one.canonicalize(), other.canonicalize()) {
+        (Ok(one), Ok(other)) => one == other,
+        _ => false,
+    }
+}
+
 /// `anb list`.
-fn run_list(start: &Path, args: &ListArgs, json: bool) -> Result<ExitCode, Refusal> {
+fn run_list(start: &Origin, args: &ListArgs, json: bool) -> Result<ExitCode, Refusal> {
     let location = locate(start, args.global)?;
     let tree = MemoryTree::new();
     let (storage, _) = open(&location, &tree)?;
@@ -615,24 +756,44 @@ fn finish(written: io::Result<()>) -> Result<ExitCode, Refusal> {
 }
 
 /// `anb check`: exits 1 when an error is left, 0 otherwise.
-fn run_check(start: &Path, args: &CheckArgs) -> Result<ExitCode, Box<Message>> {
+fn run_check(start: &Origin, args: &CheckArgs) -> Result<ExitCode, Box<Message>> {
     let location = locate(start, false)?;
     let root = location.root.clone();
     let tree = WorkingTree::open(root.clone());
-    let (mut storage, config) = open(&location, &tree)?;
+    let (mut storage, config) = if args.fix {
+        open_to_write(&location, &tree)?
+    } else {
+        open(&location, &tree)?
+    };
     let _lock = if args.fix {
         Some(lock(&location)?)
     } else {
         None
     };
     match GitHistory::open(&root) {
-        Some(history) => checked(&root, &mut storage, &tree, &history, true, &config, args),
-        None => checked(&root, &mut storage, &tree, &NoHistory, false, &config, args),
+        Some(history) => checked(
+            &location,
+            &mut storage,
+            &tree,
+            &history,
+            true,
+            &config,
+            args,
+        ),
+        None => checked(
+            &location,
+            &mut storage,
+            &tree,
+            &NoHistory,
+            false,
+            &config,
+            args,
+        ),
     }
 }
 
 fn checked(
-    root: &Path,
+    location: &Location,
     storage: &mut FsStorage,
     tree: &WorkingTree,
     history: &impl History,
@@ -640,15 +801,15 @@ fn checked(
     config: &Config,
     args: &CheckArgs,
 ) -> Result<ExitCode, Box<Message>> {
-    let unreadable = |error| unreadable(root, error);
-    let mut notebook = load(storage, root)?;
+    let unreadable = |error| unreadable(&location.root, error);
+    let mut notebook = read_notebook(storage, location)?;
     let mut changes = Vec::new();
     if args.fix {
         changes = check::fix(storage, &notebook, tree, history).map_err(|error| match error {
             check::FixError::Tree(error) => tree_unreadable(error),
             check::FixError::Storage(error) => unreadable(error),
         })?;
-        notebook = load(storage, root)?;
+        notebook = read_notebook(storage, location)?;
     }
     let diagnostics = check::check(&notebook, tree, history, config)
         .map_err(tree_unreadable)?
@@ -711,10 +872,6 @@ fn print(report: &mut Report, args: &CheckArgs) -> Result<(), Box<Message>> {
         })),
         _ => Ok(()),
     }
-}
-
-fn load(storage: &FsStorage, root: &Path) -> Result<Notebook, Box<Message>> {
-    Notebook::load(storage, NOTEBOOK_DIR).map_err(|error| unreadable(root, error))
 }
 
 /// The records the summary counts: those outside the archive. A task's

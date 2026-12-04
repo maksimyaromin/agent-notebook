@@ -11,10 +11,10 @@ use anb_core::binding::BadBinding;
 use anb_core::check::{Change, Repair};
 use anb_core::config::{self, ConfigProblem, SettingsFile, Value};
 use anb_core::history::Commit;
-use anb_core::message::{Changes, Form, Location, Message, Renamed};
+use anb_core::message::{Changes, Form, Location, Message, Referrer, Renamed};
 use anb_core::notebook::{Place, Reference};
 use anb_core::record::{BUILT_IN_FIELDS, Name, Type};
-use anb_core::write::{AuthorSource, Replaced, Reply};
+use anb_core::write::{AuthorSource, GitChange, Replaced, Reply};
 
 pub const ABOUT: &str =
     "agent-notebook: a project's working memory as typed records in plain files";
@@ -44,6 +44,8 @@ pub const AGENT_HELP: &str = "Name the agent that writes the record; ANB_AGENT b
 pub const LOCAL_HELP: &str = "Write the record under local/, on this machine only";
 pub const GLOBAL_HELP: &str = "Write the record in the global notebook in the home directory";
 pub const JSON_HELP: &str = "Print the typed fields as JSON";
+pub const NOTEBOOK_HELP: &str =
+    "Use the notebook in this directory instead of .agent-notebook; ANB_NOTEBOOK by default";
 pub const BIND_ABOUT: &str = "Write or replace a binding of a record and compute its checksum";
 pub const RECORD_HELP: &str = "The name of the record";
 pub const BINDINGS_HELP: &str = "A path or a pattern, or lines as <path>#L<first>-L<last>";
@@ -65,6 +67,12 @@ pub const ARCHIVE_HELP: &str = "List the archive as well";
 pub const LIST_LOCAL_HELP: &str = "List only the records under local/";
 pub const LIST_GLOBAL_HELP: &str = "List the global notebook in the home directory";
 pub const LIMIT_HELP: &str = "Print at most this many records";
+pub const MOVE_ABOUT: &str =
+    "Move records between the shared notebook, local/ and the global notebook";
+pub const MOVE_NAMES_HELP: &str = "The names of the records, moved together";
+pub const MOVE_SHARED_HELP: &str = "Move them to the shared notebook, committed with the code";
+pub const MOVE_LOCAL_HELP: &str = "Move them under local/, on this machine only";
+pub const MOVE_GLOBAL_HELP: &str = "Move them to the global notebook in the home directory";
 
 /// Where a report goes when no file is named.
 pub const STANDARD_OUTPUT: &str = "standard output";
@@ -254,7 +262,8 @@ pub fn text(message: &Message) -> Text {
             field,
             record_type,
             declared,
-        } => undeclared_field(field, *record_type, declared),
+            settings,
+        } => undeclared_field(field, *record_type, declared, settings),
         Message::NoPath { path } => Text::new(format!("{path} does not exist"))
             .help("a path is written from the root of the repository"),
         Message::NoMatch { pattern } => Text::new(format!("the pattern {pattern} matches no file"))
@@ -324,6 +333,57 @@ pub fn text(message: &Message) -> Text {
             .help("pass a path or a pattern, and #L<first>-L<last> after a path for lines"),
         Message::NoSlug { text } => Text::new(format!("\"{text}\" gives no name"))
             .help("pass --name with lowercase letters, digits and hyphens"),
+        Message::CommittedReferrers { name, referrers } => {
+            let refer = if referrers.len() == 1 {
+                "committed record refers"
+            } else {
+                "committed records refer"
+            };
+            let mut text = Text::new(format!("{} {refer} to {name}", number(referrers.len())))
+                .help(MOVE_REFERENCES);
+            text.notes = referred(referrers);
+            text
+        }
+        Message::LocalTargets { name, targets } => local_targets(name, targets),
+        Message::LocalPath { name, path } => {
+            Text::new(format!("{name} refers to a file under local/"))
+                .note(path.clone())
+                .help(
+                    "remove the reference; a committed record cannot refer to a file under local/",
+                )
+        }
+        Message::BoundToPaths { name, paths } => {
+            let mut text = Text::new(format!("{name} is bound to paths of this repository"))
+                .help("the global notebook stands in no repository; keep the record here, or remove its paths first");
+            text.notes = listed(paths.iter().cloned(), paths.len(), "paths");
+            text
+        }
+        Message::TargetsLeftBehind {
+            name,
+            targets,
+            global,
+        } => targets_left_behind(name, targets, *global),
+        Message::ReferrersLeftBehind {
+            name,
+            referrers,
+            global,
+        } => {
+            let of = notebook_of(*global);
+            let refer = if referrers.len() == 1 {
+                format!("record of {of} refers")
+            } else {
+                format!("records of {of} refer")
+            };
+            let mut text = Text::new(format!("{} {refer} to {name}", number(referrers.len())))
+                .help(MOVE_REFERENCES);
+            text.notes = referred(referrers);
+            text
+        }
+        Message::NameInDestination { name, file } => {
+            Text::new(format!("a record named {name} exists"))
+                .note(file.clone())
+                .help("keep the record where it is")
+        }
     }
 }
 
@@ -406,6 +466,29 @@ pub fn reply(reply: &Reply) -> Vec<Status> {
             word: "Removed",
             subject: binding.clone(),
             facts: vec![format!("from {record}")],
+        }],
+        Reply::Moved {
+            record,
+            from,
+            to,
+            git,
+        } => vec![Status {
+            word: "Moved",
+            subject: record.to_string(),
+            facts: vec![
+                format!("from: {from}"),
+                format!("to: {to}"),
+                format!(
+                    "git: {}",
+                    match git {
+                        GitChange::NewFile =>
+                            "a new file; it reaches the team when it is committed",
+                        GitChange::DeletedFile =>
+                            "a deleted file; earlier commits still contain the record",
+                        GitChange::Nothing => "nothing; neither place is committed",
+                    }
+                ),
+            ],
         }],
     }
 }
@@ -507,7 +590,65 @@ pub fn listed_count(printed: usize, left_out: usize, record_type: Option<Type>) 
     format!("{printed}, {} more: pass --limit", number(left_out))
 }
 
-fn undeclared_field(field: &str, record_type: Type, declared: &[String]) -> Text {
+/// The help of a move refused for references that would break.
+const MOVE_REFERENCES: &str = "move those records in the same command, or remove the references";
+
+/// One note for each record that refers to another: how it does.
+fn referred(referrers: &[Referrer]) -> Vec<String> {
+    let lines = referrers.iter().map(|referral| match referral.reference {
+        Reference::Mention => format!("{} mentions it in its body", referral.record),
+        reference => format!("{} names it in {}", referral.record, field_of(reference)),
+    });
+    listed(lines, referrers.len(), "records")
+}
+
+fn local_targets(name: &Name, targets: &[Name]) -> Text {
+    let names: Vec<String> = targets.iter().map(ToString::to_string).collect();
+    let command = format!("`anb move {name} {} --shared`", names.join(" "));
+    if let [target] = targets {
+        return Text::new(format!(
+            "{name} refers to {target}, which exists only under local/"
+        ))
+        .help(format!("move both: {command}"));
+    }
+    let mut text = Text::new(format!(
+        "{name} refers to {} records that exist only under local/",
+        number(targets.len())
+    ))
+    .help(format!("move them together: {command}"));
+    text.notes = listed(names.into_iter(), targets.len(), "records");
+    text
+}
+
+fn targets_left_behind(name: &Name, targets: &[Name], global: bool) -> Text {
+    let of = notebook_of(global);
+    let mut text = match targets {
+        [target] => Text::new(format!("{name} refers to {target}, a record of {of}")),
+        _ => Text::new(format!(
+            "{name} refers to {} records of {of}",
+            number(targets.len())
+        )),
+    };
+    if targets.len() > 1 {
+        text.notes = listed(
+            targets.iter().map(ToString::to_string),
+            targets.len(),
+            "records",
+        );
+    }
+    text.help(MOVE_REFERENCES)
+}
+
+/// The notebook a move into or out of the global notebook leaves records in.
+fn notebook_of(global: bool) -> &'static str {
+    if global {
+        "the global notebook"
+    } else {
+        "this project"
+    }
+}
+
+fn undeclared_field(field: &str, record_type: Type, declared: &[String], settings: &str) -> Text {
     let kind = record_type.word();
     let note = if declared.is_empty() {
         format!("no field is declared for a {kind}")
@@ -516,9 +657,7 @@ fn undeclared_field(field: &str, record_type: Type, declared: &[String]) -> Text
     };
     Text::new(format!("`{field}` is not a declared field"))
         .note(note)
-        .help(format!(
-            "declare it under [fields.{field}] in .agent-notebook/config.toml"
-        ))
+        .help(format!("declare it under [fields.{field}] in {settings}"))
 }
 
 fn ambiguous_binding(record: &Name, path: &str, bindings: &[String], failing: bool) -> Text {

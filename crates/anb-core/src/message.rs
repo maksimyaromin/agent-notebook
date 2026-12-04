@@ -243,12 +243,14 @@ pub enum Message {
     },
     /// A task was given a binding.
     NoPaths,
-    /// `declared` holds the fields declared for `record_type`.
+    /// `declared` holds the fields declared for `record_type` in
+    /// `settings`, the notebook's settings file.
     UndeclaredField {
         field: String,
         #[serde(rename = "type")]
         record_type: Type,
         declared: Vec<String>,
+        settings: String,
     },
     /// A binding names a path where nothing is.
     NoPath {
@@ -316,6 +318,66 @@ pub enum Message {
     NoSlug {
         text: String,
     },
+    /// Records of the shared working set refer to `name`, which a move
+    /// would take under `local/`.
+    #[serde(rename = "local-reference")]
+    CommittedReferrers {
+        name: Name,
+        referrers: Vec<Referrer>,
+    },
+    /// `name`, moving to the shared working set, refers to `targets`,
+    /// which exist only under `local/`.
+    #[serde(rename = "local-reference")]
+    LocalTargets {
+        name: Name,
+        targets: Vec<Name>,
+    },
+    /// `name`, moving to the shared working set, links or is bound to
+    /// `path`, which is under `local/`.
+    #[serde(rename = "local-reference")]
+    LocalPath {
+        name: Name,
+        path: String,
+    },
+    /// `name`, moving into or out of the global notebook, is bound to
+    /// `paths`.
+    #[serde(rename = "project-reference")]
+    BoundToPaths {
+        name: Name,
+        paths: Vec<String>,
+    },
+    /// `name`, moving into or out of the global notebook, refers to
+    /// `targets`, which stay where they are. `global` is whether they are
+    /// records of the global notebook rather than of the project.
+    #[serde(rename = "project-reference")]
+    TargetsLeftBehind {
+        name: Name,
+        targets: Vec<Name>,
+        global: bool,
+    },
+    /// Records that stay where they are refer to `name`, which moves into
+    /// or out of the global notebook. `global` is whether they are records
+    /// of the global notebook rather than of the project.
+    #[serde(rename = "project-reference")]
+    ReferrersLeftBehind {
+        name: Name,
+        referrers: Vec<Referrer>,
+        global: bool,
+    },
+    /// The notebook a move would take `name` to already has a record of
+    /// that name, in `file`.
+    #[serde(rename = "duplicate-name")]
+    NameInDestination {
+        name: Name,
+        file: String,
+    },
+}
+
+/// A record that refers to another, and the first way it does.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Referrer {
+    pub record: Name,
+    pub reference: Reference,
 }
 
 impl Message {

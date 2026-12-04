@@ -6,6 +6,9 @@ mod add;
 mod bind;
 mod list;
 mod lock;
+mod r#move;
+mod newer_format;
+mod notebook;
 mod show;
 
 use std::fs;

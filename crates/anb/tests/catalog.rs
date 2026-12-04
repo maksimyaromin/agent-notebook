@@ -10,10 +10,10 @@ use anb_core::binding::{BadBinding, Lines};
 use anb_core::check::{Change, Repair};
 use anb_core::config::{self, ConfigProblem, SettingsFile, Value};
 use anb_core::history::Commit;
-use anb_core::message::{Changes, Form, Level, Location, Message, Renamed, Span};
+use anb_core::message::{Changes, Form, Level, Location, Message, Referrer, Renamed, Span};
 use anb_core::notebook::{Place, Reference};
 use anb_core::record::{Name, Type};
-use anb_core::write::{AuthorSource, Replaced, Reply, Written};
+use anb_core::write::{AuthorSource, GitChange, Replaced, Reply, Written};
 use std::fmt::Write as _;
 
 const RULE: &str = ".agent-notebook/rules/decision.price-change-leaves-placed-orders.md";
@@ -456,11 +456,13 @@ fn messages() -> Vec<Message> {
             field: "priority".to_owned(),
             record_type: Type::Task,
             declared: vec!["blocked-by".to_owned(), "hold".to_owned()],
+            settings: ".agent-notebook/config.toml".to_owned(),
         },
         Message::UndeclaredField {
             field: "priority".to_owned(),
             record_type: Type::Note,
             declared: Vec::new(),
+            settings: "~/.agent-notebook/config.toml".to_owned(),
         },
         Message::NoPath {
             path: "src/constants.ts".to_owned(),
@@ -530,6 +532,78 @@ fn messages() -> Vec<Message> {
         Message::NoSlug {
             text: "???".to_owned(),
         },
+        Message::CommittedReferrers {
+            name: name("decision.search-vendor-shortlist"),
+            referrers: vec![
+                Referrer {
+                    record: name("task.choose-a-search-vendor"),
+                    reference: Reference::Link,
+                },
+                Referrer {
+                    record: name("decision.search-index-is-rebuilt-nightly"),
+                    reference: Reference::Mention,
+                },
+            ],
+        },
+        Message::LocalTargets {
+            name: name("note.vendor-quote-for-search"),
+            targets: vec![name("task.compare-search-vendors")],
+        },
+        Message::LocalTargets {
+            name: name("note.vendor-quote-for-search"),
+            targets: vec![
+                name("task.compare-search-vendors"),
+                name("note.vendor-contacts"),
+            ],
+        },
+        Message::LocalPath {
+            name: name("note.vendor-quote-for-search"),
+            path: ".agent-notebook/local/files/task.compare-search-vendors/quote.pdf".to_owned(),
+        },
+        Message::BoundToPaths {
+            name: name("decision.shipping-follows-parcel-weight"),
+            paths: vec!["src/shipping/parcel-weight.utils.ts".to_owned()],
+        },
+        Message::TargetsLeftBehind {
+            name: name("decision.prompts-are-in-english"),
+            targets: vec![name("task.translate-the-prompts")],
+            global: false,
+        },
+        Message::TargetsLeftBehind {
+            name: name("decision.prompts-are-in-english"),
+            targets: vec![
+                name("note.prompt-style"),
+                name("decision.prompts-in-any-language"),
+            ],
+            global: true,
+        },
+        Message::ReferrersLeftBehind {
+            name: name("decision.prompts-are-in-english"),
+            referrers: vec![Referrer {
+                record: name("task.translate-the-prompts"),
+                reference: Reference::Task,
+            }],
+            global: false,
+        },
+        Message::ReferrersLeftBehind {
+            name: name("decision.prompts-are-in-english"),
+            referrers: vec![
+                Referrer {
+                    record: name("note.prompt-style"),
+                    reference: Reference::Link,
+                },
+                Referrer {
+                    record: name("decision.prompts-in-any-language"),
+                    reference: Reference::Supersedes,
+                },
+            ],
+            global: true,
+        },
+        Message::NameInDestination {
+            name: name("decision.prompts-are-in-english"),
+            file: "~/.agent-notebook/archive/decisions/decision.prompts-are-in-english.md"
+                .to_owned(),
+        },
     ]
 }
 
@@ -582,6 +656,24 @@ fn replies() -> String {
         Reply::Removed {
             record: decision.clone(),
             binding: "crates/anb/src/git.rs#L29-L35".to_owned(),
+        },
+        Reply::Moved {
+            record: name("note.vendor-quote-for-search"),
+            from: ".agent-notebook/local/notes/note.vendor-quote-for-search.md".to_owned(),
+            to: ".agent-notebook/notes/note.vendor-quote-for-search.md".to_owned(),
+            git: GitChange::NewFile,
+        },
+        Reply::Moved {
+            record: name("decision.search-vendor-shortlist"),
+            from: ".agent-notebook/decisions/decision.search-vendor-shortlist.md".to_owned(),
+            to: ".agent-notebook/local/decisions/decision.search-vendor-shortlist.md".to_owned(),
+            git: GitChange::DeletedFile,
+        },
+        Reply::Moved {
+            record: name("decision.prompts-are-in-english"),
+            from: ".agent-notebook/local/decisions/decision.prompts-are-in-english.md".to_owned(),
+            to: "~/.agent-notebook/decisions/decision.prompts-are-in-english.md".to_owned(),
+            git: GitChange::Nothing,
         },
     ];
     let mut out = Vec::new();
@@ -726,6 +818,12 @@ fn helps() -> String {
         catalog::LIST_LOCAL_HELP,
         catalog::LIST_GLOBAL_HELP,
         catalog::LIMIT_HELP,
+        catalog::NOTEBOOK_HELP,
+        catalog::MOVE_ABOUT,
+        catalog::MOVE_NAMES_HELP,
+        catalog::MOVE_SHARED_HELP,
+        catalog::MOVE_LOCAL_HELP,
+        catalog::MOVE_GLOBAL_HELP,
     ]
     .join("\n")
 }

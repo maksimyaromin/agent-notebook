@@ -613,7 +613,14 @@ fn place(message: &Message) -> Place {
         | Message::AmbiguousBinding { .. }
         | Message::NoBinding { .. }
         | Message::NotABinding { .. }
-        | Message::NoSlug { .. } => Place {
+        | Message::NoSlug { .. }
+        | Message::CommittedReferrers { .. }
+        | Message::LocalTargets { .. }
+        | Message::LocalPath { .. }
+        | Message::BoundToPaths { .. }
+        | Message::TargetsLeftBehind { .. }
+        | Message::ReferrersLeftBehind { .. }
+        | Message::NameInDestination { .. } => Place {
             spans: Vec::new(),
             file: None,
             line: None,
