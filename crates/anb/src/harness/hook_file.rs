@@ -45,7 +45,12 @@ impl HookFile {
             file: self.file.into(),
             edit,
             present,
-            part: Part::HookEntries(wanted.iter().map(|(event, _)| *event).collect()),
+            part: Part::HookEntries(
+                wanted
+                    .iter()
+                    .map(|(event, _)| (*event).to_owned())
+                    .collect(),
+            ),
             after,
         };
         let Some(text) = read(&repository.join(self.file), self.file)? else {
@@ -135,7 +140,8 @@ impl HookFile {
         let Ok(root) = CstRootNode::parse(&text, &ParseOptions::default()) else {
             return Ok(unchanged);
         };
-        if !remove_own(&root, removed) {
+        let events = remove_own(&root, removed);
+        if events.is_empty() {
             return Ok(unchanged);
         }
         let emptied = root
@@ -149,6 +155,7 @@ impl HookFile {
         Ok(Change {
             edit: Edit::Removed,
             present: true,
+            part: Part::HookEntries(events),
             after: After::Text(text),
             ..unchanged
         })
@@ -243,19 +250,23 @@ fn own_entries(settings: &Value) -> Option<Vec<(String, Option<String>, String)>
 
 /// Removes the entries whose command is `chosen` from the settings in
 /// `root`, and each group, event and `hooks` setting their removal leaves
-/// empty. Whether there were any.
-fn remove_own(root: &CstRootNode, chosen: fn(&str) -> bool) -> bool {
+/// empty. The event of each entry it removed.
+fn remove_own(root: &CstRootNode, chosen: fn(&str) -> bool) -> Vec<String> {
+    let mut removed = Vec::new();
     let Some(setting) = root
         .object_value()
         .and_then(|settings| settings.get("hooks"))
     else {
-        return false;
+        return removed;
     };
     let Some(hooks) = setting.object_value() else {
-        return false;
+        return removed;
     };
-    let mut removed = false;
     for event in hooks.properties() {
+        let name = event
+            .name()
+            .and_then(|name| name.decoded_value().ok())
+            .unwrap_or_default();
         let Some(groups) = event.array_value() else {
             continue;
         };
@@ -275,7 +286,7 @@ fn remove_own(root: &CstRootNode, chosen: fn(&str) -> bool) -> bool {
             if own.is_empty() {
                 continue;
             }
-            removed = true;
+            removed.extend(own.iter().map(|_| name.clone()));
             own.into_iter().for_each(CstNode::remove);
             if handlers.elements().is_empty() {
                 group.remove();
@@ -286,7 +297,7 @@ fn remove_own(root: &CstRootNode, chosen: fn(&str) -> bool) -> bool {
             event.remove();
         }
     }
-    if removed && hooks.properties().is_empty() {
+    if !removed.is_empty() && hooks.properties().is_empty() {
         setting.remove();
     }
     removed

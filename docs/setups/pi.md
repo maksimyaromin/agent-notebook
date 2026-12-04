@@ -117,7 +117,8 @@ The extension passes every event on and `anb hook` honours the settings, so the 
 $ anb setup --remove
      Removed .pi/extensions/agent-notebook.ts
      Removed .agents/skills/anb/
-     Removed AGENTS.md
+     Removed the agent-notebook block from AGENTS.md
+        Kept .agent-notebook/
 ```
 
 `--remove` deletes the extension and takes out the skill and the block, and leaves the notebook.

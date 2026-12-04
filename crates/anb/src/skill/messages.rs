@@ -14,8 +14,8 @@ use std::fmt::Write as _;
 
 const NOTEBOOK: &str = ".agent-notebook";
 const SETTINGS: &str = ".agent-notebook/config.toml";
-const DECISION: &str = "decision.git-answers-in-two-seconds";
-const DECISION_FILE: &str = ".agent-notebook/decisions/decision.git-answers-in-two-seconds.md";
+const DECISION: &str = "decision.git-answers-in-one-second";
+const DECISION_FILE: &str = ".agent-notebook/decisions/decision.git-answers-in-one-second.md";
 const RULE: &str = "decision.ship-only-paid-orders";
 const RULE_FILE: &str = ".agent-notebook/rules/decision.ship-only-paid-orders.md";
 const NOTE: &str = "note.git-version-floor";
@@ -485,7 +485,7 @@ fn refusals() -> Vec<Message> {
         Message::NoLinks,
         Message::NoAuthor,
         Message::NoRecord {
-            name: "decision.git-answers-in-two-secs".to_owned(),
+            name: "decision.git-answers-in-one-sec".to_owned(),
             nearest: vec![name(DECISION)],
         },
         Message::NameTaken {

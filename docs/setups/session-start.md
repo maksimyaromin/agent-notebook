@@ -130,10 +130,11 @@ $ anb setup --level full
 <!-- output -->
 ```text
 $ anb setup --remove
-     Removed .claude/settings.json
-     Removed CLAUDE.md
+     Removed 3 hook entries from .claude/settings.json
+     Removed the agent-notebook block from CLAUDE.md
      Removed .claude/skills/anb/
      Removed .github/workflows/agent-notebook.yml
+        Kept .agent-notebook/
 ```
 
 `--remove` takes out every part setup installed into the agents' files and the CI, and leaves the records and `config.toml`.

@@ -4,7 +4,7 @@ expression: "format!(\"{}\\n{}\\n{}\\n{}\\n{help}\\n\\n{}\\n\\n{}\\n\\n{}\\n\\n{
 ---
        Fixed decision.order-delete-keeps-invoices
              src/orders/order-api.ts -> src/orders/order-management.ts
-       Fixed decision.git-answers-in-two-seconds
+       Fixed decision.git-answers-in-one-second
              checksum: 0e574e0c0e6a14d3
        Fixed decision.payment-fallback-order
              archived: superseded by decision.payment-falls-back-by-price
@@ -265,7 +265,7 @@ error[misplaced-field]: a note has no priority field
   = help: remove it, or declare it for this type in config.toml
 
 error[missing-record]: no record is named task.check-asks-git-for-renames
- --> .agent-notebook/decisions/decision.git-answers-in-two-seconds.md:6:7
+ --> .agent-notebook/decisions/decision.git-answers-in-one-second.md:6:7
   |
 6 | line 06 of the record, long enough to underline any part of it that a sample names
   |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -347,7 +347,7 @@ error[rule-with-lines]: a rule is bound to lines
   = help: bind the rule to the file, or write the statement as a decision
 
 error[no-checksum]: the binding has no checksum
- --> .agent-notebook/decisions/decision.git-answers-in-two-seconds.md:8:5
+ --> .agent-notebook/decisions/decision.git-answers-in-one-second.md:8:5
   |
 8 | line 08 of the record, long enough to underline any part of it that a sample names
   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ lines without a checksum
@@ -373,7 +373,7 @@ error[moved]: the bound directory was renamed
   = help: `anb check --fix` rewrites the path; read the note first if the rename changed what it covers
 
 error[moved]: the bound lines are in another file
- --> .agent-notebook/decisions/decision.git-answers-in-two-seconds.md:8:11
+ --> .agent-notebook/decisions/decision.git-answers-in-one-second.md:8:11
   |
 8 | line 08 of the record, long enough to underline any part of it that a sample names
   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ now crates/anb/src/process.rs#L1-L7
@@ -381,7 +381,7 @@ error[moved]: the bound lines are in another file
   = help: `anb check --fix` rewrites the binding
 
 error[moved]: the bound lines are in 5 files
- --> .agent-notebook/decisions/decision.git-answers-in-two-seconds.md:8:11
+ --> .agent-notebook/decisions/decision.git-answers-in-one-second.md:8:11
   |
 8 | line 08 of the record, long enough to underline any part of it that a sample names
   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -390,10 +390,10 @@ error[moved]: the bound lines are in 5 files
   = note: crates/anb/src/process.rs#L1-L7
   = note: crates/anb/src/setup.rs#L40-L46
   = note: and 2 more places
-  = help: `anb bind decision.git-answers-in-two-seconds '<file>#L<first>-L<last>' --replace crates/anb/src/git.rs#L29-L35` names the right one
+  = help: `anb bind decision.git-answers-in-one-second '<file>#L<first>-L<last>' --replace crates/anb/src/git.rs#L29-L35` names the right one
 
 error[modified]: the bound lines have changed
- --> .agent-notebook/decisions/decision.git-answers-in-two-seconds.md:9:15
+ --> .agent-notebook/decisions/decision.git-answers-in-one-second.md:9:15
   |
 8 | line 08 of the record, long enough to underline any part of it that a sample names
 9 | line 09 of the record, long enough to underline any part of it that a sample names
@@ -401,10 +401,10 @@ error[modified]: the bound lines have changed
   |
   = note: crates/anb/src/git.rs changed in 1 commit since the decision was written: 4be1a07 (Alice Baker, 2026-12-09) raise the git deadline to five seconds
   = help: `git diff 9c41d2e HEAD -- crates/anb/src/git.rs` shows the change
-  = help: if the decision still holds, run `anb bind decision.git-answers-in-two-seconds 'crates/anb/src/git.rs#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
+  = help: if the decision still holds, run `anb bind decision.git-answers-in-one-second 'crates/anb/src/git.rs#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
 
 error[modified]: the bound lines have changed, and their file was renamed
- --> .agent-notebook/decisions/decision.git-answers-in-two-seconds.md:9:15
+ --> .agent-notebook/decisions/decision.git-answers-in-one-second.md:9:15
   |
 8 | line 08 of the record, long enough to underline any part of it that a sample names
 9 | line 09 of the record, long enough to underline any part of it that a sample names
@@ -413,17 +413,17 @@ error[modified]: the bound lines have changed, and their file was renamed
   = note: renamed in 51c0e2a
   = note: crates/anb/src/process.rs changed in 5 commits since the decision was written: 4be1a07 (Alice Baker, 2026-12-09) raise the git deadline to five seconds; 51c0e2a (Alice Baker, 2026-12-05) rename git.rs; 3f1aa20 (Bob Carter, 2026-12-04) poll every millisecond; and 2 more commits
   = help: `git diff 9c41d2e HEAD -- crates/anb/src/process.rs` shows the change
-  = help: if the decision still holds, run `anb bind decision.git-answers-in-two-seconds 'crates/anb/src/process.rs#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
+  = help: if the decision still holds, run `anb bind decision.git-answers-in-one-second 'crates/anb/src/process.rs#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
 
 error[modified]: the bound lines have changed
- --> .agent-notebook/decisions/decision.git-answers-in-two-seconds.md:9:15
+ --> .agent-notebook/decisions/decision.git-answers-in-one-second.md:9:15
   |
 8 | line 08 of the record, long enough to underline any part of it that a sample names
 9 | line 09 of the record, long enough to underline any part of it that a sample names
   |               ^^^^^^^^^^^^^^^^ no lines in the repository have this checksum
   |
   = note: history is not available here, so the commit is not named
-  = help: if the decision still holds, run `anb bind decision.git-answers-in-two-seconds 'crates/anb/src/git.rs#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
+  = help: if the decision still holds, run `anb bind decision.git-answers-in-one-second 'crates/anb/src/git.rs#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
 
 error[deleted]: the bound file no longer exists
  --> .agent-notebook/notes/note.cart-total.md:7:5
@@ -473,9 +473,9 @@ error[no-author]: no author
  = note: git user.name is not set and ANB_AUTHOR is empty
  = help: run `git config user.name "<your name>"`
 
-error[no-record]: no record is named decision.git-answers-in-two-second
+error[no-record]: no record is named decision.git-answers-in-one-seconds
  |
- = note: decision.git-answers-in-two-seconds
+ = note: decision.git-answers-in-one-second
  = note: decision.git-asks-for-renames
  = note: note.git-history
  = help: `anb list <text>` finds records
@@ -545,22 +545,22 @@ error[rule-with-lines]: a rule is bound to patterns, and this binding has lines
  |
  = help: bind the rule to the file, or add a decision
 
-error[ambiguous-binding]: decision.git-answers-in-two-seconds has 2 failing bindings to crates/anb/src/git.rs
+error[ambiguous-binding]: decision.git-answers-in-one-second has 2 failing bindings to crates/anb/src/git.rs
  |
  = note: crates/anb/src/git.rs#L29-L35
  = note: crates/anb/src/git.rs#L40-L41
  = help: pass --replace with the lines of the one to replace
 
-error[ambiguous-binding]: decision.git-answers-in-two-seconds has 2 bindings to crates/anb/src/git.rs
+error[ambiguous-binding]: decision.git-answers-in-one-second has 2 bindings to crates/anb/src/git.rs
  |
  = note: crates/anb/src/git.rs#L29-L35
  = note: crates/anb/src/git.rs#L40-L41
  = help: name the binding with its lines
 
-error[no-binding]: decision.git-answers-in-two-seconds is not bound to crates/anb/src/lib.rs
+error[no-binding]: decision.git-answers-in-one-second is not bound to crates/anb/src/lib.rs
  |
  = note: crates/anb/src/git.rs#L29-L35
- = help: `anb show decision.git-answers-in-two-seconds` prints its bindings
+ = help: `anb show decision.git-answers-in-one-second` prints its bindings
 
 error[bad-binding]: a URL is not a binding
  |
@@ -666,7 +666,7 @@ error[duplicate-name]: a record named decision.emails-are-in-english exists
 
        Fixed decision.order-delete-keeps-invoices
              src/orders/order-api.ts -> src/orders/order-management.ts
-       Fixed decision.git-answers-in-two-seconds
+       Fixed decision.git-answers-in-one-second
              checksum: 0e574e0c0e6a14d3
        Fixed decision.payment-fallback-order
              archived: superseded by decision.payment-falls-back-by-price
@@ -720,7 +720,7 @@ error[unclosed-block] AGENTS.md has the line <!-- agent-notebook:begin --> and n
 .agent-notebook/tasks/task.abandoned-cart-loses-discount.md:10:1: error[unknown-field] `estimate` is not a field
 .agent-notebook/notes/note.cart-total.md:5:1: error[misplaced-field] a note has no branch field
 .agent-notebook/notes/note.cart-total.md:5:1: error[misplaced-field] a note has no priority field
-.agent-notebook/decisions/decision.git-answers-in-two-seconds.md:6:7: error[missing-record] no record is named task.check-asks-git-for-renames
+.agent-notebook/decisions/decision.git-answers-in-one-second.md:6:7: error[missing-record] no record is named task.check-asks-git-for-renames
 .agent-notebook/notes/note.cart-total.md:7:14: warning[missing-mention] the body mentions note.order-ledger, and no record has that name
 .agent-notebook/notes/note.cart-total.md:6:5: warning[missing-link] the linked path does not exist
 .agent-notebook/tasks/task.abandoned-cart-loses-discount.md:5:7: error[cycle] task forms a cycle
@@ -730,14 +730,14 @@ error[unclosed-block] AGENTS.md has the line <!-- agent-notebook:begin --> and n
 .agent-notebook/notes/note.cart-total.md:7:5: error[bad-binding] the pattern ends in a slash
 .agent-notebook/notes/note.cart-total.md:7:5: error[bad-binding] a URL is not a binding
 .agent-notebook/rules/decision.order-delete-keeps-invoices.md:7:13: error[rule-with-lines] a rule is bound to lines
-.agent-notebook/decisions/decision.git-answers-in-two-seconds.md:8:5: error[no-checksum] the binding has no checksum
+.agent-notebook/decisions/decision.git-answers-in-one-second.md:8:5: error[no-checksum] the binding has no checksum
 .agent-notebook/rules/decision.order-delete-keeps-invoices.md:7:5: error[moved] the bound file was renamed to src/orders/order-management.ts
 .agent-notebook/notes/note.cart-total.md:7:5: error[moved] the bound directory was renamed to src/billing/**
-.agent-notebook/decisions/decision.git-answers-in-two-seconds.md:8:11: error[moved] the bound lines are in crates/anb/src/process.rs#L1-L7
-.agent-notebook/decisions/decision.git-answers-in-two-seconds.md:8:11: error[moved] the bound lines are in 5 files
-.agent-notebook/decisions/decision.git-answers-in-two-seconds.md:9:15: error[modified] the bound lines have changed
-.agent-notebook/decisions/decision.git-answers-in-two-seconds.md:9:15: error[modified] the bound lines have changed, and their file was renamed
-.agent-notebook/decisions/decision.git-answers-in-two-seconds.md:9:15: error[modified] the bound lines have changed
+.agent-notebook/decisions/decision.git-answers-in-one-second.md:8:11: error[moved] the bound lines are in crates/anb/src/process.rs#L1-L7
+.agent-notebook/decisions/decision.git-answers-in-one-second.md:8:11: error[moved] the bound lines are in 5 files
+.agent-notebook/decisions/decision.git-answers-in-one-second.md:9:15: error[modified] the bound lines have changed
+.agent-notebook/decisions/decision.git-answers-in-one-second.md:9:15: error[modified] the bound lines have changed, and their file was renamed
+.agent-notebook/decisions/decision.git-answers-in-one-second.md:9:15: error[modified] the bound lines have changed
 .agent-notebook/notes/note.cart-total.md:7:5: error[deleted] the bound file no longer exists
 .agent-notebook/notes/note.cart-total.md:7:5: error[deleted] the bound file no longer exists
 .agent-notebook/rules/decision.order-delete-keeps-invoices.md:7:5: error[deleted] the pattern matches no file
@@ -745,7 +745,7 @@ error[unclosed-block] AGENTS.md has the line <!-- agent-notebook:begin --> and n
 .agent-notebook/rules/: error[rules-over-limit] the titles of the rules without paths total 4,212 characters; the limit is 4,000
 .agent-notebook/tasks/task.abandoned-cart-loses-discount.md:7:9: warning[shared-branch] task.abandoned-cart-loses-discount and task.price-every-item both name the branch fix/abandoned-cart-discount
 error[no-author] no author
-error[no-record] no record is named decision.git-answers-in-two-second
+error[no-record] no record is named decision.git-answers-in-one-seconds
 error[duplicate-name] a record named note.cart-total exists
 error[archived] decision.payment-fallback-order is in the archive
 error[not-a-task] note.cart-total is a note
@@ -761,9 +761,9 @@ error[bad-range] lines 4-6 of src/lib.rs are blank
 error[ambiguous-lines] lines 1-1 of src/lib.rs occur 2 times in the file
 error[not-text] anb cannot bind lines of assets/logo.png
 error[rule-with-lines] a rule is bound to patterns, and this binding has lines
-error[ambiguous-binding] decision.git-answers-in-two-seconds has 2 failing bindings to crates/anb/src/git.rs
-error[ambiguous-binding] decision.git-answers-in-two-seconds has 2 bindings to crates/anb/src/git.rs
-error[no-binding] decision.git-answers-in-two-seconds is not bound to crates/anb/src/lib.rs
+error[ambiguous-binding] decision.git-answers-in-one-second has 2 failing bindings to crates/anb/src/git.rs
+error[ambiguous-binding] decision.git-answers-in-one-second has 2 bindings to crates/anb/src/git.rs
+error[no-binding] decision.git-answers-in-one-second is not bound to crates/anb/src/lib.rs
 error[bad-binding] a URL is not a binding
 error[bad-binding] crates/anb/src/git.rs#Lx is not a binding
 error[bad-name] "???" gives no name
@@ -804,8 +804,8 @@ warning[bad-config]: delivery.rules cannot be "lists"
              this notebook requires 0.12.0
    Unchanged anb 0.12.0
              this notebook names no min-version
-       Added decision.git-answers-in-two-seconds
-             .agent-notebook/decisions/decision.git-answers-in-two-seconds.md
+       Added decision.git-answers-in-one-second
+             .agent-notebook/decisions/decision.git-answers-in-one-second.md
              author: Alice Baker (git user.name)
              task: task.check-asks-git-for-renames
        Bound crates/anb/src/git.rs#L29-L35
@@ -815,16 +815,16 @@ warning[bad-config]: delivery.rules cannot be "lists"
              .agent-notebook/notes/note.built-by-the-pipeline.md
              author: Release Pipeline (ANB_AUTHOR)
        Bound src/cart/**
-       Bound decision.git-answers-in-two-seconds
+       Bound decision.git-answers-in-one-second
              path: crates/anb/src/git.rs#L29-L35
              checksum: 0ac859eabf68986d
              replaces checksum: 0e574e0c0e6a14d3
-       Bound decision.git-answers-in-two-seconds
+       Bound decision.git-answers-in-one-second
              path: crates/anb/src/process.rs#L29-L35
              checksum: 0ac859eabf68986d
              replaces path: crates/anb/src/git.rs#L29-L35
      Removed crates/anb/src/git.rs#L29-L35
-             from decision.git-answers-in-two-seconds
+             from decision.git-answers-in-one-second
      Started task.low-stock-warning-follows-the-current-stock
              .agent-notebook/tasks/task.low-stock-warning-follows-the-current-stock.md
              assignee: Bob Carter
@@ -856,7 +856,7 @@ warning: 2 steps are unchecked
              1 record in the working set refers to it: decision.order-delete-keeps-invoices
     Archived decision.payment-fallback-order
              .agent-notebook/archive/decisions/decision.payment-fallback-order.md
-             2 records in the working set refer to it: decision.git-answers-in-two-seconds and note.cart-total
+             2 records in the working set refer to it: decision.git-answers-in-one-second and note.cart-total
     Restored decision.invoice-origins
              .agent-notebook/decisions/decision.invoice-origins.md
        Moved note.vendor-quote-for-search
@@ -935,7 +935,7 @@ decision.order-delete-keeps-invoices
 ---
 title: A deleted order leaves the invoices already sent as they were
 ---
-decision.git-answers-in-two-seconds  A git call that does not answer in two seconds is abandoned
+decision.git-answers-in-one-second  A git call that does not answer in one second is abandoned
 task.stock-warning-email  The stock warning email is sent per warehouse (archived)
 1 rule
 3 records, 1,204 more: pass --limit
@@ -1108,30 +1108,30 @@ Check: 1 error. Run `anb check`.
 agent-notebook: this repository requires anb 0.12.0 or newer; this is anb 0.11.4, which reads the notebook and does not write it. `anb update` installs 0.12.0.
 
 agent-notebook: 4 records are bound to crates/anb/src/git.rs
-  rule      decision.git-answers-in-two-seconds: A git call that does not answer in two seconds is abandoned
-  decision  decision.git-answers-in-two-seconds: A git call that does not answer in two seconds is abandoned
+  rule      decision.git-answers-in-one-second: A git call that does not answer in one second is abandoned
+  decision  decision.git-answers-in-one-second: A git call that does not answer in one second is abandoned
     Its lines in crates/anb/src/git.rs have changed since it was written. Read it as history until it is bound again.
-  decision  decision.git-answers-in-two-seconds: A git call that does not answer in two seconds is abandoned
+  decision  decision.git-answers-in-one-second: A git call that does not answer in one second is abandoned
     The code it is bound to has moved. `anb check --fix` rewrites the binding.
-  decision  decision.git-answers-in-two-seconds: A git call that does not answer in two seconds is abandoned
+  decision  decision.git-answers-in-one-second: A git call that does not answer in one second is abandoned
     The code it is bound to no longer exists. Read it as history until it is bound again.
-Read them before you change what they describe: .agent-notebook/rules/decision.order-delete-keeps-invoices.md, .agent-notebook/decisions/decision.git-answers-in-two-seconds.md, .agent-notebook/decisions/decision.git-answers-in-two-seconds.md, .agent-notebook/decisions/decision.git-answers-in-two-seconds.md
+Read them before you change what they describe: .agent-notebook/rules/decision.order-delete-keeps-invoices.md, .agent-notebook/decisions/decision.git-answers-in-one-second.md, .agent-notebook/decisions/decision.git-answers-in-one-second.md, .agent-notebook/decisions/decision.git-answers-in-one-second.md
 2 notes are bound here: `anb list notes --path crates/anb/src/git.rs`
 
 agent-notebook: 1 decision is bound to crates/anb/src/git.rs
-  decision  decision.git-answers-in-two-seconds: A git call that does not answer in two seconds is abandoned
-Read it before you change what it describes: .agent-notebook/decisions/decision.git-answers-in-two-seconds.md
+  decision  decision.git-answers-in-one-second: A git call that does not answer in one second is abandoned
+Read it before you change what it describes: .agent-notebook/decisions/decision.git-answers-in-one-second.md
 1 note is bound here: `anb list notes --path crates/anb/src/git.rs`
 
 agent-notebook: 1 note is bound here: `anb list notes --path crates/anb/src/git.rs`
 
 agent-notebook: 1 record matches this message
-  decision.git-answers-in-two-seconds: A git call that does not answer in two seconds is abandoned
+  decision.git-answers-in-one-second: A git call that does not answer in one second is abandoned
 `anb show <name>` prints a record.
 
 agent-notebook: 2 records match this message
-  decision.git-answers-in-two-seconds: A git call that does not answer in two seconds is abandoned
-  decision.git-answers-in-five-seconds: A git call that does not answer in two seconds is abandoned
+  decision.git-answers-in-one-second: A git call that does not answer in one second is abandoned
+  decision.git-answers-in-five-seconds: A git call that does not answer in one second is abandoned
 `anb show <name>` prints a record.
 
 agent-notebook: the current task is task.abandoned-cart-loses-discount
@@ -1196,8 +1196,8 @@ Rules of this repository (8). Each is a file in .agent-notebook/rules/ that give
 Check: 1 error. Run `anb check`.
 
 agent-notebook: 1 decision is bound to crates/anb/src/git.rs
-  decision.git-answers-in-two-seconds: A git call that does not answer in two seconds is abandoned
-Read it before you change what it describes: .agent-notebook/decisions/decision.git-answers-in-two-seconds.md
+  decision.git-answers-in-one-second: A git call that does not answer in one second is abandoned
+Read it before you change what it describes: .agent-notebook/decisions/decision.git-answers-in-one-second.md
 1 note is bound here: `anb list notes --path crates/anb/src/git.rs`
 
 agent-notebook: 4 records are bound to crates/anb/src/git.rs
@@ -1241,7 +1241,7 @@ A decision bound to seven lines of code:
 
 ```markdown
 ---
-title: A git call that does not answer in two seconds is abandoned
+title: A git call that does not answer in one second is abandoned
 author: Ada
 created: 2026-12-03
 task: task.check-asks-git-for-renames
@@ -1249,7 +1249,7 @@ paths:
   - path: crates/anb/src/git.rs#L29-L35
     checksum: 0e574e0c0e6a14d3
 ---
-Every git subprocess runs under one deadline of two seconds. A call that misses it is killed and counts as no answer.
+Every git subprocess runs under one deadline of one second. A call that misses it is killed and counts as no answer.
 ```
 
 ## Finding a record

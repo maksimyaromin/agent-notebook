@@ -98,7 +98,8 @@ On a synthetic notebook of 4,330 records, `anb context` took 252 milliseconds at
 <!-- output -->
 ```text
 $ anb setup --remove
-     Removed AGENTS.md
+     Removed the agent-notebook block from AGENTS.md
+        Kept .agent-notebook/
 $ cat AGENTS.md
 # Shop
 

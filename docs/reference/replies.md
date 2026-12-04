@@ -79,7 +79,7 @@ error[unknown-field]: `prority` is not a field
 
 ```text
 error[missing-record]: no record is named task.check-asks-git-for-moves
---> .agent-notebook/decisions/decision.git-answers-in-two-seconds.md:5:6
+--> .agent-notebook/decisions/decision.git-answers-in-one-second.md:5:6
  = help: correct the name, or remove the reference
 ```
 
@@ -87,7 +87,7 @@ error[missing-record]: no record is named task.check-asks-git-for-moves
 
 ```text
 warning[missing-mention]: the body mentions note.git-version-flor, and no record has that name
---> .agent-notebook/decisions/decision.git-answers-in-two-seconds.md:11:39
+--> .agent-notebook/decisions/decision.git-answers-in-one-second.md:11:39
  = help: correct the name, or put it in backticks if it is a quotation
 ```
 
@@ -103,7 +103,7 @@ warning[missing-link]: the linked path does not exist
 
 ```text
 error[local-reference]: a committed record refers to note.my-git-setup, which exists only under local/
---> .agent-notebook/decisions/decision.git-answers-in-two-seconds.md
+--> .agent-notebook/decisions/decision.git-answers-in-one-second.md
  = help: add the target to the shared notebook, or remove the reference
 ```
 
@@ -111,8 +111,8 @@ error[local-reference]: a committed record refers to note.my-git-setup, which ex
 
 ```text
 error[cycle]: supersedes forms a cycle
---> .agent-notebook/decisions/decision.git-answers-in-two-seconds.md:6:12
- = note: decision.git-answers-in-two-seconds -> decision.git-answers-in-five-seconds -> decision.git-answers-in-two-seconds
+--> .agent-notebook/decisions/decision.git-answers-in-one-second.md:6:12
+ = note: decision.git-answers-in-one-second -> decision.git-answers-in-five-seconds -> decision.git-answers-in-one-second
  = help: remove one of these references
 ```
 
@@ -120,14 +120,14 @@ error[cycle]: supersedes forms a cycle
 
 ```text
 error[superseded]: the record is superseded by decision.git-answers-in-five-seconds and is still in the working set
---> .agent-notebook/decisions/decision.git-answers-in-two-seconds.md
+--> .agent-notebook/decisions/decision.git-answers-in-one-second.md
  = help: `anb check --fix` archives it
 ```
 
 ### superseded-twice
 
 ```text
-error[superseded-twice]: decision.git-answers-in-two-seconds is superseded by two records
+error[superseded-twice]: decision.git-answers-in-one-second is superseded by two records
 --> .agent-notebook/decisions/decision.git-answers-in-five-seconds.md:5:12
 ::: .agent-notebook/decisions/decision.git-answers-in-ten-seconds.md:5:12
  = help: decide between them, then write one decision that supersedes both, or archive one
@@ -137,7 +137,7 @@ error[superseded-twice]: decision.git-answers-in-two-seconds is superseded by tw
 
 ```text
 error[bad-binding]: this is not a binding
---> .agent-notebook/decisions/decision.git-answers-in-two-seconds.md:7:4
+--> .agent-notebook/decisions/decision.git-answers-in-one-second.md:7:4
  = help: `anb bind` writes a binding
 ```
 
@@ -159,7 +159,7 @@ error[rule-with-lines]: a rule is bound to lines
 
 ```text
 error[no-checksum]: the binding has no checksum
---> .agent-notebook/decisions/decision.git-answers-in-two-seconds.md:7:4
+--> .agent-notebook/decisions/decision.git-answers-in-one-second.md:7:4
  = help: `anb check --fix` computes it and writes `path` and `checksum`
 ```
 
@@ -167,49 +167,49 @@ error[no-checksum]: the binding has no checksum
 
 ```text
 error[moved]: the bound file was renamed
---> .agent-notebook/decisions/decision.git-answers-in-two-seconds.md:8:10
+--> .agent-notebook/decisions/decision.git-answers-in-one-second.md:8:10
  = note: renamed in 12e9722 (Ada, 2026-12-08), 70% similar
  = help: `anb check --fix` rewrites the path; read the decision first if the rename changed what it covers
 ```
 
 ```text
 error[moved]: the bound lines are in another file
---> .agent-notebook/decisions/decision.git-answers-in-two-seconds.md:8:10
+--> .agent-notebook/decisions/decision.git-answers-in-one-second.md:8:10
  = help: `anb check --fix` rewrites the binding
 ```
 
 ```text
 error[moved]: the bound lines are in 4 files
---> .agent-notebook/decisions/decision.git-answers-in-two-seconds.md:8:10
+--> .agent-notebook/decisions/decision.git-answers-in-one-second.md:8:10
  = note: crates/anb/src/hook.rs#L40-L46
  = note: crates/anb/src/process.rs#L12-L18
  = note: crates/anb/src/state.rs#L88-L94
  = note: and 1 more place
- = help: `anb bind decision.git-answers-in-two-seconds '<file>#L<first>-L<last>' --replace crates/anb/src/git.rs#L29-L35` names the right one
+ = help: `anb bind decision.git-answers-in-one-second '<file>#L<first>-L<last>' --replace crates/anb/src/git.rs#L29-L35` names the right one
 ```
 
 ### modified
 
 ```text
 error[modified]: the bound lines have changed
---> .agent-notebook/decisions/decision.git-answers-in-two-seconds.md:8:10
+--> .agent-notebook/decisions/decision.git-answers-in-one-second.md:8:10
  = note: crates/anb/src/git.rs changed in 1 commit since the decision was written: 4be1a07 (Ada, 2026-12-09) raise the git deadline to five seconds
  = help: `git diff 3b12d9b HEAD -- crates/anb/src/git.rs` shows the change
- = help: if the decision still holds, run `anb bind decision.git-answers-in-two-seconds 'crates/anb/src/git.rs#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
+ = help: if the decision still holds, run `anb bind decision.git-answers-in-one-second 'crates/anb/src/git.rs#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
 ```
 
 ```text
 error[modified]: the bound lines have changed, and their file was renamed
---> .agent-notebook/decisions/decision.git-answers-in-two-seconds.md:8:10
+--> .agent-notebook/decisions/decision.git-answers-in-one-second.md:8:10
  = note: renamed in 12e9722
- = help: if the decision still holds, run `anb bind decision.git-answers-in-two-seconds 'crates/anb/src/process.rs#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
+ = help: if the decision still holds, run `anb bind decision.git-answers-in-one-second 'crates/anb/src/process.rs#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
 ```
 
 ### deleted
 
 ```text
 error[deleted]: the bound file no longer exists
---> .agent-notebook/decisions/decision.git-answers-in-two-seconds.md:8:10
+--> .agent-notebook/decisions/decision.git-answers-in-one-second.md:8:10
  = help: bind the decision to the code that replaced the file, or archive the decision
 ```
 
@@ -273,7 +273,7 @@ error[skill-differs]: .claude/skills/anb/SKILL.md differs from what anb skill wr
 ```text
 error[setup-differs]: .claude/settings.json differs from what anb setup writes
  |
- = help: `anb setup` writes it
+ = help: run `anb setup`
 ```
 
 ## Refusals
@@ -473,10 +473,10 @@ error[no-claude-code]: `--rules native` hands the rules to Claude Code, and Clau
 ### no-links
 
 ```text
-error[no-links]: git in this clone does not make links
+error[no-links]: this clone cannot hold a link
  |
- = note: core.symlinks is false, so git would check each link out as a file that holds its target
- = help: keep the rules as a list, or set core.symlinks to true where the system allows links and run the command again
+ = note: git's core.symlinks is off
+ = help: the list of titles stays; nothing was changed
 ```
 
 ### no-author
@@ -491,18 +491,18 @@ error[no-author]: no author
 ### no-record
 
 ```text
-error[no-record]: no record is named decision.git-answers-in-two-secs
+error[no-record]: no record is named decision.git-answers-in-one-sec
  |
- = note: decision.git-answers-in-two-seconds
+ = note: decision.git-answers-in-one-second
  = help: `anb list <text>` finds records
 ```
 
 ### duplicate-name
 
 ```text
-error[duplicate-name]: a record named decision.git-answers-in-two-seconds exists
+error[duplicate-name]: a record named decision.git-answers-in-one-second exists
  |
- = note: .agent-notebook/decisions/decision.git-answers-in-two-seconds.md
+ = note: .agent-notebook/decisions/decision.git-answers-in-one-second.md
  = help: choose another title, or pass --name
 ```
 
@@ -571,18 +571,18 @@ error[not-archived]: note.git-version-floor is not in the archive
 ```text
 error[local-reference]: 1 committed record refers to note.git-version-floor
  |
- = note: decision.git-answers-in-two-seconds names it in links
+ = note: decision.git-answers-in-one-second names it in links
  = help: move those records in the same command, or remove the references
 ```
 
 ```text
-error[local-reference]: decision.git-answers-in-two-seconds refers to note.my-git-setup, which exists only under local/
+error[local-reference]: decision.git-answers-in-one-second refers to note.my-git-setup, which exists only under local/
  |
- = help: move both: `anb move decision.git-answers-in-two-seconds note.my-git-setup --shared`
+ = help: move both: `anb move decision.git-answers-in-one-second note.my-git-setup --shared`
 ```
 
 ```text
-error[local-reference]: decision.git-answers-in-two-seconds refers to a file under local/
+error[local-reference]: decision.git-answers-in-one-second refers to a file under local/
  |
  = note: .agent-notebook/local/files/task.check-asks-git-for-renames/timings.md
  = help: remove the reference; a committed record cannot refer to a file under local/
@@ -591,7 +591,7 @@ error[local-reference]: decision.git-answers-in-two-seconds refers to a file und
 ### project-reference
 
 ```text
-error[project-reference]: decision.git-answers-in-two-seconds is bound to paths of this repository
+error[project-reference]: decision.git-answers-in-one-second is bound to paths of this repository
  |
  = note: crates/anb/src/git.rs#L29-L35
  = help: the global notebook stands in no repository; keep the record here, or remove its paths first
@@ -606,14 +606,14 @@ error[project-reference]: note.git-version-floor refers to task.check-asks-git-f
 ```text
 error[project-reference]: 1 record of this project refers to note.git-version-floor
  |
- = note: decision.git-answers-in-two-seconds mentions it in its body
+ = note: decision.git-answers-in-one-second mentions it in its body
  = help: move those records in the same command, or remove the references
 ```
 
 ### not-a-task
 
 ```text
-error[not-a-task]: decision.git-answers-in-two-seconds is a decision
+error[not-a-task]: decision.git-answers-in-one-second is a decision
  |
  = help: this command takes a task
 ```
@@ -740,7 +740,7 @@ error[bad-binding]: a URL is not a binding
 ### ambiguous-binding
 
 ```text
-error[ambiguous-binding]: decision.git-answers-in-two-seconds has 2 failing bindings to crates/anb/src/git.rs
+error[ambiguous-binding]: decision.git-answers-in-one-second has 2 failing bindings to crates/anb/src/git.rs
  |
  = note: crates/anb/src/git.rs#L29-L35
  = note: crates/anb/src/git.rs#L60-L72
@@ -750,8 +750,8 @@ error[ambiguous-binding]: decision.git-answers-in-two-seconds has 2 failing bind
 ### no-binding
 
 ```text
-error[no-binding]: decision.git-answers-in-two-seconds is not bound to crates/anb/src/git.rs#L60-L72
+error[no-binding]: decision.git-answers-in-one-second is not bound to crates/anb/src/git.rs#L60-L72
  |
  = note: crates/anb/src/git.rs#L29-L35
- = help: `anb show decision.git-answers-in-two-seconds` prints its bindings
+ = help: `anb show decision.git-answers-in-one-second` prints its bindings
 ```

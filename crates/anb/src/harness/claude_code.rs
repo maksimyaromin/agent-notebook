@@ -115,12 +115,9 @@ impl Harness for ClaudeCode {
         let repository = directories.repository;
         let mut changes = Vec::new();
         for (link, target) in links(directories, place) {
-            let pointer = match (
-                link.strip_prefix(repository),
-                target.strip_prefix(repository),
-            ) {
-                (Ok(_), Ok(_)) => relative(link.parent().unwrap_or(&link), &target),
-                _ => target.clone(),
+            let pointer = match place {
+                LinkPlace::Project => relative(link.parent().unwrap_or(&link), &target),
+                LinkPlace::Home => target.clone(),
             };
             let file = link
                 .strip_prefix(repository)

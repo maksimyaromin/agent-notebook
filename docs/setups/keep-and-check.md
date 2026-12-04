@@ -42,7 +42,7 @@ With `--ci none` as well, setup writes the two files of the notebook and nothing
 | File | What it is |
 |---|---|
 | `.agent-notebook/config.toml`, `.agent-notebook/.gitignore` | the notebook's settings, and the line that keeps `local/` out of git |
-| `.github/workflows/agent-notebook.yml` | a job that runs `anb check` on every pull request; with `--ci gitlab`, `.gitlab/agent-notebook.yml`, which `.gitlab-ci.yml` includes |
+| `.github/workflows/agent-notebook.yml` | a job that runs `anb check` on every pull request; with `--ci gitlab`, `.gitlab/agent-notebook.yml`, and setup prints the `include` line to add to `.gitlab-ci.yml` |
 | `.git/hooks/pre-push` | with `--git-hook`: `anb check` before every push, in this clone |
 
 ## What a session sees
@@ -106,6 +106,7 @@ On a synthetic notebook of 4,330 records, a clean `anb check` took 246 milliseco
 $ anb setup --remove
      Removed .github/workflows/agent-notebook.yml
      Removed .git/hooks/pre-push
+        Kept .agent-notebook/
 ```
 
 `--remove` takes out the CI job and the hook of git, and leaves the records. Deleting `.agent-notebook/` removes the notebook.

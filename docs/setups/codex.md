@@ -129,9 +129,10 @@ Each change to `.codex/hooks.json` is a changed hook definition, which Codex ski
 <!-- output -->
 ```text
 $ anb setup --remove
-     Removed .codex/hooks.json
+     Removed 3 hook entries from .codex/hooks.json
      Removed .agents/skills/anb/
-     Removed AGENTS.md
+     Removed the agent-notebook block from AGENTS.md
+        Kept .agent-notebook/
 ```
 
 `--remove` takes out the hook entries, the skill and the block, and leaves the notebook. Deleting `.agent-notebook/` removes the notebook.

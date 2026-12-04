@@ -218,7 +218,7 @@ Rules of this repository (11). Each is a file in .agent-notebook/rules/ that giv
             task: SessionTask::None,
             rules: Vec::new(),
             local: Vec::new(),
-            global: vec!["Never push without the owner's word".to_owned()],
+            global: vec!["Never push without a green test run".to_owned()],
             errors: None,
         };
         assert_eq!(
@@ -226,7 +226,7 @@ Rules of this repository (11). Each is a file in .agent-notebook/rules/ that giv
             "agent-notebook: no current task
 
 Your rules (1), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
-  Never push without the owner's word
+  Never push without a green test run
 "
         );
     }

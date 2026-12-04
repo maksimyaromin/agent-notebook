@@ -4,7 +4,7 @@
   "transcript_path": null,
   "cwd": "/home/user/my-project",
   "hook_event_name": "PreToolUse",
-  "model": "gpt-6.2-sol",
+  "model": "model",
   "permission_mode": "bypassPermissions",
   "tool_name": "apply_patch",
   "tool_input": {

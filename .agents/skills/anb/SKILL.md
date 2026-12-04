@@ -24,7 +24,7 @@ A decision bound to seven lines of code:
 
 ```markdown
 ---
-title: A git call that does not answer in two seconds is abandoned
+title: A git call that does not answer in one second is abandoned
 author: Ada
 created: 2026-12-03
 task: task.check-asks-git-for-renames
@@ -32,7 +32,7 @@ paths:
   - path: crates/anb/src/git.rs#L29-L35
     checksum: 0e574e0c0e6a14d3
 ---
-Every git subprocess runs under one deadline of two seconds. A call that misses it is killed and counts as no answer.
+Every git subprocess runs under one deadline of one second. A call that misses it is killed and counts as no answer.
 ```
 
 ## Finding a record

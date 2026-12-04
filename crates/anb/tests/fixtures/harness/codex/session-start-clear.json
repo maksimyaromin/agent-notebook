@@ -3,7 +3,7 @@
   "transcript_path": "/home/user/.codex/sessions/2026/12/04/rollout-2026-12-04T10-15-00-019a7f3e-5c2b-7d41-9e8a-3f6b2c1d4e5a.jsonl",
   "cwd": "/home/user/my-project",
   "hook_event_name": "SessionStart",
-  "model": "gpt-5.5",
+  "model": "model",
   "permission_mode": "default",
   "source": "clear"
 }

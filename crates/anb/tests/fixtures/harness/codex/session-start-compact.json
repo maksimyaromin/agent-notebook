@@ -3,7 +3,7 @@
   "transcript_path": null,
   "cwd": "/home/user/my-project",
   "hook_event_name": "SessionStart",
-  "model": "gpt-6.2-sol",
+  "model": "model",
   "permission_mode": "bypassPermissions",
   "source": "compact"
 }

@@ -162,7 +162,7 @@ pub struct Change {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Part {
     /// The hook entries of these events.
-    HookEntries(Vec<&'static str>),
+    HookEntries(Vec<String>),
     /// The instruction block.
     Block,
     /// A file anb leaves as it is because it imports the file the block

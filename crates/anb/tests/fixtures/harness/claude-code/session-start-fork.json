@@ -4,5 +4,5 @@
   "cwd": "/home/user/my-project",
   "hook_event_name": "SessionStart",
   "source": "fork",
-  "model": "claude-opus-5"
+  "model": "model"
 }

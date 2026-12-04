@@ -21,7 +21,7 @@ use semver::Version;
 use std::fmt::Write as _;
 
 const RULE: &str = ".agent-notebook/rules/decision.order-delete-keeps-invoices.md";
-const DECISION: &str = ".agent-notebook/decisions/decision.git-answers-in-two-seconds.md";
+const DECISION: &str = ".agent-notebook/decisions/decision.git-answers-in-one-second.md";
 const NOTE: &str = ".agent-notebook/notes/note.cart-total.md";
 const TASK: &str = ".agent-notebook/tasks/task.abandoned-cart-loses-discount.md";
 
@@ -106,7 +106,7 @@ fn bad_config(file: SettingsFile, problem: ConfigProblem) -> Message {
 #[allow(clippy::too_many_lines)]
 fn messages() -> Vec<Message> {
     let rule = name("decision.order-delete-keeps-invoices");
-    let decision = name("decision.git-answers-in-two-seconds");
+    let decision = name("decision.git-answers-in-one-second");
     let note = name("note.cart-total");
     let task = name("task.abandoned-cart-loses-discount");
     let deadline_raised = commit(
@@ -579,7 +579,7 @@ fn messages() -> Vec<Message> {
         },
         Message::NoAuthor,
         Message::NoRecord {
-            name: "decision.git-answers-in-two-second".to_owned(),
+            name: "decision.git-answers-in-one-seconds".to_owned(),
             nearest: vec![
                 decision.clone(),
                 name("decision.git-asks-for-renames"),
@@ -786,7 +786,7 @@ fn messages() -> Vec<Message> {
 
 /// A sample of every reply, and of what `show` and `list` print.
 fn replies() -> String {
-    let decision = name("decision.git-answers-in-two-seconds");
+    let decision = name("decision.git-answers-in-one-second");
     let mut replies = vec![
         Reply::Wrote {
             directory: ".claude/skills/anb".to_owned(),
@@ -1019,7 +1019,7 @@ fn replies() -> String {
     for line in [
         catalog::listed_record(
             &decision,
-            "A git call that does not answer in two seconds is abandoned",
+            "A git call that does not answer in one second is abandoned",
             Place::Shared,
         ),
         catalog::listed_record(
@@ -1428,7 +1428,7 @@ fn session_texts() -> String {
     let bound =
         |record: &str, record_type: Type, file: &str, status: context::BindingStatus| BoundRecord {
             name: name(record),
-            title: "A git call that does not answer in two seconds is abandoned".to_owned(),
+            title: "A git call that does not answer in one second is abandoned".to_owned(),
             record_type,
             file: file.to_owned(),
             status,
@@ -1437,25 +1437,25 @@ fn session_texts() -> String {
         path: "crates/anb/src/git.rs".to_owned(),
         records: vec![
             bound(
-                "decision.git-answers-in-two-seconds",
+                "decision.git-answers-in-one-second",
                 Type::Rule,
                 RULE,
                 context::BindingStatus::Unchanged,
             ),
             bound(
-                "decision.git-answers-in-two-seconds",
+                "decision.git-answers-in-one-second",
                 Type::Decision,
                 DECISION,
                 context::BindingStatus::Modified,
             ),
             bound(
-                "decision.git-answers-in-two-seconds",
+                "decision.git-answers-in-one-second",
                 Type::Decision,
                 DECISION,
                 context::BindingStatus::Moved,
             ),
             bound(
-                "decision.git-answers-in-two-seconds",
+                "decision.git-answers-in-one-second",
                 Type::Decision,
                 DECISION,
                 context::BindingStatus::Deleted,
@@ -1466,7 +1466,7 @@ fn session_texts() -> String {
     let one = Touch {
         path: "crates/anb/src/git.rs".to_owned(),
         records: vec![bound(
-            "decision.git-answers-in-two-seconds",
+            "decision.git-answers-in-one-second",
             Type::Decision,
             DECISION,
             context::BindingStatus::Unchanged,
@@ -1480,7 +1480,7 @@ fn session_texts() -> String {
     };
     let matched = |record: &str| Titled {
         name: name(record),
-        title: "A git call that does not answer in two seconds is abandoned".to_owned(),
+        title: "A git call that does not answer in one second is abandoned".to_owned(),
     };
     [
         catalog::session_start(&started, ".agent-notebook", None),
@@ -1494,9 +1494,9 @@ fn session_texts() -> String {
         catalog::first_touch(&touched),
         catalog::first_touch(&one),
         catalog::first_touch(&notes_only),
-        catalog::prompt(&[matched("decision.git-answers-in-two-seconds")]),
+        catalog::prompt(&[matched("decision.git-answers-in-one-second")]),
         catalog::prompt(&[
-            matched("decision.git-answers-in-two-seconds"),
+            matched("decision.git-answers-in-one-second"),
             matched("decision.git-answers-in-five-seconds"),
         ]),
         catalog::hook_session_start(&started, ".agent-notebook", 1, None, 10_000),
@@ -1533,7 +1533,7 @@ fn every_text_of_the_catalog() {
             },
         },
         Change {
-            record: name("decision.git-answers-in-two-seconds"),
+            record: name("decision.git-answers-in-one-second"),
             repair: Repair::Checksum {
                 binding: "crates/anb/src/git.rs#L29-L35".to_owned(),
                 checksum: "0e574e0c0e6a14d3".parse().unwrap(),

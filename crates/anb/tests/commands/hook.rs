@@ -464,19 +464,25 @@ mod a_first_touch {
     fn is_given_again_after_the_session_is_cleared_or_compacted() {
         for source in ["clear", "compact"] {
             let repository = with_rules();
-            repository.hook(&touching(&repository, "read", "src/index.ts"));
             let start = event(&repository, &format!("session-start-{source}"));
-            repository.hook(&start);
-            // After /clear Claude Code names the session anew, and the touches
-            // that follow carry the new name.
             let mut touch = touching(&repository, "read", "src/index.ts");
             touch["session_id"] = start["session_id"].clone();
+            repository.hook(&touch);
+            repository.hook(&start);
             assert_eq!(
                 added(&repository.hook(&touch), &touch),
                 FIRST_TOUCH,
                 "{source}"
             );
         }
+    }
+
+    #[test]
+    fn by_a_tool_other_than_read_edit_or_write_gives_nothing() {
+        let repository = with_rules();
+        let mut event = touching(&repository, "edit", "src/index.ts");
+        event["tool_name"] = json!("NotebookEdit");
+        assert_eq!(added(&repository.hook(&event), &event), "");
     }
 
     #[test]
@@ -507,8 +513,8 @@ mod rules {
             "",
         );
         repository.record(
-            ".agent-notebook/local/rules/decision.answer-in-russian.md",
-            "Answer the owner in Russian",
+            ".agent-notebook/local/rules/decision.answer-in-short-sentences.md",
+            "Answer in short sentences",
             "2026-12-02",
             "",
             "",
@@ -516,7 +522,7 @@ mod rules {
         repository.write("home/.agent-notebook/config.toml", "format = 2\n");
         repository.record(
             "home/.agent-notebook/rules/decision.never-push.md",
-            "Never push without the owner's word",
+            "Never push without a green test run",
             "2026-12-02",
             "",
             "",
@@ -580,8 +586,8 @@ mod rules {
                 "agent-notebook: no current task\n\n{SHARED}
 
 Your rules (2), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
-  Answer the owner in Russian
-  Never push without the owner's word"
+  Answer in short sentences
+  Never push without a green test run"
             )
         );
     }
@@ -632,8 +638,8 @@ Read it before you change what it describes: .agent-notebook/decisions/decision.
             "agent-notebook: no current task
 
 Your rules (2), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
-  Answer the owner in Russian
-  Never push without the owner's word
+  Answer in short sentences
+  Never push without a green test run
 
 Run `anb setup`: 2 links for rules are missing."
         );
@@ -650,7 +656,7 @@ Run `anb setup`: 2 links for rules are missing."
                 "agent-notebook: no current task\n\n{SHARED}
 
 Your rules (1), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
-  Never push without the owner's word
+  Never push without a green test run
 
 Run `anb setup`: 2 links for rules are missing."
             )
@@ -668,7 +674,7 @@ Run `anb setup`: 2 links for rules are missing."
             "agent-notebook: no current task
 
 Your rules (1), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
-  Answer the owner in Russian
+  Answer in short sentences
 
 Run `anb setup`: 1 link for rules is missing."
         );

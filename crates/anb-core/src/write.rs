@@ -161,8 +161,8 @@ pub enum SetupAction {
     Removed,
     Linked,
     Unchanged,
-    /// A link `anb setup --remove` leaves because every project of the
-    /// machine loads it.
+    /// What `anb setup --remove` leaves: the notebook, and the link in
+    /// the home directory, which every project of the machine loads.
     Kept,
 }
 

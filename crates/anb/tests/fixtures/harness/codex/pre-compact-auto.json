@@ -4,6 +4,6 @@
   "transcript_path": null,
   "cwd": "/home/user/my-project",
   "hook_event_name": "PreCompact",
-  "model": "gpt-6.2-sol",
+  "model": "model",
   "trigger": "auto"
 }

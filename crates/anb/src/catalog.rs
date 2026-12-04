@@ -377,12 +377,11 @@ pub fn text(message: &Message) -> Text {
                     "remove the older anb, or put {directory} before {first} on PATH"
                 ))
         }
-        Message::NoLinks => Text::new("git in this clone does not make links")
-            .note("core.symlinks is false, so git would check each link out as a file that holds its target")
-            .help("keep the rules as a list, or set core.symlinks to true where the system allows links and run the command again"),
+        Message::NoLinks => Text::new("this clone cannot hold a link")
+            .note("git's core.symlinks is off")
+            .help("the list of titles stays; nothing was changed"),
         Message::SetupDiffers { file } => {
-            Text::new(format!("{file} differs from what anb setup writes"))
-                .help("`anb setup` writes it")
+            Text::new(format!("{file} differs from what anb setup writes")).help("run `anb setup`")
         }
         Message::SkillDiffers { file, directory } => {
             Text::new(format!("{file} differs from what anb skill writes"))
@@ -897,18 +896,41 @@ fn set_up(found: &[String], found_nothing: bool, files: &[SetupFile], check: boo
         };
         Status {
             word,
-            subject: match (&file.target, file.action) {
-                (_, SetupAction::Kept) => format!(
+            subject: match (&file.target, file.action, removed_part(file)) {
+                // The one link a removal keeps is the one in the home directory.
+                (Some(_), SetupAction::Kept, _) => format!(
                     "{}, which every project on this machine loads; `anb setup --global --remove` removes it",
                     file.file
                 ),
-                (Some(target), _) => format!("{} -> {target}", file.file),
-                (None, _) => file.file.clone(),
+                (_, SetupAction::Removed, Some(part)) => format!("{part} from {}", file.file),
+                (Some(target), _, _) => format!("{} -> {target}", file.file),
+                (None, _, _) => file.file.clone(),
             },
-            facts: file.facts.iter().map(setup_fact).collect(),
+            facts: if removed_part(file).is_some() {
+                Vec::new()
+            } else {
+                file.facts.iter().map(setup_fact).collect()
+            },
         }
     }));
     lines
+}
+
+/// The part a removal took out of a file that stays. A removed row
+/// carries a block or hook-entries fact only when its file stays (the
+/// setup module adds it), so a removed row without one is a file deleted
+/// whole.
+fn removed_part(file: &SetupFile) -> Option<String> {
+    if file.action != SetupAction::Removed {
+        return None;
+    }
+    file.facts.iter().find_map(|fact| match fact {
+        SetupFact::HookEntries { events } => {
+            Some(count(events.len(), "hook entry", "hook entries"))
+        }
+        SetupFact::Block => Some("the agent-notebook block".to_owned()),
+        _ => None,
+    })
 }
 
 fn setup_fact(fact: &SetupFact) -> String {
@@ -2761,7 +2783,7 @@ A decision bound to seven lines of code:
 
 ```markdown
 ---
-title: A git call that does not answer in two seconds is abandoned
+title: A git call that does not answer in one second is abandoned
 author: Ada
 created: 2026-12-03
 task: task.check-asks-git-for-renames
@@ -2769,7 +2791,7 @@ paths:
   - path: crates/anb/src/git.rs#L29-L35
     checksum: 0e574e0c0e6a14d3
 ---
-Every git subprocess runs under one deadline of two seconds. A call that misses it is killed and counts as no answer.
+Every git subprocess runs under one deadline of one second. A call that misses it is killed and counts as no answer.
 ```
 
 ## Finding a record

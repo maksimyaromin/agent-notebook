@@ -180,8 +180,8 @@ error[modified]: the bound lines have changed
 7 |     checksum: 08899d16d90d992e
   |               ^^^^^^^^^^^^^^^^ no lines in the repository have this checksum
   |
-  = note: src/cart.js changed in 1 commit since the decision was written: 58c4c11 (Bob Carter, 2026-12-01) Call the subtotal a sum
-  = help: `git diff f2c0463 HEAD -- src/cart.js` shows the change
+  = note: src/cart.js changed in 1 commit since the decision was written: a7e74e4 (Bob Carter, 2026-12-01) Call the subtotal a sum
+  = help: `git diff cd9a0a1 HEAD -- src/cart.js` shows the change
   = help: if the decision still holds, run `anb bind decision.discounts-apply-to-the-cart-total 'src/cart.js#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
 
      Summary 2 records, 1 binding: 1 error, 0 warnings
@@ -218,10 +218,11 @@ $ anb check
 <!-- output -->
 ```text
 $ anb setup --remove
-     Removed .claude/settings.json
-     Removed CLAUDE.md
+     Removed 3 hook entries from .claude/settings.json
+     Removed the agent-notebook block from CLAUDE.md
      Removed .claude/skills/anb/
      Removed .github/workflows/agent-notebook.yml
+        Kept .agent-notebook/
 ```
 
 `--remove` takes out every part setup installed into the agents' files and the CI, and leaves the records. Deleting `.agent-notebook/` removes the notebook.

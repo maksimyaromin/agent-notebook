@@ -178,6 +178,18 @@ fn a_session_start_names_the_task_a_command_of_the_same_codex_thread_started() {
 }
 
 #[test]
+fn a_patch_after_a_compaction_gives_the_records_of_its_files_again() {
+    let repository = with_records();
+    let patch = event(&repository, "pre-tool-use-apply-patch");
+    let first = added(&repository, &patch);
+    assert!(!first.is_empty());
+    let mut compact = event(&repository, "session-start-compact");
+    compact["session_id"] = patch["session_id"].clone();
+    added(&repository, &compact);
+    assert_eq!(added(&repository, &patch), first);
+}
+
+#[test]
 fn a_shell_command_brings_nothing() {
     let repository = with_records();
     let event = event(&repository, "pre-tool-use-bash");

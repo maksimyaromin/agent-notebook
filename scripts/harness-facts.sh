@@ -319,7 +319,8 @@ for event in "$events"/*.json; do
   [ -e "$event" ] || continue
   name="$(fixture_name "$event")"
   case " ${recorded[*]-} " in *" $name "*) continue ;; esac
-  anonymized "$event" | jq . > "$fixtures/$name.json"
+  # No adapter reads the model, and a recording names none.
+  anonymized "$event" | jq 'if has("model") then .model = "model" else . end' > "$fixtures/$name.json"
   recorded+=("$name")
 done
 {

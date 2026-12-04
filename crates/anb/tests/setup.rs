@@ -901,6 +901,23 @@ mod global {
         assert!(!home.join(".claude/rules/agent-notebook").exists());
         assert!(!repository.exists(".agent-notebook"));
     }
+
+    #[test]
+    fn links_its_rules_by_the_global_notebook_s_full_path() {
+        let repository = Repository::new();
+        let printed = repository.setup(&["setup", "--global", "--rules", "native"]);
+        let home = repository.home.path();
+        assert_eq!(
+            fs::read_link(home.join(".claude/rules/agent-notebook")).unwrap(),
+            home.join(".agent-notebook/rules")
+        );
+        assert!(
+            printed.contains(
+                "      Linked ~/.claude/rules/agent-notebook -> ~/.agent-notebook/rules\n"
+            ),
+            "{printed}"
+        );
+    }
 }
 
 mod remove {
@@ -939,6 +956,31 @@ mod remove {
         assert_eq!(repository.read(".agent-notebook/config.toml"), settings(""));
         assert!(!repository.exists(".github/workflows/agent-notebook.yml"));
         assert!(!repository.exists(".claude/skills/anb"));
+    }
+
+    #[test]
+    fn leaves_a_pre_push_hook_that_names_the_mark_only_inside_a_line() {
+        let repository = Repository::new();
+        repository.setup(&["setup", "--agent", "none", "--ci", "none"]);
+        let hook = "#!/bin/sh\necho 'not # managed-by: anb'\nnpm run lint\n";
+        repository.write(".git/hooks/pre-push", hook);
+        repository.setup(&["setup", "--remove"]);
+        assert_eq!(repository.read(".git/hooks/pre-push"), hook);
+    }
+
+    #[test]
+    fn names_the_part_it_took_from_a_file_that_stays_and_keeps_the_notebook() {
+        let repository = Repository::new();
+        repository.write("CLAUDE.md", "# The shop\n");
+        repository.setup(&["setup", "--agent", "claude-code", "--ci", "none"]);
+        let printed = repository.setup(&["setup", "--remove"]);
+        assert_eq!(
+            printed,
+            "     Removed 3 hook entries from .claude/settings.json\n     \
+             Removed the agent-notebook block from CLAUDE.md\n     \
+             Removed .claude/skills/anb/\n        \
+             Kept .agent-notebook/\n"
+        );
     }
 }
 

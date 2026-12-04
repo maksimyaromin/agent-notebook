@@ -5,5 +5,5 @@
   "prompt_id": "a48fe19d-c8bc-4f34-a321-d6a68429f04d",
   "hook_event_name": "SessionStart",
   "source": "compact",
-  "model": "claude-haiku-5-5"
+  "model": "model"
 }

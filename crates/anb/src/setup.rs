@@ -306,14 +306,18 @@ impl Row {
             After::Link(pointer) => Some(site.shown(pointer)),
             _ => None,
         };
+        let stays = !matches!(change.after, After::Deleted | After::Unlinked);
         row.facts = match (&change.part, action) {
             (Part::Imports(file), _) => vec![SetupFact::Imports {
                 file: (*file).to_owned(),
             }],
-            (Part::HookEntries(events), SetupAction::Wrote) => vec![SetupFact::HookEntries {
-                events: events.iter().map(|event| (*event).to_owned()).collect(),
-            }],
+            (Part::HookEntries(events), SetupAction::Wrote | SetupAction::Removed) => {
+                vec![SetupFact::HookEntries {
+                    events: events.clone(),
+                }]
+            }
             (Part::Block, SetupAction::Wrote) => vec![SetupFact::Block],
+            (Part::Block, SetupAction::Removed) if stays => vec![SetupFact::Block],
             _ => Vec::new(),
         };
         row.changes.push(change);
@@ -522,7 +526,7 @@ pub fn removal(site: &Site, agents: Option<&[Agent]>) -> Result<Setup, Box<Messa
         if let Some(file) = git::git_path(&site.repository, "hooks/pre-push")
             && site
                 .read(&file)?
-                .is_some_and(|text| text.contains(PRE_PUSH_MARK))
+                .is_some_and(|text| managed_pre_push(&text))
         {
             setup.push(deletion(site, &file));
         }
@@ -531,14 +535,26 @@ pub fn removal(site: &Site, agents: Option<&[Agent]>) -> Result<Setup, Box<Messa
         }
     }
     setup.rows.retain(|row| row.action == SetupAction::Removed);
+    if site.notebook.is_dir() {
+        setup.push(Row::new(
+            format!("{}/", site.name),
+            SetupAction::Kept,
+            false,
+            Vec::new(),
+        ));
+    }
     if all || removed.contains(&Agent::ClaudeCode) {
         for change in ClaudeCode.unlinking(&site.directories(), LinkPlace::Home) {
-            setup.push(Row::new(
+            let mut row = Row::new(
                 site.shown(&change.file),
                 SetupAction::Kept,
                 false,
                 Vec::new(),
-            ));
+            );
+            if let Part::Link { target } = &change.part {
+                row.target = Some(site.shown(target));
+            }
+            setup.push(row);
         }
     }
     Ok(setup)
@@ -1167,6 +1183,10 @@ const PRE_PUSH_MARK: &str = "# managed-by: anb";
 /// error stops the push.
 const PRE_PUSH: &str = "#!/bin/sh\n# managed-by: anb\nexec anb check\n";
 
+fn managed_pre_push(text: &str) -> bool {
+    text.lines().any(|line| line.trim() == PRE_PUSH_MARK)
+}
+
 /// What a hook anb did not write needs to run the check as well.
 const PRE_PUSH_LINE: &str = "anb check || exit 1";
 
@@ -1180,7 +1200,7 @@ fn pre_push_row(site: &Site) -> Result<Row, Box<Message>> {
     };
     let existing = site.read(&file)?;
     if let Some(text) = &existing
-        && !text.lines().any(|line| line.trim() == PRE_PUSH_MARK)
+        && !managed_pre_push(text)
     {
         return Err(Box::new(Message::NotManaged {
             file: site.shown(&file),

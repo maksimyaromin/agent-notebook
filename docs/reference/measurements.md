@@ -377,12 +377,12 @@ Since the change, one run of the check assesses the bindings once, for its diagn
 
 Two deadlines are set from these numbers. Every other number of this section is reported.
 
-- A git call is killed after 1 second. The slowest git call measured on the synthetic notebook, over three runs of the program after the change, took 97 milliseconds, the last commits of 420 files in one question, and 1 second is that rounded up to the next whole second, the unit the harnesses write their own timeouts in.
+- A git call is killed after 1 second. The slowest git call measured on the synthetic notebook took 97 milliseconds, the last commits of 420 files in one question, in the slowest of three runs of the program after the change. The table above is one run after the change, and its slowest git call took 80.7 milliseconds. In the run before the change, which asked git about one path at a time, the slowest call took 78 milliseconds. 1 second is the slowest of them rounded up to the next whole second, the unit the harnesses write their own timeouts in.
 - `anb hook` gives up after 2 seconds: it prints nothing, returns no permission decision and exits 0, so the session goes on without the text. The deadline is 2.4 times the slowest run, 815 milliseconds, that a form of `anb context` took on the synthetic notebook in the run before the change above. Timed directly, the hook's slowest run there took 637 milliseconds, at a prompt; its medians are 251 milliseconds at the session start and 205 at the first touch of a file and at a prompt.
 
-### The 1.8 seconds of the search
+### The search for moved lines
 
-The specification gives 1.8 seconds for one pass of the search for moved lines over 506,495 lines with a Python implementation. With the built tool on the monorepo (388,355 lines in 3,513 files) a check in which one bound range has moved inside its file took 297 milliseconds at the median over 30 runs, against 308 for the same check with the range in place: the search of the file itself costs nothing measurable. A check in which the bound file is gone and the range is in another file, found by the search of every file git lists, took 664 milliseconds at the median over 30 runs, 356 more than the clean check, and that figure includes the question to git about the rename.
+An earlier implementation in Python took 1.8 seconds for one pass of the search for moved lines over 506,495 lines. With the built tool on the monorepo (388,355 lines in 3,513 files) a check in which one bound range has moved inside its file took 297 milliseconds at the median over 30 runs, against 308 for the same check with the range in place: the search of the file itself costs nothing measurable. A check in which the bound file is gone and the range is in another file, found by the search of every file git lists, took 664 milliseconds at the median over 30 runs, 356 more than the clean check, and that figure includes the question to git about the rename.
 
 ### What the numbers do not show
 

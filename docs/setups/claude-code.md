@@ -205,9 +205,10 @@ $ anb setup --rules list
      Removed .git/info/exclude
    Unchanged .github/workflows/agent-notebook.yml
 $ anb setup --remove --agent claude-code
-     Removed .claude/settings.json
-     Removed CLAUDE.md
+     Removed 3 hook entries from .claude/settings.json
+     Removed the agent-notebook block from CLAUDE.md
      Removed .claude/skills/anb/
+        Kept .agent-notebook/
         Kept ~/.claude/rules/agent-notebook, which every project on this machine loads; `anb setup --global --remove` removes it
 ```
 
