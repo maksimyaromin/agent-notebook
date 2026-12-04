@@ -89,7 +89,7 @@ The cart's low-stock warning still speaks for a sum.
 ";
 
 fn rule(title: &str, extra: &str) -> String {
-    format!("---\ntitle: \"{title}\"\nauthor: Maksim Yaromin\ncreated: 2026-09-08\n{extra}---\n")
+    format!("---\ntitle: \"{title}\"\nauthor: Alice Baker\ncreated: 2026-09-08\n{extra}---\n")
 }
 
 fn rule_files() -> Vec<(String, String)> {
@@ -114,7 +114,7 @@ fn session_text(files: Vec<(String, String)>, current: &CurrentTask) -> String {
         &Config::default(),
     )
     .expect("the tree answers");
-    text(&catalog::session_start(&session, DIRECTORY))
+    text(&catalog::session_start(&session, DIRECTORY, None))
 }
 
 fn text(lines: &[String]) -> String {
@@ -189,7 +189,7 @@ Rules of this repository (11). Each is a file in .agent-notebook/rules/ that giv
             global: Vec::new(),
             errors: None,
         };
-        let lines = catalog::session_start(&session, DIRECTORY);
+        let lines = catalog::session_start(&session, DIRECTORY, None);
         let printed: usize = lines[3..].iter().map(|line| line.chars().count() + 1).sum();
         assert_eq!(printed, 647);
         assert_eq!(
@@ -223,7 +223,7 @@ Rules of this repository (11). Each is a file in .agent-notebook/rules/ that giv
             errors: None,
         };
         assert_eq!(
-            text(&catalog::session_start(&session, DIRECTORY)),
+            text(&catalog::session_start(&session, DIRECTORY, None)),
             "agent-notebook: no current task
 
 Your rules (1), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.

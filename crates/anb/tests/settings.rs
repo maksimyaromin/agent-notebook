@@ -4,10 +4,12 @@
 use anb::settings;
 use anb_core::MemoryStorage;
 use anb_core::config::{
-    CloseRecords, Config, ConfigProblem, DeclaredField, RulesDelivery, SettingsFile,
+    CloseRecords, Config, ConfigProblem, DeclaredField, Form, MinVersion, RulesDelivery,
+    SettingsFile, Value,
 };
 use anb_core::message::Message;
 use anb_core::tree::MemoryTree;
+use semver::Version;
 
 const ONE_LINE: &str = "format = 2\n";
 
@@ -475,19 +477,172 @@ mod bad_config {
     }
 }
 
+fn version(text: &str) -> Version {
+    Version::parse(text).unwrap()
+}
+
 mod the_format {
     use super::*;
 
     #[test]
     fn a_notebook_of_this_format_can_be_written() {
-        assert_eq!(load(ONE_LINE).ensure_writable(), Ok(()));
+        assert_eq!(load(ONE_LINE).ensure_writable(&version("0.11.4")), Ok(()));
     }
 
     #[test]
     fn a_newer_format_is_refused_for_writing() {
         assert_eq!(
-            load("format = 3\n").ensure_writable(),
+            load("format = 3\n").ensure_writable(&version("0.11.4")),
             Err(Box::new(Message::NewerFormat { format: 3 }))
+        );
+    }
+}
+
+mod the_required_version {
+    use super::*;
+
+    const REQUIRED: &str = "format = 2\nmin-version = \"0.12.0\"\n";
+
+    fn refusal(required: &str, running: &str) -> Message {
+        Message::VersionTooOld {
+            file: ".agent-notebook/config.toml".to_owned(),
+            line: 2,
+            required: version(required),
+            version: version(running),
+            command: None,
+        }
+    }
+
+    #[test]
+    fn is_read_with_the_line_that_sets_it() {
+        assert_eq!(
+            load(REQUIRED).min_version,
+            Some(MinVersion {
+                version: version("0.12.0"),
+                line: 2,
+            })
+        );
+        assert!(load(REQUIRED).problems.is_empty());
+    }
+
+    #[test]
+    fn is_none_when_the_file_does_not_set_it() {
+        assert_eq!(load(ONE_LINE).min_version, None);
+    }
+
+    #[test]
+    fn may_name_a_pre_release() {
+        let config = load("min-version = \"0.12.0-rc.1\"\n");
+        assert_eq!(
+            config.min_version.map(|required| required.version),
+            Some(version("0.12.0-rc.1"))
+        );
+    }
+
+    #[test]
+    fn in_any_other_form_is_reported_and_requires_nothing() {
+        let forms = [
+            Value::String("0.12".to_owned()),
+            Value::String(">=0.12.0".to_owned()),
+            Value::String("v0.12.0".to_owned()),
+            Value::String("0.12.0+build.7".to_owned()),
+            Value::Integer(12),
+        ];
+        for value in forms {
+            let written = match &value {
+                Value::String(text) => format!("\"{text}\""),
+                Value::Integer(number) => number.to_string(),
+                _ => unreachable!(),
+            };
+            let config = load(&format!("format = 2\nmin-version = {written}\n"));
+            assert_eq!(config.min_version, None, "{written}");
+            assert_eq!(
+                problems(&config),
+                vec![(
+                    SettingsFile::Team,
+                    ConfigProblem::BadValue {
+                        key: "min-version".to_owned(),
+                        value,
+                        form: Form::Version,
+                        applies: None,
+                    }
+                )],
+                "{written}"
+            );
+        }
+    }
+
+    #[test]
+    fn set_in_the_local_file_is_ignored() {
+        let config = load_with(
+            &[
+                ("config.toml", ONE_LINE),
+                ("local/config.toml", "min-version = \"0.12.0\"\n"),
+            ],
+            &[],
+        );
+        assert_eq!(config.min_version, None);
+        assert_eq!(
+            problems(&config),
+            vec![(
+                SettingsFile::Local,
+                ConfigProblem::Ignored {
+                    key: "min-version".to_owned()
+                }
+            )]
+        );
+    }
+
+    #[test]
+    fn set_in_an_extended_file_is_ignored() {
+        let config = load_with(
+            &[("config.toml", "extends = [\"a.toml\"]\n")],
+            &[("a.toml", "min-version = \"0.12.0\"\n")],
+        );
+        assert_eq!(config.min_version, None);
+        assert_eq!(
+            problems(&config),
+            vec![(
+                extended("a.toml"),
+                ConfigProblem::Ignored {
+                    key: "min-version".to_owned()
+                }
+            )]
+        );
+    }
+
+    #[test]
+    fn refuses_writing_to_an_older_anb_at_the_line_that_sets_it() {
+        assert_eq!(
+            load(REQUIRED).ensure_writable(&version("0.11.4")),
+            Err(Box::new(refusal("0.12.0", "0.11.4")))
+        );
+    }
+
+    #[test]
+    fn refuses_a_pre_release_of_the_required_version() {
+        assert_eq!(
+            load(REQUIRED).ensure_writable(&version("0.12.0-rc.1")),
+            Err(Box::new(refusal("0.12.0", "0.12.0-rc.1")))
+        );
+    }
+
+    #[test]
+    fn lets_the_required_version_and_every_newer_one_write() {
+        for running in ["0.12.0", "0.12.1", "1.0.0"] {
+            assert_eq!(
+                load(REQUIRED).ensure_writable(&version(running)),
+                Ok(()),
+                "{running}"
+            );
+        }
+    }
+
+    #[test]
+    fn is_the_refusal_of_a_notebook_of_a_newer_format_as_well() {
+        assert_eq!(
+            load("format = 3\nmin-version = \"0.12.0\"\n").ensure_writable(&version("0.11.4")),
+            Err(Box::new(refusal("0.12.0", "0.11.4")))
         );
     }
 }

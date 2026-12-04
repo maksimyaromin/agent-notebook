@@ -201,7 +201,7 @@ mod a_record_without_paths {
         );
         assert_eq!(
             repository.read(DECISION),
-            "---\ntitle: The readme\nauthor: Maksim Yaromin\ncreated: 2026-12-03\ntags: docs\npaths:\n  - README.md\n---\nThe body.\n"
+            "---\ntitle: The readme\nauthor: Alice Baker\ncreated: 2026-12-03\ntags: docs\npaths:\n  - README.md\n---\nThe body.\n"
         );
     }
 }

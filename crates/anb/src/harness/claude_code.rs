@@ -253,15 +253,20 @@ impl Hooks for ClaudeCode {
         })
     }
 
-    fn reply(&self, moment: &Moment, text: &str) -> String {
+    /// `notice` goes into `systemMessage`, which the harness shows the
+    /// person as a warning.
+    fn reply(&self, moment: &Moment, text: &str, notice: Option<&str>) -> String {
         let event = match moment {
             Moment::SessionStart { .. } => "SessionStart",
             Moment::Touch { .. } => "PreToolUse",
             Moment::Prompt { .. } => "UserPromptSubmit",
         };
-        let reply = json!({
+        let mut reply = json!({
             "hookSpecificOutput": { "hookEventName": event, "additionalContext": text }
         });
+        if let Some(notice) = notice {
+            reply["systemMessage"] = json!(notice);
+        }
         format!("{reply}\n")
     }
 

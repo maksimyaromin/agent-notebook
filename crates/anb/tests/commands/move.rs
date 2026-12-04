@@ -390,7 +390,7 @@ impl Home {
         self.write(
             path,
             &format!(
-                "---\ntitle: {title}\nauthor: Maksim Yaromin\ncreated: 2026-11-02\n{fields}---\n"
+                "---\ntitle: {title}\nauthor: Alice Baker\ncreated: 2026-11-02\n{fields}---\n"
             ),
         );
     }

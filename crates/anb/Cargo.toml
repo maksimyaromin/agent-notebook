@@ -13,6 +13,7 @@ clap.workspace = true
 cliclack = "0.5.7"
 console = "0.16.6"
 jiff.workspace = true
+semver.workspace = true
 sha2.workspace = true
 serde.workspace = true
 serde_json.workspace = true

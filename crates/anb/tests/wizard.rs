@@ -333,6 +333,31 @@ mod without_a_terminal {
     fn setup_installs_the_default_setup_as_yes_does() {
         assert_eq!(run(&["setup"]), run(&["setup", "--yes"]));
     }
+
+    #[test]
+    fn the_note_of_what_setup_writes_lists_min_version_as_yes_prints_it() {
+        let line = format!("min-version = \"{}\"", env!("CARGO_PKG_VERSION"));
+        let (_, prompter) = with_claude_codex_and_github().ask(vec![ENTER, ENTER, ENTER, ENTER]);
+        let (title, note) = prompter.notes.last().unwrap();
+        assert_eq!(title, "This setup writes");
+        let settings = note
+            .lines()
+            .find(|row| row.starts_with(".agent-notebook/config.toml"))
+            .unwrap();
+        assert_eq!(
+            settings
+                .trim_start_matches(".agent-notebook/config.toml")
+                .trim(),
+            line
+        );
+        let (printed, _) = run(&["setup", "--yes"]);
+        assert!(
+            printed.contains(&format!(
+                "       Wrote .agent-notebook/config.toml\n             {line}\n"
+            )),
+            "{printed}"
+        );
+    }
 }
 
 /// The wizard run by the binary in a pseudo-terminal, its screens read
@@ -513,7 +538,12 @@ mod on_a_terminal {
 │  ◻ Another agent that reads AGENTS.md
 └";
 
-    const AFTER_FOUR_PRESSES_OF_ENTER: &str = "\
+    /// The screen after four presses of Enter, whose note names the
+    /// `min-version` this anb writes.
+    fn after_four_presses_of_enter() -> String {
+        let min_version = format!("min-version = \"{}\"", env!("CARGO_PKG_VERSION"));
+        format!(
+            "\
 ┌  agent-notebook setup
 │
 ◇  Found in this repository ────────────╮
@@ -535,7 +565,7 @@ mod on_a_terminal {
 │
 ◇  This setup writes ─────────────────────────────────────────────────────────────────╮
 │                                                                                     │
-│  .agent-notebook/config.toml                                                        │
+│  .agent-notebook/config.toml            {min_version:<42}  │
 │  .agent-notebook/.gitignore                                                         │
 │  .claude/settings.json                  3 hook entries; the rest of the file stays  │
 │  .claude/skills/anb/                                                                │
@@ -548,7 +578,9 @@ mod on_a_terminal {
 ◇  Write these files?
 │  Yes
 │
-└  anb setup --agent claude-code --agent codex --ci github";
+└  anb setup --agent claude-code --agent codex --ci github"
+        )
+    }
 
     const CANCELLED: &str = "\
 ┌  agent-notebook setup
@@ -587,10 +619,11 @@ mod on_a_terminal {
             terminal.press(ENTER);
         }
         assert_eq!(terminal.exit_code(), 0);
+        let expected = after_four_presses_of_enter();
         let screen = terminal.screen();
         assert_eq!(
-            screen.get(..AFTER_FOUR_PRESSES_OF_ENTER.len()),
-            Some(AFTER_FOUR_PRESSES_OF_ENTER),
+            screen.get(..expected.len()),
+            Some(expected.as_str()),
             "{screen}"
         );
         assert!(

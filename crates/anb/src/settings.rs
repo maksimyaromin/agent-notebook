@@ -1,11 +1,10 @@
 //! Reads a notebook's settings files as TOML and hands their tables to the
 //! Core, which layers them.
 
-use anb_core::config::{Config, Content, SettingsFile, Table, Value};
+use anb_core::config::{Config, Content, KeyLines, SettingsFile, TEAM_FILE, Table, Value};
 use anb_core::tree::{Tree, TreeError};
 use anb_core::{Storage, StorageError};
 
-const TEAM_FILE: &str = "config.toml";
 const LOCAL_FILE: &str = "local/config.toml";
 
 /// The settings of the notebook behind `notebook`, whose directory from the
@@ -71,11 +70,27 @@ fn read(storage: &impl Storage, path: &str) -> Content {
 
 fn parse(text: &str) -> Content {
     match text.parse::<toml::Table>() {
-        Ok(table) => Content::Table(convert_table(table)),
+        Ok(table) => Content::Table {
+            table: convert_table(table),
+            lines: key_lines(text),
+        },
         Err(error) => Content::Malformed {
             line: error.span().map_or(1, |span| line_of(text, span.start)),
         },
     }
+}
+
+/// The line each top-level key of `text`, a valid TOML document, stands
+/// on.
+fn key_lines(text: &str) -> KeyLines {
+    let Ok(document) = toml::de::DeTable::parse(text) else {
+        return KeyLines::new();
+    };
+    document
+        .get_ref()
+        .keys()
+        .map(|key| (key.get_ref().to_string(), line_of(text, key.span().start)))
+        .collect()
 }
 
 fn line_of(text: &str, offset: usize) -> usize {

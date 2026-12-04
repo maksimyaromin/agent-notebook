@@ -179,3 +179,59 @@ fn a_patch_whose_texts_pass_the_cap_names_records_up_to_it_and_the_rest_at_the_n
     expected.sort();
     assert_eq!(named, expected);
 }
+
+mod a_notebook_that_requires_a_newer_anb {
+    use super::*;
+
+    #[test]
+    fn opens_the_session_start_text_with_the_requirement_and_tells_the_person() {
+        let repository = requiring("999.0.0");
+        let event = event(&repository, "session-start-startup");
+        let mut command = repository.command(&["hook", "--agent", "codex"]);
+        command.env("HOME", repository.root());
+        let output = Repository::fed(command, &event);
+        assert_eq!(output.status.code(), Some(0), "{output:?}");
+        let reply: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(reply["systemMessage"], json!(notice()), "{reply}");
+        assert_eq!(
+            reply["hookSpecificOutput"]["additionalContext"],
+            json!(format!("{}\n\n{SESSION_START}", requirement_part())),
+            "{reply}"
+        );
+    }
+
+    #[test]
+    fn keeps_the_requirement_whole_where_the_task_gives_way_to_the_cap() {
+        let repository = with_records();
+        repository.record(
+            ".agent-notebook/tasks/task.long-log.md",
+            "A task with a long log",
+            "2026-12-01",
+            "",
+            &format!("- 2026-12-03 Alice Baker: {}\n", "third ".repeat(1000)),
+        );
+        assert!(repository.anb(&["start", "task.long-log"]).status.success());
+        repository.write(
+            ".agent-notebook/config.toml",
+            "format = 2\nmin-version = \"999.0.0\"\n",
+        );
+        let event = event(&repository, "session-start-startup");
+        let mut command = repository.command(&["hook", "--agent", "codex"]);
+        command.env("HOME", repository.root());
+        let reply: Value =
+            serde_json::from_slice(&Repository::fed(command, &event).stdout).unwrap();
+        let text = reply["hookSpecificOutput"]["additionalContext"]
+            .as_str()
+            .unwrap();
+        assert!(length(text) <= 2_500, "{}", length(text));
+        assert!(
+            text.starts_with(&format!("{}\n\n", requirement_part())),
+            "{text}"
+        );
+        let last = text
+            .lines()
+            .find(|line| line.starts_with("  Last log entry (2026-12-03, Alice Baker): third"))
+            .expect(text);
+        assert!(last.ends_with('…'), "{last}");
+    }
+}

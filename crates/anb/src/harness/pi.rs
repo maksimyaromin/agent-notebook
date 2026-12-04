@@ -7,6 +7,7 @@ use super::{After, Change, Edit, Event, Harness, Hooks, Moment, Part, block, rea
 use anb_core::config::Delivery;
 use anb_core::message::Message;
 use serde::Deserialize;
+use serde_json::json;
 use std::path::{Path, PathBuf};
 
 pub struct Pi;
@@ -129,10 +130,14 @@ impl Hooks for Pi {
         })
     }
 
-    /// The text alone: the extension hands it to Pi in Pi's own return
-    /// values.
-    fn reply(&self, _moment: &Moment, text: &str) -> String {
-        text.to_owned()
+    /// One JSON object: the extension hands `text` to Pi in Pi's own return
+    /// values, and `notice` to the person as a notification.
+    fn reply(&self, _moment: &Moment, text: &str, notice: Option<&str>) -> String {
+        let mut reply = json!({ "text": text });
+        if let Some(notice) = notice {
+            reply["notice"] = json!(notice);
+        }
+        format!("{reply}\n")
     }
 
     /// The extension does it: at each session start it sets `ANB_SESSION`

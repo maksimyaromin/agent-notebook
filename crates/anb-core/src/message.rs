@@ -9,6 +9,7 @@ use crate::config::{ConfigProblem, SettingsFile};
 use crate::history::Commit;
 use crate::notebook::Reference;
 use crate::record::{Name, Type};
+use semver::Version;
 use serde::{Serialize, Serializer};
 
 /// A message serializes to its code, its level and its typed fields.
@@ -27,6 +28,34 @@ pub enum Message {
     /// The notebook is written in a format newer than this build writes.
     NewerFormat {
         format: u32,
+    },
+    /// `version`, the running anb, is older than `required`, the
+    /// notebook's `min-version` at `line` of `file`, so it writes nothing.
+    /// `command` installs `required` the way this anb was installed;
+    /// `None` where anb cannot tell how. The Core leaves it `None` and
+    /// the host fills it in.
+    VersionTooOld {
+        file: String,
+        line: usize,
+        required: Version,
+        version: Version,
+        command: Option<Vec<String>>,
+    },
+    /// The check of an anb older than the notebook's `min-version`, which
+    /// can differ from the check of the version the team requires.
+    #[serde(rename = "version-too-old")]
+    CheckedByOlderVersion {
+        file: String,
+        line: usize,
+        required: Version,
+        version: Version,
+    },
+    /// A command that only reads runs on an anb older than the notebook's
+    /// `min-version`.
+    #[serde(rename = "version-too-old")]
+    ReadByOlderVersion {
+        required: Version,
+        version: Version,
     },
     /// The notebook is written in format 1.
     OlderFormat,
@@ -527,6 +556,9 @@ impl Message {
             Message::MissingMention { .. } => Some(Warning::MissingMention),
             Message::MissingLink { .. } => Some(Warning::MissingLink),
             Message::SharedBranch { .. } => Some(Warning::SharedBranch),
+            Message::CheckedByOlderVersion { .. } | Message::ReadByOlderVersion { .. } => {
+                Some(Warning::VersionTooOld)
+            }
             _ => None,
         }
     }

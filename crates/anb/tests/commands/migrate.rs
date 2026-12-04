@@ -13,7 +13,7 @@ fn format_1(files: &[(&str, &str)]) -> Repository {
     for (path, text) in files {
         repository.write(&format!(".agent-notebook/{path}"), text);
     }
-    repository.commit("Maksim Yaromin", "2026-11-19", "the notebook in format 1");
+    repository.commit("Alice Baker", "2026-11-19", "the notebook in format 1");
     repository
 }
 
@@ -22,7 +22,7 @@ id: task.parse-the-fences
 type: task
 state: open
 title: Parse the fences
-by: Maksim Yaromin
+by: Alice Baker
 priority: 2
 created: 2026-11-19
 ---
@@ -33,7 +33,7 @@ id: task.lex-the-fences
 type: task
 state: closed
 title: Lex the fences
-by: Maksim Yaromin
+by: Alice Baker
 created: 2026-11-18
 ---
 ";
@@ -43,7 +43,7 @@ id: question.who-pays
 type: question
 state: open
 title: Who pays?
-by: Maksim Yaromin
+by: Alice Baker
 created: 2026-11-19
 ---
 ";
@@ -54,7 +54,7 @@ type: decision
 state: active
 kind: rule
 title: Fences are parsed once
-by: Maksim Yaromin
+by: Alice Baker
 link: code src/fences
 created: 2026-11-19
 ---
@@ -72,17 +72,21 @@ fn migrates_a_committed_notebook_and_counts_its_records_by_place_and_type() {
     assert_eq!(migrated.status.code(), Some(0), "{migrated:?}");
     assert_eq!(
         stdout(&migrated),
-        "    Migrated 3 records to format 2
+        format!(
+            "    Migrated 3 records to format 2
              working set: 1 task, 1 rule, 0 decisions, 0 notes
              archive: 1 task, 0 rules, 0 decisions, 0 notes
        Wrote .agent-notebook/config.toml
+             min-version = \"{}\"
              1 field declared: priority
         Next anb check
-"
+",
+            env!("CARGO_PKG_VERSION")
+        )
     );
     assert_eq!(
         repository.read(".agent-notebook/archive/tasks/task.lex-the-fences.md"),
-        "---\ntitle: Lex the fences\nauthor: Maksim Yaromin\ncreated: 2026-11-18\n---\n"
+        "---\ntitle: Lex the fences\nauthor: Alice Baker\ncreated: 2026-11-18\n---\n"
     );
 }
 
@@ -93,7 +97,7 @@ fn a_migrated_notebook_passes_the_check_once_its_bound_paths_exist() {
         ("decisions/decision.fences-once.md", RULE),
     ]);
     repository.write("src/fences/open.rs", "fn open() {}\n");
-    repository.commit("Maksim Yaromin", "2026-11-19", "the fences");
+    repository.commit("Alice Baker", "2026-11-19", "the fences");
     let migrated = repository.anb(&["migrate"]);
     assert_eq!(migrated.status.code(), Some(0), "{migrated:?}");
     let checked = repository.anb(&["check"]);
@@ -104,12 +108,13 @@ fn a_migrated_notebook_passes_the_check_once_its_bound_paths_exist() {
 fn a_dry_run_says_every_move_and_field_change_and_writes_nothing() {
     let repository = format_1(&[("decisions/decision.fences-once.md", RULE)]);
     repository.write("src/fences/open.rs", "fn open() {}\n");
-    repository.commit("Maksim Yaromin", "2026-11-19", "the fences");
+    repository.commit("Alice Baker", "2026-11-19", "the fences");
     let planned = repository.anb(&["migrate", "--dry-run"]);
     assert_eq!(planned.status.code(), Some(0), "{planned:?}");
     assert_eq!(
         stdout(&planned),
-        "   Migrating every record
+        format!(
+            "   Migrating every record
              id, type: dropped
              state: dropped where the directory or the assignee says it
              by: now author
@@ -125,10 +130,13 @@ fn a_dry_run_says_every_move_and_field_change_and_writes_nothing() {
      Writing .agent-notebook/.gitignore
              local/
      Writing .agent-notebook/config.toml
+             min-version = \"{}\"
      Summary 1 record to migrate to format 2
              working set: 0 tasks, 1 rule, 0 decisions, 0 notes
 warning: --dry-run: nothing was written
-"
+",
+            env!("CARGO_PKG_VERSION")
+        )
     );
     assert_eq!(
         repository.git(&["status", "--porcelain", "--untracked-files=all"]),
@@ -147,7 +155,8 @@ fn a_dry_run_names_on_a_record_only_what_differs_from_every_record_and_ends_with
     assert_eq!(planned.status.code(), Some(0), "{planned:?}");
     assert_eq!(
         stdout(&planned),
-        "   Migrating every record
+        format!(
+            "   Migrating every record
              id, type: dropped
              state: dropped where the directory or the assignee says it
              by: now author
@@ -167,12 +176,15 @@ fn a_dry_run_names_on_a_record_only_what_differs_from_every_record_and_ends_with
      Writing .agent-notebook/.gitignore
              local/
      Writing .agent-notebook/config.toml
+             min-version = \"{}\"
              1 field declared: priority
      Summary 3 records to migrate to format 2
              working set: 1 task, 0 rules, 0 decisions, 1 note
              archive: 1 task, 0 rules, 0 decisions, 0 notes
 warning: --dry-run: nothing was written
-"
+",
+            env!("CARGO_PKG_VERSION")
+        )
     );
 }
 
@@ -184,7 +196,7 @@ type: decision
 state: retired
 kind: shape
 title: Fences are parsed twice
-by: Maksim Yaromin
+by: Alice Baker
 link: code src/gone.rs
 created: 2026-08-01
 ---
@@ -261,14 +273,17 @@ fn a_migration_that_began_is_finished_by_running_it_again() {
     repository.write(".agent-notebook/config", "format: 2\n");
     repository.write(
         ".agent-notebook/archive/tasks/task.lex-the-fences.md",
-        "---\ntitle: Lex the fences\nauthor: Maksim Yaromin\ncreated: 2026-11-18\n---\n",
+        "---\ntitle: Lex the fences\nauthor: Alice Baker\ncreated: 2026-11-18\n---\n",
     );
     let migrated = repository.anb(&["migrate"]);
     assert_eq!(migrated.status.code(), Some(0), "{migrated:?}");
     assert!(!repository.exists(".agent-notebook/tasks/task.lex-the-fences.md"));
     assert_eq!(
         repository.read(".agent-notebook/config.toml"),
-        "format = 2\n\n[fields.priority]\non = [\"task\"]\nvalues = [\"0\", \"1\", \"2\", \"3\", \"4\"]\n"
+        format!(
+            "format = 2\nmin-version = \"{}\"\n\n[fields.priority]\non = [\"task\"]\nvalues = [\"0\", \"1\", \"2\", \"3\", \"4\"]\n",
+            env!("CARGO_PKG_VERSION")
+        )
     );
 }
 
@@ -292,7 +307,7 @@ fn personal_records_of_the_project_move_under_local() {
     fs::create_dir_all(store.join("notes")).unwrap();
     fs::write(
         store.join("notes/note.my-shortcuts.md"),
-        "---\nid: note.my-shortcuts\ntype: note\nstate: active\ntitle: My shortcuts\nby: Maksim Yaromin\ncreated: 2026-11-19\n---\n",
+        "---\nid: note.my-shortcuts\ntype: note\nstate: active\ntitle: My shortcuts\nby: Alice Baker\ncreated: 2026-11-19\n---\n",
     )
     .unwrap();
     let migrated = repository
@@ -303,7 +318,7 @@ fn personal_records_of_the_project_move_under_local() {
     assert_eq!(migrated.status.code(), Some(0), "{migrated:?}");
     assert_eq!(
         repository.read(".agent-notebook/local/notes/note.my-shortcuts.md"),
-        "---\ntitle: My shortcuts\nauthor: Maksim Yaromin\ncreated: 2026-11-19\n---\n"
+        "---\ntitle: My shortcuts\nauthor: Alice Baker\ncreated: 2026-11-19\n---\n"
     );
     assert!(!store.join("notes/note.my-shortcuts.md").exists());
     assert_eq!(
@@ -350,7 +365,7 @@ fn a_directory_of_personal_records_the_migration_empties_is_removed() {
     fs::create_dir_all(store.join("notes")).unwrap();
     fs::write(
         store.join("notes/note.my-shortcuts.md"),
-        "---\nid: note.my-shortcuts\ntype: note\nstate: active\ntitle: My shortcuts\nby: Maksim Yaromin\ncreated: 2026-11-19\n---\n",
+        "---\nid: note.my-shortcuts\ntype: note\nstate: active\ntitle: My shortcuts\nby: Alice Baker\ncreated: 2026-11-19\n---\n",
     )
     .unwrap();
     let migrated = repository
@@ -401,7 +416,7 @@ type: decision
 state: active
 kind: rule
 title: Answer in English
-by: Maksim Yaromin
+by: Alice Baker
 created: 2026-11-19
 ---
 ";
@@ -411,7 +426,7 @@ id: note.shortcuts
 type: note
 state: active
 title: Shortcuts
-by: Maksim Yaromin
+by: Alice Baker
 created: 2026-11-19
 ---
 ";
@@ -421,7 +436,7 @@ id: note.my-draft
 type: note
 state: active
 title: My draft
-by: Maksim Yaromin
+by: Alice Baker
 created: 2026-11-19
 ---
 ";
@@ -481,7 +496,7 @@ created: 2026-11-19
                 home.path(),
                 ".agent-notebook/rules/decision.answer-in-english.md"
             ),
-            "---\ntitle: Answer in English\nauthor: Maksim Yaromin\ncreated: 2026-11-19\n---\n"
+            "---\ntitle: Answer in English\nauthor: Alice Baker\ncreated: 2026-11-19\n---\n"
         );
         for (path, text) in [
             ("decisions/decision.answer-in-english.md", RULE_IN_HOME),

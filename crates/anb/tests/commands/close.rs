@@ -53,7 +53,7 @@ fn appends_the_outcome_moves_the_task_to_the_archive_and_ends_the_current_task()
     assert_eq!(
         repository.read(CLOSED),
         format!(
-            "{before}- {} Maksim Yaromin: Every parcel is weighed.\n",
+            "{before}- {} Alice Baker: Every parcel is weighed.\n",
             today()
         )
     );

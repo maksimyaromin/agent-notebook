@@ -10,6 +10,7 @@ use crate::harness::block::{BEGIN, END};
 use crate::report::{BindingStatus, View};
 use crate::settings;
 use crate::setup::{Agent, Forge, Found, Level, Plan};
+use crate::update::{Install, Requirement};
 use anb_core::binding::BadBinding;
 use anb_core::check::{Change, Repair};
 use anb_core::config::{self, ConfigProblem, RulesDelivery, SettingsFile, Value};
@@ -23,6 +24,7 @@ use anb_core::write::{
     AuthorSource, GitChange, NextStep, Replaced, Reply, SetupAction, SetupFact, SetupFile,
     WorkingFiles, Written,
 };
+use semver::Version;
 
 pub const ABOUT: &str =
     "agent-notebook: a project's working memory as typed records in plain files";
@@ -230,6 +232,34 @@ pub fn text(message: &Message) -> Text {
             config::FORMAT
         ))
         .help("install a newer anb"),
+        Message::VersionTooOld {
+            required,
+            version,
+            command,
+            ..
+        } => {
+            let text = Text::new(requires(required, version))
+                .note("nothing was written; anb show, list, check and context still read the notebook");
+            match command {
+                Some(command) => text.help(format!(
+                    "`anb update` installs anb {required}: it runs `{}`",
+                    command.join(" ")
+                )),
+                None => text.help(format!(
+                    "install anb {required}; with npm: `{}`",
+                    npm_install(required)
+                )),
+            }
+        }
+        Message::CheckedByOlderVersion {
+            required, version, ..
+        } => Text::new(requires(required, version))
+            .note(format!(
+                "the check of this anb can differ from the check of anb {required}"
+            ))
+            .help(format!("`anb update` installs anb {required}")),
+        Message::ReadByOlderVersion { required, version } => Text::new(requires(required, version))
+            .help("`anb update` installs it; until then this anb reads the notebook and does not write it"),
         Message::OlderFormat => Text::new("this notebook is format 1")
             .help("`anb migrate --dry-run` shows what migration changes"),
         Message::CurrentFormat { format } => {
@@ -708,6 +738,7 @@ pub fn reply(reply: &Reply) -> Vec<Status> {
             copy,
             records,
             settings,
+            min_version,
             fields,
             removed,
             directories,
@@ -726,6 +757,7 @@ pub fn reply(reply: &Reply) -> Vec<Status> {
                 lines.extend(migration_plan(&Migration {
                     records,
                     settings,
+                    min_version: min_version.as_ref(),
                     fields,
                     removed,
                     directories,
@@ -737,7 +769,13 @@ pub fn reply(reply: &Reply) -> Vec<Status> {
                 } else {
                     "anb check".to_owned()
                 };
-                lines.extend(migrated(records, settings, fields, next));
+                lines.extend(migrated(
+                    records,
+                    settings,
+                    min_version.as_ref(),
+                    fields,
+                    next,
+                ));
             }
             lines
         }
@@ -798,6 +836,13 @@ fn setup_fact(fact: &SetupFact) -> String {
         SetupFact::Imports { file } => format!("it imports {file}"),
         SetupFact::Setting { key, value } => format!("{key} = {value}"),
         SetupFact::SettingRemoved { key } => format!("{key} removed; its default applies"),
+        SetupFact::MinVersion { version, was: None } => format!("min-version = \"{version}\""),
+        SetupFact::MinVersion {
+            version,
+            was: Some(was),
+        } => format!(
+            "min-version = \"{version}\", was \"{was}\": an older anb reads this notebook and does not write it"
+        ),
         SetupFact::RulesWithoutPaths {
             count: rules,
             characters,
@@ -964,7 +1009,13 @@ pub fn setup_command(plan: &Plan) -> String {
 
 /// The reply of a migration: the records by place and type, the
 /// settings it wrote, and `next`, the check to run.
-fn migrated(records: &[Rewrite], settings: &str, fields: &[String], next: String) -> Vec<Status> {
+fn migrated(
+    records: &[Rewrite],
+    settings: &str,
+    min_version: Option<&Version>,
+    fields: &[String],
+    next: String,
+) -> Vec<Status> {
     vec![
         Status {
             word: "Migrated",
@@ -978,7 +1029,7 @@ fn migrated(records: &[Rewrite], settings: &str, fields: &[String], next: String
         Status {
             word: "Wrote",
             subject: settings.to_owned(),
-            facts: declared(fields),
+            facts: settings_written(min_version, fields),
         },
         Status {
             word: "Next",
@@ -1030,6 +1081,7 @@ fn places(records: &[Rewrite]) -> Vec<String> {
 struct Migration<'a> {
     records: &'a [Rewrite],
     settings: &'a str,
+    min_version: Option<&'a Version>,
     fields: &'a [String],
     removed: &'a [String],
     directories: &'a [String],
@@ -1083,7 +1135,7 @@ fn migration_plan(migration: &Migration) -> Vec<Status> {
     lines.push(Status {
         word: "Writing",
         subject: migration.settings.to_owned(),
-        facts: declared(migration.fields),
+        facts: settings_written(migration.min_version, migration.fields),
     });
     lines.push(Status {
         word: "Summary",
@@ -1154,6 +1206,16 @@ fn field_change(change: &FieldChange) -> String {
         FieldChange::Linked { field, target } => format!("{field}: now a link to {target}"),
         FieldChange::Bound { field, binding } => format!("{field}: now the binding {binding}"),
     }
+}
+
+/// What a migration writes into `config.toml`: the version it requires,
+/// then the fields it declares.
+fn settings_written(min_version: Option<&Version>, fields: &[String]) -> Vec<String> {
+    min_version
+        .map(|version| format!("min-version = \"{version}\""))
+        .into_iter()
+        .chain(declared(fields))
+        .collect()
 }
 
 /// The fact of the fields a settings file declares, if it declares any.
@@ -1609,6 +1671,21 @@ pub fn fixed(change: &Change) -> Status {
     }
 }
 
+/// The headline of every message of a `min-version` the running anb does
+/// not meet.
+fn requires(required: &Version, version: &Version) -> String {
+    format!("this notebook requires anb {required} or newer; this is anb {version}")
+}
+
+/// The command that installs `version` with npm, which a person can run
+/// whatever installed the anb they have.
+fn npm_install(version: &Version) -> String {
+    Install::NpmGlobal
+        .command(version)
+        .unwrap_or_default()
+        .join(" ")
+}
+
 fn bad_config(file: &SettingsFile, directory: &str, problem: &ConfigProblem) -> Text {
     let path = settings::path(file, directory);
     let team = settings::path(&SettingsFile::Team, directory);
@@ -1623,6 +1700,9 @@ fn bad_config(file: &SettingsFile, directory: &str, problem: &ConfigProblem) -> 
             Text::new(format!("{key} cannot be \"{}\"", value_words(value)))
                 .note(match applies {
                     Some(applies) => format!("{expected}; {} applies", value_words(applies)),
+                    None if *form == config::Form::Version => {
+                        format!("{expected}; no version is required")
+                    }
                     None => expected,
                 })
                 .help("correct the setting")
@@ -1971,6 +2051,7 @@ fn setting_form(form: config::Form) -> String {
         }
         config::Form::Declaration => "a table with `on` and, optionally, `values`".to_owned(),
         config::Form::Types(words) => format!("a list of record types: {}", joined(words)),
+        config::Form::Version => "a version such as 0.12.0".to_owned(),
         config::Form::Values => "a list of one-line strings".to_owned(),
     }
 }
@@ -1999,25 +2080,31 @@ fn value_words(value: &Value) -> String {
 
 /// The session-start text: the current task, the rules that name no path,
 /// this machine's rules and the errors of the check, a blank line between
-/// parts. `directory` is the notebook's, from the repository root.
+/// parts. `directory` is the notebook's, from the repository root. A
+/// `requirement` the running anb does not meet opens the text.
 #[must_use]
-pub fn session_start(session: &Session, directory: &str) -> Vec<String> {
-    SessionText::new(session, directory, 0).lines()
+pub fn session_start(
+    session: &Session,
+    directory: &str,
+    requirement: Option<&Requirement>,
+) -> Vec<String> {
+    SessionText::new(session, directory, 0, requirement).lines()
 }
 
 /// The session-start text a hook prints in at most `cap` characters, with
 /// the line that says how many links that hand rules to the harness are
 /// `missing_links`. Over the cap, the task's log gives way first, from
 /// its oldest entry to the end of its last, and then the rules from the
-/// last, counted in one line.
+/// last, counted in one line. The part of the `requirement` is never cut.
 #[must_use]
 pub fn hook_session_start(
     session: &Session,
     directory: &str,
     missing_links: usize,
+    requirement: Option<&Requirement>,
     cap: usize,
 ) -> Vec<String> {
-    let mut text = SessionText::new(session, directory, missing_links);
+    let mut text = SessionText::new(session, directory, missing_links, requirement);
     loop {
         let lines = text.lines();
         let over = printed_length(&lines).saturating_sub(cap);
@@ -2034,16 +2121,23 @@ struct SessionText<'a> {
     session: Session,
     directory: &'a str,
     missing_links: usize,
+    requirement: Option<&'a Requirement>,
     shown_rules: usize,
 }
 
 impl<'a> SessionText<'a> {
-    fn new(session: &Session, directory: &'a str, missing_links: usize) -> Self {
+    fn new(
+        session: &Session,
+        directory: &'a str,
+        missing_links: usize,
+        requirement: Option<&'a Requirement>,
+    ) -> Self {
         Self {
             shown_rules: session.rules.len() + session.local.len() + session.global.len(),
             session: session.clone(),
             directory,
             missing_links,
+            requirement,
         }
     }
 
@@ -2060,9 +2154,13 @@ impl<'a> SessionText<'a> {
             session,
             directory,
             missing_links,
+            requirement,
             shown_rules,
         } = self;
-        let mut lines = current_task(&session.task);
+        let mut lines = requirement
+            .map(|requirement| requirement_lines(requirement, directory))
+            .unwrap_or_default();
+        lines.extend(current_task(&session.task));
         let shared = &session.rules[..session.rules.len().min(*shown_rules)];
         if !shared.is_empty() {
             lines.push(String::new());
@@ -2118,6 +2216,47 @@ impl<'a> SessionText<'a> {
         }
         lines
     }
+}
+
+/// The part of the session-start text that tells the agent the notebook
+/// requires a newer anb, and a blank line after it.
+fn requirement_lines(requirement: &Requirement, directory: &str) -> Vec<String> {
+    let Requirement {
+        required,
+        version,
+        command,
+    } = requirement;
+    let last = match command {
+        Some(command) => format!(
+            "  Tell the user. Once they agree, run `anb update --yes`: it runs `{}`.",
+            command.join(" ")
+        ),
+        None => format!(
+            "  Tell the user that anb {required} is required. anb cannot tell how this anb was installed; npm installs it with `{}`.",
+            npm_install(required)
+        ),
+    };
+    vec![
+        format!(
+            "agent-notebook: this repository requires anb {required} or newer; this is anb {version}"
+        ),
+        "  This anb reads the notebook and refuses every command that writes it.".to_owned(),
+        format!("  Until it is updated, leave the files under {directory}/ unchanged."),
+        last,
+        String::new(),
+    ]
+}
+
+/// The line a harness shows the person, beside the session-start text,
+/// while the running anb does not meet the notebook's `min-version`.
+#[must_use]
+pub fn notice(requirement: &Requirement) -> String {
+    let Requirement {
+        required, version, ..
+    } = requirement;
+    format!(
+        "agent-notebook: this repository requires anb {required} or newer; this is anb {version}, which reads the notebook and does not write it. `anb update` installs {required}."
+    )
 }
 
 /// What closes a log entry cut short at a hook's cap.

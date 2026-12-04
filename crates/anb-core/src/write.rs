@@ -111,6 +111,9 @@ pub enum Reply {
         records: Vec<crate::migrate::Rewrite>,
         /// The settings file the migration writes.
         settings: String,
+        /// The version the settings require, where the migration writes
+        /// one.
+        min_version: Option<semver::Version>,
         /// The fields the settings declare.
         fields: Vec<String>,
         /// The files of 0.10 the migration removes.
@@ -162,6 +165,12 @@ pub enum SetupFact {
     Setting { key: String, value: String },
     /// A setting removed, so that its default applies.
     SettingRemoved { key: String },
+    /// `min-version` written as `version`; `was` holds the value it
+    /// raised.
+    MinVersion {
+        version: String,
+        was: Option<String>,
+    },
     /// The rules behind a link that name no path, which Claude Code loads
     /// in every session; `home` for the link every project on the machine
     /// loads.

@@ -7,13 +7,14 @@
 //! rewrote are format 2, and they lend their fields to the declarations.
 
 use crate::binding::Item;
-use crate::config::{DeclaredField, FORMAT};
+use crate::config::{DeclaredField, FORMAT, MIN_VERSION};
 use crate::format1::{FindingCode, RecordFile};
 use crate::notebook::{Place, type_directory};
 use crate::record::{BUILT_IN_FIELDS, FieldValue, Name, Type, compose};
 use crate::tree::{Kind, Tree};
 use crate::write::Reply;
 use crate::{Storage, StorageError};
+use semver::Version;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -54,7 +55,7 @@ pub struct Plan {
     /// The text of each rewrite's file, in the order of `rewrites`.
     texts: Vec<String>,
     gitignore: String,
-    settings: String,
+    min_version: Option<Version>,
 }
 
 /// One format 1 record file and the format 2 file it becomes.
@@ -176,8 +177,8 @@ pub fn plan(
     Ok(Plan {
         rewrites,
         texts,
-        settings: settings(&fields),
         fields,
+        min_version: None,
         removed,
         directories,
         personal_directories,
@@ -211,7 +212,7 @@ pub fn apply(
         remove(notebook, path)?;
     }
     notebook.write(GITIGNORE, &plan.gitignore)?;
-    notebook.write(SETTINGS, &plan.settings)
+    notebook.write(SETTINGS, &settings(&plan.fields, plan.min_version.as_ref()))
 }
 
 fn format_1_settings() -> String {
@@ -256,6 +257,16 @@ pub fn unfinished(notebook: &impl Storage) -> Result<Vec<String>, StorageError> 
 }
 
 impl Plan {
+    /// The plan with `min-version` written into `config.toml` as
+    /// `version`.
+    #[must_use]
+    pub fn requiring(self, version: Version) -> Self {
+        Plan {
+            min_version: Some(version),
+            ..self
+        }
+    }
+
     /// The reply of `anb migrate` for the notebook in `directory`, a path
     /// from the repository root, the personal records 0.10 kept in
     /// `personal`, and `copy`, the copy made of a notebook git cannot
@@ -286,6 +297,7 @@ impl Plan {
             copy: copy.map(str::to_owned),
             records: rewrites,
             settings: format!("{directory}/{SETTINGS}"),
+            min_version: self.min_version.clone(),
             fields: self.fields.iter().map(|(name, _)| name.clone()).collect(),
             removed: self
                 .removed
@@ -699,8 +711,9 @@ fn declarations(carried: BTreeMap<String, Vec<Type>>) -> Vec<(String, DeclaredFi
     fields
 }
 
-/// The text of `config.toml`: the format, and a table for each field.
-fn settings(fields: &[(String, DeclaredField)]) -> String {
+/// The text of `config.toml`: the format, the version it requires, and
+/// a table for each field.
+fn settings(fields: &[(String, DeclaredField)], min_version: Option<&Version>) -> String {
     let quoted = |words: &[String]| {
         words
             .iter()
@@ -709,6 +722,9 @@ fn settings(fields: &[(String, DeclaredField)]) -> String {
             .join(", ")
     };
     let mut text = format!("format = {FORMAT}\n");
+    if let Some(version) = min_version {
+        let _ = writeln!(text, "{MIN_VERSION} = \"{version}\"");
+    }
     for (name, field) in fields {
         let _ = write!(text, "\n[fields.{name}]\non = [{}]\n", quoted(&field.on));
         if let Some(values) = &field.values {

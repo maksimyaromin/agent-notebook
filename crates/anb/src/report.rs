@@ -656,6 +656,20 @@ fn place(message: &Message) -> Place {
             line: None,
         },
         Message::RulesOverLimit { directory, .. } => file(directory),
+        Message::VersionTooOld {
+            file: settings_file,
+            line,
+            ..
+        }
+        | Message::CheckedByOlderVersion {
+            file: settings_file,
+            line,
+            ..
+        } => Place {
+            spans: Vec::new(),
+            file: Some(settings_file.clone()),
+            line: Some(*line),
+        },
         Message::BadConfig {
             file: settings_file,
             directory,
@@ -669,6 +683,7 @@ fn place(message: &Message) -> Place {
             },
         },
         Message::NewerFormat { .. }
+        | Message::ReadByOlderVersion { .. }
         | Message::OlderFormat
         | Message::CurrentFormat { .. }
         | Message::UncommittedChanges { .. }

@@ -17,6 +17,7 @@ mod migrate;
 mod r#move;
 mod newer_format;
 mod notebook;
+mod required_version;
 mod show;
 mod skill;
 mod start;
@@ -38,7 +39,7 @@ fn git_rs_five_seconds() -> String {
     GIT_RS.replace("Duration::from_secs(2)", "Duration::from_secs(5)")
 }
 
-/// A git repository in a temporary directory whose user is Maksim Yaromin,
+/// A git repository in a temporary directory whose user is Alice Baker,
 /// with the notebook's settings saying format 2.
 struct Repository {
     dir: TempDir,
@@ -50,7 +51,7 @@ impl Repository {
             dir: TempDir::new().unwrap(),
         };
         repository.git(&["init", "--quiet", "--initial-branch=main"]);
-        repository.git(&["config", "user.name", "Maksim Yaromin"]);
+        repository.git(&["config", "user.name", "Alice Baker"]);
         repository.write(".agent-notebook/config.toml", "format = 2\n");
         repository
     }
@@ -109,7 +110,7 @@ impl Repository {
         self.write(
             path,
             &format!(
-                "---\ntitle: {title}\nauthor: Maksim Yaromin\ncreated: {created}\n{fields}---\n{body}"
+                "---\ntitle: {title}\nauthor: Alice Baker\ncreated: {created}\n{fields}---\n{body}"
             ),
         );
     }

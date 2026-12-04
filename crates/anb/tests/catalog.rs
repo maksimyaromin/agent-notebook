@@ -6,6 +6,7 @@ use anb::catalog;
 use anb::report::{
     self, BindingStatus, Diagnostic, Format, Link, Referral, Report, View, WorkingFile,
 };
+use anb::update::Requirement;
 use anb_core::binding::{BadBinding, Lines};
 use anb_core::check::{Change, Repair};
 use anb_core::config::{self, ConfigProblem, SettingsFile, Value};
@@ -16,6 +17,7 @@ use anb_core::migrate::{FieldChange, FileText, Rewrite};
 use anb_core::notebook::{Place, Reference};
 use anb_core::record::{Entry, Name, Type};
 use anb_core::write::{AuthorSource, GitChange, NextStep, Replaced, Reply, WorkingFiles, Written};
+use semver::Version;
 use std::fmt::Write as _;
 
 const RULE: &str = ".agent-notebook/rules/decision.order-delete-keeps-invoices.md";
@@ -62,6 +64,26 @@ fn place(path: &str, first: usize, last: usize) -> Location {
     Location {
         path: path.to_owned(),
         lines: Lines::new(first, last),
+    }
+}
+
+fn version(text: &str) -> Version {
+    Version::parse(text).unwrap()
+}
+
+fn npm_install(version: &str) -> Vec<String> {
+    ["npm", "install", "--global"]
+        .map(str::to_owned)
+        .into_iter()
+        .chain([format!("@supolka/agent-notebook@{version}")])
+        .collect()
+}
+
+fn requirement(command: Option<Vec<String>>) -> Requirement {
+    Requirement {
+        required: version("0.12.0"),
+        version: version("0.11.4"),
+        command,
     }
 }
 
@@ -136,6 +158,39 @@ fn messages() -> Vec<Message> {
         bad_config(SettingsFile::Team, ConfigProblem::Malformed { line: 3 }),
         bad_config(SettingsFile::Local, ConfigProblem::Unreadable),
         Message::NewerFormat { format: 3 },
+        Message::VersionTooOld {
+            file: ".agent-notebook/config.toml".to_owned(),
+            line: 2,
+            required: version("0.12.0"),
+            version: version("0.11.4"),
+            command: Some(npm_install("0.12.0")),
+        },
+        Message::VersionTooOld {
+            file: ".agent-notebook/config.toml".to_owned(),
+            line: 2,
+            required: version("0.12.0"),
+            version: version("0.11.4"),
+            command: None,
+        },
+        Message::CheckedByOlderVersion {
+            file: ".agent-notebook/config.toml".to_owned(),
+            line: 2,
+            required: version("0.12.0"),
+            version: version("0.11.4"),
+        },
+        Message::ReadByOlderVersion {
+            required: version("0.12.0"),
+            version: version("0.11.4"),
+        },
+        bad_config(
+            SettingsFile::Team,
+            ConfigProblem::BadValue {
+                key: "min-version".to_owned(),
+                value: Value::String("0.12".to_owned()),
+                form: config::Form::Version,
+                applies: None,
+            },
+        ),
         Message::OlderFormat,
         Message::CurrentFormat { format: 2 },
         Message::UncommittedChanges {
@@ -951,6 +1006,7 @@ fn migrations() -> Vec<Reply> {
         copy: None,
         records,
         settings: ".agent-notebook/config.toml".to_owned(),
+        min_version: Some(Version::new(0, 12, 0)),
         fields: ["priority", "blocked-by", "to", "reason", "hold", "closed"]
             .map(str::to_owned)
             .to_vec(),
@@ -968,6 +1024,7 @@ fn migrations() -> Vec<Reply> {
         copy: Some("~/.agent-notebook.format-1".to_owned()),
         records: Vec::new(),
         settings: "~/.agent-notebook/config.toml".to_owned(),
+        min_version: None,
         fields: Vec::new(),
         removed: Vec::new(),
         directories: Vec::new(),
@@ -979,6 +1036,7 @@ fn migrations() -> Vec<Reply> {
         copy: Some("~/.agent-notebook.format-1".to_owned()),
         records: Vec::new(),
         settings: "~/.agent-notebook/config.toml".to_owned(),
+        min_version: None,
         fields: Vec::new(),
         removed: Vec::new(),
         directories: Vec::new(),
@@ -1028,6 +1086,7 @@ fn migrations() -> Vec<Reply> {
             },
         ],
         settings: ".agent-notebook/config.toml".to_owned(),
+        min_version: Some(Version::new(0, 12, 0)),
         fields: vec!["priority".to_owned()],
         removed: vec![
             ".agent-notebook/.lock".to_owned(),
@@ -1341,8 +1400,14 @@ fn session_texts() -> String {
         title: "A git call that does not answer in two seconds is abandoned".to_owned(),
     };
     [
-        catalog::session_start(&started, ".agent-notebook"),
-        catalog::session_start(&several, ".agent-notebook"),
+        catalog::session_start(&started, ".agent-notebook", None),
+        catalog::session_start(
+            &started,
+            ".agent-notebook",
+            Some(&requirement(Some(npm_install("0.12.0")))),
+        ),
+        catalog::session_start(&several, ".agent-notebook", Some(&requirement(None))),
+        vec![catalog::notice(&requirement(None))],
         catalog::first_touch(&touched),
         catalog::first_touch(&one),
         catalog::first_touch(&notes_only),
@@ -1351,10 +1416,10 @@ fn session_texts() -> String {
             matched("decision.git-answers-in-two-seconds"),
             matched("decision.git-answers-in-five-seconds"),
         ]),
-        catalog::hook_session_start(&started, ".agent-notebook", 1, 10_000),
-        catalog::hook_session_start(&started, ".agent-notebook", 2, 10_000),
-        catalog::hook_session_start(&started, ".agent-notebook", 0, 600),
-        catalog::hook_session_start(&many_rules, ".agent-notebook", 0, 400),
+        catalog::hook_session_start(&started, ".agent-notebook", 1, None, 10_000),
+        catalog::hook_session_start(&started, ".agent-notebook", 2, None, 10_000),
+        catalog::hook_session_start(&started, ".agent-notebook", 0, None, 600),
+        catalog::hook_session_start(&many_rules, ".agent-notebook", 0, None, 400),
         catalog::hook_first_touch(&one, false, 10_000).lines,
         catalog::hook_first_touch(&touched, true, 400).lines,
         vec![catalog::UNREADABLE_NOTEBOOK.to_owned()],

@@ -126,6 +126,37 @@ fn with_rules() -> Repository {
     repository
 }
 
+/// A repository of `with_rules` whose notebook requires `min_version`.
+fn requiring(min_version: &str) -> Repository {
+    let repository = with_rules();
+    repository.write(
+        ".agent-notebook/config.toml",
+        &format!("format = 2\nmin-version = \"{min_version}\"\n"),
+    );
+    repository
+}
+
+/// The part a session-start text opens with in a notebook that requires
+/// anb 999.0.0, from a binary in no layout anb can place.
+fn requirement_part() -> String {
+    format!(
+        "agent-notebook: this repository requires anb 999.0.0 or newer; this is anb {}
+  This anb reads the notebook and refuses every command that writes it.
+  Until it is updated, leave the files under .agent-notebook/ unchanged.
+  Tell the user that anb 999.0.0 is required. anb cannot tell how this anb was installed; npm installs it with `npm install --global @supolka/agent-notebook@999.0.0`.",
+        env!("CARGO_PKG_VERSION")
+    )
+}
+
+/// The line the person sees at a session start in a notebook that requires
+/// anb 999.0.0.
+fn notice() -> String {
+    format!(
+        "agent-notebook: this repository requires anb 999.0.0 or newer; this is anb {}, which reads the notebook and does not write it. `anb update` installs 999.0.0.",
+        env!("CARGO_PKG_VERSION")
+    )
+}
+
 const SESSION_START: &str = "agent-notebook: no current task
 
 Rules of this repository (2). Each is a file in .agent-notebook/rules/ that gives its reason.
@@ -215,6 +246,40 @@ mod a_session_start {
             fs::read_to_string(&environment).unwrap(),
             "export NODE_ENV=production\nexport ANB_SESSION=abc123\nexport ANB_AGENT=claude-code\n"
         );
+    }
+}
+
+mod a_notebook_that_requires_a_newer_anb {
+    use super::*;
+
+    #[test]
+    fn opens_the_session_start_text_with_the_requirement_and_tells_the_person() {
+        let repository = requiring("999.0.0");
+        let event = event(&repository, "session-start-startup");
+        let output = repository.hook(&event);
+        assert_eq!(output.status.code(), Some(0), "{output:?}");
+        let reply: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(reply["systemMessage"], json!(notice()), "{reply}");
+        assert_eq!(
+            reply["hookSpecificOutput"]["additionalContext"],
+            json!(format!("{}\n\n{SESSION_START}", requirement_part())),
+            "{reply}"
+        );
+    }
+
+    #[test]
+    fn tells_the_person_nothing_beside_a_prompt() {
+        let repository = requiring("999.0.0");
+        let mut event = event(&repository, "user-prompt-submit");
+        event["prompt"] = json!("does the index export one module?");
+        assert!(!added(&repository.hook(&event), &event).is_empty());
+    }
+
+    #[test]
+    fn met_by_this_anb_changes_nothing_at_a_session_start() {
+        let repository = requiring("0.0.1");
+        let event = event(&repository, "session-start-startup");
+        assert_eq!(added(&repository.hook(&event), &event), SESSION_START);
     }
 }
 
@@ -616,7 +681,7 @@ mod a_text_over_the_cap {
             "2026-12-01",
             "",
             &format!(
-                "- 2026-12-01 Maksim Yaromin: {}\n- 2026-12-02 Maksim Yaromin: {}\n- 2026-12-03 Maksim Yaromin: {}\n",
+                "- 2026-12-01 Alice Baker: {}\n- 2026-12-02 Alice Baker: {}\n- 2026-12-03 Alice Baker: {}\n",
                 entry("first", 800),
                 entry("second", 800),
                 entry("third", 2000)
@@ -633,7 +698,7 @@ mod a_text_over_the_cap {
         let last = text
             .lines()
             .find(|line| {
-                line.starts_with("  Last log entry (2026-12-03, Maksim Yaromin): third third")
+                line.starts_with("  Last log entry (2026-12-03, Alice Baker): third third")
             })
             .expect(&text);
         assert!(last.ends_with('…'), "{last}");

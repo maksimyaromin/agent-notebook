@@ -4,7 +4,7 @@
 use anb_core::MemoryStorage;
 use anb_core::binding::{BadBinding, Lines};
 use anb_core::check::{Change, Repair, Warning, check, fix, level};
-use anb_core::config::{Config, Content, Table, Value};
+use anb_core::config::{self, Config, Content, Table, Value};
 use anb_core::history::{Commit, History, NoHistory, Removal, Rename, ScriptedHistory};
 use anb_core::message::{Changes, Form, Level, Location, Message, Renamed, Span};
 use anb_core::notebook::{Notebook, Reference};
@@ -105,9 +105,15 @@ fn config(team: &[(&str, Value)]) -> Config {
         };
         inner.insert(setting.to_owned(), value.clone());
     }
-    Config::from_layers(DIRECTORY, Content::Table(table), Content::Missing, |_| {
-        Content::Missing
-    })
+    Config::from_layers(
+        DIRECTORY,
+        Content::Table {
+            table,
+            lines: config::KeyLines::new(),
+        },
+        Content::Missing,
+        |_| Content::Missing,
+    )
 }
 
 fn strings(items: &[&str]) -> Value {
@@ -127,9 +133,15 @@ fn with_priority() -> Config {
     ]);
     let fields = Table::from([("priority".to_owned(), Value::Table(declaration))]);
     let team = Table::from([("fields".to_owned(), Value::Table(fields))]);
-    Config::from_layers(DIRECTORY, Content::Table(team), Content::Missing, |_| {
-        Content::Missing
-    })
+    Config::from_layers(
+        DIRECTORY,
+        Content::Table {
+            table: team,
+            lines: config::KeyLines::new(),
+        },
+        Content::Missing,
+        |_| Content::Missing,
+    )
 }
 
 mod the_real_case {

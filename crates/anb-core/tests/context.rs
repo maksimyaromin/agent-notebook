@@ -3,7 +3,7 @@
 //! message names.
 
 use anb_core::MemoryStorage;
-use anb_core::config::{Config, Content, Table, Value};
+use anb_core::config::{Config, Content, KeyLines, Table, Value};
 use anb_core::context::{
     BindingStatus, BoundRecord, CurrentTask, SessionTask, prompt, session, touch,
 };
@@ -23,7 +23,7 @@ fn name(text: &str) -> Name {
 /// A record titled `title`, created on `created`, with `extra` lines in its
 /// frontmatter and `body` after it.
 fn record(title: &str, created: &str, extra: &str, body: &str) -> String {
-    format!("---\ntitle: {title}\nauthor: Maksim Yaromin\ncreated: {created}\n{extra}---\n{body}")
+    format!("---\ntitle: {title}\nauthor: Alice Baker\ncreated: {created}\n{extra}---\n{body}")
 }
 
 fn titled(title: &str) -> String {
@@ -59,9 +59,15 @@ fn config(team: &[(&str, Value)]) -> Config {
         };
         inner.insert(setting.to_owned(), value.clone());
     }
-    Config::from_layers(DIRECTORY, Content::Table(table), Content::Missing, |_| {
-        Content::Missing
-    })
+    Config::from_layers(
+        DIRECTORY,
+        Content::Table {
+            table,
+            lines: KeyLines::new(),
+        },
+        Content::Missing,
+        |_| Content::Missing,
+    )
 }
 
 fn nothing_delivered() -> BTreeSet<Name> {
@@ -259,9 +265,7 @@ mod the_current_task {
     #[test]
     fn names_the_assignee_when_the_task_is_someone_else_s() {
         assert_eq!(
-            task("Maksim Yaromin", &Config::default())
-                .assignee
-                .as_deref(),
+            task("Alice Baker", &Config::default()).assignee.as_deref(),
             Some("Bob Carter")
         );
     }

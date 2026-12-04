@@ -15,6 +15,7 @@ use crate::settings;
 use crate::setup;
 use crate::skill::Skill;
 use crate::state;
+use crate::update::{self, Install, Requirement};
 use crate::wizard;
 use crate::working_tree::WorkingTree;
 use anb_core::StorageError;
@@ -541,12 +542,59 @@ fn open(location: &Location, tree: &impl Tree) -> Result<(FsStorage, Config), Re
     Ok((storage, config))
 }
 
-/// The notebook's storage and settings to write, refused as well when the
-/// notebook is written in a format newer than this build writes.
+/// The notebook's storage and settings to write, refused as well when this
+/// anb is older than the notebook's `min-version`, or the notebook is
+/// written in a format newer than this build writes.
 fn open_to_write(location: &Location, tree: &impl Tree) -> Result<(FsStorage, Config), Refusal> {
     let (storage, config) = open(location, tree)?;
-    config.ensure_writable()?;
+    ensure_writable(&config)?;
     Ok((storage, config))
+}
+
+/// Refuses a write as [`Config::ensure_writable`] does for this anb, with
+/// the command that installs the required version.
+fn ensure_writable(config: &Config) -> Result<(), Refusal> {
+    config
+        .ensure_writable(&update::version())
+        .map_err(|mut refusal| {
+            if let Message::VersionTooOld {
+                required, command, ..
+            } = refusal.as_mut()
+            {
+                *command = Install::running().command(required);
+            }
+            refusal
+        })
+}
+
+/// The notebook's `min-version` when this anb does not meet it.
+fn requirement(config: &Config) -> Option<Requirement> {
+    let version = update::version();
+    let required = config.unmet_min_version(&version)?.version.clone();
+    Some(Requirement {
+        command: Install::running().command(&required),
+        required,
+        version,
+    })
+}
+
+/// Before a command that only reads, the warning that this anb does not
+/// meet the notebook's `min-version`, on standard error when it is a
+/// terminal. A program reads the refusal of a write instead, and an agent
+/// the session text.
+fn warn_reader(config: &Config, json: bool) {
+    let stderr = io::stderr();
+    if json || !stderr.is_terminal() {
+        return;
+    }
+    let Some(Requirement {
+        required, version, ..
+    }) = requirement(config)
+    else {
+        return;
+    };
+    let message = Message::ReadByOlderVersion { required, version };
+    let _ = report::diagnostic(&message, styled(&stderr), &mut stderr.lock());
 }
 
 fn read_notebook(storage: &FsStorage, location: &Location) -> Result<Notebook, Refusal> {
@@ -687,7 +735,7 @@ fn record_type(word: &str) -> Type {
 /// `anb start`.
 fn run_start(start: &Origin, args: &StartArgs, json: bool) -> Result<ExitCode, Refusal> {
     let location = locate(start, false)?;
-    let (mut storage, config) = open(&location, &MemoryTree::new())?;
+    let (mut storage, config) = open_to_write(&location, &MemoryTree::new())?;
     let branch = git::branch(&location.root);
     let recorded = branch
         .as_deref()
@@ -718,7 +766,7 @@ fn run_start(start: &Origin, args: &StartArgs, json: bool) -> Result<ExitCode, R
 /// `anb log`.
 fn run_log(start: &Origin, args: &LogArgs, json: bool) -> Result<ExitCode, Refusal> {
     let location = locate(start, false)?;
-    let (mut storage, _) = open(&location, &MemoryTree::new())?;
+    let (mut storage, _) = open_to_write(&location, &MemoryTree::new())?;
     let entry = entry(&args.text)?;
     let _lock = lock(&location)?;
     let notebook = read_notebook(&storage, &location)?;
@@ -738,7 +786,7 @@ fn run_archive_or_restore(
     move_records: MoveRecords,
 ) -> Result<ExitCode, Refusal> {
     let location = locate(start, false)?;
-    let (mut storage, _) = open(&location, &MemoryTree::new())?;
+    let (mut storage, _) = open_to_write(&location, &MemoryTree::new())?;
     let _lock = lock(&location)?;
     let notebook = read_notebook(&storage, &location)?;
     let replies = move_records(&mut storage, &notebook, &args.names)?;
@@ -748,7 +796,7 @@ fn run_archive_or_restore(
 /// `anb close`.
 fn run_close(start: &Origin, args: &CloseArgs, json: bool) -> Result<ExitCode, Refusal> {
     let location = locate(start, false)?;
-    let (mut storage, config) = open(&location, &MemoryTree::new())?;
+    let (mut storage, config) = open_to_write(&location, &MemoryTree::new())?;
     let outcome = args.outcome.as_deref().map(entry).transpose()?;
     let records = match (args.with_records, args.keep_records) {
         (true, _) => Some(CloseRecords::Archive),
@@ -901,7 +949,7 @@ fn print_replies(replies: &[Reply], json: bool) -> Result<ExitCode, Refusal> {
 /// `anb show`: the record of that name in the project's notebook, or with
 /// `--global` in the global one when the project has none.
 fn run_show(start: &Origin, args: &ShowArgs, json: bool) -> Result<ExitCode, Refusal> {
-    let view = match project_view(start, &args.name) {
+    let view = match project_view(start, &args.name, json) {
         Ok(view) => view,
         Err(_) if args.global => global_view(start, &args.name)?,
         Err(refusal) => return Err(refusal),
@@ -910,10 +958,11 @@ fn run_show(start: &Origin, args: &ShowArgs, json: bool) -> Result<ExitCode, Ref
     finish(report::show(&view, json, &mut stdout).and_then(|()| stdout.flush()))
 }
 
-fn project_view(start: &Origin, name: &str) -> Result<View, Refusal> {
+fn project_view(start: &Origin, name: &str, json: bool) -> Result<View, Refusal> {
     let location = locate(start, false)?;
     let tree = WorkingTree::open(location.root.clone());
-    let (storage, _) = open(&location, &tree)?;
+    let (storage, config) = open(&location, &tree)?;
+    warn_reader(&config, json);
     let notebook = read_notebook(&storage, &location)?;
     let file = write::existing(&notebook, name)?;
     match GitHistory::open(&location.root) {
@@ -1026,22 +1075,8 @@ fn working_files(location: &Location, file: &RecordFile) -> Vec<WorkingFile> {
 fn run_migrate(start: &Origin, args: &MigrateArgs, json: bool) -> Result<ExitCode, Refusal> {
     let location = locate(start, args.global)?;
     let mut storage = FsStorage::new(location.directory.clone());
-    if let Some(format) = settings::format(&storage).filter(|format| *format >= i64::from(FORMAT)) {
-        return Err(Box::new(Message::CurrentFormat {
-            format: u32::try_from(format).unwrap_or(u32::MAX),
-        }));
-    }
+    ensure_migratable(&storage, &location)?;
     let unreadable = |error| unreadable(&location.root, error);
-    let journals = migrate::unfinished(&storage).map_err(unreadable)?;
-    if !journals.is_empty() {
-        return Err(Box::new(Message::UnfinishedMigration {
-            directory: location.name.clone(),
-            journals: journals
-                .iter()
-                .map(|journal| format!("{}/{journal}", location.name))
-                .collect(),
-        }));
-    }
     let store = if args.global {
         None
     } else {
@@ -1078,6 +1113,13 @@ fn run_migrate(start: &Origin, args: &MigrateArgs, json: bool) -> Result<ExitCod
             personal.map(|store| store as &dyn anb_core::Storage),
             tree.as_ref(),
         )
+        .map(|plan| {
+            if args.global {
+                plan
+            } else {
+                plan.requiring(update::version())
+            }
+        })
         .map_err(unreadable)
     };
     if args.dry_run {
@@ -1118,6 +1160,30 @@ fn run_migrate(start: &Origin, args: &MigrateArgs, json: bool) -> Result<ExitCod
         return Ok(ExitCode::SUCCESS);
     }
     rewrite_installed(location, json)
+}
+
+/// Refuses a migration of a notebook that requires a newer anb, that is
+/// format 2 or newer already, or that holds the journals of a migration
+/// 0.10 did not finish.
+fn ensure_migratable(storage: &FsStorage, location: &Location) -> Result<(), Refusal> {
+    ensure_writable(&settings::load(storage, &MemoryTree::new(), &location.name))?;
+    if let Some(format) = settings::format(storage).filter(|format| *format >= i64::from(FORMAT)) {
+        return Err(Box::new(Message::CurrentFormat {
+            format: u32::try_from(format).unwrap_or(u32::MAX),
+        }));
+    }
+    let journals =
+        migrate::unfinished(storage).map_err(|error| unreadable(&location.root, error))?;
+    if journals.is_empty() {
+        return Ok(());
+    }
+    Err(Box::new(Message::UnfinishedMigration {
+        directory: location.name.clone(),
+        journals: journals
+            .iter()
+            .map(|journal| format!("{}/{journal}", location.name))
+            .collect(),
+    }))
 }
 
 /// Rewrites the parts 0.10 installed into the repository of the migrated
@@ -1169,6 +1235,7 @@ fn run_setup(start: &Origin, args: &SetupArgs, json: bool) -> Result<ExitCode, R
         repository,
         home,
     };
+    gate_setup(&site, args.instead.check, json)?;
     if args.instead.remove {
         let reply = setup::removal(&site, options.agents.as_deref())?.write()?;
         return print_replies(&[reply], json);
@@ -1208,6 +1275,22 @@ fn run_setup(start: &Origin, args: &SetupArgs, json: bool) -> Result<ExitCode, R
     } else {
         ExitCode::FAILURE
     })
+}
+
+/// Refuses a setup of a notebook that requires a newer anb, and warns
+/// before `--check`, which writes nothing.
+fn gate_setup(site: &setup::Site, check: bool, json: bool) -> Result<(), Refusal> {
+    if !site.notebook.is_dir() {
+        return Ok(());
+    }
+    let tree = WorkingTree::open(site.repository.clone());
+    let config = settings::load(&FsStorage::new(site.notebook.clone()), &tree, &site.name);
+    if check {
+        warn_reader(&config, json);
+        Ok(())
+    } else {
+        ensure_writable(&config)
+    }
 }
 
 /// Whether a person sits at this run: the wizard reads standard input and
@@ -1428,6 +1511,7 @@ fn run_context(start: &Origin, args: &ContextArgs, json: bool) -> Result<ExitCod
     let location = locate(start, false)?;
     let tree = WorkingTree::open(location.root.clone());
     let (storage, config) = open(&location, &tree)?;
+    warn_reader(&config, json);
     let notebook = read_notebook(&storage, &location)?;
     let none = BTreeSet::new();
     let mut stdout = io::stdout().lock();
@@ -1447,7 +1531,7 @@ fn run_context(start: &Origin, args: &ContextArgs, json: bool) -> Result<ExitCod
             &config,
         )
         .map_err(tree_unreadable)?;
-        let text = catalog::session_start(&session, &location.name);
+        let text = catalog::session_start(&session, &location.name, requirement(&config).as_ref());
         report::context(&text, &session, json, &mut stdout)
     } else {
         let mut touches = Vec::new();
@@ -1495,7 +1579,7 @@ fn run_hook(start: &Origin, args: &HookArgs) -> ExitCode {
     };
     let moment = event.moment.clone();
     let printed = reply_within(harness.as_ref(), &moment, HOOK_DEADLINE, move || {
-        hook_text(&origin, agent.harness().as_ref(), &event)
+        brought(&origin, agent.harness().as_ref(), &event)
     });
     let _ = write!(io::stdout(), "{printed}");
     ExitCode::SUCCESS
@@ -1507,18 +1591,35 @@ fn run_hook(start: &Origin, args: &HookArgs) -> ExitCode {
 /// took on a notebook of 4,330 records.
 const HOOK_DEADLINE: Duration = Duration::from_secs(2);
 
-/// What `anb hook` prints at `moment`: the reply of `harness` around the
-/// text `work` gives within `deadline`; nothing when the text is empty or
-/// not ready by then.
+/// What `anb hook` prints at `moment`: the reply of `harness` around what
+/// `work` brings within `deadline`; nothing when its text is empty or not
+/// ready by then.
 fn reply_within(
     harness: &dyn Hooks,
     moment: &Moment,
     deadline: Duration,
-    work: impl FnOnce() -> String + Send + 'static,
+    work: impl FnOnce() -> Brought + Send + 'static,
 ) -> String {
     match within(deadline, work) {
-        Some(text) if !text.is_empty() => harness.reply(moment, &text),
+        Some(brought) if !brought.text.is_empty() => {
+            harness.reply(moment, &brought.text, brought.notice.as_deref())
+        }
         _ => String::new(),
+    }
+}
+
+/// What an event brings: the text for the session, and at session start
+/// the line for the person while this anb does not meet the notebook's
+/// `min-version`.
+#[derive(Default)]
+struct Brought {
+    text: String,
+    notice: Option<String>,
+}
+
+impl From<String> for Brought {
+    fn from(text: String) -> Self {
+        Brought { text, notice: None }
     }
 }
 
@@ -1537,13 +1638,13 @@ fn within<T: Send + 'static>(
 }
 
 /// What `event` brings to the session, empty when it brings nothing.
-fn hook_text(origin: &Origin, harness: &dyn Hooks, event: &Event) -> String {
+fn brought(origin: &Origin, harness: &dyn Hooks, event: &Event) -> Brought {
     let Ok(location) = locate(origin, false) else {
-        return String::new();
+        return Brought::default();
     };
     let tree = WorkingTree::open(location.root.clone());
     let Ok((storage, config)) = open(&location, &tree) else {
-        return String::new();
+        return Brought::default();
     };
     let session = event.session.as_deref();
     if let Moment::SessionStart { fresh } = event.moment {
@@ -1559,11 +1660,12 @@ fn hook_text(origin: &Origin, harness: &dyn Hooks, event: &Event) -> String {
         Moment::Prompt { .. } => delivery.prompt,
     };
     if !switched_on {
-        return String::new();
+        return Brought::default();
     }
     let Ok(notebook) = read_notebook(&storage, &location) else {
-        return catalog::UNREADABLE_NOTEBOOK.to_owned();
+        return catalog::UNREADABLE_NOTEBOOK.to_owned().into();
     };
+    let requirement = requirement(&config);
     let hook = Hook {
         origin,
         location: &location,
@@ -1572,6 +1674,7 @@ fn hook_text(origin: &Origin, harness: &dyn Hooks, event: &Event) -> String {
         notebook: &notebook,
         tree: &tree,
         session,
+        requirement: requirement.as_ref(),
     };
     let lines = match &event.moment {
         Moment::SessionStart { .. } => hook.session_start(),
@@ -1579,8 +1682,16 @@ fn hook_text(origin: &Origin, harness: &dyn Hooks, event: &Event) -> String {
         Moment::Prompt { prompt } => Ok(hook.prompt(prompt)),
     };
     match lines {
-        Ok(lines) => lines.join("\n"),
-        Err(ReadFailed) => catalog::UNREADABLE_NOTEBOOK.to_owned(),
+        Ok(lines) => Brought {
+            text: lines.join("\n"),
+            notice: match (&event.moment, &requirement) {
+                (Moment::SessionStart { .. }, Some(requirement)) => {
+                    Some(catalog::notice(requirement))
+                }
+                _ => None,
+            },
+        },
+        Err(ReadFailed) => catalog::UNREADABLE_NOTEBOOK.to_owned().into(),
     }
 }
 
@@ -1596,6 +1707,8 @@ struct Hook<'a> {
     notebook: &'a Notebook,
     tree: &'a WorkingTree,
     session: Option<&'a str>,
+    /// The notebook's `min-version`, when this anb does not meet it.
+    requirement: Option<&'a Requirement>,
 }
 
 impl Hook<'_> {
@@ -1625,6 +1738,7 @@ impl Hook<'_> {
             &facts,
             &self.location.name,
             listed.missing_links,
+            self.requirement,
             self.harness.cap(),
         ))
     }
@@ -1863,7 +1977,8 @@ fn check_skill(
 fn run_list(start: &Origin, args: &ListArgs, json: bool) -> Result<ExitCode, Refusal> {
     let location = locate(start, args.global)?;
     let tree = MemoryTree::new();
-    let (storage, _) = open(&location, &tree)?;
+    let (storage, config) = open(&location, &tree)?;
+    warn_reader(&config, json);
     let notebook = read_notebook(&storage, &location)?;
     let mut words = args.words.iter().peekable();
     let record_type = words
@@ -1986,9 +2101,9 @@ fn checked(
         notebook = read_notebook(storage, location)?;
     }
     let diagnosis = check::diagnose(&notebook, tree, history, config).map_err(tree_unreadable)?;
-    let diagnostics = diagnosis
-        .messages
+    let diagnostics = check::required_version(config, &update::version())
         .into_iter()
+        .chain(diagnosis.messages)
         .filter_map(|message| {
             check::level(&message, config).map(|level| Diagnostic { message, level })
         })
@@ -2115,7 +2230,7 @@ mod tests {
             Duration::ZERO,
             move || {
                 let _ = released.recv();
-                "agent-notebook: a late text".to_owned()
+                "agent-notebook: a late text".to_owned().into()
             },
         );
         drop(release);
@@ -2126,8 +2241,11 @@ mod tests {
     fn a_hook_whose_text_is_ready_in_time_prints_the_reply_of_its_harness() {
         let harness = Agent::ClaudeCode.harness();
         let printed = reply_within(harness.as_ref(), &prompt(), HOOK_DEADLINE, || {
-            "agent-notebook: a text".to_owned()
+            "agent-notebook: a text".to_owned().into()
         });
-        assert_eq!(printed, harness.reply(&prompt(), "agent-notebook: a text"));
+        assert_eq!(
+            printed,
+            harness.reply(&prompt(), "agent-notebook: a text", None)
+        );
     }
 }

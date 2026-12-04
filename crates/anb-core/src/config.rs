@@ -10,7 +10,9 @@
 use crate::check::Warning;
 use crate::message::Message;
 use crate::record::{BUILT_IN_FIELDS, Type};
+use semver::Version;
 use serde::Serialize;
+use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
 /// The format this build writes.
@@ -31,11 +33,17 @@ pub enum Value {
 
 pub type Table = BTreeMap<String, Value>;
 
+/// The line each top-level key of a settings file stands on, from 1.
+pub type KeyLines = BTreeMap<String, usize>;
+
 /// What the host found at the place of one settings file.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Content {
     Missing,
-    Table(Table),
+    Table {
+        table: Table,
+        lines: KeyLines,
+    },
     /// The file is not in the settings syntax; `line` is where the parser
     /// stopped.
     Malformed {
@@ -111,6 +119,9 @@ pub enum Form {
     Types(&'static [&'static str]),
     /// A list of one-line strings.
     Values,
+    /// A version as `anb --version` prints it: three numbers and, for a
+    /// pre-release, its suffix.
+    Version,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -176,10 +187,21 @@ pub struct CheckSettings {
     pub deny: Vec<Warning>,
 }
 
+/// The oldest anb that writes the notebook, as the team's file sets it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MinVersion {
+    pub version: Version,
+    /// The line of the team's file that sets it.
+    pub line: usize,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Config {
     pub format: u32,
     pub extends: Vec<String>,
+    pub min_version: Option<MinVersion>,
+    /// The team's settings file, from the repository root.
+    pub team_file: String,
     pub delivery: Delivery,
     pub limits: Limits,
     pub task: TaskSettings,
@@ -195,6 +217,8 @@ impl Default for Config {
         Config {
             format: FORMAT,
             extends: Vec::new(),
+            min_version: None,
+            team_file: String::new(),
             delivery: Delivery {
                 rules: RulesDelivery::List,
                 session_start: true,
@@ -241,32 +265,54 @@ impl Config {
             directory: directory.to_owned(),
             ..Layering::default()
         };
+        layering.config.team_file = format!("{directory}/{TEAM_FILE}");
         let team = layering.table(&SettingsFile::Team, team);
         let extends = team
             .as_ref()
-            .map(|table| layering.extends(table))
+            .map(|(table, _)| layering.extends(table))
             .unwrap_or_default();
         for path in &extends {
             let file = SettingsFile::Extended(path.clone());
-            if let Some(table) = layering.table(&file, read_extended(path)) {
-                layering.apply(&file, &table);
+            if let Some((table, lines)) = layering.table(&file, read_extended(path)) {
+                layering.apply(&file, &table, &lines);
             }
         }
-        if let Some(table) = team {
-            layering.apply(&SettingsFile::Team, &table);
+        if let Some((table, lines)) = team {
+            layering.apply(&SettingsFile::Team, &table, &lines);
         }
-        if let Some(table) = layering.table(&SettingsFile::Local, local) {
-            layering.apply(&SettingsFile::Local, &table);
+        if let Some((table, lines)) = layering.table(&SettingsFile::Local, local) {
+            layering.apply(&SettingsFile::Local, &table, &lines);
         }
         let mut config = layering.config;
         config.extends = extends;
         config
     }
 
+    /// The `min-version` an anb of version `running` is older than, by
+    /// `SemVer` precedence; `None` when it meets the setting or there is none.
+    #[must_use]
+    pub fn unmet_min_version(&self, running: &Version) -> Option<&MinVersion> {
+        self.min_version
+            .as_ref()
+            .filter(|required| running.cmp_precedence(&required.version) == Ordering::Less)
+    }
+
     /// # Errors
-    /// [`Message::NewerFormat`] when the notebook is written in a format
-    /// newer than [`FORMAT`]: what this build writes would not be that format.
-    pub fn ensure_writable(&self) -> Result<(), Box<Message>> {
+    /// [`Message::VersionTooOld`] when `running`, the version of this anb,
+    /// is older than `min-version`: the team requires a newer one to write.
+    /// Else [`Message::NewerFormat`] when the notebook is written in a
+    /// format newer than [`FORMAT`]: what this build writes would not be
+    /// that format.
+    pub fn ensure_writable(&self, running: &Version) -> Result<(), Box<Message>> {
+        if let Some(required) = self.unmet_min_version(running) {
+            return Err(Box::new(Message::VersionTooOld {
+                file: self.team_file.clone(),
+                line: required.line,
+                required: required.version.clone(),
+                version: running.clone(),
+                command: None,
+            }));
+        }
         if self.format > FORMAT {
             return Err(Box::new(Message::NewerFormat {
                 format: self.format,
@@ -289,7 +335,7 @@ struct Setting {
 
 const SETTINGS: &[Setting] = &[
     Setting {
-        key: "format",
+        key: FORMAT_KEY,
         form: Form::Format,
         local: false,
         set: |config, value| assign(format(value), &mut config.format),
@@ -405,8 +451,12 @@ const SETTINGS: &[Setting] = &[
     },
 ];
 
+/// The team's settings file, in the notebook's directory.
+pub const TEAM_FILE: &str = "config.toml";
+const FORMAT_KEY: &str = "format";
 const EXTENDS: &str = "extends";
 const FIELDS: &str = "fields";
+pub const MIN_VERSION: &str = "min-version";
 
 #[derive(Default)]
 struct Layering {
@@ -425,9 +475,9 @@ impl Layering {
         });
     }
 
-    fn table(&mut self, file: &SettingsFile, content: Content) -> Option<Table> {
+    fn table(&mut self, file: &SettingsFile, content: Content) -> Option<(Table, KeyLines)> {
         match content {
-            Content::Table(table) => return Some(table),
+            Content::Table { table, lines } => return Some((table, lines)),
             Content::Missing if matches!(file, SettingsFile::Extended(_)) => {
                 self.report(file, ConfigProblem::Missing);
             }
@@ -462,11 +512,15 @@ impl Layering {
         paths
     }
 
-    fn apply(&mut self, file: &SettingsFile, table: &Table) {
+    fn apply(&mut self, file: &SettingsFile, table: &Table, lines: &KeyLines) {
         for (key, value) in table {
             match key.as_str() {
                 EXTENDS if *file == SettingsFile::Team => {}
-                EXTENDS => self.ignore(file, key),
+                MIN_VERSION if *file == SettingsFile::Team => {
+                    let line = lines.get(key).copied().unwrap_or(1);
+                    self.require(value, line);
+                }
+                EXTENDS | MIN_VERSION => self.ignore(file, key),
                 FIELDS if *file == SettingsFile::Local => self.ignore(file, key),
                 FIELDS => self.declare_fields(file, value),
                 _ => self.apply_key(file, key, value),
@@ -493,7 +547,7 @@ impl Layering {
         };
         let allowed = match file {
             SettingsFile::Local => setting.local,
-            SettingsFile::Extended(_) => setting.key != "format",
+            SettingsFile::Extended(_) => setting.key != FORMAT_KEY,
             SettingsFile::Team => true,
         };
         if !allowed {
@@ -501,6 +555,19 @@ impl Layering {
         } else if !(setting.set)(&mut self.config, value) {
             let applies = (setting.current)(&self.config);
             self.bad_value(file, key, value, setting.form, applies);
+        }
+    }
+
+    /// Sets `min-version` from `value`, written at `line` of the team's
+    /// file. A version with build metadata is refused: precedence ignores
+    /// it, so it would name a version that no comparison can tell apart.
+    fn require(&mut self, value: &Value, line: usize) {
+        let version = word(value)
+            .and_then(|text| Version::parse(text).ok())
+            .filter(|version| version.build.is_empty());
+        match version {
+            Some(version) => self.config.min_version = Some(MinVersion { version, line }),
+            None => self.bad_value(&SettingsFile::Team, MIN_VERSION, value, Form::Version, None),
         }
     }
 

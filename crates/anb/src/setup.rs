@@ -14,11 +14,13 @@ use crate::harness::{
 };
 use crate::settings;
 use crate::skill::Skill;
+use crate::update;
 use crate::working_tree::WorkingTree;
 use anb_core::config::{ConfigProblem, Content, Delivery, FORMAT, RulesDelivery, SettingsFile};
 use anb_core::message::Message;
 use anb_core::record::{Name, Record};
 use anb_core::write::{Reply, SetupAction, SetupFact, SetupFile};
+use semver::Version;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -667,7 +669,8 @@ fn settings_row(site: &Site, plan: &Plan) -> Result<(Row, Delivery), Box<Message
     }
     let mut document = settings_document(site, existing.as_deref().unwrap_or(NEW_SETTINGS))?;
     let tree = WorkingTree::open(site.repository.clone());
-    let mut facts = level_settings(&mut document, plan.level);
+    let mut facts: Vec<SetupFact> = raise_min_version(&mut document).into_iter().collect();
+    facts.extend(level_settings(&mut document, plan.level));
     if let Some(rules) = plan.rules {
         let word = match rules {
             RulesDelivery::List => "list",
@@ -682,7 +685,7 @@ fn settings_row(site: &Site, plan: &Plan) -> Result<(Row, Delivery), Box<Message
     }
     for path in &plan.extends {
         let problem = match settings::extended(&tree, path) {
-            Content::Table(_) => None,
+            Content::Table { .. } => None,
             Content::Malformed { line } => Some(ConfigProblem::Malformed { line }),
             Content::Missing | Content::Unreadable => Some(ConfigProblem::Missing),
         };
@@ -739,6 +742,25 @@ fn settings_document(site: &Site, text: &str) -> Result<toml_edit::DocumentMut, 
     }
 }
 
+/// Sets `min-version` in `document` to this anb's version where it is
+/// missing, older or not a version. A newer one never reaches here: a
+/// setup by an older anb is refused before it plans anything.
+fn raise_min_version(document: &mut toml_edit::DocumentMut) -> Option<SetupFact> {
+    let version = update::version();
+    let was = document.get(MIN_VERSION).map(|item| {
+        item.as_str()
+            .map_or_else(|| item.to_string(), str::to_owned)
+    });
+    if was.as_deref().and_then(|was| Version::parse(was).ok()) == Some(version.clone()) {
+        return None;
+    }
+    document.insert(MIN_VERSION, toml_edit::value(version.to_string()));
+    Some(SetupFact::MinVersion {
+        version: version.to_string(),
+        was,
+    })
+}
+
 /// Writes the starting point `level` into `document`: `session` switches
 /// the first touch and the prompt off, `full` removes both keys.
 fn level_settings(document: &mut toml_edit::DocumentMut, level: Option<Level>) -> Vec<SetupFact> {
@@ -784,6 +806,7 @@ pub fn level(site: &Site) -> Option<Level> {
     }
 }
 
+const MIN_VERSION: &str = "min-version";
 const DELIVERY: &str = "delivery";
 const FIRST_TOUCH: &str = "first-touch";
 const PROMPT: &str = "prompt";

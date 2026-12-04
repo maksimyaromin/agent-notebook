@@ -67,7 +67,7 @@ fn the_real_case() -> Repository {
     repository.commit("Bob Carter", "2026-10-26", "remember the rule");
     std::fs::create_dir_all(repository.root().join("src/pricing")).unwrap();
     repository.git(&["mv", OLD, NEW]);
-    repository.commit("Maksim Yaromin", "2026-10-27", "move prices into pricing");
+    repository.commit("Alice Baker", "2026-10-27", "move prices into pricing");
     repository
 }
 

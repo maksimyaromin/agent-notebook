@@ -199,14 +199,10 @@ mod a_started_task {
         let repository = with_meter_task();
         let started = repository.anb(&["start", "task.weigh-every-parcel"]);
         assert!(
-            stdout(&started).contains("             assignee: Maksim Yaromin\n"),
+            stdout(&started).contains("             assignee: Alice Baker\n"),
             "{started:?}"
         );
-        assert!(
-            repository
-                .read(METER)
-                .contains("assignee: Maksim Yaromin\n")
-        );
+        assert!(repository.read(METER).contains("assignee: Alice Baker\n"));
     }
 
     #[test]
@@ -220,11 +216,7 @@ mod a_started_task {
             "",
         );
         repository.anb(&["start", "task.weigh-every-parcel"]);
-        assert!(
-            repository
-                .read(METER)
-                .contains("assignee: Bob Carter\n")
-        );
+        assert!(repository.read(METER).contains("assignee: Bob Carter\n"));
     }
 }
 
@@ -238,7 +230,7 @@ fn with_json_prints_the_typed_fields_of_the_reply_and_no_sentence() {
     assert_eq!(reply["record"], "task.weigh-every-parcel");
     assert_eq!(reply["branch"], "fix/scale");
     assert_eq!(reply["branch_written"], true);
-    assert_eq!(reply["assignee"], "Maksim Yaromin");
+    assert_eq!(reply["assignee"], "Alice Baker");
 }
 
 #[test]

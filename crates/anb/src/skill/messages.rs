@@ -9,6 +9,7 @@ use anb_core::history::Commit;
 use anb_core::message::{Changes, Form, Location, Message, Referrer, Renamed, Span, Titled};
 use anb_core::notebook::Reference;
 use anb_core::record::{Name, Type};
+use semver::Version;
 use std::fmt::Write as _;
 
 const NOTEBOOK: &str = ".agent-notebook";
@@ -119,6 +120,10 @@ fn renamed() -> Renamed {
         ),
         similarity: 70,
     }
+}
+
+fn version(text: &str) -> Version {
+    Version::parse(text).expect("an example version")
 }
 
 fn lines(first: usize, last: usize) -> Lines {
@@ -367,6 +372,12 @@ fn diagnostics() -> Vec<Message> {
                 key: "limits.rulez".to_owned(),
             }),
         },
+        Message::CheckedByOlderVersion {
+            file: SETTINGS.to_owned(),
+            line: 2,
+            required: version("0.12.0"),
+            version: version("0.11.4"),
+        },
         Message::SkillDiffers {
             file: ".claude/skills/anb/SKILL.md".to_owned(),
             directory: ".claude/skills/anb".to_owned(),
@@ -393,6 +404,17 @@ fn refusals() -> Vec<Message> {
         },
         Message::OlderFormat,
         Message::NewerFormat { format: 3 },
+        Message::VersionTooOld {
+            file: SETTINGS.to_owned(),
+            line: 2,
+            required: version("0.12.0"),
+            version: version("0.11.4"),
+            command: Some(
+                ["npm", "install", "--global", "@supolka/agent-notebook@0.12.0"]
+                    .map(str::to_owned)
+                    .to_vec(),
+            ),
+        },
         Message::CurrentFormat { format: 2 },
         Message::UncommittedChanges {
             directory: NOTEBOOK.to_owned(),

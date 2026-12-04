@@ -272,8 +272,8 @@ pub trait Hooks: Harness {
     fn event(&self, input: &[u8]) -> Option<Event>;
 
     /// What `anb hook` prints to hand `text` to the session at `moment`,
-    /// its line ending included.
-    fn reply(&self, moment: &Moment, text: &str) -> String;
+    /// and `notice` to the person, its line ending included.
+    fn reply(&self, moment: &Moment, text: &str, notice: Option<&str>) -> String;
 
     /// Names `session`, and this harness as the agent, to the commands the
     /// agent runs later in the session, where the harness offers a way.

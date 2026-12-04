@@ -53,6 +53,30 @@ error[newer-format]: this notebook is format 3; this anb writes format 2
  |
  = help: install a newer anb
 
+error[version-too-old]: this notebook requires anb 0.12.0 or newer; this is anb 0.11.4
+--> .agent-notebook/config.toml:2
+ = note: nothing was written; anb show, list, check and context still read the notebook
+ = help: `anb update` installs anb 0.12.0: it runs `npm install --global @supolka/agent-notebook@0.12.0`
+
+error[version-too-old]: this notebook requires anb 0.12.0 or newer; this is anb 0.11.4
+--> .agent-notebook/config.toml:2
+ = note: nothing was written; anb show, list, check and context still read the notebook
+ = help: install anb 0.12.0; with npm: `npm install --global @supolka/agent-notebook@0.12.0`
+
+warning[version-too-old]: this notebook requires anb 0.12.0 or newer; this is anb 0.11.4
+--> .agent-notebook/config.toml:2
+ = note: the check of this anb can differ from the check of anb 0.12.0
+ = help: `anb update` installs anb 0.12.0
+
+warning[version-too-old]: this notebook requires anb 0.12.0 or newer; this is anb 0.11.4
+ |
+ = help: `anb update` installs it; until then this anb reads the notebook and does not write it
+
+warning[bad-config]: min-version cannot be "0.12"
+--> .agent-notebook/config.toml
+ = note: expected a version such as 0.12.0; no version is required
+ = help: correct the setting
+
 error[older-format]: this notebook is format 1
  |
  = help: `anb migrate --dry-run` shows what migration changes
@@ -604,7 +628,7 @@ error[duplicate-name]: a record named decision.emails-are-in-english exists
  = note: ~/.agent-notebook/archive/decisions/decision.emails-are-in-english.md
  = help: keep the record where it is
 
-     Summary 19,526 records, 1 binding: 90 errors, 12 warnings
+     Summary 19,526 records, 1 binding: 92 errors, 15 warnings
              6 errors can be fixed with `anb check --fix`
 
        Fixed decision.order-delete-keeps-invoices
@@ -623,6 +647,11 @@ error[duplicate-name]: a record named decision.emails-are-in-english exists
 .agent-notebook/config.toml:3: warning[bad-config] .agent-notebook/config.toml is not valid TOML
 .agent-notebook/local/config.toml: warning[bad-config] .agent-notebook/local/config.toml cannot be read
 error[newer-format] this notebook is format 3; this anb writes format 2
+.agent-notebook/config.toml:2: error[version-too-old] this notebook requires anb 0.12.0 or newer; this is anb 0.11.4
+.agent-notebook/config.toml:2: error[version-too-old] this notebook requires anb 0.12.0 or newer; this is anb 0.11.4
+.agent-notebook/config.toml:2: warning[version-too-old] this notebook requires anb 0.12.0 or newer; this is anb 0.11.4
+warning[version-too-old] this notebook requires anb 0.12.0 or newer; this is anb 0.11.4
+.agent-notebook/config.toml: warning[bad-config] min-version cannot be "0.12"
 error[older-format] this notebook is format 1
 error[current-format] this notebook is format 2 already
 error[uncommitted-changes] .agent-notebook has uncommitted changes
@@ -715,7 +744,7 @@ error[project-reference] decision.emails-are-in-english refers to 2 records of t
 error[project-reference] 1 record of this project refers to decision.emails-are-in-english
 error[project-reference] 2 records of the global notebook refer to decision.emails-are-in-english
 error[duplicate-name] a record named decision.emails-are-in-english exists
-     Summary 19,526 records, 1 binding: 90 errors, 12 warnings
+     Summary 19,526 records, 1 binding: 92 errors, 15 warnings
              6 errors can be fixed with `anb check --fix`
 
 warning[bad-config]: delivery.rules cannot be "lists"
@@ -797,6 +826,7 @@ warning: 2 steps are unchecked
              working set: 12 tasks, 6 rules, 9 decisions, 7 notes
              archive: 40 tasks, 2 rules, 14 decisions, 3 notes
        Wrote .agent-notebook/config.toml
+             min-version = "0.12.0"
              6 fields declared: priority, blocked-by, to, reason, hold, closed
         Next anb check
       Copied ~/.agent-notebook to ~/.agent-notebook.format-1
@@ -833,6 +863,7 @@ warning: --dry-run: nothing was written
      Writing .agent-notebook/.gitignore
              local/
      Writing .agent-notebook/config.toml
+             min-version = "0.12.0"
              1 field declared: priority
      Summary 2 records to migrate to format 2
              working set: 0 tasks, 1 rule, 0 decisions, 1 note
@@ -990,9 +1021,38 @@ Your rules (1), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
 
 Check: 2 errors. Run `anb check`.
 
+agent-notebook: this repository requires anb 0.12.0 or newer; this is anb 0.11.4
+  This anb reads the notebook and refuses every command that writes it.
+  Until it is updated, leave the files under .agent-notebook/ unchanged.
+  Tell the user. Once they agree, run `anb update --yes`: it runs `npm install --global @supolka/agent-notebook@0.12.0`.
+
+agent-notebook: the current task is task.abandoned-cart-loses-discount
+  Title: An abandoned cart loses its discount
+  Assignee: Bob Carter
+  Next step (2 of 3): price the abandoned cart
+  Log entry (2026-11-11, Bob Carter/claude-code): Reproduced on main.
+  Last log entry (2026-11-12, Bob Carter/claude-code): The discount ends before the cart.
+    The fix is in review.
+  File: .agent-notebook/tasks/task.abandoned-cart-loses-discount.md
+
+Rules of this repository (1). Each is a file in .agent-notebook/rules/ that gives its reason.
+  Do not ship an order until its payment is confirmed
+
+Your rules (1), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
+  Never refund without a receipt
+
+Check: 2 errors. Run `anb check`.
+
+agent-notebook: this repository requires anb 0.12.0 or newer; this is anb 0.11.4
+  This anb reads the notebook and refuses every command that writes it.
+  Until it is updated, leave the files under .agent-notebook/ unchanged.
+  Tell the user that anb 0.12.0 is required. anb cannot tell how this anb was installed; npm installs it with `npm install --global @supolka/agent-notebook@0.12.0`.
+
 agent-notebook: 3 tasks name this branch, task.abandoned-cart-loses-discount, task.price-every-item and task.price-shipping; `anb start <name>` chooses
 
 Check: 1 error. Run `anb check`.
+
+agent-notebook: this repository requires anb 0.12.0 or newer; this is anb 0.11.4, which reads the notebook and does not write it. `anb update` installs 0.12.0.
 
 agent-notebook: 4 records are bound to crates/anb/src/git.rs
   rule      decision.git-answers-in-two-seconds: A git call that does not answer in two seconds is abandoned

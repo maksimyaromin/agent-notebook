@@ -249,7 +249,8 @@ fn reply(command: &str) -> Option<String> {
                 "{}\n",
                 ClaudeCode.reply(
                     &Moment::SessionStart { fresh: true },
-                    "agent-notebook: no current task"
+                    "agent-notebook: no current task",
+                    None
                 )
             ),
         ),
@@ -385,7 +386,7 @@ fn session_start() -> String {
         global: Vec::new(),
         errors: Some(1),
     };
-    let mut text = catalog::session_start(&session, ".agent-notebook").join("\n");
+    let mut text = catalog::session_start(&session, ".agent-notebook", None).join("\n");
     text.push('\n');
     text
 }
@@ -406,6 +407,7 @@ fn migrated() -> String {
             }],
         }],
         settings: ".agent-notebook/config.toml".to_owned(),
+        min_version: Some(semver::Version::new(0, 12, 0)),
         fields: Vec::new(),
         removed: Vec::new(),
         directories: Vec::new(),

@@ -1,6 +1,6 @@
 //! `anb hook --agent pi`: what each event the Pi extension passes on
-//! brings, printed as the text alone, since the extension hands it to Pi
-//! in Pi's own return values.
+//! brings, printed as one JSON object whose `text` the extension hands to
+//! Pi in Pi's own return values.
 
 use super::*;
 
@@ -23,14 +23,24 @@ fn event(repository: &Repository, name: &str) -> Value {
     event
 }
 
-/// What the hook printed on `event`, after checking that it exited 0 and
-/// wrote nothing to standard error.
-fn printed(repository: &Repository, event: &Value) -> String {
+/// The object the hook printed on `event`, after checking that it exited
+/// 0 and wrote nothing to standard error; `None` when it printed nothing.
+fn replied(repository: &Repository, event: &Value) -> Option<Value> {
     let command = repository.command(&["hook", "--agent", "pi"]);
     let output = Repository::fed(command, event);
     assert_eq!(output.status.code(), Some(0), "{output:?}");
     assert_eq!(stderr(&output), "", "{output:?}");
-    stdout(&output)
+    (!output.stdout.is_empty()).then(|| serde_json::from_slice(&output.stdout).unwrap())
+}
+
+/// The text the hook printed on `event`, after checking that its object
+/// carries nothing else; empty when it printed nothing.
+fn printed(repository: &Repository, event: &Value) -> String {
+    let Some(reply) = replied(repository, event) else {
+        return String::new();
+    };
+    assert_eq!(reply.as_object().unwrap().len(), 1, "{reply}");
+    reply["text"].as_str().unwrap().to_owned()
 }
 
 mod a_session_start {
@@ -112,5 +122,30 @@ mod a_prompt {
 `anb show <name>` prints a record."
         );
         assert_eq!(printed(&repository, &event), "");
+    }
+}
+
+mod a_notebook_that_requires_a_newer_anb {
+    use super::*;
+
+    #[test]
+    fn opens_the_session_start_text_with_the_requirement_and_gives_the_notice() {
+        let repository = requiring("999.0.0");
+        let event = event(&repository, "session-start-startup");
+        assert_eq!(
+            replied(&repository, &event),
+            Some(json!({
+                "text": format!("{}\n\n{SESSION_START}", requirement_part()),
+                "notice": notice(),
+            }))
+        );
+    }
+
+    #[test]
+    fn gives_no_notice_beside_a_prompt() {
+        let repository = requiring("999.0.0");
+        let mut event = event(&repository, "prompt");
+        event["prompt"] = json!("does the index export one module?");
+        assert!(!printed(&repository, &event).is_empty());
     }
 }

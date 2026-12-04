@@ -88,7 +88,7 @@ mod a_record_bound_to_lines {
             stdout(&added),
             "       Added decision.git-answers-in-two-seconds
              .agent-notebook/decisions/decision.git-answers-in-two-seconds.md
-             author: Maksim Yaromin (git user.name)
+             author: Alice Baker (git user.name)
              task: task.check-asks-git-for-renames
        Bound crates/anb/src/git.rs#L29-L35
              checksum: 0e574e0c0e6a14d3
@@ -521,7 +521,7 @@ mod with_json {
         assert_eq!(reply["code"], "added");
         assert_eq!(reply["record"], "decision.git-answers-in-two-seconds");
         assert_eq!(reply["file"], DECISION);
-        assert_eq!(reply["author"], "Maksim Yaromin");
+        assert_eq!(reply["author"], "Alice Baker");
         assert_eq!(
             reply["bindings"][0]["path"],
             "crates/anb/src/git.rs#L29-L35"

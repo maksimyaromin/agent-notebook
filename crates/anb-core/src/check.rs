@@ -19,6 +19,7 @@ use crate::notebook::{Notebook, Place, RecordFile, Reference, edit_distance};
 use crate::record::{BUILT_IN_FIELDS, Name, Position, Type};
 use crate::tree::{Kind, Tree, TreeError};
 use assessment::{Finding, Status};
+use semver::Version;
 use serde::Serialize;
 use std::collections::BTreeMap;
 
@@ -34,22 +35,25 @@ pub enum Warning {
     MissingLink,
     SharedBranch,
     BadConfig,
+    VersionTooOld,
 }
 
 impl Warning {
-    pub const ALL: [Warning; 4] = [
+    pub const ALL: [Warning; 5] = [
         Warning::MissingMention,
         Warning::MissingLink,
         Warning::SharedBranch,
         Warning::BadConfig,
+        Warning::VersionTooOld,
     ];
 
     /// The code of each warning, in the order of [`Warning::ALL`].
-    pub const CODES: [&'static str; 4] = [
+    pub const CODES: [&'static str; 5] = [
         Warning::MissingMention.code(),
         Warning::MissingLink.code(),
         Warning::SharedBranch.code(),
         Warning::BadConfig.code(),
+        Warning::VersionTooOld.code(),
     ];
 
     #[must_use]
@@ -59,6 +63,7 @@ impl Warning {
             Warning::MissingLink => "missing-link",
             Warning::SharedBranch => "shared-branch",
             Warning::BadConfig => "bad-config",
+            Warning::VersionTooOld => "version-too-old",
         }
     }
 
@@ -83,6 +88,19 @@ pub fn level(message: &Message, config: &Config) -> Option<Level> {
         return None;
     }
     Some(Level::Warning)
+}
+
+/// The warning that `running`, the version of the anb that checks, is
+/// older than the notebook's `min-version`, at the line that sets it.
+#[must_use]
+pub fn required_version(config: &Config, running: &Version) -> Option<Message> {
+    let required = config.unmet_min_version(running)?;
+    Some(Message::CheckedByOlderVersion {
+        file: config.team_file.clone(),
+        line: required.line,
+        required: required.version.clone(),
+        version: running.clone(),
+    })
 }
 
 /// Every diagnostic of the settings, the notebook's files, its records and

@@ -112,6 +112,15 @@ fn collect(root: &Path, directory: &Path, files: &mut Vec<String>) {
     }
 }
 
+/// The version of this anb, which setup writes as `min-version`.
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// The team's settings as setup writes them into a new notebook, then
+/// `rest`.
+fn settings(rest: &str) -> String {
+    format!("format = 2\nmin-version = \"{VERSION}\"\n{rest}")
+}
+
 fn stdout(output: &Output) -> String {
     String::from_utf8(output.stdout.clone()).unwrap()
 }
@@ -203,10 +212,7 @@ mod in_a_repository_with_nothing_to_install_into {
             repository.files(),
             [".agent-notebook/.gitignore", ".agent-notebook/config.toml"]
         );
-        assert_eq!(
-            repository.read(".agent-notebook/config.toml"),
-            "format = 2\n"
-        );
+        assert_eq!(repository.read(".agent-notebook/config.toml"), settings(""));
         assert_eq!(repository.read(".agent-notebook/.gitignore"), "local/\n");
     }
 
@@ -249,8 +255,10 @@ mod the_default_setup {
         let repository = with_claude_codex_and_github();
         assert_eq!(
             repository.setup(&["setup", "--yes"]),
-            "       Found .claude/, .codex/, .github/workflows/
+            format!(
+                "       Found .claude/, .codex/, .github/workflows/
        Wrote .agent-notebook/config.toml
+             min-version = \"{VERSION}\"
        Wrote .agent-notebook/.gitignore
        Wrote .claude/settings.json
              3 hook entries: SessionStart, UserPromptSubmit, PreToolUse
@@ -264,6 +272,7 @@ mod the_default_setup {
              the agent-notebook block
        Wrote .github/workflows/agent-notebook.yml
 "
+            )
         );
     }
 
@@ -358,6 +367,102 @@ jobs:
     }
 }
 
+mod min_version {
+    use super::*;
+
+    #[test]
+    fn is_this_anb_s_version_in_a_new_notebook() {
+        let repository = Repository::new();
+        let printed = repository.setup(&["setup", "--yes"]);
+        assert_eq!(repository.read(".agent-notebook/config.toml"), settings(""));
+        assert!(
+            printed.contains(&format!(
+                "       Wrote .agent-notebook/config.toml\n             min-version = \"{VERSION}\"\n"
+            )),
+            "{printed}"
+        );
+    }
+
+    #[test]
+    fn is_raised_from_an_older_version_with_what_it_was() {
+        let repository = Repository::new();
+        repository.write(
+            ".agent-notebook/config.toml",
+            "format = 2\nmin-version = \"0.0.1\"\n",
+        );
+        let printed = repository.setup(&["setup", "--yes"]);
+        assert_eq!(repository.read(".agent-notebook/config.toml"), settings(""));
+        assert!(
+            printed.contains(&format!(
+                "       Wrote .agent-notebook/config.toml\n             min-version = \"{VERSION}\", was \"0.0.1\": an older anb reads this notebook and does not write it\n"
+            )),
+            "{printed}"
+        );
+    }
+
+    #[test]
+    fn equal_to_this_anb_s_leaves_the_file_unchanged() {
+        let repository = Repository::new();
+        repository.write(".agent-notebook/config.toml", &settings(""));
+        let printed = repository.setup(&["setup", "--yes"]);
+        assert!(
+            printed.contains("   Unchanged .agent-notebook/config.toml\n"),
+            "{printed}"
+        );
+    }
+
+    #[test]
+    fn newer_than_this_anb_refuses_the_setup_and_writes_nothing() {
+        let repository = Repository::new();
+        repository.write(
+            ".agent-notebook/config.toml",
+            "format = 2\nmin-version = \"999.0.0\"\n",
+        );
+        let refused = repository.anb(&["setup", "--yes"]);
+        assert_eq!(refusal(&refused), "version-too-old");
+        assert_eq!(repository.files(), [".agent-notebook/config.toml"]);
+    }
+
+    #[test]
+    fn newer_than_this_anb_leaves_the_check_of_the_setup_running() {
+        let repository = Repository::new();
+        repository.write(
+            ".agent-notebook/config.toml",
+            "format = 2\nmin-version = \"999.0.0\"\n",
+        );
+        let checked = repository.anb(&["setup", "--check"]);
+        assert_ne!(checked.status.code(), Some(2), "{checked:?}");
+    }
+
+    #[test]
+    fn is_not_written_into_the_global_notebook() {
+        let repository = Repository::new();
+        repository.setup(&["setup", "--global"]);
+        assert_eq!(
+            fs::read_to_string(repository.home.path().join(".agent-notebook/config.toml")).unwrap(),
+            "format = 2\n"
+        );
+    }
+
+    #[test]
+    fn is_the_version_the_ci_job_runs() {
+        let repository = with_claude_codex_and_github();
+        repository.setup(&["setup", "--yes"]);
+        let settings: toml::Table = repository
+            .read(".agent-notebook/config.toml")
+            .parse()
+            .unwrap();
+        let required = settings["min-version"].as_str().unwrap();
+        assert!(
+            repository
+                .read(".github/workflows/agent-notebook.yml")
+                .contains(&format!(
+                    "npx --yes @supolka/agent-notebook@{required} check"
+                )),
+        );
+    }
+}
+
 mod an_option {
     use super::*;
 
@@ -394,9 +499,12 @@ mod an_option {
         assert_eq!(repository.files(), expected);
         assert_eq!(
             printed,
-            "       Wrote .agent-notebook/config.toml
+            format!(
+                "       Wrote .agent-notebook/config.toml
+             min-version = \"{VERSION}\"
        Wrote .agent-notebook/.gitignore
 "
+            )
         );
     }
 
@@ -406,7 +514,7 @@ mod an_option {
         repository.setup(&["setup", "--level", "session"]);
         assert_eq!(
             repository.read(".agent-notebook/config.toml"),
-            "format = 2\n\n[delivery]\nfirst-touch = false\nprompt = false\n"
+            settings("\n[delivery]\nfirst-touch = false\nprompt = false\n")
         );
         let hooks = json(&repository.read(".claude/settings.json"))["hooks"].clone();
         assert_eq!(
@@ -420,10 +528,7 @@ mod an_option {
         let repository = with_claude_codex_and_github();
         repository.setup(&["setup", "--level", "session"]);
         repository.setup(&["setup", "--level", "full"]);
-        assert_eq!(
-            repository.read(".agent-notebook/config.toml"),
-            "format = 2\n"
-        );
+        assert_eq!(repository.read(".agent-notebook/config.toml"), settings(""));
         let hooks = json(&repository.read(".claude/settings.json"))["hooks"].clone();
         assert_eq!(hooks.as_object().unwrap().len(), 3);
     }
@@ -439,7 +544,9 @@ mod an_option {
         repository.setup(&["setup", "--extends", "method/anb.toml"]);
         assert_eq!(
             repository.read(".agent-notebook/config.toml"),
-            "format = 2 # ours\nextends = [\"method/anb.toml\"]\n\n[task]\nlog-entries = 3\n"
+            format!(
+                "format = 2 # ours\nmin-version = \"{VERSION}\"\nextends = [\"method/anb.toml\"]\n\n[task]\nlog-entries = 3\n"
+            )
         );
     }
 
@@ -691,7 +798,9 @@ mod rules_native {
             .collect();
         assert_eq!(
             lines.join("\n"),
-            "       Wrote .agent-notebook/config.toml
+            format!(
+                "       Wrote .agent-notebook/config.toml
+             min-version = \"{VERSION}\"
              delivery.rules = \"native\"
        Wrote .claude/settings.json
       Linked .claude/rules/agent-notebook -> ../../.agent-notebook/rules
@@ -703,6 +812,7 @@ mod rules_native {
              1 line: /.claude/rules/agent-notebook-local
       Linked ~/.claude/rules/agent-notebook -> ~/.agent-notebook/rules
              no rules yet"
+            )
         );
         assert!(
             repository
@@ -827,10 +937,7 @@ mod remove {
         let repository = with_claude_codex_and_github();
         repository.setup(&["setup", "--yes"]);
         repository.setup(&["setup", "--remove"]);
-        assert_eq!(
-            repository.read(".agent-notebook/config.toml"),
-            "format = 2\n"
-        );
+        assert_eq!(repository.read(".agent-notebook/config.toml"), settings(""));
         assert!(!repository.exists(".github/workflows/agent-notebook.yml"));
         assert!(!repository.exists(".claude/skills/anb"));
     }

@@ -15,5 +15,6 @@ pub mod settings;
 pub mod setup;
 pub mod skill;
 pub mod state;
+pub mod update;
 pub mod wizard;
 pub mod working_tree;

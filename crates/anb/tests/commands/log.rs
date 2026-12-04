@@ -15,7 +15,7 @@ fn with_current_task() -> Repository {
         "Weigh every parcel",
         "2026-11-20",
         "",
-        "Every parcel is weighed.\n\n- 2026-11-21 Maksim Yaromin: The scale reads the parcel.\n",
+        "Every parcel is weighed.\n\n- 2026-11-21 Alice Baker: The scale reads the parcel.\n",
     );
     repository.write(
         ".agent-notebook/local/state/task",
@@ -33,7 +33,7 @@ fn appends_one_dated_entry_and_changes_no_other_byte() {
     assert_eq!(
         repository.read(METER),
         format!(
-            "{before}- {} Maksim Yaromin: Committed, rebased on main.\n",
+            "{before}- {} Alice Baker: Committed, rebased on main.\n",
             today()
         )
     );
@@ -54,7 +54,7 @@ fn names_the_agent_after_the_author_and_replies_with_the_entry() {
         stdout(&logged),
         format!(
             "      Logged task.weigh-every-parcel
-             {} Maksim Yaromin/claude-code: The order view keeps the summed rule; its test states it.
+             {} Alice Baker/claude-code: The order view keeps the summed rule; its test states it.
 ",
             today()
         )
@@ -70,7 +70,7 @@ fn indents_the_continuation_lines_of_a_text_by_two_spaces() {
     ]);
     assert!(
         repository.read(METER).ends_with(&format!(
-            "- {} Maksim Yaromin: Two findings:\n  the meter double counts\n  the cache hides it\n",
+            "- {} Alice Baker: Two findings:\n  the meter double counts\n  the cache hides it\n",
             today()
         )),
         "{}",
@@ -88,7 +88,7 @@ fn to_a_named_task_leaves_the_current_task_alone() {
     assert!(
         repository
             .read(rounding)
-            .ends_with("Maksim Yaromin: Rounded half up.\n")
+            .ends_with("Alice Baker: Rounded half up.\n")
     );
     assert_eq!(repository.read(METER), before);
 }
@@ -150,7 +150,7 @@ fn after_a_last_line_without_a_line_end_starts_on_a_line_of_its_own() {
     repository.anb(&["log", "Committed.", "--task", "task.weigh-every-parcel"]);
     assert!(
         repository.read(METER).ends_with(&format!(
-            "Every parcel is weighed.\n- {} Maksim Yaromin: Committed.\n",
+            "Every parcel is weighed.\n- {} Alice Baker: Committed.\n",
             today()
         )),
         "{}",
@@ -163,12 +163,12 @@ fn in_a_file_with_crlf_line_ends_with_crlf() {
     let repository = Repository::new();
     repository.write(
         METER,
-        "---\r\ntitle: Weigh every parcel\r\nauthor: Maksim Yaromin\r\ncreated: 2026-11-20\r\n---\r\nGoal.\r\n",
+        "---\r\ntitle: Weigh every parcel\r\nauthor: Alice Baker\r\ncreated: 2026-11-20\r\n---\r\nGoal.\r\n",
     );
     let before = repository.read(METER);
     repository.anb(&["log", "One\ntwo", "--task", "task.weigh-every-parcel"]);
     assert_eq!(
         repository.read(METER),
-        format!("{before}- {} Maksim Yaromin: One\r\n  two\r\n", today())
+        format!("{before}- {} Alice Baker: One\r\n  two\r\n", today())
     );
 }
