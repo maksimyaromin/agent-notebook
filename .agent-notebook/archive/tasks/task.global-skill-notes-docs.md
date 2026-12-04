@@ -1,17 +1,13 @@
 ---
-id: task.global-skill-notes-docs
-type: task
-state: closed
-title: Global skills: docs and skill teach the phrase
-by: Maksim Yaromin
-via: claude-code
-from: task.global-notebook
-link: sha 1e90c72e442da84323499b3d4b430b8a9d0329d7
-blocked-by: task.global-root-and-flags
-blocked-by: task.skill-from-help-ci-drift-check
+title: "Global skills: docs and skill teach the phrase"
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-08-29
-updated: 2026-09-05
+task: task.global-notebook
+blocked-by: task.global-root-and-flags, task.skill-from-help-ci-drift-check
 closed: 2026-09-05
+links:
+  - 1e90c72e442da84323499b3d4b430b8a9d0329d7
 ---
 
 The generated skill and help teach the Global Notebook and the skills-as-notes convention: a global Note tagged skill is addressed by name, so 'use the global skill X' resolves through anb without a file path.

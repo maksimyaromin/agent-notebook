@@ -1,12 +1,8 @@
 ---
-id: note.report-docs-site-full-usable-published
-type: note
-state: retired
-title: Report: Docs site: full, usable, published on Cloudflare Pages
-by: Maksim Yaromin
-from: task.docs-site-full-usable-published-on
+title: "Report: Docs site: full, usable, published on Cloudflare Pages"
+author: Maksim Yaromin
 created: 2026-09-05
-updated: 2026-09-05
+task: task.docs-site-full-usable-published-on
 ---
 
 # The documentation site (2026-09-05)

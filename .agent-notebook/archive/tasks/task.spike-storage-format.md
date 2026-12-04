@@ -1,13 +1,9 @@
 ---
-id: task.spike-storage-format
-type: task
-state: closed
-title: Spike: storage & format
-by: Maksim Yaromin
-via: claude-code
-tags: spike
+title: "Spike: storage & format"
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-08-24
-updated: 2026-08-24
+tags: spike
 closed: 2026-08-24
 ---
 

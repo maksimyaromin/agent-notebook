@@ -1,7 +1,6 @@
-//! The skills the binary installs into a project, one directory each under
-//! a host's `skills/`: [`anb`], rendered from the binary so it cannot drift,
-//! and [`atlas`], written by hand and carried in the binary. This module owns
-//! what the two share: the frontmatter mark `setup` rewrites by, the list of
+//! The skill the binary installs into a project, one directory under a
+//! host's `skills/`: [`anb`], rendered from the binary so it cannot drift.
+//! This module owns the frontmatter mark `setup` rewrites by, the list of
 //! installables, and writing a skill's files into a directory or diffing them
 //! against it.
 
@@ -10,7 +9,6 @@ use std::fs;
 use std::path::Path;
 
 pub mod anb;
-pub mod atlas;
 
 /// The frontmatter line by which `setup` knows a skill file as its own. A
 /// user who deletes the line owns the file from then on: setup rewrites only
@@ -24,28 +22,18 @@ pub struct Installable {
     pub files: Vec<(&'static str, String)>,
 }
 
-/// Both skills the binary carries: the one rendered from itself and the
-/// atlas, written by hand.
+/// The skill the binary carries, rendered from itself.
 #[must_use]
-pub fn installable() -> [Installable; 2] {
+pub fn installable() -> [Installable; 1] {
     let rendered = anb::render();
-    [
-        Installable {
-            name: anb::NAME,
-            files: rendered
-                .files()
-                .iter()
-                .map(|(file, text)| (*file, (*text).to_owned()))
-                .collect(),
-        },
-        Installable {
-            name: atlas::NAME,
-            files: atlas::files()
-                .iter()
-                .map(|(file, text)| (*file, (*text).to_owned()))
-                .collect(),
-        },
-    ]
+    [Installable {
+        name: anb::NAME,
+        files: rendered
+            .files()
+            .iter()
+            .map(|(file, text)| (*file, (*text).to_owned()))
+            .collect(),
+    }]
 }
 
 /// Which committed file differs from the rendering.
@@ -128,22 +116,14 @@ mod tests {
     }
 
     #[test]
-    fn setup_installs_the_rendered_skill_and_the_atlas() {
-        let [anb, atlas] = installable();
+    fn setup_installs_the_rendered_skill() {
+        let [anb] = installable();
         assert_eq!(anb.name, "anb");
         let rendered = self::anb::render();
         assert_eq!(
             anb.files,
             rendered
                 .files()
-                .iter()
-                .map(|(file, text)| (*file, (*text).to_owned()))
-                .collect::<Vec<_>>()
-        );
-        assert_eq!(atlas.name, "anb-atlas");
-        assert_eq!(
-            atlas.files,
-            self::atlas::files()
                 .iter()
                 .map(|(file, text)| (*file, (*text).to_owned()))
                 .collect::<Vec<_>>()

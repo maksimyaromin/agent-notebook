@@ -1,12 +1,8 @@
 ---
-id: note.report-readme-the-page-a-stranger-reads
-type: note
-state: retired
-title: Report: README: the page a stranger reads first
-by: Maksim Yaromin
-from: task.readme-the-page-a-stranger-reads-first
+title: "Report: README: the page a stranger reads first"
+author: Maksim Yaromin
 created: 2026-09-05
-updated: 2026-09-05
+task: task.readme-the-page-a-stranger-reads-first
 ---
 
 # README: the page a stranger reads first (2026-09-05)

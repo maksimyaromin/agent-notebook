@@ -465,7 +465,6 @@ created: 2026-11-19
             .env("HOME", home)
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_CEILING_DIRECTORIES", home.parent().unwrap())
-            .env_remove("ANB_FORMAT")
             .env_remove("ANB_NOTEBOOK")
             .env_remove("NO_COLOR")
             .output()

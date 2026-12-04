@@ -1,15 +1,10 @@
 ---
-id: task.gate-final-cli-name
-type: task
-state: closed
-title: Gate: final CLI name
-by: Maksim Yaromin
-via: claude-code
-tags: gate
-blocked-by: task.milestone-cli-complete
-blocked-by: task.skills
+title: "Gate: final CLI name"
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-08-29
-updated: 2026-09-05
+tags: gate
+blocked-by: task.milestone-cli-complete, task.skills
 closed: 2026-09-05
 ---
 

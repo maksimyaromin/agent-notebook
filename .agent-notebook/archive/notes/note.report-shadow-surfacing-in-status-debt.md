@@ -1,12 +1,8 @@
 ---
-id: note.report-shadow-surfacing-in-status-debt
-type: note
-state: retired
-title: Report: Shadow surfacing in Status/Debt
-by: Maksim Yaromin
-from: task.global-shadow-surfacing
+title: "Report: Shadow surfacing in Status/Debt"
+author: Maksim Yaromin
 created: 2026-08-30
-updated: 2026-08-30
+task: task.global-shadow-surfacing
 ---
 
 # Shadow surfacing in Status/Debt — what shipped

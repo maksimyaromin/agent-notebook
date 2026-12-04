@@ -1,16 +1,13 @@
 ---
-id: task.spike-record-model
-type: task
-state: closed
-title: Spike: record model
-by: Maksim Yaromin
-via: claude-code
-tags: spike
-link: note note.report-spike-record-model
-blocked-by: task.spike-storage-format
+title: "Spike: record model"
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-08-24
-updated: 2026-08-25
+tags: spike
+blocked-by: task.spike-storage-format
 closed: 2026-08-25
+links:
+  - note.report-spike-record-model
 ---
 
 Literature sweep (agent memory typologies, lifecycle/decay models, knowledge curation). Type sufficiency of the 4 records; lifecycle details (review as optional station per D5); holds; Origin-based aging; multi-user by. Close: spec update.

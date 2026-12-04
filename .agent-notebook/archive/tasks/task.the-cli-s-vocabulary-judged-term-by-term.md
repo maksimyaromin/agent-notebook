@@ -1,17 +1,14 @@
 ---
-id: task.the-cli-s-vocabulary-judged-term-by-term
-type: task
-state: closed
 title: The CLI's vocabulary, judged term by term
-by: Maksim Yaromin
-via: claude-code
-from: task.improvements
-tags: cli
-link: note note.report-the-cli-s-vocabulary-judged-term
-priority: 1
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-09-05
-updated: 2026-09-05
+task: task.improvements
+tags: cli
+priority: 1
 closed: 2026-09-05
+links:
+  - note.report-the-cli-s-vocabulary-judged-term
 ---
 
 Maintainer's request 2026-09-05, restated after two refused words (drop, withdraw): this is serious analytical work, not a pass over the help text. Read every word the CLI speaks at every level — verbs, flags, state values, envelope keys, kinds, error and finding codes, the words a reply and a refusal print, the help texts, the glossary — and judge each on four stated criteria: (1) an engineering product for engineers: the plainest word an engineer already uses for this, never a term borrowed from another field; (2) unification: one word for one concept across every level, the fewest distinct words in the whole vocabulary; (3) no over-complication: a made-up synonym is worse than an apt everyday word; (4) the maintainer's ear and eye: rounded, smooth words without ragged letters — agent-notebook is the model, withdraw the counterexample. Method: the full inventory first; then a systematic sweep of what engineer-facing trackers and CLIs call the same concepts (git, gh, jira, linear, beads, taskwarrior and their kin), findings classified tried-versus-theory; then a verdict per term with the reason and the rejected alternatives. Deliverables: one Decision recording every verdict, kept and changed alike; CONTEXT.md rewritten to the settled vocabulary; the renames applied across code, tests, help and error texts, the old words swept by search. Words that live in the file format — state values, envelope keys, type and kind words — bind every existing notebook: a rename carries its migration in the same change, or the word stays and the Decision says why. Acceptance: check green on this repository's own notebook; every command in the help runs as printed; the Task's reasoned ending (task.close-drop-ends-a-task-without-work) takes its word from here; the generated skill and the docs inherit the settled words, so this closes before the skill generator starts.

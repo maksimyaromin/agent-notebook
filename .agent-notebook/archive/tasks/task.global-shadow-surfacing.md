@@ -1,16 +1,13 @@
 ---
-id: task.global-shadow-surfacing
-type: task
-state: closed
 title: Shadow surfacing in Status/Debt
-by: Maksim Yaromin
-via: claude-code
-from: task.global-notebook
-link: note note.report-shadow-surfacing-in-status-debt
-blocked-by: task.global-root-and-flags
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-08-29
-updated: 2026-08-30
+task: task.global-notebook
+blocked-by: task.global-root-and-flags
 closed: 2026-08-30
+links:
+  - note.report-shadow-surfacing-in-status-debt
 ---
 
 A project Decision conflicting with a global Decision shadows it for this repository. Project Status/Debt names the pair — both ids, both authors — never silent, never auto-resolved. Status computation reads the global root read-only; absence of a global root is not an error.

@@ -1,14 +1,11 @@
 ---
-id: task.skill-structure
-type: task
-state: closed
 title: Align the author skill with writing-skills structure
-by: Maksim Yaromin
-via: codex
-link: note note.report-align-the-author-skill-with
+author: Maksim Yaromin
+agent: codex
 created: 2026-09-06
-updated: 2026-09-06
 closed: 2026-09-06
+links:
+  - note.report-align-the-author-skill-with
 ---
 
 Keep the accepted author method and existing Rust source layout. Consolidate conceptual guidance into the main skill, use the requested authoring structure and direct agent instructions, retain heavy CLI references, and verify behavior against a no-guidance baseline before rewriting. Validate generated files and documentation.

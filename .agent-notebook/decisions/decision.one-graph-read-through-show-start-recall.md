@@ -1,14 +1,10 @@
 ---
-id: decision.one-graph-read-through-show-start-recall
-type: decision
-state: active
-kind: shape
 title: One graph, read through show, start and recall
-by: Maksim Yaromin
-via: claude-code
-link: issue https://github.com/maksimyaromin/agent-notebook/issues/91
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-09-30
-updated: 2026-09-30
+links:
+  - https://github.com/maksimyaromin/agent-notebook/issues/91
 ---
 
 An edge stays an edge wherever its records live. The archive changes only what a read offers unasked: a read reaches an archived record through an edge from a live record or by its named id, never by default.

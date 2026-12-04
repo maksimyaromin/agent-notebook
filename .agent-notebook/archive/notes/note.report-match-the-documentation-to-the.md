@@ -1,12 +1,8 @@
 ---
-id: note.report-match-the-documentation-to-the
-type: note
-state: retired
-title: Report: Match the documentation to the authors voice
-by: Maksim Yaromin
-from: task.docs-author-voice
+title: "Report: Match the documentation to the authors voice"
+author: Maksim Yaromin
 created: 2026-09-06
-updated: 2026-09-06
+task: task.docs-author-voice
 ---
 
 # Documentation author voice

@@ -1,118 +1,79 @@
 ---
 name: anb
-description: Recall and maintain project memory in repositories using agent-notebook. Use for continuing work, recording decisions or domain knowledge, and applying personal practices across sessions.
+description: Use when a task asks what a team decided or knows, or asks to find, read or write a task, rule, decision or note in `.agent-notebook/`; when a line that begins `agent-notebook:` appears in the session; or when `anb` refuses a command or `anb check` prints a diagnostic such as error[modified].
 metadata:
   managed-by: anb
 ---
 
-# anb
+# agent-notebook
 
-Keep the context that makes the next decision easier. The notebook connects work, domain knowledge and personal practices; it does not replace the project's tracker, documentation or source code. Use the CLI for notebook changes. Plain Markdown remains readable without this skill.
+`.agent-notebook/` holds what a team knows about this repository, one Markdown file per record, and `anb` writes the files. `anb <command> --help` lists the options of a command, and [references/commands.md](references/commands.md) shows every command with one reply.
 
-## Recall before acting
+## Records
 
-Run `anb recall` at the start of a session, unless a hook has already supplied it. It shows current work, this session's focus, and the standing rules from the project and from your private notebooks, each labelled with its audience. Open `.agents/anb.md` if present for the project's workflow extensions; do not copy or fork this installed skill to customize it.
+| Type | Directory | What it holds | When a session receives it |
+|---|---|---|---|
+| task | `tasks/` | a piece of work with its steps and its log | at session start, while it is the current task |
+| rule | `rules/` | a standing instruction for whoever works here | at session start when it names no path, otherwise on the first touch of a file its paths match |
+| decision | `decisions/` | a choice that was made, and why | on the first touch of a file it is bound to, or when a message matches its title |
+| note | `notes/` | a fact, a term or an idea | when a search finds it, or when a message matches its title |
 
-Follow the user's subject. Other Decisions and Notes appear only as counts until the work needs them:
+A record's name is its file name without `.md`. A name never changes, so a rule can have a name that begins with `decision.`. `archive/` holds the records that have ended, `local/` holds records that stay on this machine, and `~/.agent-notebook/` is the global notebook, with the same layout.
 
-| Question | Read | Why |
-|---|---|---|
-| What does this record connect to? | `anb show <id>` | It lists every related record as an id, archived ones included; `show` one of them to go further. `start <id>` replies with the same read. |
-| Where is this subject recorded? | `anb recall "<words>"` or `anb list --match "<words>"` | The search matches words, not meanings, so try the project's other words when the first ones miss. |
+A decision bound to seven lines of code:
 
-Use `--all` when a reply reports omitted content. Read referenced source material when the decision depends on it. A remembered conclusion is evidence with a scope, not permission to ignore the current request, code or source.
+```markdown
+---
+title: A git call that does not answer in two seconds is abandoned
+author: Ada
+created: 2026-12-03
+task: task.check-asks-git-for-renames
+paths:
+  - path: crates/anb/src/git.rs#L29-L35
+    checksum: 0e574e0c0e6a14d3
+---
+Every git subprocess runs under one deadline of two seconds. A call that misses it is killed and counts as no answer.
+```
 
-## Find the work before starting
+## Finding a record
 
-Creating work does not assign it. A named request needs three steps:
+`anb list <text>` lists the records whose name or title has a word that begins with each part of the text. When the first word is `tasks`, `rules`, `decisions` or `notes`, it lists that type only. `anb show <name>` prints a record with the status of each binding and the records that name it. `anb context` prints the text a session starts with, and `anb context <path>` prints the records bound to that file.
 
-1. Find the intended result. Search with `anb list --match "<words>" --team`, using the domain's vocabulary, and read plausible matches and their origins. An idea may have several deliveries; ask if the intended one remains ambiguous. Use `list --for <id> --team --all --archive` to inspect its composition, including completed, unassigned and other people's work. Dependencies and contextual links are not constituent work.
-2. Agree the responsibility before changing assignments or state. For a whole result, any unfinished part assigned to another person requires a coordination question. Ask whether to coordinate the result or take a separate part; keep assignments and state unchanged until the answer. A request for one specific Task does not claim its siblings. Joining another session's Task also needs agreement. An explicit collaboration instruction can supply that agreement; a generic request to begin the result cannot.
-3. Start the agreed work. For the whole result, start its Task, inspect `ready --for <id> --team` and explicitly start the chosen child; `start --next` would otherwise resume the active parent. The parent records accountability for the outcome, while each child keeps its own assignment and the session focuses on the step being executed. Do not start every child or assign every related record. Close the parent only after its required parts and overall acceptance are verified.
+## Writing a record
 
-`anb start` resumes this session's focus when the host supplies a session identity. `anb start <id>` starts the named Task, and `anb start --next` takes eligible work. For the next part of a larger task, use `anb start --next --for <hub>`. Without an unambiguous focus, inspect `status` and ask which active Task the user means. Do not silently choose the most recently updated Task.
-
-A session has one focus; a person may have several sessions and active Tasks. Switching this session does not put another session's work on hold. A hold means the work is waiting for something, not that an agent changed its attention. If this session already has active, unheld work within the requested scope, `start --next` resumes it; finish or explicitly switch that focus before taking more. An explicit `--for` can select a different scope.
-
-## Choose what deserves memory
-
-Save information when it changes future action and would otherwise be expensive or unreliable to recover. Search before creating a second account of the same fact. Keep the smallest record that explains the conclusion, its scope and the evidence or source behind it.
-
-| What must survive | Where it belongs |
+| Command | What it does |
 |---|---|
-| Current result, failed attempt or next action | A comment on the relevant record |
-| Work with a checkable outcome | A Task |
-| An unresolved choice that blocks or changes future work | A Question |
-| A settled constraint or choice, with its reason | A Decision |
-| A choice, spec or open doubt that serves one piece of design work | A Decision, Note or Question added with `--task <id>`, so it leaves with that Task |
-| Reusable evidence, vocabulary, a model or a procedure | A Note |
-| A canonical ticket, document or web source | A link plus the useful local conclusion |
+| `anb add <type> "<title>"` | writes a new record; git's `user.name` is its author and the current task is its task |
+| `anb bind <name> <binding>` | binds a record to code, or binds it again after the code changed |
+| `anb start <task>` | makes a task the current task of this working tree |
+| `anb log "<entry>"` | appends a dated entry to the log of the current task |
+| `anb close --outcome "<how it ended>"` | closes the current task and moves it to the archive |
+| `anb archive <name>` | moves a record that has ended to the archive |
+| `anb move <name> --local` | moves a record to `local/`; `--global` moves it to the global notebook and `--shared` brings it back |
 
-A small request can be one Task. A brief read or explanation needs no Task. Create an idea Note when a proposal must outlive individual deliveries; a spec when maintained acceptance criteria need their own home; an investigation Task when research itself has a deliverable. None is a compulsory stage.
+## Bindings
 
-Use Note kinds to help retrieval: `fact`, `term`, `model`, `guide`, `idea` or `spec`. Decision kinds distinguish a standing `rule`, a design `shape` and an agreed exception `drift`. A Note's active state means it is maintained, not that its proposal is approved. Preserve uncertainty explicitly.
+A binding is one item of a record's `paths`, and it has one of two shapes:
 
-Progress is episodic: append what happened and what it changes. Reusable knowledge is consolidated: update the maintained explanation when evidence supports it. A repeated observation is not automatically a rule. When evidence contradicts a record, inspect the source and scope, then clarify, supersede or retire it; do not delete history merely because it is old. There are no invented confidence scores or automatic forgetting schedules.
+```yaml
+paths:
+  - crates/anb/src/hook/**
+  - path: crates/anb/src/git.rs#L29-L35
+    checksum: 0e574e0c0e6a14d3
+```
 
-Before consolidating, read the existing explanation and relevant alternatives alongside the new evidence. Integrate the supported change without discarding still-valid constraints. A new observation can refine an established model; a different ruling needs explicit supersession. Review knowledge when evidence, scope or a user request calls for it, not merely because it was retrieved.
+A bare string is a file, a directory or a pattern, written from the repository root in the syntax Claude Code reads in the `paths` of a rule. A directory is written as `dir/**`. A mapping binds lines of one file, named with GitHub's fragment `#L<first>-L<last>`, and holds the checksum of those lines. `anb add --path` and `anb bind` compute the checksum. A rule takes patterns only, and lines belong to a decision.
 
-Write for a reader who has no notebook tool or skill. Give the record a searchable title in the project's vocabulary. Open its body with the subject and useful conclusion, then include the scope, reason and source needed to act correctly. Name an important related record in prose as well as linking its id; an opaque id is not an explanation. Mark proposals, exceptions and superseded claims explicitly. Avoid “as discussed,” unexplained abbreviations and conclusions recoverable only from a chat transcript. Keep maintained knowledge separate from the chronological log of attempts.
+## Diagnostics
 
-## Choose the audience
+`anb check` reports each problem as `error[code]: what is wrong` with its place in the record. Its `= note:` lines give facts, and its `= help:` lines give a command that runs as written. When a command refuses, or `check` prints a code you do not know, read [references/messages.md](references/messages.md).
 
-The default notebook is shared project memory. Authorship records who contributed; it does not make a project rule private. Shared knowledge is recalled regardless of who wrote it. Work views share the notebook's configured `scope`: `mine` follows the current person's assignments, while the default `team` shows everyone's work. Explicit audience flags override that default for the current request.
+A failing binding is `moved`, `modified` or `deleted`. `anb check --fix` rewrites a moved binding that has one new place. For the other two, read the record and the change that the help line names, then repair the record in one of three ways:
 
-Use `--personal` for this person's practices in this project and `--global` for practices across projects. Both stay outside the repository and hold Notes and Decisions, not Tasks or Questions. For “work this way for me here,” choose personal; for “always do this for me,” choose global. A team rule belongs in the project only when its team-wide authority is established. Ask if that distinction would materially change the instruction.
+1. When it still holds, `anb bind <name> '<path>#L<first>-L<last>'` binds it to the lines as they are now.
+2. When it no longer holds, edit it, or write the record that replaces it with `anb add <type> "<title>" --supersedes <name>`.
+3. When the code it describes is gone, `anb archive <name>` ends it.
 
-Record only the reusable instruction and its scope. Do not copy credentials, private customer evidence or personal details into shared memory. Private sources remain labelled during recall; they do not silently override a project requirement. If practices conflict, explain the relevant constraint instead of resolving it by audience rank.
+## Lines that begin with `agent-notebook:`
 
-Shared typed links resolve within the shared notebook. A colleague's `check` must not depend on private files. Link external systems with their canonical URL or project-relative path, for example `--link "doc <url>"`; retain provenance without copying the whole source. A notebook record does not authorize edits or messages in the linked system.
-
-## Carry out the user's intent
-
-Before an unfamiliar operation, read `anb <command> --help`. A new record's title becomes its id, so write a title worth citing. A long title is cut at a word boundary and a taken id gets a suffix, so never rebuild an id from a title: use the id the reply returns, and when one script creates a record and names it in a later command, choose the id with `--id`. `collision` in the reply names the record that already held the id, which may be the same work. Set `--via` to your actual agent tool on additions and attributed comments or outcomes; leave the accountable person's identity to the host.
-
-| The user asks | Operation |
-|---|---|
-| “Change that wording” | `edit <id> --title "…"` or `edit <id> --body-file <path>` |
-| “That one is a standing rule” | `edit <id> --kind rule`; a rule reaches every session opening |
-| “Add this finding” | `comment <id> --body "…"` |
-| “Assign it to Grace” | `edit <id> --taken-by Grace` |
-| “Put it back in the shared queue” | `edit <id> --clear taken-by` |
-| “Ask Grace” | A Question with `--to Grace`; do not send an external message without authorization |
-| “What is on my list?” | `status --mine`, or `ready --mine` for eligible work |
-| “See what the team is doing” | `status --team`, or `ready --for <hub> --team` |
-| “What is Grace doing?” | `status --by Grace` |
-| “These need to happen first” | `block <task> <prerequisite>` |
-| “This is waiting on an answer” | `hold <id> --reason "…"`; use `unhold` when it can resume |
-| “It is done” | Verify, then `close <id> --body "Result, evidence and limits."` |
-| “That work is no longer needed” | `close <id> --reason "…"` |
-| “This knowledge no longer applies” | `retire <id> --body "What changed and where to look now."` |
-
-Body flags have the same meaning on add, edit, comment and outcome commands: `--body` supplies text; `--body-file <path>` reads a file; `--body-file -` reads standard input. Editing a body replaces it, so read the existing record first and preserve unrelated content. Comments append without replacing it.
-
-Make a Task's result and completion evidence clear. Connect records only for a reason: `--from` identifies their origin, `--task` binds a record's lifetime to a Task, `block` expresses a prerequisite, a bare id in prose supplies context, and `--link "<kind> <target>"` declares a typed relationship. Related work is not necessarily blocked work. For a larger outcome, a hub Task can have children created `--from` it; block the hub on deliverables whose completion it actually requires.
-
-When a Task follows a Decision, cite the Decision's full id in the Task or link it with `--link "follows <id>"`; the tool follows only full ids.
-
-Bind a record with `--task` when it serves one piece of work and loses its value once that work is done, such as the choices, specs and open questions of a design. It then leaves for the archive with that Task, and the Tasks that cite it still reach it through `show`. Leave a record unbound when it should outlive the work; a `rule` is never bound. The close reply lists the records born from a Task that no binding covers, so the choice can be made before the archive. [The worked session](references/session.md) shows a design Task end to end.
-
-Do not take a colleague's Task just because you can edit its assignment. An explicit reassignment request authorizes that change; otherwise choose your own work or the untaken queue. Use `start <id> --join` only for intentional collaboration on the same Task.
-
-## Keep a shared domain language
-
-Build models from concrete scenarios and check them against the system. Explain who owns state, which changes must agree, what is allowed and what crosses a context boundary. Separate current behavior from proposals. A class name alone does not establish a domain concept.
-
-Keep local definitions in the model; extract a term when independent lookup is useful. Where roles or contexts give a word different meanings, explain the translation rather than imposing one misleading definition. Link models to governing Decisions and relevant Tasks. Product, design, support and engineering can contribute scenarios, constraints and evidence to the same model without adopting an engineering-only workflow.
-
-Keep each maintained claim in one place. Summarize the part needed for current work and link to its canonical source. A tracker still owns delivery commitments; documentation still owns published explanations; the notebook remembers how those sources affect this work.
-
-## Verify and leave a continuation
-
-Close work only after verifying its promised outcome. A concise outcome in the Task is enough; attach a separate report only when its length or reuse warrants one. Use `submit --to <name>` when acceptance belongs to someone else. Close answered Questions with `--resolved-by <id>` or `--reason`. Archive finished records when they no longer belong in the working set; keep reusable knowledge live.
-
-Before leaving unfinished work, comment with the result, evidence and next concrete action. Run `anb check` after notebook changes and resolve relevant findings. A structured refusal supplies a code, cause and recovery action; correct the cause before retrying. If a write's result is uncertain, inspect the record before repeating creation. Commit only within the user's sharing policy and authorization.
-
-The default replies use TOON, a standard compact representation of the same data returned by `--json`. Counts describe the total, omissions are explicit, and `more` gives the command that expands the same read. Recall reports omissions per audience in `sources`; inspect missing practices or context before relying on an incomplete read. A failed read is not an empty notebook.
-
-Read [commands](references/commands.md) for the full surface, [the worked session](references/session.md) for literal replies, or [refusals](references/refusals.md) when a recovery instruction needs context. Load only the reference relevant to the current operation.
+A hook that `anb setup` installs adds a text that begins with `agent-notebook:` when a session starts, when a file is first read or changed, and when a message matches a record. The text names the current task with its next step and its last log entry, the rules of this repository, or the records bound to the file in hand, each by its name and title. `anb show <name>` prints any of them whole. Where no hook runs, `anb context` prints the same texts.

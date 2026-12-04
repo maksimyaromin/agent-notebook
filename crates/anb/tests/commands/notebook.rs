@@ -236,7 +236,6 @@ mod the_messages {
         let refused = repository
             .command(&["--notebook", "notes", "list"])
             .current_dir(repository.root().join("src"))
-            .env("ANB_FORMAT", "2")
             .output()
             .unwrap();
         let looked_for = repository

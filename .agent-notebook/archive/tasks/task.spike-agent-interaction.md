@@ -1,16 +1,13 @@
 ---
-id: task.spike-agent-interaction
-type: task
-state: closed
-title: Spike: agent interaction
-by: Maksim Yaromin
-via: claude-code
-tags: spike
-link: note note.report-spike-agent-interaction
-blocked-by: task.spike-record-model
+title: "Spike: agent interaction"
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-08-24
-updated: 2026-08-25
+tags: spike
+blocked-by: task.spike-record-model
 closed: 2026-08-25
+links:
+  - note.report-spike-agent-interaction
 ---
 
 Literature sweep (token-cost measurements of output encodings in the literature). Measure TOON vs JSON vs plain on fixtures, in tokens; hook designs for Claude Code, Codex, OpenCode, Pi; skill generation scheme from CLI help. Close: spec update.

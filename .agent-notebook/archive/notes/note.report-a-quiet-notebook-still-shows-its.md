@@ -1,12 +1,8 @@
 ---
-id: note.report-a-quiet-notebook-still-shows-its
-type: note
-state: retired
-title: Report: A quiet notebook still shows its standing rules
-by: Maksim Yaromin
-from: task.a-quiet-notebook-still-shows-its
+title: "Report: A quiet notebook still shows its standing rules"
+author: Maksim Yaromin
 created: 2026-09-08
-updated: 2026-09-08
+task: task.a-quiet-notebook-still-shows-its
 ---
 
 # Report: a quiet notebook still shows its standing rules

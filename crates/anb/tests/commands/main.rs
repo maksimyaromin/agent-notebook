@@ -17,6 +17,7 @@ mod migrate;
 mod r#move;
 mod newer_format;
 mod notebook;
+mod older_format;
 mod required_version;
 mod show;
 mod skill;
@@ -132,7 +133,6 @@ impl Repository {
             .args(args)
             .env("HOME", self.root())
             .env("GIT_CONFIG_NOSYSTEM", "1")
-            .env_remove("ANB_FORMAT")
             .env_remove("ANB_NOTEBOOK")
             .env_remove("ANB_AUTHOR")
             .env_remove("ANB_AGENT")

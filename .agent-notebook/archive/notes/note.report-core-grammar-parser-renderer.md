@@ -1,13 +1,9 @@
 ---
-id: note.report-core-grammar-parser-renderer
-type: note
-state: retired
-title: Report: Core: grammar parser + renderer
-by: Maksim Yaromin
-via: claude-code
-from: task.core-grammar-parser-renderer
+title: "Report: Core: grammar parser + renderer"
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-08-29
-updated: 2026-08-29
+task: task.core-grammar-parser-renderer
 ---
 
 # c1 — Core: grammar parser + renderer — completion report (2026-08-26)

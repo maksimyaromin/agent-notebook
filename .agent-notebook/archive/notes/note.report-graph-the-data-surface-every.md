@@ -1,12 +1,8 @@
 ---
-id: note.report-graph-the-data-surface-every
-type: note
-state: retired
-title: Report: Graph: the data surface every drawing is built from
-by: Maksim Yaromin
-from: task.graph-the-data-surface-every-drawing-is
+title: "Report: Graph: the data surface every drawing is built from"
+author: Maksim Yaromin
 created: 2026-08-30
-updated: 2026-08-30
+task: task.graph-the-data-surface-every-drawing-is
 ---
 
 # Graph: the data surface every drawing is built from

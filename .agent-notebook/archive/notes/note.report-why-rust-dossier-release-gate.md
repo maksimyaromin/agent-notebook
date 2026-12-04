@@ -1,12 +1,8 @@
 ---
-id: note.report-why-rust-dossier-release-gate
-type: note
-state: retired
-title: Report: Why-Rust dossier (release gate)
-by: Maksim Yaromin
-from: task.why-rust-dossier-release-gate
+title: "Report: Why-Rust dossier (release gate)"
+author: Maksim Yaromin
 created: 2026-09-05
-updated: 2026-09-05
+task: task.why-rust-dossier-release-gate
 ---
 
 # Why Rust: the release gate answered (2026-09-05)

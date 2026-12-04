@@ -1,17 +1,13 @@
 ---
-id: task.milestone-self-host-switch
-type: task
-state: closed
-title: Milestone: self-host switch
-by: Maksim Yaromin
-via: claude-code
-tags: milestone
-link: note note.report-milestone-self-host-switch
-blocked-by: task.cli-task-cycle
-blocked-by: task.core-status-budget
+title: "Milestone: self-host switch"
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-08-29
-updated: 2026-08-29
+tags: milestone
+blocked-by: task.cli-task-cycle, task.core-status-budget
 closed: 2026-08-29
+links:
+  - note.report-milestone-self-host-switch
 ---
 
 Move this project's backlog from the previous tracker to anb by hand — the first field test; development continues in anb.

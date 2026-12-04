@@ -1,12 +1,8 @@
 ---
-id: note.report-body-from-file
-type: note
-state: retired
-title: Report: add and edit take the body from a file or stdin
-by: Maksim Yaromin
-from: task.body-from-file
+title: "Report: add and edit take the body from a file or stdin"
+author: Maksim Yaromin
 created: 2026-09-06
-updated: 2026-09-06
+task: task.body-from-file
 ---
 
 

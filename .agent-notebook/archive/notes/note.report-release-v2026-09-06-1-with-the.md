@@ -1,12 +1,8 @@
 ---
-id: note.report-release-v2026-09-06-1-with-the
-type: note
-state: retired
-title: Report: Release v2026.09.06.1 with the packages at 0.2.0
-by: Maksim Yaromin
-from: task.release-2026-09-06-1
+title: "Report: Release v2026.09.06.1 with the packages at 0.2.0"
+author: Maksim Yaromin
 created: 2026-09-06
-updated: 2026-09-06
+task: task.release-2026-09-06-1
 ---
 
 # Release v2026.09.06.1 with the packages at 0.2.0

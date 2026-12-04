@@ -1,12 +1,8 @@
 ---
-id: note.report-status-json-carries-debt-as
-type: note
-state: retired
-title: Report: status --json carries Debt as fields
-by: Maksim Yaromin
-from: task.status-json-debt-fields
+title: "Report: status --json carries Debt as fields"
+author: Maksim Yaromin
 created: 2026-09-06
-updated: 2026-09-06
+task: task.status-json-debt-fields
 ---
 
 

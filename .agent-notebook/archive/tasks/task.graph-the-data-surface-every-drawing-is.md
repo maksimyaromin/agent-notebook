@@ -1,14 +1,11 @@
 ---
-id: task.graph-the-data-surface-every-drawing-is
-type: task
-state: closed
-title: Graph: the data surface every drawing is built from
-by: Maksim Yaromin
-link: note note.report-graph-the-data-surface-every
-priority: 1
+title: "Graph: the data surface every drawing is built from"
+author: Maksim Yaromin
 created: 2026-08-30
-updated: 2026-08-30
+priority: 1
 closed: 2026-08-30
+links:
+  - note.report-graph-the-data-surface-every
 ---
 - 2026-08-30 Maksim Yaromin: The picture left the CLI: crates/anb-graph deleted whole — dagre, map.js, map.css, the SVG renderer and --out. Maintainer's call, 2026-08-30: a CLI has no business shipping a browser runtime, and the page a reader wants is the one their own agent builds for the question they asked.
 - 2026-08-30 Maksim Yaromin: The defect that made this urgent: --json truncated to ROW_BOUND, handing an agent 20 of 42 nodes and 20 of 96 edges. A drawing made from that is not a smaller picture of the notebook but a picture of one that does not exist. Structural blocks are now never bounded; prose inside a record still obeys --all.

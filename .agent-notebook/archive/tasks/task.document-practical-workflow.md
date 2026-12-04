@@ -1,13 +1,10 @@
 ---
-id: task.document-practical-workflow
-type: task
-state: closed
 title: Document practical workflow customization
-by: Maksim Yaromin
-link: note note.report-document-practical-workflow
+author: Maksim Yaromin
 created: 2026-09-05
-updated: 2026-09-05
 closed: 2026-09-05
+links:
+  - note.report-document-practical-workflow
 ---
 
 Add verified recipes for a private notebook under .tmp, custom notebook paths, persistent skill edits, review and epic conventions. Link from README and quickstart, preserve the supplied workflow as the default, and verify the recipes and docs build.

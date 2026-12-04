@@ -300,7 +300,6 @@ mod without_a_terminal {
             .current_dir(repository.root())
             .args(args)
             .env("HOME", home.path())
-            .env("ANB_FORMAT", "2")
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env_remove("ANB_NOTEBOOK")
             .stdin(std::process::Stdio::null())
@@ -388,12 +387,7 @@ mod on_a_terminal {
         no_color: Option<&str>,
         argv: &[&str],
     ) -> Terminal {
-        Terminal::start(
-            repository.root(),
-            columns,
-            argv,
-            &[("ANB_FORMAT", Some("2")), ("NO_COLOR", no_color)],
-        )
+        Terminal::start(repository.root(), columns, argv, &[("NO_COLOR", no_color)])
     }
 
     const FIRST_QUESTION: &str = "\

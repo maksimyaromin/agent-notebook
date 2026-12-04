@@ -1,14 +1,10 @@
 ---
-id: task.memory-contract
-type: task
-state: closed
 title: Ground the memory contract in everyday use
-by: Maksim Yaromin
-via: codex
-taken-by: Maksim Yaromin
-from: task.shared-memory
+author: Maksim Yaromin
+agent: codex
+assignee: Maksim Yaromin
 created: 2026-09-12
-updated: 2026-09-12
+task: task.shared-memory
 closed: 2026-09-12
 ---
 

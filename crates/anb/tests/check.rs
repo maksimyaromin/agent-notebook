@@ -83,7 +83,6 @@ fn anb_in(dir: &Path, args: &[&str]) -> Output {
         .current_dir(dir)
         .args(args)
         .env("HOME", dir)
-        .env_remove("ANB_FORMAT")
         .env_remove("ANB_NOTEBOOK")
         .env_remove("NO_COLOR")
         .output()
@@ -124,7 +123,7 @@ fn fill(repository: &Repository, count: usize, bound: usize) {
         repository.write(
             &format!(".agent-notebook/notes/note.filler-{number}.md"),
             &format!(
-                "---\ntitle: Filler note {number}\nauthor: Maksim Yaromin\ncreated: 2026-10-01\n{paths}---\nA note.\n"
+                "---\ntitle: Filler note {number}\nauthor: Alice Baker\ncreated: 2026-10-01\n{paths}---\nA note.\n"
             ),
         );
     }
@@ -137,7 +136,7 @@ fn renamed_file() -> (Repository, String) {
     fill(&repository, 124, 30);
     repository.write(
         ".agent-notebook/archive/notes/note.retired-meter.md",
-        "---\ntitle: The retired meter\nauthor: Maksim Yaromin\ncreated: 2026-09-01\npaths:\n  - README.md\n---\nAn archived note.\n",
+        "---\ntitle: The retired meter\nauthor: Alice Baker\ncreated: 2026-09-01\npaths:\n  - README.md\n---\nAn archived note.\n",
     );
     repository.write(
         OLD,
@@ -160,7 +159,7 @@ fn renamed_file() -> (Repository, String) {
         NEW,
         &service(["changed one in", "changed two in", "changed three in"]),
     );
-    let rename = repository.commit("Maksim Yaromin", "2026-10-26", "move prices into pricing");
+    let rename = repository.commit("Alice Baker", "2026-10-26", "move prices into pricing");
     (repository, rename)
 }
 
@@ -180,7 +179,7 @@ mod the_real_case {
 7 |   - {OLD}
   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ now {NEW}
   |
-  = note: renamed in {rename} (Maksim Yaromin, 2026-10-26), 70% similar
+  = note: renamed in {rename} (Alice Baker, 2026-10-26), 70% similar
   = help: `anb check --fix` rewrites the path; read the rule first if the rename changed what it covers
 
      Summary 48 records, 12 bindings: 1 error, 0 warnings
@@ -235,16 +234,16 @@ mod a_diagnostic_of_the_full_format {
         repository.write("crates/anb/src/git.rs", "pub const DEADLINE: u64 = 2;\n");
         repository.write(
             ".agent-notebook/tasks/task.check-asks-git-for-renames.md",
-            "---\ntitle: The check asks git for renames\nauthor: Maksim Yaromin\ncreated: 2026-12-03\n---\n",
+            "---\ntitle: The check asks git for renames\nauthor: Alice Baker\ncreated: 2026-12-03\n---\n",
         );
         repository.write(
             DECISION,
-            "---\ntitle: A git call that does not answer in two seconds is abandoned\nauthor: Maksim Yaromin\nagent: claude-code\ncreated: 2026-12-03\ntask: task.check-asks-git-for-renames\npaths:\n  - path: crates/anb/src/git.rs#L29-L35\n    checksum: 0e574e0c0e6a14d3\n---\nEvery git subprocess runs under one deadline of two seconds.\n",
+            "---\ntitle: A git call that does not answer in two seconds is abandoned\nauthor: Alice Baker\nagent: claude-code\ncreated: 2026-12-03\ntask: task.check-asks-git-for-renames\npaths:\n  - path: crates/anb/src/git.rs#L29-L35\n    checksum: 0e574e0c0e6a14d3\n---\nEvery git subprocess runs under one deadline of two seconds.\n",
         );
-        let base = repository.commit("Maksim Yaromin", "2026-12-03", "decide the deadline");
+        let base = repository.commit("Alice Baker", "2026-12-03", "decide the deadline");
         repository.write("crates/anb/src/git.rs", "pub const DEADLINE: u64 = 5;\n");
         let raised = repository.commit(
-            "Maksim Yaromin",
+            "Alice Baker",
             "2026-12-09",
             "raise the git deadline to five seconds",
         );
@@ -259,7 +258,7 @@ mod a_diagnostic_of_the_full_format {
 9 |     checksum: 0e574e0c0e6a14d3
   |               ^^^^^^^^^^^^^^^^ no lines in the repository have this checksum
   |
-  = note: crates/anb/src/git.rs changed in 1 commit since the decision was written: {raised} (Maksim Yaromin, 2026-12-09) raise the git deadline to five seconds
+  = note: crates/anb/src/git.rs changed in 1 commit since the decision was written: {raised} (Alice Baker, 2026-12-09) raise the git deadline to five seconds
   = help: `git diff {base} HEAD -- crates/anb/src/git.rs` shows the change
   = help: if the decision still holds, run `anb bind decision.git-answers-in-two-seconds 'crates/anb/src/git.rs#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
 
@@ -310,7 +309,7 @@ mod a_diagnostic_of_the_full_format {
             repository.write(
                 &format!(".agent-notebook/decisions/decision.{slug}.md"),
                 &format!(
-                    "---\ntitle: {title}\nauthor: Maksim Yaromin\ncreated: 2026-11-01\ntags: carriers\nsupersedes: decision.carrier-fallback-order\n---\nThe carriers fall back.\n"
+                    "---\ntitle: {title}\nauthor: Alice Baker\ncreated: 2026-11-01\ntags: carriers\nsupersedes: decision.carrier-fallback-order\n---\nThe carriers fall back.\n"
                 ),
             );
         };
@@ -321,7 +320,7 @@ mod a_diagnostic_of_the_full_format {
         );
         repository.write(
             ".agent-notebook/archive/decisions/decision.carrier-fallback-order.md",
-            "---\ntitle: The carriers fall back in a fixed order\nauthor: Maksim Yaromin\ncreated: 2026-10-01\n---\nA fixed order.\n",
+            "---\ntitle: The carriers fall back in a fixed order\nauthor: Alice Baker\ncreated: 2026-10-01\n---\nA fixed order.\n",
         );
         let checked = repository.anb(&["check"]);
         assert_eq!(
@@ -359,7 +358,9 @@ mod a_diagnostic_of_the_full_format {
             let title = format!("Rule {number:02} {}", "x".repeat(width - 8));
             repository.write(
                 &format!(".agent-notebook/rules/rule.number-{number}.md"),
-                &format!("---\ntitle: {title}\nauthor: Maksim Yaromin\ncreated: 2026-11-01\n---\nA rule.\n"),
+                &format!(
+                    "---\ntitle: {title}\nauthor: Alice Baker\ncreated: 2026-11-01\n---\nA rule.\n"
+                ),
             );
         }
         let checked = repository.anb(&["check"]);
@@ -384,7 +385,7 @@ mod a_diagnostic_of_the_full_format {
         );
         repository.write(
             ".agent-notebook/tasks/task.abandoned-cart-loses-coupon.md",
-            "---\ntitle: An abandoned cart loses its coupon\nauthor: Maksim Yaromin\nagent: claude-code\nassignee: Maksim Yaromin\ncreated: 2026-11-12\nbranch: fix/abandoned-cart-coupon\ntags: usage\npriorty: 1\n---\nThe usage of an aborted turn is lost.\n",
+            "---\ntitle: An abandoned cart loses its coupon\nauthor: Alice Baker\nagent: claude-code\nassignee: Alice Baker\ncreated: 2026-11-12\nbranch: fix/abandoned-cart-coupon\ntags: usage\npriorty: 1\n---\nThe usage of an aborted turn is lost.\n",
         );
         let checked = repository.anb(&["check"]);
         assert_eq!(
@@ -426,7 +427,7 @@ mod the_formats_for_programs {
                     "column": 5,
                     "from": OLD,
                     "to": [NEW],
-                    "by": {"commit": rename, "author": "Maksim Yaromin", "date": "2026-10-26"},
+                    "by": {"commit": rename, "author": "Alice Baker", "date": "2026-10-26"},
                     "similarity": 70,
                 }),
                 serde_json::json!({
@@ -536,7 +537,7 @@ mod the_exit_code {
     fn note(repository: &Repository, body: &str) {
         repository.write(
             ".agent-notebook/notes/note.parcel-scale.md",
-            &format!("---\ntitle: The parcel scale\nauthor: Maksim Yaromin\ncreated: 2026-11-01\n---\n{body}\n"),
+            &format!("---\ntitle: The parcel scale\nauthor: Alice Baker\ncreated: 2026-11-01\n---\n{body}\n"),
         );
     }
 
@@ -567,7 +568,6 @@ mod the_exit_code {
         let checked = Command::new(env!("CARGO_BIN_EXE_anb"))
             .current_dir(dir.path())
             .arg("check")
-            .env("ANB_FORMAT", "2")
             .output()
             .unwrap();
         assert_eq!(checked.status.code(), Some(2));
@@ -610,16 +610,16 @@ mod history {
         repository.write("src/retired.rs", "pub const RETIRED: bool = true;\n");
         repository.write(
             ".agent-notebook/decisions/decision.deadline.md",
-            "---\ntitle: The deadline is two seconds\nauthor: Maksim Yaromin\ncreated: 2026-11-01\npaths:\n  - path: src/deadline.rs#L1\n    checksum: 0e574e0c0e6a14d3\n---\nTwo seconds.\n",
+            "---\ntitle: The deadline is two seconds\nauthor: Alice Baker\ncreated: 2026-11-01\npaths:\n  - path: src/deadline.rs#L1\n    checksum: 0e574e0c0e6a14d3\n---\nTwo seconds.\n",
         );
         repository.write(
             ".agent-notebook/notes/note.retired.md",
-            "---\ntitle: The retired flag\nauthor: Maksim Yaromin\ncreated: 2026-11-01\npaths:\n  - path: src/retired.rs#L1\n    checksum: 0e574e0c0e6a14d3\n---\nRetired.\n",
+            "---\ntitle: The retired flag\nauthor: Alice Baker\ncreated: 2026-11-01\npaths:\n  - path: src/retired.rs#L1\n    checksum: 0e574e0c0e6a14d3\n---\nRetired.\n",
         );
-        repository.commit("Maksim Yaromin", "2026-11-01", "record the deadline");
+        repository.commit("Alice Baker", "2026-11-01", "record the deadline");
         repository.write("src/deadline.rs", "pub const DEADLINE: u64 = 5;\n");
         repository.git(&["rm", "--quiet", "src/retired.rs"]);
-        repository.commit("Maksim Yaromin", "2026-11-02", "raise the deadline");
+        repository.commit("Alice Baker", "2026-11-02", "raise the deadline");
         repository
     }
 
@@ -667,16 +667,8 @@ mod history {
     }
 }
 
-mod the_choice_of_command_line {
+mod without_git {
     use super::*;
-
-    #[test]
-    fn a_repository_with_no_notebook_is_served_as_by_0_10() {
-        let dir = TempDir::new().unwrap();
-        git_in(dir.path(), &["init", "--quiet"]);
-        let checked = anb_in(dir.path(), &["check"]);
-        assert!(stdout(&checked).starts_with("count: 0\n"), "{checked:?}");
-    }
 
     #[test]
     fn a_directory_without_git_is_walked_for_its_files() {
@@ -690,7 +682,7 @@ mod the_choice_of_command_line {
         write("src/scale.rs", "pub struct Meter;\n");
         write(
             ".agent-notebook/notes/note.meter.md",
-            "---\ntitle: The meter\nauthor: Maksim Yaromin\ncreated: 2026-11-01\npaths:\n  - \"src/*.rs\"\n---\nThe meter.\n",
+            "---\ntitle: The meter\nauthor: Alice Baker\ncreated: 2026-11-01\npaths:\n  - \"src/*.rs\"\n---\nThe meter.\n",
         );
         let checked = anb_in(dir.path(), &["check"]);
         assert_eq!(
@@ -706,7 +698,7 @@ mod the_summary {
     fn decision(repository: &Repository, paths: &str) {
         repository.write(
             ".agent-notebook/decisions/decision.meter.md",
-            &format!("---\ntitle: The meter\nauthor: Maksim Yaromin\ncreated: 2026-11-01\npaths:\n{paths}---\nThe meter.\n"),
+            &format!("---\ntitle: The meter\nauthor: Alice Baker\ncreated: 2026-11-01\npaths:\n{paths}---\nThe meter.\n"),
         );
     }
 

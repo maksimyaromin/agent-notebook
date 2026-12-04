@@ -1,12 +1,8 @@
 ---
-id: note.report-global-root-and-global-flags
-type: note
-state: retired
-title: Report: Global root and --global flags
-by: Maksim Yaromin
-from: task.global-root-and-flags
+title: "Report: Global root and --global flags"
+author: Maksim Yaromin
 created: 2026-08-30
-updated: 2026-08-30
+task: task.global-root-and-flags
 ---
 
 # Global root and --global flags — what shipped

@@ -1,12 +1,8 @@
 ---
-id: note.report-skill-layout-references-in-their
-type: note
-state: retired
-title: Report: Skill layout: references in their own directory, SKILL.md in the standard sections
-by: Maksim Yaromin
-from: task.skill-layout-references-in-their-own
+title: "Report: Skill layout: references in their own directory, SKILL.md in the standard sections"
+author: Maksim Yaromin
 created: 2026-09-05
-updated: 2026-09-05
+task: task.skill-layout-references-in-their-own
 ---
 
 # Skill layout: references in their own directory (2026-09-05)

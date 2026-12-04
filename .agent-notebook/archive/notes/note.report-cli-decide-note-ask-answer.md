@@ -1,13 +1,9 @@
 ---
-id: note.report-cli-decide-note-ask-answer
-type: note
-state: retired
-title: Report: CLI: decide / note / ask / answer
-by: Maksim Yaromin
-via: claude-code
-from: task.cli-decide-note-ask-answer
+title: "Report: CLI: decide / note / ask / answer"
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-08-29
-updated: 2026-08-29
+task: task.cli-decide-note-ask-answer
 ---
 
 # l2 — CLI: decide / note / ask / answer / retire — report

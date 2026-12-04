@@ -1,12 +1,8 @@
 ---
-id: note.report-ground-the-public-documentation
-type: note
-state: retired
-title: Report: Ground the public documentation in the product and its working method
-by: Maksim Yaromin
-from: task.public-docs-review
+title: "Report: Ground the public documentation in the product and its working method"
+author: Maksim Yaromin
 created: 2026-09-06
-updated: 2026-09-06
+task: task.public-docs-review
 ---
 
 # Public documentation review

@@ -1,12 +1,8 @@
 ---
-id: note.report-report-id-from-task-id
-type: note
-state: retired
-title: Report: close --note mints the report id from the Task id
-by: Maksim Yaromin
-from: task.report-id-from-task-id
+title: "Report: close --note mints the report id from the Task id"
+author: Maksim Yaromin
 created: 2026-09-06
-updated: 2026-09-06
+task: task.report-id-from-task-id
 ---
 
 

@@ -1,13 +1,9 @@
 ---
-id: note.report-rust-scaffold
-type: note
-state: retired
-title: Report: Rust scaffold
-by: Maksim Yaromin
-via: claude-code
-from: task.rust-scaffold
+title: "Report: Rust scaffold"
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-08-29
-updated: 2026-08-29
+task: task.rust-scaffold
 ---
 
 # g1 — Rust scaffold: report

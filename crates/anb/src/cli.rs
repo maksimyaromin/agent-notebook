@@ -18,10 +18,9 @@ use crate::state;
 use crate::update::{self, Install, Requirement};
 use crate::wizard;
 use crate::working_tree::WorkingTree;
-use anb_core::StorageError;
 use anb_core::check;
 use anb_core::config::{CloseRecords, RulesDelivery};
-use anb_core::config::{Config, FORMAT};
+use anb_core::config::{Config, FORMAT, TEAM_FILE};
 use anb_core::context::{self, CurrentTask, Session};
 use anb_core::history::{History, NoHistory};
 use anb_core::message::Message;
@@ -30,6 +29,7 @@ use anb_core::notebook::{Notebook, Place, Query, RecordFile, Reference};
 use anb_core::record::{Entry, Name, Type};
 use anb_core::tree::{MemoryTree, Tree, TreeError};
 use anb_core::write::{self, AuthorSource, Destination, Draft, Opened, Reply, WorkingFiles};
+use anb_core::{Storage, StorageError};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use std::collections::BTreeSet;
 use std::io::{self, ErrorKind, IsTerminal, Read as _, Write};
@@ -364,40 +364,6 @@ fn field(text: &str) -> Result<(String, String), &'static str> {
         .ok_or(catalog::FIELD_FORM)
 }
 
-/// Whether this run is format 2's: `anb migrate` or `anb help migrate`,
-/// which read format 1, `anb update`, which format 1 does not have, or a
-/// command on a notebook written in format 2 or later, the one
-/// `--notebook` names on the command line, else the project's.
-#[must_use]
-pub fn serves(start: &Path) -> bool {
-    let mut args = std::env::args_os().skip(1);
-    let mut named = None;
-    let mut words = Vec::new();
-    while let Some(arg) = args.next() {
-        if arg == "--notebook" {
-            named = args.next().map(PathBuf::from);
-        } else if let Some(path) = arg.to_str().and_then(|arg| arg.strip_prefix("--notebook=")) {
-            named = Some(PathBuf::from(path));
-        } else if !arg.to_string_lossy().starts_with('-') {
-            words.push(arg);
-        }
-    }
-    let command = match words.as_slice() {
-        [help, command, ..] if help == "help" => Some(command),
-        [command, ..] => Some(command),
-        [] => None,
-    };
-    if command.is_some_and(|command| command == "migrate" || command == "update") {
-        return true;
-    }
-    let origin = Origin {
-        directory: start.to_path_buf(),
-        notebook: named,
-    };
-    let notebook = FsStorage::new(origin.project_notebook());
-    settings::format(&notebook).is_some_and(|format| format >= i64::from(FORMAT))
-}
-
 /// Where a command runs, and the notebook directory its command line names.
 struct Origin {
     directory: PathBuf,
@@ -643,10 +609,20 @@ fn relative_name(root: &Path, directory: &Path) -> String {
 fn open(location: &Location, tree: &impl Tree) -> Result<(FsStorage, Config), Refusal> {
     let storage = FsStorage::new(location.directory.clone());
     let config = settings::load(&storage, tree, &location.name);
-    if config.format < FORMAT {
+    ensure_current(&storage, &config)?;
+    Ok((storage, config))
+}
+
+/// Refuses a notebook of format 1: one whose `config.toml` names format 1,
+/// or one without `config.toml`, which 0.10 never wrote and `setup` and
+/// `migrate` always write. A directory that cannot be read is not refused
+/// here, so that the read which follows reports why.
+fn ensure_current(storage: &FsStorage, config: &Config) -> Result<(), Refusal> {
+    let settings = storage.exists(TEAM_FILE).unwrap_or(true);
+    if config.format < FORMAT || !settings {
         return Err(Box::new(Message::OlderFormat));
     }
-    Ok((storage, config))
+    Ok(())
 }
 
 /// The notebook's storage and settings to write, refused as well when this

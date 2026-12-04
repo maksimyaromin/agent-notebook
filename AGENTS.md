@@ -15,19 +15,20 @@ pnpm install && pnpm docs:check # the docs job: the site builds, every page reac
 
 ## The notebook
 
-This repository keeps its working memory in `.agent-notebook/` and changes it only through the tool, never by editing the files:
+This repository keeps its working memory in `.agent-notebook/`: tasks, rules, decisions and notes, one Markdown file each. The tool writes the records, so that names, authors, dates and checksums stay right; run it from this checkout:
 
 ```sh
-cargo run --quiet -- recall     # session focus, current work and standing rules
-cargo run --quiet -- ready      # what can start now
-cargo run --quiet -- --help     # every command
+cargo run --quiet -- context        # what a session starts with: the current task, the rules, the count of errors
+cargo run --quiet -- list <text>    # the records whose name or title matches; `list tasks` lists one type
+cargo run --quiet -- show <name>    # one record whole, with its bindings and the records that name it
+cargo run --quiet -- --help         # every command
 ```
 
-`cargo install --path crates/anb` puts `anb` on the path so the prefix can go. Follow the shipped skill, [`.agents/skills/anb/SKILL.md`](./.agents/skills/anb/SKILL.md). Open with Recall and resume the user's named Task or the session's remembered focus. Several Tasks can be active; the first row is not an instruction to switch work. Use separate session ids for parallel conversations and respect another session's claim.
+`cargo install --path crates/anb` puts `anb` on the path so the prefix can go. The hooks `anb setup` installs run `anb hook` from the path, and `.agent-notebook/config.toml` names the oldest version that may write the notebook. Follow the shipped skill, [`.agents/skills/anb/SKILL.md`](./.agents/skills/anb/SKILL.md). Resume the task the user names, or the current task that `context` prints; `start <task>` makes a task the current task of this working tree and changes nothing for another.
 
-Record the useful difference: a finding, a decision, a remaining uncertainty or a next step that another session would otherwise lose. Keep routine progress on the Task with `comment`; create a Note, Decision or Question when it deserves an independent lifetime. Close work with a short outcome and relevant evidence using `--body` or `--body-file`. Answer Questions when they settle, hold blocked work with a reason, and archive records when they leave the current scope. Archiving a Task archives only the records bound to it with `--task`. Leave `anb check` green, and commit notebook changes only when the user authorizes commits.
+Record the useful difference: a finding, a decision, a remaining uncertainty or a next step that another session would otherwise lose. Routine progress goes into the task's log with `log`; a decision or a note is written with `add` when it deserves a life of its own, and a decision about code is bound to it with `--path`, so that `check` reports when the code changes. Close a task with `close --outcome` and a short account of how it ended, and archive records when they leave the current scope. Leave `anb check` green, and commit notebook changes only when the user authorizes commits.
 
-Shared project meaning belongs in the project notebook. Personal practices belong in `--personal` for this project or `--global` across projects; neither audience silently supplies missing shared records. Team workflow extensions belong in `.agents/anb.md`, separate from the generated skill. A friction met with the tool itself is a finding: a comment on the Task it burdens, or a Task or Question born `--from` it when follow-up work is needed.
+Shared project meaning belongs in the project notebook. A personal practice belongs under `local/`, which stays on this machine, or in the global notebook in the home directory; `add --local`, `add --global` and `move` put a record there, and neither place supplies a missing shared record. A friction met with the tool itself is a finding: a log entry on the task it burdens, or a task of its own when follow-up work is needed.
 
 ## Layout
 
@@ -35,7 +36,7 @@ Shared project meaning belongs in the project notebook. Personal practices belon
 |---|---|
 | `crates/anb-core` | the record model and grammar, notebook operations, memory queries, Status, Debt and check; no filesystem, git or network of its own |
 | `crates/anb` | the command line: clap, filesystem storage, one structured TOON/JSON projection, recovery, locking, sessions, hooks, setup and skill generation |
-| `.agents/skills/` | the two skills the tool installs into projects: `anb`, rendered from the binary, and `anb-atlas`, written by hand |
+| `.agents/skills/` | the skill the tool installs into projects, `anb`, rendered from the binary |
 | `docs/`, `apps/docs` | the book and the Astro Starlight app that serves it; `tools/docs/check.mjs` is the docs check |
 | `packages/` | the npm shim package and one package per platform; `scripts/release/` the release tooling |
 | `.agent-notebook/` | this project's own notebook |
@@ -57,4 +58,11 @@ Shared project meaning belongs in the project notebook. Personal practices belon
 
 ## Reading order
 
-[What it is](./docs/start/what-it-is.md) explains the product's boundaries. [Records and files](./docs/reference/records.md) is the model the Core enforces, and [Replies](./docs/reference/replies.md) the contract every command keeps. [Development](./docs/contributing/development.md) is the workspace and the gate. The notebook itself records the project's reasoning: `cargo run --quiet -- list --all --team` lists current records, `list --type decision --kind rule --team` selects standing rules, and `list --archive --all --team` includes archived work. Use `show <id> --all` to read a record's full context and outcome.
+[What it is](./docs/start/what-it-is.md) explains the product's boundaries. [Records and files](./docs/reference/records.md) is the model the Core enforces, and [Messages](./docs/reference/replies.md) every diagnostic and refusal a command prints. [Development](./docs/contributing/development.md) is the workspace and the gate. The notebook itself records the project's reasoning: `cargo run --quiet -- list` lists the current records, `list rules` the standing rules, and `list --archive` includes ended work. Use `show <name>` to read a record whole, with its outcome.
+
+<!-- agent-notebook:begin -->
+This repository keeps what the team knows in `.agent-notebook/`, one Markdown file per record: `rules/`, `decisions/`, `notes/` and `tasks/`. `archive/` holds records that have ended.
+Before you decide how something should work, look for a record: `anb list <text>` searches names and titles, and the files are plain Markdown.
+If no line beginning `agent-notebook:` was printed when this session started, run `anb context` now, and run `anb context <path>` before you change a file.
+`anb --help` lists the commands.
+<!-- agent-notebook:end -->

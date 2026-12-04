@@ -1,12 +1,8 @@
 ---
-id: note.report-claude-code-skill-the-notebook
-type: note
-state: retired
-title: Report: Claude Code skill: the notebook drawn and decided on in one page
-by: Maksim Yaromin
-from: task.claude-code-skill-the-notebook-drawn-and
+title: "Report: Claude Code skill: the notebook drawn and decided on in one page"
+author: Maksim Yaromin
 created: 2026-09-05
-updated: 2026-09-05
+task: task.claude-code-skill-the-notebook-drawn-and
 ---
 
 # The atlas skill: the notebook drawn and decided on in one page (2026-09-05)

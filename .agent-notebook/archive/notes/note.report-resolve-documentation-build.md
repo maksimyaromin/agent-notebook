@@ -1,12 +1,8 @@
 ---
-id: note.report-resolve-documentation-build
-type: note
-state: retired
-title: Report: Resolve documentation build warnings
-by: Maksim Yaromin
-from: task.resolve-documentation-build-warnings
+title: "Report: Resolve documentation build warnings"
+author: Maksim Yaromin
 created: 2026-09-06
-updated: 2026-09-06
+task: task.resolve-documentation-build-warnings
 ---
 
 # Documentation build warnings resolved

@@ -1,12 +1,8 @@
 ---
-id: note.report-readme-demo-and-home-page-title
-type: note
-state: retired
-title: Report: The README opens with a demo and the home page carries its own title
-by: Maksim Yaromin
-from: task.readme-demo-and-home-page-title
+title: "Report: The README opens with a demo and the home page carries its own title"
+author: Maksim Yaromin
 created: 2026-09-06
-updated: 2026-09-06
+task: task.readme-demo-and-home-page-title
 ---
 
 # The README opens with a demo and the home page carries its own title

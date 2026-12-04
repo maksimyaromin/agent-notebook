@@ -1,14 +1,10 @@
 ---
-id: task.readme-demo-0-9-0
-type: task
-state: closed
 title: Refresh the README terminal demo for 0.9.0
-by: Maksim Yaromin
-via: codex
-taken-by: Maksim Yaromin
-from: task.release-0-9-0
+author: Maksim Yaromin
+agent: codex
+assignee: Maksim Yaromin
 created: 2026-09-12
-updated: 2026-09-12
+task: task.release-0-9-0
 closed: 2026-09-12
 ---
 

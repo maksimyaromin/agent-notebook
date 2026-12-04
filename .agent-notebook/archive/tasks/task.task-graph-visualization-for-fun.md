@@ -1,14 +1,10 @@
 ---
-id: task.task-graph-visualization-for-fun
-type: task
-state: closed
 title: Graph epic (hub)
-by: Maksim Yaromin
-via: claude-code
+author: Maksim Yaromin
+agent: claude-code
+created: 2026-08-29
 tags: epic
 blocked-by: task.graph-emit-html
-created: 2026-08-29
-updated: 2026-08-31
 closed: 2026-08-31
 ---
 

@@ -14,9 +14,9 @@ Contributions to the skills matter as much as changes to the CLI. If you have re
 For work in this repository, start with:
 
 ```sh
-cargo run --quiet -- recall
-cargo run --quiet -- list --type decision --kind rule
-cargo run --quiet -- list --type task --archive
+cargo run --quiet -- context
+cargo run --quiet -- list rules
+cargo run --quiet -- list tasks --archive
 ```
 
 Read the relevant rules before changing the behavior they govern. `--archive` reaches settled work and its evidence. Before reopening a design question, inspect its constraint and the alternatives already considered. When a constraint changes, record the new decision and its reason. The [session guide](../guides/session.md) covers the work loop; `AGENTS.md` contains the repository conventions.
@@ -54,7 +54,7 @@ Use the toolchains pinned in `rust-toolchain.toml` and `.nvmrc`. The code gate i
 ./scripts/check.sh
 ```
 
-It runs formatting, clippy with warnings as errors, tests, doctests and rustdoc, then checks generated files for drift. For documentation:
+It runs formatting, clippy with warnings as errors, tests, doctests and rustdoc, then checks generated files for drift and for files the binary no longer renders, and runs `anb check` on the repository's own notebook. For documentation:
 
 ```sh
 pnpm install --frozen-lockfile
@@ -65,7 +65,7 @@ The docs check covers sidebar membership, source links, the site build and local
 
 ## Documentation and skills
 
-A command change affects its help, replies, installed references and the guide where someone learns to use it. `crates/anb/src/skill/method.md` owns the working method. `crates/anb/src/skill/anb.rs` renders the skill and executes its worked session against a scratch notebook. The main skill covers recall, capture, audience selection and consolidation; separate references contain command syntax, worked replies and refusals. The atlas skill is authored under `.agents/skills/anb-atlas/` and bundled by `skill/atlas.rs`.
+A command change affects its help, replies, installed references and the guide where someone learns to use it. `crates/anb/src/skill.rs` renders the skill: its `SKILL.md` is a text of the catalog, and `skill/commands.rs` and `skill/messages.rs` render the two references, every command with one reply and every diagnostic and refusal.
 
 Regenerate the CLI-owned texts after changing their source:
 
@@ -74,6 +74,6 @@ cargo run --quiet -- skill .agents/skills/anb
 ./scripts/docs-reference.sh
 ```
 
-`docs/reference/commands.md` and `docs/reference/refusals.md` are generated. Other pages are authored in `docs/` and served by the Starlight app in `apps/docs`. A new page joins `apps/docs/src/sidebar.js`.
+`docs/reference/commands.md` and `docs/reference/replies.md` are generated. Other pages are authored in `docs/` and served by the Starlight app in `apps/docs`. A new page joins `apps/docs/src/sidebar.js`.
 
 Generated references catch syntax and example drift. They do not prove that a workflow instruction helps an agent. Read that instruction against the behavior it teaches, and use an actual session failure to decide what needs adding or removing. Cases from this project are in the notebook. Examples from other teams help check whether an instruction also works outside my own routine.

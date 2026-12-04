@@ -1,0 +1,15 @@
+format = 2
+min-version = "0.10.0"
+
+[fields.priority]
+on = ["task"]
+values = ["0", "1", "2", "3", "4"]
+
+[fields.blocked-by]
+on = ["task"]
+
+[fields.reason]
+on = ["note"]
+
+[fields.closed]
+on = ["task", "note"]

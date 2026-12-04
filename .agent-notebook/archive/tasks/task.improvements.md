@@ -1,19 +1,10 @@
 ---
-id: task.improvements
-type: task
-state: closed
 title: Improvements & small fixes (hub)
-by: Maksim Yaromin
-from: task.anb-v1
-tags: epic
-blocked-by: task.restore-verb-bring-a-record-back-out-of
-blocked-by: task.close-the-behaviours-the-test-audit
-blocked-by: task.close-drop-ends-a-task-without-work
-blocked-by: task.write-paths-and-check-read-the-global-root
-blocked-by: task.the-cli-s-vocabulary-judged-term-by-term
-blocked-by: task.status-a-held-task-is-not-in-flight
+author: Maksim Yaromin
 created: 2026-08-31
-updated: 2026-09-05
+task: task.anb-v1
+tags: epic
+blocked-by: task.restore-verb-bring-a-record-back-out-of, task.close-the-behaviours-the-test-audit, task.close-drop-ends-a-task-without-work, task.write-paths-and-check-read-the-global-root, task.the-cli-s-vocabulary-judged-term-by-term, task.status-a-held-task-is-not-in-flight
 closed: 2026-09-05
 ---
 

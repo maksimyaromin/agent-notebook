@@ -1,12 +1,8 @@
 ---
-id: note.report-the-notebook-knows-who-is-asking
-type: note
-state: retired
-title: Report: The notebook knows who is asking: identity on the read side and taken-by on Tasks
-by: Maksim Yaromin
-from: task.the-notebook-knows-who-is-asking
+title: "Report: The notebook knows who is asking: identity on the read side and taken-by on Tasks"
+author: Maksim Yaromin
 created: 2026-09-08
-updated: 2026-09-08
+task: task.the-notebook-knows-who-is-asking
 ---
 
 # Report: the notebook knows who is asking

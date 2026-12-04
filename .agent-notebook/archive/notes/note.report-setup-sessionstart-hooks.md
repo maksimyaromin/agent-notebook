@@ -1,12 +1,8 @@
 ---
-id: note.report-setup-sessionstart-hooks
-type: note
-state: retired
-title: Report: setup + SessionStart hooks
-by: Maksim Yaromin
-from: task.setup-sessionstart-hooks
+title: "Report: setup + SessionStart hooks"
+author: Maksim Yaromin
 created: 2026-09-05
-updated: 2026-09-05
+task: task.setup-sessionstart-hooks
 ---
 
 # setup + SessionStart hooks (2026-09-05)

@@ -1,13 +1,8 @@
 ---
-id: decision.search-matches-words-from-their-start
-type: decision
-state: active
-kind: shape
 title: Search matches words from their start; meaning is the agent's
-by: Maksim Yaromin
-via: claude-code
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-09-30
-updated: 2026-09-30
 ---
 
 `recall "<phrase>"` and `list --match` share one match: the phrase splits into words, and a record matches when every word starts a word in its id, title, tags, people or body, case folded. `lock` finds `locks` and `locking` but not `block`. The reply carries every matching id without a budget and bodies only within it, in a deterministic order.

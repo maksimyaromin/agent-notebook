@@ -1,15 +1,12 @@
 ---
-id: task.shared-memory
-type: task
-state: closed
 title: Redesign and verify shared project memory
-by: Maksim Yaromin
-via: codex
-taken-by: Maksim Yaromin
-from: note.shared-memory
+author: Maksim Yaromin
+agent: codex
+assignee: Maksim Yaromin
 created: 2026-09-12
-updated: 2026-09-12
 closed: 2026-09-12
+links:
+  - note.shared-memory
 ---
 
 Deliver note.shared-memory. Verify recall, capture, consolidation, private audiences, parallel sessions, team handoffs, plain Markdown reading, installation, migration and recovery after Git operations. Simplify the model and command surface, update the book and installed guidance, and verify the result through repository checks and isolated agent scenarios.

@@ -1,16 +1,13 @@
 ---
-id: task.core-dependency-graph
-type: task
-state: closed
-title: Core: dependency graph
-by: Maksim Yaromin
-via: claude-code
-tags: core
-link: note note.report-core-dependency-graph
-blocked-by: task.core-record-model-invariants
+title: "Core: dependency graph"
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-08-24
-updated: 2026-08-27
+tags: core
+blocked-by: task.core-record-model-invariants
 closed: 2026-08-27
+links:
+  - note.report-core-dependency-graph
 ---
 
 Cycle rejection on edge write; reverse index; close names unblocked Tasks; ready = open AND unblocked AND unheld, ordered by priority and age.

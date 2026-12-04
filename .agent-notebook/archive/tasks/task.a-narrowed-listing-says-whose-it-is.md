@@ -1,16 +1,13 @@
 ---
-id: task.a-narrowed-listing-says-whose-it-is
-type: task
-state: closed
 title: A narrowed listing says whose it is
-by: Maksim Yaromin
-via: claude-code
-taken-by: Maksim Yaromin
-link: note note.report-a-narrowed-listing-says-whose-it-is
-priority: 1
+author: Maksim Yaromin
+agent: claude-code
+assignee: Maksim Yaromin
 created: 2026-09-08
-updated: 2026-09-08
+priority: 1
 closed: 2026-09-08
+links:
+  - note.report-a-narrowed-listing-says-whose-it-is
 ---
 
 A list, ready or graph narrowed to one identity opens with by: <name> — anb <verb> … --team, flag or config key alike, as Status does; JSON list and ready carry by beside count. An agent that never typed --mine cannot otherwise tell a count: 0 under scope: mine from an empty notebook. The skill gains a table of whose question takes which flag.

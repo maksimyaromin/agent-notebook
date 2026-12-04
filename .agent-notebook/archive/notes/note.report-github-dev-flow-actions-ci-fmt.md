@@ -1,12 +1,8 @@
 ---
-id: note.report-github-dev-flow-actions-ci-fmt
-type: note
-state: retired
-title: Report: GitHub dev-flow: Actions CI (fmt + clippy + tests)
-by: Maksim Yaromin
-from: task.github-dev-flow-actions-ci-fmt-clippy-te
+title: "Report: GitHub dev-flow: Actions CI (fmt + clippy + tests)"
+author: Maksim Yaromin
 created: 2026-08-31
-updated: 2026-08-31
+task: task.github-dev-flow-actions-ci-fmt-clippy-te
 ---
 
 # GitHub dev-flow: Actions CI (fmt + clippy + tests)

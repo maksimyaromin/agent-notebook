@@ -1,12 +1,8 @@
 ---
-id: note.report-present-the-product-in-the-readme
-type: note
-state: retired
-title: Report: Present the product in the README with the authors explanatory style
-by: Maksim Yaromin
-from: task.readme-product-voice
+title: "Report: Present the product in the README with the authors explanatory style"
+author: Maksim Yaromin
 created: 2026-09-06
-updated: 2026-09-06
+task: task.readme-product-voice
 ---
 
 # README product voice

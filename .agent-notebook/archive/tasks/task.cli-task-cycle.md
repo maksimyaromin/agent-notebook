@@ -1,17 +1,13 @@
 ---
-id: task.cli-task-cycle
-type: task
-state: closed
-title: CLI: task cycle
-by: Maksim Yaromin
-via: claude-code
-tags: cli
-link: note note.report-cli-task-cycle
-blocked-by: task.core-record-model-invariants
-blocked-by: task.core-dependency-graph
+title: "CLI: task cycle"
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-08-24
-updated: 2026-08-29
+tags: cli
+blocked-by: task.core-record-model-invariants, task.core-dependency-graph
 closed: 2026-08-29
+links:
+  - note.report-cli-task-cycle
 ---
 
 add/start/submit/close/reopen/hold/unhold/block/unblock/comment/ready/list/view/status over fs Storage; output contract (leading ok: line, transitions + computed consequences, --json everywhere); invalid transition answers with the list of valid ones. Maintainer's call 2026-08-28 (c4 session): the status command surface lands here — anb status with --budget <n> (0 = no ceiling, overriding the config key), --json, and --hook for the gated session-start payload; c4 hands over the assembled, budgeted Status model.

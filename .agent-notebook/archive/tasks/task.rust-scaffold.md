@@ -1,15 +1,12 @@
 ---
-id: task.rust-scaffold
-type: task
-state: closed
 title: Rust scaffold
-by: Maksim Yaromin
-via: claude-code
-tags: scaffold
-link: note note.report-rust-scaffold
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-08-24
-updated: 2026-08-26
+tags: scaffold
 closed: 2026-08-26
+links:
+  - note.report-rust-scaffold
 ---
 
 Cargo workspace: anb-core (dependency-light library behind the Storage trait, no fs/git/network) + anb CLI crate; test harness; clippy + rustfmt; local check script; Storage trait skeleton.

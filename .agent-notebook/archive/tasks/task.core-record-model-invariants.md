@@ -1,17 +1,13 @@
 ---
-id: task.core-record-model-invariants
-type: task
-state: closed
-title: Core: record model + invariants
-by: Maksim Yaromin
-via: claude-code
-tags: core
-link: note note.report-core-record-model-invariants
-blocked-by: task.spike-record-model
-blocked-by: task.core-grammar-parser-renderer
+title: "Core: record model + invariants"
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-08-24
-updated: 2026-08-27
+tags: core
+blocked-by: task.spike-record-model, task.core-grammar-parser-renderer
 closed: 2026-08-27
+links:
+  - note.report-core-record-model-invariants
 ---
 
 4 record types, transitions, write-time invariants (supersession, routing, proof-on-close); idempotent mutations with already: true.

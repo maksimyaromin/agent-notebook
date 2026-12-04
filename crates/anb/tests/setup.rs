@@ -63,7 +63,6 @@ impl Repository {
             .env("HOME", self.home.path())
             .env("USERPROFILE", self.home.path())
             .env("GIT_CONFIG_NOSYSTEM", "1")
-            .env("ANB_FORMAT", "2")
             .env_remove("ANB_NOTEBOOK")
             .env_remove("NO_COLOR")
             .output()
@@ -1057,7 +1056,6 @@ mod git_hook {
             .current_dir(repository.root())
             .env("PATH", path)
             .env("HOME", repository.home.path())
-            .env("ANB_FORMAT", "2")
             .output()
             .expect("the hook runs")
     }
@@ -1229,7 +1227,6 @@ mod a_project_inside_the_home_directory {
                 repository.root().canonicalize().unwrap().parent().unwrap(),
             )
             .env("GIT_CONFIG_NOSYSTEM", "1")
-            .env("ANB_FORMAT", "2")
             .output()
             .unwrap();
         assert_eq!(output.status.code(), Some(0), "{output:?}");

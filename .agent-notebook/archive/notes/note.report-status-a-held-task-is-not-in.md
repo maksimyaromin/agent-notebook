@@ -1,12 +1,8 @@
 ---
-id: note.report-status-a-held-task-is-not-in
-type: note
-state: retired
-title: Report: Status: a held Task is not in flight
-by: Maksim Yaromin
-from: task.status-a-held-task-is-not-in-flight
+title: "Report: Status: a held Task is not in flight"
+author: Maksim Yaromin
 created: 2026-09-05
-updated: 2026-09-05
+task: task.status-a-held-task-is-not-in-flight
 ---
 
 # Status: a held Task is not in flight (2026-09-05)

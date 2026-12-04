@@ -1,12 +1,8 @@
 ---
-id: note.report-release-0-3-0
-type: note
-state: retired
-title: Report: Release 0.3.0: the first adopter's findings
-by: Maksim Yaromin
-from: task.release-0-3-0
+title: "Report: Release 0.3.0: the first adopter's findings"
+author: Maksim Yaromin
 created: 2026-09-06
-updated: 2026-09-06
+task: task.release-0-3-0
 ---
 
 # Release v2026.09.06.2 with the packages at 0.3.0

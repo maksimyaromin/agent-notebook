@@ -655,16 +655,13 @@ fn installed(site: &Site) -> Result<Vec<Agent>, Box<Message>> {
 
 const SETTINGS: &str = "config.toml";
 const NEW_SETTINGS: &str = "format = 2\n";
-/// The settings file of format 1, which a notebook of 0.10 has in place of
-/// `config.toml`.
-const FORMAT_1_SETTINGS: &str = "config";
 
 /// The row of the team's settings file with the keys the options name,
 /// and the delivery those settings give.
 fn settings_row(site: &Site, plan: &Plan) -> Result<(Row, Delivery), Box<Message>> {
     let file = PathBuf::from(&site.name).join(SETTINGS);
     let existing = site.read(&file)?;
-    if existing.is_none() && site.notebook.join(FORMAT_1_SETTINGS).exists() {
+    if existing.is_none() && has_entries(&site.notebook) {
         return Err(Box::new(Message::OlderFormat));
     }
     let mut document = settings_document(site, existing.as_deref().unwrap_or(NEW_SETTINGS))?;
@@ -740,6 +737,13 @@ fn settings_document(site: &Site, text: &str) -> Result<toml_edit::DocumentMut, 
         Some(format) if format == i64::from(FORMAT) => Ok(document),
         _ => Err(Box::new(Message::OlderFormat)),
     }
+}
+
+/// Whether the directory `notebook` holds anything. A notebook that holds
+/// something and no `config.toml` is one 0.10 wrote, since every notebook
+/// of format 2 has `config.toml` from its first `setup` or `migrate`.
+fn has_entries(notebook: &Path) -> bool {
+    fs::read_dir(notebook).is_ok_and(|mut entries| entries.next().is_some())
 }
 
 /// Sets `min-version` in `document` to this anb's version where it is

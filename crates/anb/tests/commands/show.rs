@@ -21,7 +21,6 @@ fn with_global_in_a_project_without_a_notebook_reads_the_global_notebook() {
     let shown = home
         .command(&["show", "decision.write-prompts-in-english", "--global"])
         .current_dir(&project)
-        .env("ANB_FORMAT", "2")
         .output()
         .unwrap();
     assert_eq!(shown.status.code(), Some(0), "{shown:?}");

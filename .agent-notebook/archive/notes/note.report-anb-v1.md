@@ -1,12 +1,8 @@
 ---
-id: note.report-anb-v1
-type: note
-state: retired
-title: Report: anb v1
-by: Maksim Yaromin
-from: task.anb-v1
+title: "Report: anb v1"
+author: Maksim Yaromin
 created: 2026-09-06
-updated: 2026-09-06
+task: task.anb-v1
 ---
 
 # anb v1

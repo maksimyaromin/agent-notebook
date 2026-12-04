@@ -1,13 +1,9 @@
 ---
-id: note.report-core-status-budget
-type: note
-state: retired
-title: Report: Core: Status + Budget
-by: Maksim Yaromin
-via: claude-code
-from: task.core-status-budget
+title: "Report: Core: Status + Budget"
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-08-29
-updated: 2026-08-29
+task: task.core-status-budget
 ---
 
 # c4 — Core: Status + Budget (2026-08-28)

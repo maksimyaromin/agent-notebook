@@ -1,16 +1,13 @@
 ---
-id: task.serialize-concurrent-mutations-on-a
-type: task
-state: closed
 title: Serialize concurrent mutations on a notebook lock
-by: Maksim Yaromin
-via: claude-code
-from: decision.concurrent-mutations-serialize-on-a
-link: note note.report-serialize-concurrent-mutations-on
-priority: 2
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-08-30
-updated: 2026-08-30
+priority: 2
 closed: 2026-08-30
+links:
+  - decision.concurrent-mutations-serialize-on-a
+  - note.report-serialize-concurrent-mutations-on
 ---
 
 The host takes an exclusive advisory lock for the whole read-modify-write window of every mutating command, so two agents can never lose one another's write.

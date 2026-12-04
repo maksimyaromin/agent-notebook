@@ -1,12 +1,8 @@
 ---
-id: note.report-a-question-and-a-review-name-whom-they-wait-on
-type: note
-state: retired
-title: Report: A Question and a review name whom they wait on
-by: Maksim Yaromin
-from: task.a-question-and-a-review-name-whom-they-wait-on
+title: "Report: A Question and a review name whom they wait on"
+author: Maksim Yaromin
 created: 2026-09-08
-updated: 2026-09-08
+task: task.a-question-and-a-review-name-whom-they-wait-on
 ---
 
 # Report: a link is an edge, and a record names whom it waits on

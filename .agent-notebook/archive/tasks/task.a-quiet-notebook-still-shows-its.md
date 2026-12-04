@@ -1,17 +1,14 @@
 ---
-id: task.a-quiet-notebook-still-shows-its
-type: task
-state: closed
 title: A quiet notebook still shows its standing rules
-by: Maksim Yaromin
-via: claude-code
-taken-by: Maksim Yaromin
-link: issue https://github.com/maksimyaromin/agent-notebook/issues/66
-link: note note.report-a-quiet-notebook-still-shows-its
-priority: 1
+author: Maksim Yaromin
+agent: claude-code
+assignee: Maksim Yaromin
 created: 2026-09-08
-updated: 2026-09-08
+priority: 1
 closed: 2026-09-08
+links:
+  - https://github.com/maksimyaromin/agent-notebook/issues/66
+  - note.report-a-quiet-notebook-still-shows-its
 ---
 
 Closes issue 66. Status and the session hook print the quiet line when a notebook holds rule Decisions and no Task, so a team that agreed how to work before filing its first Task starts every session blind to the law. A standing rule is a signal on its own: the gate before the ladder counts live rule Decisions, the rules to count rung of the ladder stays.

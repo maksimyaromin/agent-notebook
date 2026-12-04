@@ -1,14 +1,10 @@
 ---
-id: task.a-decision-s-kind-can-be-corrected-with
-type: task
-state: closed
 title: A Decision's kind can be corrected with edit
-by: Maksim Yaromin
-via: claude-code
-taken-by: Maksim Yaromin
-from: task.clean-this-notebook-with-bound-records
+author: Maksim Yaromin
+agent: claude-code
+assignee: Maksim Yaromin
 created: 2026-09-30
-updated: 2026-09-30
+task: task.clean-this-notebook-with-bound-records
 closed: 2026-09-30
 ---
 

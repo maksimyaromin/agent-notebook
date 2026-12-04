@@ -1,12 +1,8 @@
 ---
-id: note.report-a-narrowed-listing-says-whose-it-is
-type: note
-state: retired
-title: Report: A narrowed listing says whose it is
-by: Maksim Yaromin
-from: task.a-narrowed-listing-says-whose-it-is
+title: "Report: A narrowed listing says whose it is"
+author: Maksim Yaromin
 created: 2026-09-08
-updated: 2026-09-08
+task: task.a-narrowed-listing-says-whose-it-is
 ---
 
 # Report: a narrowed listing says whose it is
