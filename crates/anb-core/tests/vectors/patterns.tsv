@@ -1,0 +1,23 @@
+# The pattern of a binding against paths relative to the repository root.
+# Columns: the pattern, a path, whether the pattern matches the path (yes or no).
+crates/anb/src/git.rs	crates/anb/src/git.rs	yes
+crates/anb/src/git.rs	crates/anb/src/git.rs.orig	no
+crates/anb/src/git.rs	vendor/crates/anb/src/git.rs	no
+src/shipping/**	src/shipping/shipping.service.ts	yes
+src/shipping/**	src/shipping/dto/shipping.dto.ts	yes
+src/shipping/**	src/shipping-report/report.ts	no
+src/shipping/**	apps/src/shipping/shipping.service.ts	no
+src/components/*.tsx	src/components/Button.tsx	yes
+src/components/*.tsx	src/components/forms/Input.tsx	no
+src/components/*.tsx	src/components/Button.ts	no
+src/components/*.tsx	app/src/components/Button.tsx	no
+*.md	README.md	yes
+*.md	docs/guides/setup.md	yes
+*.md	README.mdx	no
+*.md	docs/md	no
+/*.md	README.md	yes
+/*.md	docs/README.md	no
+web/**/*.{ts,tsx}	libs/index.ts	yes
+web/**/*.{ts,tsx}	web/ui/button/Button.tsx	yes
+web/**/*.{ts,tsx}	web/ui/button/Button.js	no
+web/**/*.{ts,tsx}	apps/libs/index.ts	no

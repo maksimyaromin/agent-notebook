@@ -1,0 +1,6 @@
+# Every window of a file that has one of the wanted checksums.
+# Columns: the file in this directory, the number of lines in a window, the wanted checksum, the first line of each window found.
+git.rs.txt	7	0e574e0c0e6a14d3	29
+shifted.txt	7	0e574e0c0e6a14d3	3
+five-seconds.txt	7	0e574e0c0e6a14d3
+nested.txt	7	0e574e0c0e6a14d3	2

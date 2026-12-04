@@ -1,0 +1,9 @@
+mod deadline {
+    /// Long enough for any answer git reads off a local disk, short enough that
+    /// a wedged one is a pause and not a hang.
+    pub(crate) const DEADLINE: Duration = Duration::from_secs(2);
+
+    /// How often the deadline is checked. Short enough to cost a fast answer
+    /// almost nothing, long enough not to spin.
+    const POLL: Duration = Duration::from_millis(2);
+}
