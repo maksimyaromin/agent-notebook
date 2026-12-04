@@ -30,7 +30,7 @@ mod listing {
         }
     }
 
-    use anb_core::ListedRecord;
+    use anb_core::format1::ListedRecord;
 
     #[test]
     fn list_shows_live_valid_records_of_every_type_in_type_major_order() {
@@ -71,7 +71,7 @@ mod listing {
                 id: "task.b".into(),
                 state: "open".into(),
                 priority: Some(1),
-                attribution: anb_core::Attribution::default(),
+                attribution: anb_core::format1::Attribution::default(),
                 title: Some("A demo record".into()),
             }
         );
@@ -278,7 +278,7 @@ mod narrowed_by_identity {
         let taken = rows.iter().find(|row| row.id == "task.taken").unwrap();
         assert_eq!(
             taken.attribution,
-            anb_core::Attribution {
+            anb_core::format1::Attribution {
                 by: Some("Grace".to_owned()),
                 taken_by: Some("Ada".to_owned()),
                 to: None,
@@ -443,17 +443,17 @@ fn a_schema_and_its_documents() -> crate::MemoryStorage {
     ])
 }
 
-fn holding(needle: &str) -> anb_core::Filter {
-    anb_core::Filter {
+fn holding(needle: &str) -> anb_core::format1::Filter {
+    anb_core::format1::Filter {
         text: Some(needle.to_owned()),
-        ..anb_core::Filter::default()
+        ..anb_core::format1::Filter::default()
     }
 }
 
 mod narrowed_by_kind_tag_and_type {
     use crate::*;
 
-    fn ids(rows: Vec<anb_core::ListedRecord>) -> Vec<String> {
+    fn ids(rows: Vec<anb_core::format1::ListedRecord>) -> Vec<String> {
         rows.into_iter().map(|row| row.id).collect()
     }
 
@@ -850,7 +850,7 @@ mod narrowed_by_text {
     fn a_text_matches_bodies_ids_and_tags() {
         let mut storage = demo_notebook();
         let notebook = Notebook::new(&mut storage);
-        let ids = |rows: Vec<anb_core::ListedRecord>| {
+        let ids = |rows: Vec<anb_core::format1::ListedRecord>| {
             rows.into_iter().map(|row| row.id).collect::<Vec<_>>()
         };
         assert_eq!(
@@ -983,7 +983,7 @@ mod narrowed_by_text {
 mod task_map {
     use super::a_schema_and_its_documents;
     use crate::*;
-    use anb_core::{EdgeKind, Focus, GraphSlice};
+    use anb_core::format1::{EdgeKind, Focus, GraphSlice};
 
     fn task(id: &str, state: &str, extra: &[&str], body: &str) -> String {
         record_file(id, "task", state, extra, body)

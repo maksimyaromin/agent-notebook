@@ -2,10 +2,8 @@
 //! archive is the one part of it that only ever grows — so which paths
 //! cross the Storage seam is behaviour, watched here at the seam itself.
 
-use anb_core::{
-    Budget, CitedProof, Draft, Filter, MemoryStorage, Notebook, NotebookError, RecordType, Storage,
-    StorageError,
-};
+use anb_core::format1::{Budget, CitedProof, Draft, Filter, Notebook, NotebookError, RecordType};
+use anb_core::{MemoryStorage, Storage, StorageError};
 use std::cell::RefCell;
 
 const TODAY: &str = "2026-08-27";

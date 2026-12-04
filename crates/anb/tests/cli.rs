@@ -2,9 +2,9 @@
 //! reply out, over an in-memory notebook. Every expected text derives from
 //! the output contract, never from running the code.
 
-use anb::cli::{Cli, Command};
-use anb::reply::{Host, execute};
-use anb::{json, text};
+use anb::format1::cli::{Cli, Command};
+use anb::format1::reply::{Host, execute};
+use anb::format1::{json, text};
 use anb_core::MemoryStorage;
 use anb_core::StorageError;
 use clap::{CommandFactory as _, Parser};
@@ -137,7 +137,7 @@ fn prose_arguments_accept_hyphen_leading_values() {
         .is_ok()
     );
     let task = anb_core::Storage::read(&storage, "tasks/task.demo.md").unwrap();
-    let record = anb_core::Record::parse("tasks/task.demo.md", &task);
+    let record = anb_core::format1::Record::parse("tasks/task.demo.md", &task);
     assert_eq!(record.file().field("title"), Some("--body-file input"));
     assert_eq!(record.hold(), Some("--body-file needs review"));
     assert!(task.ends_with("--body-file accepts a path\n"));
@@ -237,12 +237,14 @@ fn check_offers_a_runnable_unlink_for_a_dangling_link() {
         "A demo record",
         &["link: context note.missing"],
     )]);
-    let findings = anb_core::Notebook::new(&mut storage).check().unwrap();
+    let findings = anb_core::format1::Notebook::new(&mut storage)
+        .check()
+        .unwrap();
     let repair = findings[0]
         .repair
         .as_ref()
         .expect("a dangling link has an unlink repair");
-    let command = anb::reply::repair_command(repair, &findings[0].path);
+    let command = anb::format1::reply::repair_command(repair, &findings[0].path);
     let words = shell_words(&command).skip(1).collect::<Vec<_>>();
     run(
         &mut storage,
@@ -250,7 +252,7 @@ fn check_offers_a_runnable_unlink_for_a_dangling_link() {
     )
     .unwrap();
     assert!(
-        anb_core::Notebook::new(&mut storage)
+        anb_core::format1::Notebook::new(&mut storage)
             .check()
             .unwrap()
             .is_empty()
@@ -277,10 +279,10 @@ fn dangling_link_records_are_not_ready_or_recalled_as_valid_knowledge() {
             ),
         ),
     ]);
-    let notebook = anb_core::Notebook::new(&mut storage);
+    let notebook = anb_core::format1::Notebook::new(&mut storage);
     assert!(
         notebook
-            .ready(&anb_core::Filter::default())
+            .ready(&anb_core::format1::Filter::default())
             .unwrap()
             .is_empty()
     );
@@ -406,7 +408,7 @@ fn run_behind(
     let mut args = vec!["anb"];
     args.extend_from_slice(line);
     let cli = Cli::try_parse_from(args).expect("the test drives a well-formed command line");
-    let subject = anb::recovery::subject(&cli.command);
+    let subject = anb::format1::recovery::subject(&cli.command);
     let wants_json = cli.json;
     let host = Host {
         session: cli.session.as_deref(),
@@ -415,7 +417,7 @@ fn run_behind(
         lost_proofs: &nothing_lost,
         user_notebook,
         personal_notebook: None,
-        audience: anb::recall::Audience::Project,
+        audience: anb::format1::recall::Audience::Project,
         project_dir: std::path::Path::new("."),
         today: TODAY,
     };
@@ -443,7 +445,7 @@ fn undated_host() -> Host<'static> {
         lost_proofs: &nothing_lost,
         user_notebook: None,
         personal_notebook: None,
-        audience: anb::recall::Audience::Project,
+        audience: anb::format1::recall::Audience::Project,
         project_dir: std::path::Path::new("."),
         today: "not-a-date",
     }
@@ -458,7 +460,7 @@ fn anonymous_host() -> Host<'static> {
         lost_proofs: &nothing_lost,
         user_notebook: None,
         personal_notebook: None,
-        audience: anb::recall::Audience::Project,
+        audience: anb::format1::recall::Audience::Project,
         project_dir: std::path::Path::new("."),
         today: TODAY,
     }
@@ -466,7 +468,7 @@ fn anonymous_host() -> Host<'static> {
 
 /// The world of a case that is not about reconciliation: it still holds
 /// every proof the notebook cites.
-fn nothing_lost(_: &[anb_core::CitedProof]) -> Vec<anb_core::CitedProof> {
+fn nothing_lost(_: &[anb_core::format1::CitedProof]) -> Vec<anb_core::format1::CitedProof> {
     Vec::new()
 }
 
@@ -741,7 +743,7 @@ mod task_cycle_replies {
         assert_reply(
             text::render_error(
                 &error,
-                &anb::recovery::subject(&Cli::try_parse_from(line).unwrap().command),
+                &anb::format1::recovery::subject(&Cli::try_parse_from(line).unwrap().command),
             ),
             serde_json::json!({
               "error": "invalid-argument",
@@ -2048,7 +2050,7 @@ mod flat_lists {
         assert_reply(
             text::render_error(
                 &error,
-                &anb::recovery::subject(
+                &anb::format1::recovery::subject(
                     &Cli::try_parse_from(["anb", "list", "--mine"])
                         .unwrap()
                         .command,
@@ -2734,7 +2736,7 @@ mod session_status {
         let error = execute(cli.command, &mut storage, undated_host()).unwrap_err();
         assert!(matches!(
             error,
-            anb_core::NotebookError::InvalidArgument { .. }
+            anb_core::format1::NotebookError::InvalidArgument { .. }
         ));
     }
 
@@ -3315,29 +3317,29 @@ fn every_command_the_tool_offers_can_be_typed_back() {
     // Matched, not listed: a repair the notebook learns to name has to be
     // spelled here before it can be printed at all.
     let repairs = [
-        anb_core::Repair::Clear("from"),
-        anb_core::Repair::Unblock("task.other".to_owned()),
-        anb_core::Repair::Unlink("context note.other".to_owned()),
-        anb_core::Repair::Unhold,
-        anb_core::Repair::Archive,
-        anb_core::Repair::Restore,
+        anb_core::format1::Repair::Clear("from"),
+        anb_core::format1::Repair::Unblock("task.other".to_owned()),
+        anb_core::format1::Repair::Unlink("context note.other".to_owned()),
+        anb_core::format1::Repair::Unhold,
+        anb_core::format1::Repair::Archive,
+        anb_core::format1::Repair::Restore,
     ];
     for repair in &repairs {
         match repair {
-            anb_core::Repair::Clear(_)
-            | anb_core::Repair::Unblock(_)
-            | anb_core::Repair::Unlink(_)
-            | anb_core::Repair::Unhold
-            | anb_core::Repair::Archive
-            | anb_core::Repair::Restore => {}
+            anb_core::format1::Repair::Clear(_)
+            | anb_core::format1::Repair::Unblock(_)
+            | anb_core::format1::Repair::Unlink(_)
+            | anb_core::format1::Repair::Unhold
+            | anb_core::format1::Repair::Archive
+            | anb_core::format1::Repair::Restore => {}
         }
     }
-    let taken = anb::recovery::Recovery::new(
-        &anb_core::NotebookError::Taken {
+    let taken = anb::format1::recovery::Recovery::new(
+        &anb_core::format1::NotebookError::Taken {
             id: "task.demo".to_owned(),
             taken_by: "Grace".to_owned(),
         },
-        &anb::recovery::Subject {
+        &anb::format1::recovery::Subject {
             verb: "start",
             id: Some("task.demo".to_owned()),
             record_type: None,
@@ -3346,12 +3348,12 @@ fn every_command_the_tool_offers_can_be_typed_back() {
     let command = Cli::command();
     let offered = command
         .get_subcommands()
-        .filter_map(|verb| anb::recovery::runnable(verb.get_name(), Some("task.demo")))
+        .filter_map(|verb| anb::format1::recovery::runnable(verb.get_name(), Some("task.demo")))
         .flatten()
         .chain(
             repairs
                 .iter()
-                .map(|repair| anb::reply::repair_command(repair, "tasks/task.demo.md")),
+                .map(|repair| anb::format1::reply::repair_command(repair, "tasks/task.demo.md")),
         )
         .chain(taken.tries.iter().cloned());
 
@@ -3374,7 +3376,9 @@ fn every_command_the_tool_offers_can_be_typed_back() {
     }
     let named_verbs = command
         .get_subcommands()
-        .filter(|verb| anb::recovery::runnable(verb.get_name(), Some("task.demo")).is_some())
+        .filter(|verb| {
+            anb::format1::recovery::runnable(verb.get_name(), Some("task.demo")).is_some()
+        })
         .count();
     assert!(
         checked > named_verbs && named_verbs > 0,
@@ -3652,7 +3656,7 @@ mod maintenance_replies {
                 lost_proofs: &nothing_lost,
                 user_notebook: None,
                 personal_notebook: None,
-                audience: anb::recall::Audience::Project,
+                audience: anb::format1::recall::Audience::Project,
                 project_dir: std::path::Path::new("."),
                 today: TODAY,
             },
@@ -3685,7 +3689,7 @@ mod maintenance_replies {
                 lost_proofs: &nothing_lost,
                 user_notebook: None,
                 personal_notebook: None,
-                audience: anb::recall::Audience::Project,
+                audience: anb::format1::recall::Audience::Project,
                 project_dir: std::path::Path::new("."),
                 today: TODAY,
             },
@@ -4278,8 +4282,9 @@ mod maintenance_replies {
 
     #[test]
     fn a_file_the_adapter_cannot_read_renders_the_not_utf8_payload() {
-        use anb_core::{NotebookError, StorageError};
-        let subject = anb::recovery::Subject {
+        use anb_core::StorageError;
+        use anb_core::format1::NotebookError;
+        let subject = anb::format1::recovery::Subject {
             verb: "show",
             id: Some("task.demo".to_owned()),
             record_type: None,
@@ -4679,7 +4684,9 @@ mod narrowed_listings {
         assert_reply(
             text::render_error(
                 &error,
-                &anb::recovery::subject(&Cli::try_parse_from(["anb", "list"]).unwrap().command),
+                &anb::format1::recovery::subject(
+                    &Cli::try_parse_from(["anb", "list"]).unwrap().command,
+                ),
             ),
             serde_json::json!({
               "error": "invalid-argument",
@@ -5011,19 +5018,19 @@ mod task_graph {
     /// Omitting structural rows would describe a different graph.
     #[test]
     fn both_formats_carry_the_complete_graph() {
-        let mut storage = many_open_tasks(anb_core::encode::ROW_BOUND + 2);
+        let mut storage = many_open_tasks(anb_core::format1::encode::ROW_BOUND + 2);
 
         let printed = ok(&mut storage, &["graph"]);
         let toon = reply_value(printed);
         assert_eq!(
             toon["nodes"]["rows"].as_array().unwrap().len(),
-            anb_core::encode::ROW_BOUND + 2
+            anb_core::format1::encode::ROW_BOUND + 2
         );
 
         let payload = ok(&mut storage, &["--json", "graph"]);
         let parsed: serde_json::Value =
             serde_json::from_str(&payload).unwrap_or_else(|_| panic!("not JSON: {payload}"));
-        let counted = anb_core::encode::ROW_BOUND + 2;
+        let counted = anb_core::format1::encode::ROW_BOUND + 2;
         assert_eq!(toon, parsed, "one complete graph in both formats");
         assert_eq!(parsed["nodes"]["count"], counted);
         assert_eq!(
@@ -5126,7 +5133,7 @@ mod task_graph {
     /// different graph than the one the reader is looking at.
     #[test]
     fn the_truncation_hint_lifts_the_slice_it_cut() {
-        let mut storage = many_open_tasks(anb_core::encode::ROW_BOUND + 1);
+        let mut storage = many_open_tasks(anb_core::format1::encode::ROW_BOUND + 1);
         let printed = ok(&mut storage, &["graph", "--archive"]);
         assert!(
             printed.contains("anb graph --archive --all"),
@@ -5143,8 +5150,8 @@ mod unknown_verbs {
         let Err(error) = Cli::try_parse_from(["anb", "archiv"]) else {
             panic!("an unknown verb must not parse");
         };
-        let recovery =
-            anb::recovery::parse_recovery(&error).expect("an unknown verb joins the catalog");
+        let recovery = anb::format1::recovery::parse_recovery(&error)
+            .expect("an unknown verb joins the catalog");
         assert_reply(
             text::render_recovery(&recovery),
             serde_json::json!({
@@ -5163,7 +5170,7 @@ mod unknown_verbs {
         let Err(error) = Cli::try_parse_from(["anb", "zzz"]) else {
             panic!("an unknown verb must not parse");
         };
-        let recovery = anb::recovery::parse_recovery(&error).unwrap();
+        let recovery = anb::format1::recovery::parse_recovery(&error).unwrap();
         assert_reply(
             text::render_recovery(&recovery),
             serde_json::json!({
@@ -5204,7 +5211,7 @@ mod unknown_verbs {
         let Err(help) = Cli::try_parse_from(["anb", "--help"]) else {
             panic!("--help renders through clap's error path");
         };
-        assert!(anb::recovery::parse_recovery(&help).is_none());
+        assert!(anb::format1::recovery::parse_recovery(&help).is_none());
     }
 
     #[test]
@@ -5212,7 +5219,7 @@ mod unknown_verbs {
         let Err(missing_arg) = Cli::try_parse_from(["anb", "block", "task.demo"]) else {
             panic!("a missing argument must not parse");
         };
-        let recovery = anb::recovery::parse_recovery(&missing_arg).unwrap();
+        let recovery = anb::format1::recovery::parse_recovery(&missing_arg).unwrap();
         assert_eq!(recovery.code, "invalid-argument");
         assert!(recovery.tries.contains(&"anb --help".to_owned()));
     }
@@ -5222,7 +5229,7 @@ mod unknown_verbs {
         let error = Cli::try_parse_from(["anb", "edit", "task.demo", "--bdy"])
             .err()
             .unwrap();
-        let recovery = anb::recovery::parse_recovery(&error).unwrap();
+        let recovery = anb::format1::recovery::parse_recovery(&error).unwrap();
         assert_eq!(recovery.code, "invalid-argument");
         assert!(
             recovery
@@ -5234,7 +5241,7 @@ mod unknown_verbs {
         let error = Cli::try_parse_from(["anb", "comment", "task.demo", "entry", "--unknown"])
             .err()
             .unwrap();
-        let recovery = anb::recovery::parse_recovery(&error).unwrap();
+        let recovery = anb::format1::recovery::parse_recovery(&error).unwrap();
         assert!(
             recovery
                 .tries
@@ -5247,7 +5254,7 @@ mod unknown_verbs {
             vec!["anb", "ready", "--body"],
         ] {
             let error = Cli::try_parse_from(&arguments).err().unwrap();
-            let recovery = anb::recovery::parse_recovery(&error).unwrap();
+            let recovery = anb::format1::recovery::parse_recovery(&error).unwrap();
             assert_eq!(recovery.tries, [format!("anb {} --help", arguments[1])]);
         }
     }
@@ -5825,7 +5832,7 @@ mod the_global_scope {
     fn accepts(lines: &[&[&str]]) {
         for line in lines {
             assert!(
-                anb::scope::refused_privately(&parsed(line), true).is_none(),
+                anb::format1::scope::refused_privately(&parsed(line), true).is_none(),
                 "`anb {} --global` carries knowledge and belongs in either scope",
                 line.join(" ")
             );
@@ -5845,7 +5852,7 @@ mod the_global_scope {
     #[test]
     fn a_verb_that_writes_work_is_refused_the_users_notebook() {
         for line in WORK.iter().chain(NO_HOME) {
-            let refused = anb::scope::refused_privately(&parsed(line), true)
+            let refused = anb::format1::scope::refused_privately(&parsed(line), true)
                 .unwrap_or_else(|| panic!("`anb {} --global` must be refused", line.join(" ")));
             assert_eq!(refused.code(), "invalid-argument");
             assert!(
@@ -5861,7 +5868,7 @@ mod the_global_scope {
     fn no_verb_is_refused_the_project() {
         for line in WORK.iter().chain(NAMED).chain(ALSO_ADMITTED).chain(NO_HOME) {
             assert!(
-                anb::scope::refused_privately(&parsed(line), false).is_none(),
+                anb::format1::scope::refused_privately(&parsed(line), false).is_none(),
                 "`anb {}` names no scope and must not be refused one",
                 line.join(" ")
             );

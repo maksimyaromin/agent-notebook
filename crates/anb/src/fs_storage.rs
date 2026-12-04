@@ -12,7 +12,8 @@
 //! for a file it did not write, and following one would let a link
 //! committed to a project decide what a later reader's `show` prints.
 
-use anb_core::{ARCHIVE_DIR, RecordType, Storage, StorageError};
+use anb_core::format1::{ARCHIVE_DIR, RecordType};
+use anb_core::{Storage, StorageError};
 use sha2::{Digest, Sha256};
 use std::ffi::OsStr;
 use std::fmt::Write as _;
@@ -142,7 +143,9 @@ pub fn unusable_root(root: &Path) -> Option<String> {
     }
     record_directories()
         .chain(std::iter::once(".migrations.tmp".to_owned()))
-        .chain(std::iter::once(crate::session::DIRECTORY.to_owned()))
+        .chain(std::iter::once(
+            crate::format1::session::DIRECTORY.to_owned(),
+        ))
         .map(|relative| root.join(relative))
         .find(|directory| is_symlink(directory))
         .map(|directory| {

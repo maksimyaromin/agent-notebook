@@ -1,6 +1,7 @@
 //! Interoperability with readers that interpret Markdown frontmatter as YAML.
 
-use anb_core::{Draft, Edit, Link, MemoryStorage, Notebook, RecordFile, RecordType, Storage};
+use anb_core::format1::{Draft, Edit, Link, Notebook, RecordFile, RecordType};
+use anb_core::{MemoryStorage, Storage};
 use proptest::prelude::*;
 use yaml_rust2::{Yaml, YamlLoader};
 

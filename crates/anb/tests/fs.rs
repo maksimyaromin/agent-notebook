@@ -168,11 +168,14 @@ fn a_write_that_cannot_land_leaves_no_temp_file_behind() {
 #[cfg(unix)]
 #[test]
 fn a_root_whose_directory_is_a_link_is_no_notebook() {
-    let archive = anb_core::ARCHIVE_DIR;
+    let archive = anb_core::format1::ARCHIVE_DIR;
     for linked in [
-        anb_core::RecordType::Task.directory().to_owned(),
+        anb_core::format1::RecordType::Task.directory().to_owned(),
         archive.to_owned(),
-        format!("{archive}/{}", anb_core::RecordType::Note.directory()),
+        format!(
+            "{archive}/{}",
+            anb_core::format1::RecordType::Note.directory()
+        ),
     ] {
         let dir = TempDir::new().unwrap();
         let root = dir.path().join("notebook");
@@ -1023,8 +1026,8 @@ mod a_notebook_that_moved {
 /// Settling proofs against a real repository and a real working tree.
 mod reconciliation {
     use super::*;
-    use anb::reconcile::lost_proofs;
-    use anb_core::CitedProof;
+    use anb::format1::reconcile::lost_proofs;
+    use anb_core::format1::CitedProof;
     use std::process::Command;
 
     fn cited(kind: &str, target: &str) -> CitedProof {

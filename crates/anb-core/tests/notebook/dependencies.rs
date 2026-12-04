@@ -1,6 +1,6 @@
 mod dependency_graph {
     use crate::*;
-    use anb_core::Edged;
+    use anb_core::format1::Edged;
 
     fn task(id: &str, state: &str, extra_lines: &[&str]) -> String {
         record_file(id, "task", state, extra_lines, "")
@@ -554,7 +554,7 @@ mod ready_queue {
 /// The epic pattern: a hub Task, its scope, and where it stands.
 mod epics {
     use crate::*;
-    use anb_core::Epic;
+    use anb_core::format1::Epic;
 
     fn task(id: &str, state: &str, extra: &[&str]) -> (String, String) {
         (
@@ -1079,7 +1079,7 @@ mod epics {
         );
     }
 
-    fn ids(rows: Vec<anb_core::ListedRecord>) -> Vec<String> {
+    fn ids(rows: Vec<anb_core::format1::ListedRecord>) -> Vec<String> {
         rows.into_iter().map(|row| row.id).collect()
     }
 }

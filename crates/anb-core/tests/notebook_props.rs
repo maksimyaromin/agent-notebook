@@ -3,7 +3,8 @@
 //! changes nothing — answering `already: true`, or refusing a move that was
 //! never valid to repeat.
 
-use anb_core::{CitedProof, MemoryStorage, Notebook, NotebookError, Storage};
+use anb_core::format1::{CitedProof, Notebook, NotebookError};
+use anb_core::{MemoryStorage, Storage};
 use proptest::prelude::*;
 const TODAY: &str = "2026-08-27";
 
@@ -195,7 +196,7 @@ proptest! {
 /// content and section count vary freely; neither promise may.
 mod status_fits_its_budget {
     use super::*;
-    use anb_core::Budget;
+    use anb_core::format1::Budget;
 
     fn task(index: usize, state: &str, extra: &str) -> (String, String) {
         (
@@ -261,7 +262,7 @@ mod status_fits_its_budget {
 
 mod minting {
     use super::*;
-    use anb_core::{Draft, Record, RecordType};
+    use anb_core::format1::{Draft, Record, RecordType};
 
     proptest! {
         /// A title is free text a caller types; the record minted from it

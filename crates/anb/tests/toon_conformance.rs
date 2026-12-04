@@ -141,8 +141,8 @@ fn adversarial_round_trips() {
         json!({"numbers": [0, 9_223_372_036_854_775_808_u64, u64::MAX]}),
         json!({"bodies": ["# heading", "- list", "\u{1b}[31mred", "\\u001b"]}),
     ] {
-        let encoded = anb::json::toon(&value);
-        assert_eq!(encoded, anb::json::toon(&value));
+        let encoded = anb::format1::json::toon(&value);
+        assert_eq!(encoded, anb::format1::json::toon(&value));
         assert!(!encoded.chars().any(|c| c.is_control() && c != '\n'));
         assert_eq!(
             reddb_io_toon::decode(&encoded).unwrap().to_json_value(),

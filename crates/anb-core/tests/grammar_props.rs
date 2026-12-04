@@ -2,7 +2,7 @@
 //! any input, and the canonical form of an accepted record is reached in
 //! one pass.
 
-use anb_core::RecordFile;
+use anb_core::format1::RecordFile;
 use proptest::prelude::*;
 
 proptest! {

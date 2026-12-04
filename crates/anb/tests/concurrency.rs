@@ -261,7 +261,7 @@ fn every_verb_is_classified(writes: &[&[&str]], reads: &[&[&str]]) {
     use clap::CommandFactory;
     let named: std::collections::BTreeSet<&str> =
         writes.iter().chain(reads).map(|line| line[0]).collect();
-    let parsed = anb::cli::Cli::command();
+    let parsed = anb::format1::cli::Cli::command();
     let surface: std::collections::BTreeSet<&str> = parsed
         .get_subcommands()
         .map(clap::Command::get_name)

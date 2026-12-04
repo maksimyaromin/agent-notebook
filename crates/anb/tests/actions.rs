@@ -93,7 +93,7 @@ fn status_budget_accounts_for_qualified_followup_commands() {
     let document = success(fixture.path(), &json_args);
     assert_eq!(
         document["budget"]["spent"],
-        anb_core::estimate_tokens(&String::from_utf8(text.stdout).unwrap())
+        anb_core::format1::estimate_tokens(&String::from_utf8(text.stdout).unwrap())
     );
     assert!(
         document["more"]

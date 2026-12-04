@@ -1,7 +1,8 @@
 //! Import and migration through the installed command surface and filesystem.
 
 use anb::fs_storage::FsStorage;
-use anb_core::{RecordFile, Storage};
+use anb_core::Storage;
+use anb_core::format1::RecordFile;
 use serde_json::Value;
 use std::fs;
 use std::path::Path;

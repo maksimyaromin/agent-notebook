@@ -1,8 +1,10 @@
-use anb::recall::{Audience, Recall, ScopedMemory};
-use anb::recovery::Recovery;
-use anb::reply::{Reply, SkillReply};
-use anb::{json, text};
-use anb_core::{ActiveTask, Attribution, Budget, Counts, Memory, ReadyTask, RecordType, Status};
+use anb::format1::recall::{Audience, Recall, ScopedMemory};
+use anb::format1::recovery::Recovery;
+use anb::format1::reply::{Reply, SkillReply};
+use anb::format1::{json, text};
+use anb_core::format1::{
+    ActiveTask, Attribution, Budget, Counts, Memory, ReadyTask, RecordType, Status,
+};
 use serde_json::Value;
 
 const TODAY: &str = "2026-09-12";
@@ -55,7 +57,7 @@ fn status(budget: Budget, count: usize) -> Status {
 fn toon_and_json_preserve_control_characters_and_unicode_as_the_same_data() {
     let controls: String = (0..=31).map(|n| char::from_u32(n).unwrap()).collect();
     let reply = Reply::Viewed {
-        view: anb_core::View {
+        view: anb_core::format1::View {
             id: "note.demo".to_owned(),
             path: "notes/note.demo.md".to_owned(),
             archived: false,
@@ -91,7 +93,7 @@ fn toon_and_json_preserve_control_characters_and_unicode_as_the_same_data() {
 fn truncated_arrays_declare_the_visible_count_and_report_where_to_read_the_rest() {
     let reply = Reply::Ready {
         rows: status(Budget::Unbounded, 25).ready,
-        filter: anb_core::Filter::default(),
+        filter: anb_core::format1::Filter::default(),
         all: false,
     };
     let value = decoded(&reply);
@@ -128,7 +130,7 @@ fn status_budget_measures_the_encoded_document_and_keeps_explicit_omissions() {
             status: status(Budget::Tokens(limit), 60),
         };
         let value = decoded(&reply);
-        let spent = anb_core::estimate_tokens(&text::render(&reply));
+        let spent = anb_core::format1::estimate_tokens(&text::render(&reply));
         assert_eq!(value["budget"]["spent"], spent);
         assert_eq!(value["budget"]["limit"], limit);
         assert_eq!(value["active"]["count"], 60);
@@ -188,7 +190,7 @@ fn recall_budgets_work_and_memory_together() {
         more: "anb recall --all".to_owned(),
     }));
     let value = decoded(&reply);
-    let spent = anb_core::estimate_tokens(&text::render(&reply));
+    let spent = anb_core::format1::estimate_tokens(&text::render(&reply));
     assert!(spent <= 1500, "{spent}");
     assert_eq!(value["budget"]["spent"], spent);
     assert_eq!(value["count"], 12);
@@ -314,7 +316,7 @@ fn host_action_paths_are_applied_once_before_budget_measurement() {
     assert_eq!(transformations.get(), 1);
     assert_eq!(
         value["budget"]["spent"],
-        anb_core::estimate_tokens(&encoded)
+        anb_core::format1::estimate_tokens(&encoded)
     );
     assert!(value["budget"]["spent"].as_u64().unwrap() <= 600);
     assert!(value["more"].as_str().unwrap().contains(&path));
@@ -327,7 +329,7 @@ fn recall_invalid_files_keep_scope_path_and_repair_separate() {
         focus: None,
         text: None,
         memories: vec![],
-        invalid: vec![anb::recall::ScopedInvalid {
+        invalid: vec![anb::format1::recall::ScopedInvalid {
             audience: Audience::Global,
             path: "notes/note.broken.md".to_owned(),
         }],

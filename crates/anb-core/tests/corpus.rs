@@ -17,7 +17,7 @@
 //!   invalid case must have one.
 //! - `<case>.normalized` — expected canonical form, where one is asserted.
 
-use anb_core::{Finding, Record, RecordFile};
+use anb_core::format1::{Finding, Record, RecordFile};
 use std::fs;
 use std::path::{Path, PathBuf};
 

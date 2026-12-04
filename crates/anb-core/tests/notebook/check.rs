@@ -97,7 +97,7 @@ fn a_finding_quoting_a_long_value_keeps_both_ends_of_it() {
     let located = Notebook::new(&mut storage).check().unwrap();
     let message = &located.first().unwrap().finding.message;
     assert!(
-        message.chars().count() <= anb_core::encode::TEXT_BOUND,
+        message.chars().count() <= anb_core::format1::encode::TEXT_BOUND,
         "unbounded message: {message}"
     );
     assert!(message.starts_with("state: `x"), "lost the key: {message}");

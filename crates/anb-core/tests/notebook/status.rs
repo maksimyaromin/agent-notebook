@@ -1,6 +1,6 @@
 mod status_dashboard {
     use crate::*;
-    use anb_core::Status;
+    use anb_core::format1::Status;
 
     fn status(storage: &mut MemoryStorage, identity: Option<&str>, by: Option<&str>) -> Status {
         Notebook::new(storage)
@@ -506,7 +506,7 @@ mod status_dashboard {
         let seen = status(&mut storage, None, None);
         assert_eq!(
             seen.counts,
-            anb_core::Counts {
+            anb_core::format1::Counts {
                 tasks: 1,
                 notes: 1,
                 decisions: 1,
@@ -1266,11 +1266,14 @@ mod notebook_config {
         let mut storage = storage_with(&[("config", "scope: mine\n")]);
         assert_eq!(
             Notebook::new(&mut storage).config().unwrap().scope(),
-            anb_core::Scope::Mine
+            anb_core::format1::Scope::Mine
         );
         let mut storage = storage_with(&[("config", "scope: ours\n")]);
         let notebook = Notebook::new(&mut storage);
-        assert_eq!(notebook.config().unwrap().scope(), anb_core::Scope::Team);
+        assert_eq!(
+            notebook.config().unwrap().scope(),
+            anb_core::format1::Scope::Team
+        );
         let findings = notebook.check().unwrap();
         assert!(
             findings.iter().any(|located| located.path == "config"
@@ -1284,7 +1287,7 @@ mod notebook_config {
     fn an_absent_config_is_the_teams_scope() {
         let mut storage = MemoryStorage::new();
         let config = Notebook::new(&mut storage).config().unwrap();
-        assert_eq!(config.scope(), anb_core::Scope::Team);
+        assert_eq!(config.scope(), anb_core::format1::Scope::Team);
     }
 
     #[test]

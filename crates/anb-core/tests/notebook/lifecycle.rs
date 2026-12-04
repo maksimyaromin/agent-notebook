@@ -29,7 +29,7 @@ mod refusals {
 
 mod task_cycle {
     use crate::*;
-    use anb_core::RecordFile;
+    use anb_core::format1::RecordFile;
 
     #[test]
     fn start_updates_state_and_date_while_preserving_the_other_values() {

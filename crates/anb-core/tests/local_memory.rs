@@ -1,5 +1,6 @@
-use anb_core::{
-    Draft, Filter, Focus, GraphSlice, Link, MemoryStorage, Notebook, NotebookError, RecordType,
+use anb_core::MemoryStorage;
+use anb_core::format1::{
+    Draft, Filter, Focus, GraphSlice, Link, Notebook, NotebookError, RecordType,
 };
 use std::collections::BTreeSet;
 

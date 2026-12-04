@@ -2,10 +2,11 @@
 //!
 //! The Core runs with no filesystem, git, or network access: all data flows
 //! through the [`Storage`] seam, fed by the host. A host embeds it by handing
-//! a [`Notebook`] an adapter and the day's date:
+//! a [`Notebook`](format1::Notebook) an adapter and the day's date:
 //!
 //! ```
-//! use anb_core::{Draft, MemoryStorage, Notebook, NotebookError, RecordType};
+//! use anb_core::MemoryStorage;
+//! use anb_core::format1::{Draft, Notebook, NotebookError, RecordType};
 //!
 //! let today = "2026-09-02";
 //! let mut storage = MemoryStorage::new();
@@ -17,41 +18,8 @@
 //! # Ok::<(), NotebookError>(())
 //! ```
 
-// Every name a host can reach has exactly one path: the flat re-export
-// below, or one of these two namespaces a caller reads as one.
-pub mod date;
-pub mod encode;
+pub mod format1;
 
-mod config;
-mod debt;
-mod finding;
-mod grammar;
-mod graph;
-mod mention;
-mod notebook;
-mod record;
-mod reply;
-mod request;
-mod resolve;
-mod status;
 mod storage;
-mod tokens;
 
-pub use config::{Config, Scope};
-pub use debt::{DebtSignal, DebtThresholds};
-pub use finding::{Finding, FindingCode, Severity};
-pub use grammar::RecordFile;
-pub use notebook::{Notebook, NotebookError, recall};
-pub use record::{ARCHIVE_DIR, Record, RecordType, TaskState};
-pub use reply::{
-    Archived, Attribution, Blocker, CitedProof, Closed, Commented, Counts, Created, Deleted,
-    EdgeKind, Edged, Edited, Epic, FileBatch, FileFinding, Graph, GraphEdge, GraphNode, Held,
-    Knowledge, ListedRecord, Memory, ReadyTask, Repair, Restored, Transitioned, View, carriers_of,
-};
-pub use request::{Draft, Edit, Filter, Focus, GraphSlice, Link};
-pub use resolve::path_stem;
-pub use status::{
-    ActiveTask, Budget, HeldTask, OpenQuestion, ReviewTask, SECTION_ROWS, Status, counted,
-};
 pub use storage::{MemoryStorage, Storage, StorageError};
-pub use tokens::estimate_tokens;

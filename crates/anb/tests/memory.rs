@@ -1,8 +1,9 @@
 //! Memory follows its audience; work follows its owner.
 
-use anb::cli::Cli;
-use anb::reply::{Host, Reply, execute};
-use anb_core::{Draft, MemoryStorage, Notebook, RecordType, Storage};
+use anb::format1::cli::Cli;
+use anb::format1::reply::{Host, Reply, execute};
+use anb_core::format1::{Draft, Notebook, RecordType};
+use anb_core::{MemoryStorage, Storage};
 use clap::Parser;
 use std::path::Path;
 
@@ -91,7 +92,7 @@ fn run_with_practices(
             lost_proofs: &|_| Vec::new(),
             user_notebook: global,
             personal_notebook: personal,
-            audience: anb::recall::Audience::Project,
+            audience: anb::format1::recall::Audience::Project,
             project_dir: Path::new("."),
             today: TODAY,
         },
@@ -163,7 +164,7 @@ fn a_colleague_without_the_private_stores_recalls_only_shared_knowledge() {
         recalled
             .memories
             .iter()
-            .all(|item| item.audience == anb::recall::Audience::Project)
+            .all(|item| item.audience == anb::format1::recall::Audience::Project)
     );
 }
 
@@ -184,13 +185,13 @@ fn recall_searches_personal_practices_without_needing_to_know_their_location() {
         recalled
             .memories
             .iter()
-            .any(|item| item.audience == anb::recall::Audience::Personal)
+            .any(|item| item.audience == anb::format1::recall::Audience::Personal)
     );
     assert!(
         recalled
             .memories
             .iter()
-            .all(|item| item.audience != anb::recall::Audience::Global)
+            .all(|item| item.audience != anb::format1::recall::Audience::Global)
     );
     assert!(recalled.more.contains("customer"));
 }
@@ -207,7 +208,7 @@ fn a_large_project_does_not_starve_personal_practices_from_bounded_recall() {
     let personal = practice("Ask before running slow project integration tests.");
     let global = practice("Review behavior before formatting.");
     let reply = run_with_practices(&mut shared, &["recall"], Some(&personal), Some(&global));
-    let document = anb::json::value(&reply);
+    let document = anb::format1::json::value(&reply);
     let memories = document["memories"].as_array().unwrap();
     for scope in ["personal", "global"] {
         assert!(
@@ -263,8 +264,8 @@ fn malformed_knowledge_is_reported_instead_of_recalled_as_a_fact() {
     assert!(recalled.memories.is_empty());
     assert_eq!(
         recalled.invalid,
-        [anb::recall::ScopedInvalid {
-            audience: anb::recall::Audience::Project,
+        [anb::format1::recall::ScopedInvalid {
+            audience: anb::format1::recall::Audience::Project,
             path: "notes/note.broken.md".to_owned(),
         }]
     );
@@ -282,8 +283,8 @@ fn an_unreadable_knowledge_envelope_is_not_silently_an_empty_memory() {
     assert!(recalled.memories.is_empty());
     assert_eq!(
         recalled.invalid,
-        [anb::recall::ScopedInvalid {
-            audience: anb::recall::Audience::Project,
+        [anb::format1::recall::ScopedInvalid {
+            audience: anb::format1::recall::Audience::Project,
             path: "notes/note.broken.md".to_owned(),
         }]
     );
@@ -295,14 +296,14 @@ fn recall_rejects_an_empty_search_like_other_queries() {
     let error = Notebook::new(&mut shared).recall(Some("   ")).unwrap_err();
     assert!(matches!(
         error,
-        anb_core::NotebookError::InvalidArgument { .. }
+        anb_core::format1::NotebookError::InvalidArgument { .. }
     ));
 }
 
 #[test]
 fn a_session_opening_counts_the_knowledge_it_leaves_to_the_work() {
     let mut shared = shared_knowledge();
-    let document = anb::json::value(&run(&mut shared, &["recall"]));
+    let document = anb::format1::json::value(&run(&mut shared, &["recall"]));
     let memories = document["memories"].as_array().unwrap();
     assert_eq!(memories.len(), 1);
     assert_eq!(memories[0]["id"], "decision.tenant-scope");
@@ -327,7 +328,7 @@ fn a_search_names_every_match_whatever_the_budget() {
         draft.body = "Export context remains readable. ".repeat(40);
         Notebook::new(&mut shared).create(&draft, TODAY).unwrap();
     }
-    let document = anb::json::value(&run(&mut shared, &["recall", "export"]));
+    let document = anb::format1::json::value(&run(&mut shared, &["recall", "export"]));
     assert_eq!(document["count"], 30);
     assert_eq!(document["memories"].as_array().unwrap().len(), 30);
     assert_eq!(document["omitted"], 0);
@@ -342,7 +343,7 @@ fn recall_names_show_when_asked_for_a_records_context() {
     let error = Cli::try_parse_from(["anb", "recall", "--for", "task.exports"])
         .err()
         .expect("recall takes no record");
-    let recovery = anb::recovery::parse_recovery(&error).expect("a structured refusal");
+    let recovery = anb::format1::recovery::parse_recovery(&error).expect("a structured refusal");
     assert_eq!(
         recovery.tries.first().map(String::as_str),
         Some("anb show <id>")
@@ -431,7 +432,7 @@ fn an_opening_over_budget_drops_rule_bodies_before_any_rule_or_work_row() {
     task.id = Some("task.export".to_owned());
     Notebook::new(&mut shared).create(&task, TODAY).unwrap();
 
-    let document = anb::json::value(&run(&mut shared, &["recall"]));
+    let document = anb::format1::json::value(&run(&mut shared, &["recall"]));
 
     assert_eq!(document["bodies-omitted"], true);
     assert_eq!(document["memories"].as_array().unwrap().len(), 20);

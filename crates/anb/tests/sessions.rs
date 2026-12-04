@@ -1,9 +1,10 @@
 //! Session focus is local; Task ownership remains the accountable human.
 
-use anb::cli::Cli;
-use anb::reply::{Host, Reply, execute};
-use anb::session::{self, Start};
-use anb_core::{MemoryStorage, Notebook, NotebookError, Record, Storage, StorageError};
+use anb::format1::cli::Cli;
+use anb::format1::reply::{Host, Reply, execute};
+use anb::format1::session::{self, Start};
+use anb_core::format1::{Notebook, NotebookError, Record};
+use anb_core::{MemoryStorage, Storage, StorageError};
 use clap::Parser;
 use std::path::Path;
 use std::process::{Command, Output};
@@ -290,7 +291,7 @@ fn bare_start_does_not_pick_one_of_several_active_tasks_without_focus() {
     assert_eq!(session::focus(&storage, None, Some("Ada")).unwrap(), None);
 }
 
-fn recall(storage: &mut MemoryStorage, session: Option<&str>) -> anb::recall::Recall {
+fn recall(storage: &mut MemoryStorage, session: Option<&str>) -> anb::format1::recall::Recall {
     let cli = Cli::try_parse_from(["anb", "recall"]).unwrap();
     let reply = execute(
         cli.command,
@@ -302,7 +303,7 @@ fn recall(storage: &mut MemoryStorage, session: Option<&str>) -> anb::recall::Re
             lost_proofs: &|_| Vec::new(),
             user_notebook: None,
             personal_notebook: None,
-            audience: anb::recall::Audience::Project,
+            audience: anb::format1::recall::Audience::Project,
             project_dir: Path::new("."),
             today: TODAY,
         },
@@ -538,9 +539,9 @@ fn corrupt_session_data_is_not_mistaken_for_no_active_session() {
     let unknown =
         session::start(&mut storage, Some("other"), Some("Ada"), &next(), TODAY).unwrap_err();
     let command = Cli::try_parse_from(["anb", "start", "--next"]).unwrap();
-    let subject = anb::recovery::subject(&command.command);
+    let subject = anb::format1::recovery::subject(&command.command);
     let known: serde_json::Value =
-        serde_json::from_str(&anb::json::render_error(&known, &subject)).unwrap();
+        serde_json::from_str(&anb::format1::json::render_error(&known, &subject)).unwrap();
     assert_eq!(known["error"], "session-recovery");
     assert_eq!(known["session"], "editor");
     assert_eq!(known["path"], path);
@@ -549,7 +550,7 @@ fn corrupt_session_data_is_not_mistaken_for_no_active_session() {
         serde_json::json!(["anb start --session editor"])
     );
     let unknown: serde_json::Value =
-        serde_json::from_str(&anb::json::render_error(&unknown, &subject)).unwrap();
+        serde_json::from_str(&anb::format1::json::render_error(&unknown, &subject)).unwrap();
     assert_eq!(unknown["error"], "session-recovery");
     assert!(unknown.get("session").is_none());
     assert_eq!(unknown["path"], path);
