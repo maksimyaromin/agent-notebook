@@ -222,3 +222,27 @@ Three things the count above could not settle. A real count that put one percent
 - Anthropic's counter runs only over the network (`POST /v1/messages/count_tokens`), and nothing was sent. The text to count is the output of `rule-limit --text`, with the model `claude-opus-5-5`.
 - The tokenizer of the GPT-6 models is in no counter that runs offline: the tiktoken crate has no entry for them, so `o200k_base` above is an assumption about them.
 - Pi names no default model, so the smallest one cannot be named.
+
+## What the wizard's library costs
+
+`anb setup` on a terminal is a wizard drawn by `cliclack` 0.5.7, the prompt library with the largest dependency tree of the four compared for it. The question is what that tree adds to the binary that ships and to the time a release build takes.
+
+### Method
+
+The release binary of `anb` was built twice from the same source: once as it ships, and once with the terminal adapter of the wizard removed, so that `cliclack` and `console`, the terminal crate it draws with, leave the build and nothing else changes. Each variant was built three times, alternating, from an empty target directory with `cargo build --release -p anb --offline`, so every dependency is compiled in each build and no download is timed. The release profile is the one the project ships: link-time optimisation, one code generation unit, symbols stripped.
+
+Date 2026-12-04. Machine: an Apple silicon laptop, macOS 26.6.2, Rust 1.98.0.
+
+### Results
+
+| | With `cliclack` | Without | Difference |
+|---|---|---|---|
+| Binary size | 4,394,528 bytes | 4,212,176 bytes | 182,352 bytes, 4.3% |
+| Clean release build, three runs | 50.6, 52.2, 50.6 s | 46.6, 51.9, 48.9 s | median 50.6 s against 48.9 s |
+| Packages in `Cargo.lock` | 176 | 132 | 44 |
+
+The 44 packages are what `cliclack` brings that the rest of the workspace does not already use; a new project with `cliclack` as its one dependency locks 62.
+
+### What the numbers do not show
+
+The build times of the two variants overlap: the slowest build without the library took longer than two of the three with it, so three runs do not separate the 1.7 seconds between the medians from the noise of the machine. An incremental build, which compiles only the changed crate, was not timed.

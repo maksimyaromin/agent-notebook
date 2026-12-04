@@ -1161,6 +1161,70 @@ fn helps() -> String {
     .join("\n")
 }
 
+/// Every text of the setup wizard: its questions and options, the two
+/// notes and the closing command.
+fn wizard_texts() -> String {
+    use anb::setup::{self, Agent, Forge, Level, Options};
+    use anb_core::write::{SetupAction, SetupFact, SetupFile};
+    let file = |file: &str, action, facts| SetupFile {
+        file: file.to_owned(),
+        action,
+        target: None,
+        facts,
+    };
+    let files = [
+        file(".agent-notebook/config.toml", SetupAction::Wrote, vec![]),
+        file(
+            ".claude/settings.json",
+            SetupAction::Wrote,
+            vec![SetupFact::HookEntries {
+                events: vec!["SessionStart".to_owned(), "UserPromptSubmit".to_owned()],
+            }],
+        ),
+        file("AGENTS.md", SetupAction::Wrote, vec![SetupFact::Block]),
+        file("CLAUDE.md", SetupAction::Unchanged, vec![]),
+        file(".codex/hooks.json", SetupAction::Removed, vec![]),
+    ];
+    let nowhere = setup::found(std::path::Path::new("/nonexistent"));
+    let plan = setup::plan(
+        &nowhere,
+        Options {
+            agents: Some(vec![Agent::ClaudeCode, Agent::Pi]),
+            level: Some(Level::Session),
+            forges: Some(vec![Forge::Gitlab]),
+            git_hook: true,
+            ..Options::default()
+        },
+    );
+    let mut lines = vec![
+        catalog::WIZARD_TITLE.to_owned(),
+        catalog::WIZARD_FOUND.to_owned(),
+        catalog::found_note(&nowhere),
+        catalog::WIZARD_AGENTS.to_owned(),
+    ];
+    for agent in Agent::ALL {
+        let (label, hint) = catalog::agent_option(agent);
+        lines.push(format!("{label} ({hint})"));
+    }
+    lines.extend(
+        [
+            catalog::WIZARD_LEVEL,
+            catalog::WIZARD_LEVEL_FULL,
+            catalog::WIZARD_LEVEL_SESSION,
+            catalog::WIZARD_CHECK,
+            catalog::forge_name(Forge::Github),
+            catalog::forge_name(Forge::Gitlab),
+            catalog::WIZARD_GIT_HOOK,
+            catalog::WIZARD_WRITES,
+        ]
+        .map(str::to_owned),
+    );
+    lines.push(catalog::writes_note(&files));
+    lines.extend([catalog::WIZARD_WRITE, catalog::WIZARD_CANCELLED].map(str::to_owned));
+    lines.push(catalog::setup_command(&plan));
+    lines.join("\n")
+}
+
 /// Every session text: the session start in each of its forms, the first
 /// touch with every fact a binding can bring, and the prompt's lines.
 #[allow(clippy::too_many_lines)]
@@ -1359,11 +1423,12 @@ fn every_text_of_the_catalog() {
     };
     let help = helps();
     insta::assert_snapshot!(format!(
-        "{}\n{}\n{}\n{}\n{help}\n\n{}\n\n{}",
+        "{}\n{}\n{}\n{}\n{help}\n\n{}\n\n{}\n\n{}",
         rendered(&report, Format::Full),
         rendered(&report, Format::Concise),
         rendered(&clean, Format::Full),
         replies(),
+        wizard_texts(),
         session_texts(),
         catalog::SKILL,
     ));

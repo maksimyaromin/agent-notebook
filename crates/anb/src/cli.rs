@@ -7,6 +7,7 @@ use crate::fs_storage::{
 };
 use crate::git::{self, GitHistory};
 use crate::harness::{ClaudeCode, Codex, Directories, Event, Hooks, Moment, Pi, RuleLinks};
+use crate::prompter::Cliclack;
 use crate::report::{
     self, BindingStatus, Diagnostic, Format, Link, Referral, Report, View, WorkingFile,
 };
@@ -14,6 +15,7 @@ use crate::settings;
 use crate::setup;
 use crate::skill::Skill;
 use crate::state;
+use crate::wizard;
 use crate::working_tree::WorkingTree;
 use anb_core::StorageError;
 use anb_core::check;
@@ -270,6 +272,23 @@ struct SetupArgs {
     global: bool,
     #[command(flatten)]
     instead: SetupInstead,
+}
+
+impl SetupArgs {
+    /// Whether the command line names no option of its own, which on a
+    /// terminal starts the wizard.
+    fn names_nothing(&self) -> bool {
+        !self.yes
+            && self.agents.is_empty()
+            && self.level.is_none()
+            && self.rules.is_none()
+            && self.forges.is_empty()
+            && !self.git_hook
+            && self.extends.is_empty()
+            && !self.global
+            && !self.instead.remove
+            && !self.instead.check
+    }
 }
 
 /// What `anb setup` does in place of installing.
@@ -1122,11 +1141,7 @@ fn run_setup(start: &Origin, args: &SetupArgs, json: bool) -> Result<ExitCode, R
     let home = std::env::var_os("HOME")
         .filter(|home| !home.is_empty())
         .map(PathBuf::from);
-    let rules = args.rules.map(|rules| match rules {
-        SetupRules::List => RulesDelivery::List,
-        SetupRules::Native => RulesDelivery::Native,
-        SetupRules::Off => RulesDelivery::Off,
-    });
+    let options = options(args);
     if args.global {
         let Some(home) = home else {
             return Err(Box::new(Message::NoNotebook {
@@ -1142,7 +1157,7 @@ fn run_setup(start: &Origin, args: &SetupArgs, json: bool) -> Result<ExitCode, R
         let setup = if args.instead.remove {
             setup::global_removal(&site)
         } else {
-            setup::global(&site, rules)?
+            setup::global(&site, options.rules)?
         };
         return print_replies(&[setup.write()?], json);
     }
@@ -1154,44 +1169,19 @@ fn run_setup(start: &Origin, args: &SetupArgs, json: bool) -> Result<ExitCode, R
         repository,
         home,
     };
-    let agents = (!args.agents.is_empty()).then(|| {
-        args.agents
-            .iter()
-            .filter_map(|agent| match agent {
-                SetupAgent::ClaudeCode => Some(setup::Agent::ClaudeCode),
-                SetupAgent::Codex => Some(setup::Agent::Codex),
-                SetupAgent::Pi => Some(setup::Agent::Pi),
-                SetupAgent::AgentsMd => Some(setup::Agent::AgentsMd),
-                SetupAgent::None => None,
-            })
-            .collect::<Vec<_>>()
-    });
     if args.instead.remove {
-        let reply = setup::removal(&site, agents.as_deref())?.write()?;
+        let reply = setup::removal(&site, options.agents.as_deref())?.write()?;
         return print_replies(&[reply], json);
     }
-    let forges = (!args.forges.is_empty()).then(|| {
-        args.forges
-            .iter()
-            .filter_map(|forge| match forge {
-                SetupForge::Github => Some(setup::Forge::Github),
-                SetupForge::Gitlab => Some(setup::Forge::Gitlab),
-                SetupForge::None => None,
-            })
-            .collect::<Vec<_>>()
-    });
-    let options = setup::Options {
-        agents,
-        level: args.level.map(|level| match level {
-            SetupLevel::Full => setup::Level::Full,
-            SetupLevel::Session => setup::Level::Session,
-        }),
-        rules,
-        forges,
-        git_hook: args.git_hook,
-        extends: args.extends.clone(),
+    let found = setup::found(&site.repository);
+    let plan = if args.names_nothing() && !json && on_a_terminal() {
+        match wizard::ask(&found, &site, &mut Cliclack::new(styled(&io::stderr())))? {
+            Some(plan) => plan,
+            None => return Ok(ExitCode::from(2)),
+        }
+    } else {
+        setup::plan(&found, options)
     };
-    let plan = setup::plan(&setup::found(&site.repository), options);
     let changes = setup::changes(&site, &plan)?;
     if !args.instead.check {
         let reply = changes.write()?;
@@ -1218,6 +1208,65 @@ fn run_setup(start: &Origin, args: &SetupArgs, json: bool) -> Result<ExitCode, R
     } else {
         ExitCode::FAILURE
     })
+}
+
+/// Whether a person sits at this run: the wizard reads standard input and
+/// draws on standard error, and the replies go to standard output.
+fn on_a_terminal() -> bool {
+    io::stdin().is_terminal() && io::stdout().is_terminal() && io::stderr().is_terminal()
+}
+
+/// What the command line `anb setup <args>` asks for.
+///
+/// # Errors
+/// The command line does not parse.
+pub fn setup_options(args: &[String]) -> Result<setup::Options, clap::Error> {
+    let words = ["anb", "setup"]
+        .into_iter()
+        .map(str::to_owned)
+        .chain(args.iter().cloned());
+    let Command::Setup(args) = Cli::try_parse_from(words)?.command else {
+        unreachable!("the command line names setup");
+    };
+    Ok(options(&args))
+}
+
+fn options(args: &SetupArgs) -> setup::Options {
+    setup::Options {
+        agents: (!args.agents.is_empty()).then(|| {
+            args.agents
+                .iter()
+                .filter_map(|agent| match agent {
+                    SetupAgent::ClaudeCode => Some(setup::Agent::ClaudeCode),
+                    SetupAgent::Codex => Some(setup::Agent::Codex),
+                    SetupAgent::Pi => Some(setup::Agent::Pi),
+                    SetupAgent::AgentsMd => Some(setup::Agent::AgentsMd),
+                    SetupAgent::None => None,
+                })
+                .collect()
+        }),
+        level: args.level.map(|level| match level {
+            SetupLevel::Full => setup::Level::Full,
+            SetupLevel::Session => setup::Level::Session,
+        }),
+        rules: args.rules.map(|rules| match rules {
+            SetupRules::List => RulesDelivery::List,
+            SetupRules::Native => RulesDelivery::Native,
+            SetupRules::Off => RulesDelivery::Off,
+        }),
+        forges: (!args.forges.is_empty()).then(|| {
+            args.forges
+                .iter()
+                .filter_map(|forge| match forge {
+                    SetupForge::Github => Some(setup::Forge::Github),
+                    SetupForge::Gitlab => Some(setup::Forge::Gitlab),
+                    SetupForge::None => None,
+                })
+                .collect()
+        }),
+        git_hook: args.git_hook,
+        extends: args.extends.clone(),
+    }
 }
 
 /// Removes the directories `planned` leaves with no file in `notebook` and

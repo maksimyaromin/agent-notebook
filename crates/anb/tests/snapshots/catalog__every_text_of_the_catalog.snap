@@ -1,6 +1,6 @@
 ---
 source: crates/anb/tests/catalog.rs
-expression: "format!(\"{}\\n{}\\n{}\\n{}\\n{help}\\n\\n{}\\n\\n{}\", rendered(&report, Format::Full),\nrendered(&report, Format::Concise), rendered(&clean, Format::Full), replies(),\nsession_texts(), catalog::SKILL,)"
+expression: "format!(\"{}\\n{}\\n{}\\n{}\\n{help}\\n\\n{}\\n\\n{}\\n\\n{}\",\nrendered(&report, Format::Full), rendered(&report, Format::Concise),\nrendered(&clean, Format::Full), replies(), wizard_texts(), session_texts(),\ncatalog::SKILL,)"
 ---
        Fixed decision.order-delete-keeps-invoices
              src/orders/order-api.ts -> src/orders/order-management.ts
@@ -948,6 +948,30 @@ Diagnostics
 What `anb check` and `anb skill --check` print. The command exits 1 when one of them is an error.
 Refusals
 What a command prints when it stops before it writes anything. It exits 2.
+
+agent-notebook setup
+Found in this repository
+no agent and no CI
+Which agents receive the notebook?
+Claude Code (hooks, the skill, a block in CLAUDE.md)
+Codex (hooks, the skill, a block in AGENTS.md)
+Pi (an extension, the skill, a block in AGENTS.md)
+Another agent that reads AGENTS.md (a block in AGENTS.md)
+What does a session receive?
+Session start, first touch and prompt
+Session start alone
+Where does the check run?
+GitHub Actions
+GitLab CI
+A pre-push hook in this clone
+This setup writes
+.agent-notebook/config.toml
+.claude/settings.json         2 hook entries; the rest of the file stays
+AGENTS.md                     one block between two markers
+.codex/hooks.json             removed
+Write these files?
+Operation cancelled.
+anb setup --agent claude-code --agent pi --level session --ci gitlab --git-hook
 
 agent-notebook: the current task is task.abandoned-cart-loses-discount
   Title: An abandoned cart loses its discount

@@ -9,9 +9,10 @@ use crate::fs_storage::NOTEBOOK_DIR;
 use crate::harness::block::{BEGIN, END};
 use crate::report::{BindingStatus, View};
 use crate::settings;
+use crate::setup::{Agent, Forge, Found, Level, Plan};
 use anb_core::binding::BadBinding;
 use anb_core::check::{Change, Repair};
-use anb_core::config::{self, ConfigProblem, SettingsFile, Value};
+use anb_core::config::{self, ConfigProblem, RulesDelivery, SettingsFile, Value};
 use anb_core::context::{self, Session, SessionTask, Touch};
 use anb_core::history::Commit;
 use anb_core::message::{Changes, Form, Location, Message, Referrer, Renamed, Titled};
@@ -119,6 +120,17 @@ pub const SETUP_REMOVE_HELP: &str =
     "Take out every part anb installed, or the parts of the agents named";
 pub const SETUP_CHECK_HELP: &str =
     "List what setup would write, write nothing, and exit 1 when an installed part differs";
+pub const WIZARD_TITLE: &str = "agent-notebook setup";
+pub const WIZARD_FOUND: &str = "Found in this repository";
+pub const WIZARD_AGENTS: &str = "Which agents receive the notebook?";
+pub const WIZARD_LEVEL: &str = "What does a session receive?";
+pub const WIZARD_LEVEL_FULL: &str = "Session start, first touch and prompt";
+pub const WIZARD_LEVEL_SESSION: &str = "Session start alone";
+pub const WIZARD_CHECK: &str = "Where does the check run?";
+pub const WIZARD_GIT_HOOK: &str = "A pre-push hook in this clone";
+pub const WIZARD_WRITES: &str = "This setup writes";
+pub const WIZARD_WRITE: &str = "Write these files?";
+pub const WIZARD_CANCELLED: &str = "Operation cancelled.";
 pub const SKILL_ABOUT: &str = "Print the reference skill, or write it into a directory";
 pub const SKILL_DIRECTORY_HELP: &str = "The directory to write SKILL.md and its references into";
 pub const SKILL_CONTENTS: &str = "## Contents";
@@ -809,6 +821,145 @@ fn setup_fact(fact: &SetupFact) -> String {
         SetupFact::Line { line } => format!("1 line: {line}"),
         SetupFact::Include { line } => format!("add to .gitlab-ci.yml: {line}"),
     }
+}
+
+/// An agent as the wizard offers it: its name, and what it receives.
+#[must_use]
+pub fn agent_option(agent: Agent) -> (&'static str, &'static str) {
+    match agent {
+        Agent::ClaudeCode => ("Claude Code", "hooks, the skill, a block in CLAUDE.md"),
+        Agent::Codex => ("Codex", "hooks, the skill, a block in AGENTS.md"),
+        Agent::Pi => ("Pi", "an extension, the skill, a block in AGENTS.md"),
+        Agent::AgentsMd => ("Another agent that reads AGENTS.md", "a block in AGENTS.md"),
+    }
+}
+
+#[must_use]
+pub fn forge_name(forge: Forge) -> &'static str {
+    match forge {
+        Forge::Github => "GitHub Actions",
+        Forge::Gitlab => "GitLab CI",
+    }
+}
+
+/// What the wizard found, one line for each file or directory it found
+/// something by.
+#[must_use]
+pub fn found_note(found: &Found) -> String {
+    let agents = found
+        .agents_by_mark()
+        .map(|(mark, agent)| (mark.to_owned(), agent_option(agent).0.to_owned()));
+    let forges = found
+        .forges_by_mark()
+        .map(|(mark, forge)| (mark.to_owned(), forge_name(forge).to_owned()));
+    let rows: Vec<(String, String)> = agents.chain(forges).collect();
+    if rows.is_empty() {
+        return "no agent and no CI".to_owned();
+    }
+    columns(&rows)
+}
+
+/// What a setup writes, one line for each file it changes, with what it
+/// changes in a file other tools share.
+#[must_use]
+pub fn writes_note(files: &[SetupFile]) -> String {
+    let rows: Vec<(String, String)> = files
+        .iter()
+        .filter(|file| !matches!(file.action, SetupAction::Unchanged | SetupAction::Kept))
+        .map(|file| {
+            let subject = match &file.target {
+                Some(target) => format!("{} -> {target}", file.file),
+                None => file.file.clone(),
+            };
+            let change = if file.action == SetupAction::Removed {
+                "removed".to_owned()
+            } else {
+                file.facts
+                    .iter()
+                    .map(|fact| match fact {
+                        SetupFact::HookEntries { events } => format!(
+                            "{}; the rest of the file stays",
+                            count(events.len(), "hook entry", "hook entries")
+                        ),
+                        SetupFact::Block => "one block between two markers".to_owned(),
+                        fact => setup_fact(fact),
+                    })
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            };
+            (subject, change)
+        })
+        .collect();
+    columns(&rows)
+}
+
+/// `rows` as two columns, the second three spaces after the longest
+/// entry of the first.
+fn columns(rows: &[(String, String)]) -> String {
+    let width = rows
+        .iter()
+        .map(|(first, _)| first.chars().count())
+        .max()
+        .unwrap_or_default()
+        + 3;
+    rows.iter()
+        .map(|(first, second)| {
+            if second.is_empty() {
+                first.clone()
+            } else {
+                format!("{first:<width$}{second}")
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// The `anb setup` command line that installs `plan` without questions.
+#[must_use]
+pub fn setup_command(plan: &Plan) -> String {
+    let mut words = vec!["anb setup".to_owned()];
+    if plan.agents.is_empty() {
+        words.push("--agent none".to_owned());
+    }
+    for agent in &plan.agents {
+        let name = match agent {
+            Agent::ClaudeCode => "claude-code",
+            Agent::Codex => "codex",
+            Agent::Pi => "pi",
+            Agent::AgentsMd => "agents-md",
+        };
+        words.push(format!("--agent {name}"));
+    }
+    match plan.level {
+        Some(Level::Full) => words.push("--level full".to_owned()),
+        Some(Level::Session) => words.push("--level session".to_owned()),
+        None => {}
+    }
+    match plan.rules {
+        Some(RulesDelivery::List) => words.push("--rules list".to_owned()),
+        Some(RulesDelivery::Native) => words.push("--rules native".to_owned()),
+        Some(RulesDelivery::Off) => words.push("--rules off".to_owned()),
+        None => {}
+    }
+    if plan.forges.is_empty() {
+        words.push("--ci none".to_owned());
+    }
+    for forge in &plan.forges {
+        let name = match forge {
+            Forge::Github => "github",
+            Forge::Gitlab => "gitlab",
+        };
+        words.push(format!("--ci {name}"));
+    }
+    if plan.git_hook {
+        words.push("--git-hook".to_owned());
+    }
+    for file in &plan.extends {
+        let quoted =
+            shlex::try_quote(file).map_or_else(|_| file.clone(), std::borrow::Cow::into_owned);
+        words.push(format!("--extends {quoted}"));
+    }
+    words.join(" ")
 }
 
 /// The reply of a migration: the records by place and type, the

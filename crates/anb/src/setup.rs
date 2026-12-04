@@ -100,6 +100,24 @@ pub struct Found {
     forge_marks: Vec<&'static str>,
 }
 
+impl Found {
+    /// Each agent found, with the file or directory it was found by.
+    pub fn agents_by_mark(&self) -> impl Iterator<Item = (&'static str, Agent)> {
+        self.agent_marks
+            .iter()
+            .copied()
+            .zip(self.agents.iter().copied())
+    }
+
+    /// Each forge found, with the file or directory it was found by.
+    pub fn forges_by_mark(&self) -> impl Iterator<Item = (&'static str, Forge)> {
+        self.forge_marks
+            .iter()
+            .copied()
+            .zip(self.forges.iter().copied())
+    }
+}
+
 /// The agents and the forges `repository` already uses.
 #[must_use]
 pub fn found(repository: &Path) -> Found {
@@ -328,19 +346,24 @@ impl Setup {
         Reply::SetUp {
             found: self.found.clone(),
             found_nothing: self.found_nothing,
-            files: self
-                .rows
-                .iter()
-                .filter(|row| row.shown())
-                .map(|row| SetupFile {
-                    file: row.file.clone(),
-                    action: row.action,
-                    target: row.target.clone(),
-                    facts: row.facts.clone(),
-                })
-                .collect(),
+            files: self.files(),
             check,
         }
+    }
+
+    /// A line of the reply for each file.
+    #[must_use]
+    pub fn files(&self) -> Vec<SetupFile> {
+        self.rows
+            .iter()
+            .filter(|row| row.shown())
+            .map(|row| SetupFile {
+                file: row.file.clone(),
+                action: row.action,
+                target: row.target.clone(),
+                facts: row.facts.clone(),
+            })
+            .collect()
     }
 
     /// A diagnostic for each installed part that the setup would change.
@@ -738,6 +761,27 @@ fn level_settings(document: &mut toml_edit::DocumentMut, level: Option<Level>) -
         }
     }
     facts
+}
+
+/// The level the team's settings at `site` hold: `full` where neither the
+/// first touch nor the prompt is set, `session` where both are `false`,
+/// and `None` for any other mix, which no level writes.
+#[must_use]
+pub fn level(site: &Site) -> Option<Level> {
+    let file = PathBuf::from(&site.name).join(SETTINGS);
+    let text = site.read(&file).ok()?.unwrap_or_default();
+    let document: toml_edit::DocumentMut = text.parse().ok()?;
+    let value = |key: &str| {
+        document
+            .get(DELIVERY)
+            .and_then(|delivery| delivery.get(key))
+            .map(toml_edit::Item::as_bool)
+    };
+    match (value(FIRST_TOUCH), value(PROMPT)) {
+        (None, None) => Some(Level::Full),
+        (Some(Some(false)), Some(Some(false))) => Some(Level::Session),
+        _ => None,
+    }
 }
 
 const DELIVERY: &str = "delivery";
