@@ -197,7 +197,9 @@ mod the_current_task {
     }
 
     fn task(person: &str, config: &Config) -> anb_core::context::Task {
-        let current = CurrentTask::One(name("task.cart-stock-warning-follows-the-current-warehouse"));
+        let current = CurrentTask::One(name(
+            "task.cart-stock-warning-follows-the-current-warehouse",
+        ));
         let found = session(
             &notebook(),
             None,
@@ -371,7 +373,10 @@ mod the_first_touch_of_a_file {
     #[test]
     fn counts_the_notes_bound_to_the_file_without_returning_them() {
         let notebook = load(&[
-            ("notes/note.parcel-scale.md", bound("The parcel scale", FILE)),
+            (
+                "notes/note.parcel-scale.md",
+                bound("The parcel scale", FILE),
+            ),
             (
                 "notes/note.weight-rounding.md",
                 bound("Weight is rounded", "src/shipping/**"),
@@ -382,7 +387,10 @@ mod the_first_touch_of_a_file {
             ),
         ]);
         let found = touched(&notebook, &tree(&[(FILE, SOURCE)]), FILE);
-        assert_eq!(names(&found.records), ["decision.payment-authorized-before-packing"]);
+        assert_eq!(
+            names(&found.records),
+            ["decision.payment-authorized-before-packing"]
+        );
         assert_eq!(found.notes, 2);
     }
 
@@ -485,7 +493,10 @@ mod the_first_touch_of_a_file {
         let delivered = BTreeSet::from([name("decision.shipping-follows-parcel-weight")]);
         let found =
             touch(&notebook, &tree(&[(FILE, SOURCE)]), FILE, &delivered).expect("the tree answers");
-        assert_eq!(names(&found.records), ["decision.payment-authorized-before-packing"]);
+        assert_eq!(
+            names(&found.records),
+            ["decision.payment-authorized-before-packing"]
+        );
     }
 }
 
@@ -494,9 +505,9 @@ mod the_first_touch_of_a_file {
 mod the_prompt_rule {
     use super::*;
 
-    /// More than three records carry each of the, and, are, chat and memory,
-    /// so in a notebook of eight those words are common. The rule without
-    /// paths shares four words with the first message and is no candidate.
+    /// More than three records carry each of the, and, are and decision, so
+    /// in a notebook of eight those words are common. The rule without paths
+    /// shares four words with the first message and is no candidate.
     fn shop() -> Vec<(&'static str, String)> {
         vec![
             (
@@ -555,12 +566,11 @@ mod the_prompt_rule {
     }
 
     #[test]
-    fn a_question_on_how_credits_are_charged_names_the_two_credit_decisions_the_rarer_words_first()
-    {
+    fn a_question_on_payment_and_parcels_names_the_two_decisions_the_rarer_words_first() {
         assert_eq!(
             matched(
-                &credits(),
-                "is the payment captured, before or after the work, and does the price follow the model",
+                &shop(),
+                "is the payment captured before or after packing, and does the parcel weight follow the standard box",
                 &Config::default(),
             ),
             [
@@ -574,8 +584,8 @@ mod the_prompt_rule {
     fn a_message_in_another_language_matches_through_the_words_it_shares() {
         assert_eq!(
             matched(
-                &credits(),
-                "Wie wirkt sich eine Preisänderung влияет на уже сохранённые чаты (price change, placed orders)",
+                &shop(),
+                "Wie wirkt sich eine Preisänderung auf bereits aufgegebene Bestellungen aus (price change, placed orders)",
                 &Config::default(),
             ),
             ["decision.price-change-leaves-placed-orders"]
@@ -586,8 +596,8 @@ mod the_prompt_rule {
     fn the_same_message_without_the_shared_words_matches_nothing() {
         assert_eq!(
             matched(
-                &credits(),
-                "Wie wirkt sich eine Preisänderung влияет на уже сохранённые чаты",
+                &shop(),
+                "Wie wirkt sich eine Preisänderung auf bereits aufgegebene Bestellungen aus",
                 &Config::default(),
             ),
             Vec::<String>::new()
@@ -598,7 +608,7 @@ mod the_prompt_rule {
     fn one_shared_word_is_not_a_match() {
         assert_eq!(
             matched(
-                &credits(),
+                &shop(),
                 "the parcel is chosen per message",
                 &Config::default()
             ),
@@ -610,8 +620,8 @@ mod the_prompt_rule {
     fn at_most_limits_prompt_records_are_returned() {
         assert_eq!(
             matched(
-                &credits(),
-                "is the payment captured, before or after the work, and does the price follow the model",
+                &shop(),
+                "is the payment captured before or after packing, and does the parcel weight follow the standard box",
                 &config(&[("limits.prompt", Value::Integer(1))]),
             ),
             ["decision.shipping-follows-parcel-weight"]
@@ -622,8 +632,8 @@ mod the_prompt_rule {
     fn a_record_already_delivered_is_skipped() {
         let delivered = BTreeSet::from([name("decision.shipping-follows-parcel-weight")]);
         let found: Vec<String> = prompt(
-            &load(&credits()),
-            "is the payment captured, before or after the work, and does the price follow the model",
+            &load(&shop()),
+            "is the payment captured before or after packing, and does the parcel weight follow the standard box",
             &delivered,
             &Config::default(),
         )
@@ -637,8 +647,8 @@ mod the_prompt_rule {
     fn a_record_already_delivered_leaves_its_place_under_the_limit_to_the_next() {
         let delivered = BTreeSet::from([name("decision.shipping-follows-parcel-weight")]);
         let found: Vec<String> = prompt(
-            &load(&credits()),
-            "is the payment captured, before or after the work, and does the price follow the model",
+            &load(&shop()),
+            "is the payment captured before or after packing, and does the parcel weight follow the standard box",
             &delivered,
             &config(&[("limits.prompt", Value::Integer(1))]),
         )
@@ -663,7 +673,7 @@ mod the_prompt_rule {
         assert_eq!(
             matched(
                 &files,
-                "how do the carriers fall back, by price or by latency",
+                "how do the carriers fall back, by price or by speed",
                 &Config::default()
             ),
             ["decision.carriers-fall-back-by-speed"]
@@ -691,7 +701,7 @@ mod the_prompt_rule {
         assert_eq!(
             matched(
                 &files,
-                "how do the carriers fall back, by latency",
+                "how do the carriers fall back, by speed",
                 &Config::default()
             ),
             Vec::<String>::new()

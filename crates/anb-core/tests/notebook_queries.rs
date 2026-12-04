@@ -15,7 +15,7 @@ fn name(text: &str) -> Name {
 /// The text of a valid record with `extra` lines added to its frontmatter
 /// and `body` after it.
 fn record(extra: &str, body: &str) -> String {
-    format!("---\ntitle: A record\nauthor: Maksim Yaromin\ncreated: 2026-12-04\n{extra}---\n{body}")
+    format!("---\ntitle: A record\nauthor: Alice Baker\ncreated: 2026-12-04\n{extra}---\n{body}")
 }
 
 fn load(files: &[(&str, String)]) -> Notebook {
@@ -28,10 +28,7 @@ mod lookup {
 
     #[test]
     fn a_record_of_the_working_set_is_found_by_name_with_its_type_and_file() {
-        let notebook = load(&[(
-            "rules/decision.ship-only-paid-orders.md",
-            record("", ""),
-        )]);
+        let notebook = load(&[("rules/decision.ship-only-paid-orders.md", record("", ""))]);
         let found = notebook
             .find(&name("decision.ship-only-paid-orders"))
             .expect("the record is found");
@@ -99,10 +96,7 @@ mod problems_of_the_files {
     #[test]
     fn two_files_with_one_name_in_two_places_are_a_duplicate_name() {
         let notebook = load(&[
-            (
-                "rules/decision.ship-only-paid-orders.md",
-                record("", ""),
-            ),
+            ("rules/decision.ship-only-paid-orders.md", record("", "")),
             (
                 "local/decisions/decision.ship-only-paid-orders.md",
                 record("", ""),
@@ -114,8 +108,7 @@ mod problems_of_the_files {
                 name: name("decision.ship-only-paid-orders"),
                 files: vec![
                     ".agent-notebook/rules/decision.ship-only-paid-orders.md".to_owned(),
-                    ".agent-notebook/local/decisions/decision.ship-only-paid-orders.md"
-                        .to_owned(),
+                    ".agent-notebook/local/decisions/decision.ship-only-paid-orders.md".to_owned(),
                 ],
             }]
         );
@@ -124,10 +117,7 @@ mod problems_of_the_files {
     #[test]
     fn a_notebook_of_well_formed_records_reports_nothing() {
         let notebook = load(&[
-            (
-                "rules/decision.ship-only-paid-orders.md",
-                record("", ""),
-            ),
+            ("rules/decision.ship-only-paid-orders.md", record("", "")),
             ("archive/tasks/task.parse-the-fences.md", record("", "")),
         ]);
         assert_eq!(notebook.messages(), []);
@@ -181,7 +171,7 @@ mod bound_to_a_path {
             ["rule.services-stay-thin"]
         );
         assert_eq!(
-            names(&notebook, "src/memory/src/lib/price-list.module.ts"),
+            names(&notebook, "src/catalog/price-list.module.ts"),
             [] as [&str; 0]
         );
     }
@@ -215,7 +205,10 @@ mod referrers_of_a_name {
     const TARGET: &str = "decision.order-snapshot-origins";
 
     fn target_file() -> (&'static str, String) {
-        ("decisions/decision.order-snapshot-origins.md", record("", ""))
+        (
+            "decisions/decision.order-snapshot-origins.md",
+            record("", ""),
+        )
     }
 
     fn referrers_of(target: &str, files: &[(&str, String)]) -> Vec<(String, Reference)> {
@@ -339,10 +332,7 @@ mod referrers_of_a_name {
                 record(&format!("links:\n  - {TARGET}\n"), ""),
             ),
         ]);
-        assert_eq!(
-            found,
-            referrer("decision.refund-review", Reference::Link)
-        );
+        assert_eq!(found, referrer("decision.refund-review", Reference::Link));
     }
 }
 
@@ -440,7 +430,7 @@ mod own_name_and_mentions {
         ),
         (
             "span backticks pair within one line, never across log entries",
-            "- 2026-08-26 Maksim Yaromin: the ` character is special\n- 2026-08-27 Maksim Yaromin: renamed the `task.ghost` case\n",
+            "- 2026-08-26 Alice Baker: the ` character is special\n- 2026-08-27 Alice Baker: renamed the `task.ghost` case\n",
             &[],
             &["task.ghost"],
         ),

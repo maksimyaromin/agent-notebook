@@ -148,8 +148,8 @@ mod the_real_case {
     use super::*;
 
     const RULE: &str = "rules/decision.order-delete-leaves-paid-invoices.md";
-    const OLD: &str = "src/orders/src/lib/orders-api.service.ts";
-    const NEW: &str = "src/shop/orders/src/lib/orders-management.service.ts";
+    const OLD: &str = "src/orders/orders-api.service.ts";
+    const NEW: &str = "src/shop/orders/orders-management.service.ts";
 
     fn rule() -> String {
         format!(
@@ -174,7 +174,7 @@ mod the_real_case {
                 renames: vec![Rename {
                     from: OLD.to_owned(),
                     to: NEW.to_owned(),
-                    similarity: 70,
+                    similarity: 64,
                 }],
             },
         )
@@ -193,7 +193,7 @@ mod the_real_case {
             [Message::Moved {
                 record: name("decision.order-delete-leaves-paid-invoices"),
                 record_type: Type::Rule,
-                at: span(RULE, 7, 5, 45),
+                at: span(RULE, 7, 5, 32),
                 from: OLD.to_owned(),
                 places: vec![Location {
                     path: NEW.to_owned(),
@@ -203,7 +203,7 @@ mod the_real_case {
                 renamed: Some(Renamed {
                     to: NEW.to_owned(),
                     commit: renamed(),
-                    similarity: 70,
+                    similarity: 64,
                 }),
             }]
         );
@@ -548,7 +548,7 @@ mod a_binding_to_a_pattern {
     fn a_pattern_that_matches_a_file_is_unchanged() {
         let found = diagnostics(
             &[(NOTE, bound("\"src/**/*.guard.ts\""))],
-            &tree(&[("src/carts/src/carts.guard.ts", b"guard\n")]),
+            &tree(&[("src/carts/carts.guard.ts", b"guard\n")]),
         );
         assert_eq!(found, []);
     }
@@ -621,16 +621,13 @@ mod a_binding_to_a_pattern {
 
     #[test]
     fn a_pattern_that_matches_no_file_is_deleted() {
-        let found = diagnostics(
-            &[(NOTE, bound("\"src/**/*.guard.ts\""))],
-            &no_file_at_all(),
-        );
+        let found = diagnostics(&[(NOTE, bound("\"src/**/*.guard.ts\""))], &no_file_at_all());
         assert_eq!(
             found,
             [Message::Deleted {
                 record: name("note.carts-total"),
                 record_type: Type::Note,
-                at: span(NOTE, 6, 5, 24),
+                at: span(NOTE, 6, 5, 19),
                 path: "src/**/*.guard.ts".to_owned(),
                 pattern: true,
                 removed_in: None,
@@ -640,7 +637,7 @@ mod a_binding_to_a_pattern {
 
     #[test]
     fn a_plain_path_git_deleted_is_deleted_in_that_commit() {
-        let path = "src/catalog/src/lib/catalog.constants.ts";
+        let path = "src/catalog/catalog.constants.ts";
         let removed = commit("7d02c1e", "Bob Carter", "2026-11-20", "drop the constants");
         let history = ScriptedHistory::new().with_removal(
             path,
@@ -1032,7 +1029,7 @@ mod the_items_of_paths {
             found,
             [Message::BadBinding {
                 record: name("note.carts-total"),
-                at: span(NOTE, 6, 5, 15),
+                at: span(NOTE, 6, 5, 10),
                 problem: BadBinding::TrailingSlash {
                     pattern: "src/carts/**".to_owned(),
                 },
@@ -1308,12 +1305,10 @@ mod repairs {
             ("crates/anb/src/hook.rs", FIVE_SECONDS),
         ]);
         let (changes, storage) = fixed(&[(NOTE, before.clone())], &code);
-        let after = before
-            .replace("src/carts/\n", "src/carts/**\n")
-            .replace(
-                "crates/anb/src/git.rs#L29-L35",
-                "crates/anb/src/process.rs#L1-L7",
-            );
+        let after = before.replace("src/carts/\n", "src/carts/**\n").replace(
+            "crates/anb/src/git.rs#L29-L35",
+            "crates/anb/src/process.rs#L1-L7",
+        );
         assert_eq!(storage.read(NOTE).unwrap(), after);
         assert_eq!(
             changes,

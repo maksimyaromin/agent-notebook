@@ -48,7 +48,7 @@ fn a_bad_binding_serializes_its_problem_beside_its_place() {
             file: ".agent-notebook/notes/note.parcel-scale.md".to_owned(),
             line: 6,
             column: 5,
-            length: 15,
+            length: 13,
         },
         problem: BadBinding::TrailingSlash {
             pattern: "src/shipping/**".to_owned(),
@@ -63,7 +63,7 @@ fn a_bad_binding_serializes_its_problem_beside_its_place() {
             "file": ".agent-notebook/notes/note.parcel-scale.md",
             "line": 6,
             "column": 5,
-            "length": 15,
+            "length": 13,
             "problem": "trailing-slash",
             "pattern": "src/shipping/**",
         })
@@ -102,7 +102,7 @@ fn a_renamed_file_serializes_to_the_paths_and_the_commit_of_the_rename() {
             file: ".agent-notebook/rules/decision.price-change-leaves-placed-orders.md".to_owned(),
             line: 7,
             column: 5,
-            length: 45,
+            length: 33,
         },
         from: "src/catalog/price-list.service.ts".to_owned(),
         places: vec![anb_core::message::Location {
@@ -114,15 +114,15 @@ fn a_renamed_file_serializes_to_the_paths_and_the_commit_of_the_rename() {
             to: "src/pricing/price-catalog.service.ts".to_owned(),
             commit: anb_core::history::Commit {
                 id: "5b1f3c8a2".to_owned(),
-                author: "Maksim Yaromin".to_owned(),
+                author: "Alice Baker".to_owned(),
                 date: "2026-10-26".to_owned(),
                 subject: "move prices into pricing".to_owned(),
             },
-            similarity: 70,
+            similarity: 64,
         }),
     };
     assert_eq!(
         serde_json::to_value(&message).unwrap(),
-        json!({"code":"moved","level":"error","record":"decision.price-change-leaves-placed-orders","file":".agent-notebook/rules/decision.price-change-leaves-placed-orders.md","line":7,"column":5,"from":"src/catalog/price-list.service.ts","to":["src/pricing/price-catalog.service.ts"],"by":{"commit":"5b1f3c8a2","author":"Maksim Yaromin","date":"2026-10-26"},"similarity":70})
+        json!({"code":"moved","level":"error","record":"decision.price-change-leaves-placed-orders","file":".agent-notebook/rules/decision.price-change-leaves-placed-orders.md","line":7,"column":5,"from":"src/catalog/price-list.service.ts","to":["src/pricing/price-catalog.service.ts"],"by":{"commit":"5b1f3c8a2","author":"Alice Baker","date":"2026-10-26"},"similarity":64})
     );
 }

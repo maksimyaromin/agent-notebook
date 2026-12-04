@@ -161,8 +161,7 @@ mod the_records_that_name_the_task {
             "{closed:?}"
         );
         assert!(
-            repository
-                .exists(".agent-notebook/archive/decisions/decision.a-parcel-is-one-box.md")
+            repository.exists(".agent-notebook/archive/decisions/decision.a-parcel-is-one-box.md")
         );
     }
 

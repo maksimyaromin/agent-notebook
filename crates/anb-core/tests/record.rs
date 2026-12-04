@@ -15,7 +15,7 @@ fn record(record_name: &str, text: &str) -> Record {
 const RULE_FOR_EVERY_SESSION: &str = "\
 ---
 title: Never ship an order before its payment is captured
-author: Maksim Yaromin
+author: Alice Baker
 agent: claude-code
 created: 2026-09-08
 tags: payments, shipping
@@ -33,7 +33,7 @@ const RULE_FOR_ONE_FILE: &str = "\
 title: A price changed in the catalog leaves the totals of placed orders as they were
 author: Bob Carter
 created: 2026-10-26
-tags: shipping
+tags: pricing
 paths:
   - src/catalog/price-list.service.ts
 links:
@@ -48,7 +48,7 @@ Why: shops that keep prices this way make a change apply to every order from the
 const DECISION_BOUND_TO_LINES: &str = "\
 ---
 title: A git call that does not answer in two seconds is abandoned
-author: Maksim Yaromin
+author: Alice Baker
 agent: claude-code
 created: 2026-12-03
 task: task.check-asks-git-for-renames
@@ -109,7 +109,10 @@ const SAMPLES: [(&str, &str); 5] = [
         DECISION_BOUND_TO_LINES,
     ),
     ("note.guest-checkout-option", NOTE),
-    ("task.cart-stock-warning-follows-the-current-warehouse", TASK),
+    (
+        "task.cart-stock-warning-follows-the-current-warehouse",
+        TASK,
+    ),
 ];
 
 #[test]
@@ -119,20 +122,14 @@ fn a_rule_for_every_session_reads_its_built_in_fields() {
         rule.title(),
         "Never ship an order before its payment is captured"
     );
-    assert_eq!(rule.author(), "Maksim Yaromin");
+    assert_eq!(rule.author(), "Alice Baker");
     assert_eq!(rule.agent(), Some("claude-code"));
     assert_eq!(rule.created(), "2026-09-08");
     assert_eq!(rule.tags(), ["payments", "shipping"]);
     let links: Vec<&str> = rule.links().iter().map(|(link, _)| *link).collect();
-    assert_eq!(
-        links,
-        [
-            "docs/payments.md",
-            "docs/shipping.md"
-        ]
-    );
+    assert_eq!(links, ["docs/payments.md", "docs/shipping.md"]);
     assert!(rule.paths().is_empty());
-    assert!(rule.body().starts_with("Write the code, then stop."));
+    assert!(rule.body().starts_with("An order leaves the warehouse"));
 }
 
 #[test]
@@ -176,7 +173,10 @@ fn a_rule_for_one_file_reads_its_pattern_as_a_bare_string() {
 
 #[test]
 fn a_task_reads_its_assignee_branch_and_declared_field() {
-    let task = record("task.cart-stock-warning-follows-the-current-warehouse", TASK);
+    let task = record(
+        "task.cart-stock-warning-follows-the-current-warehouse",
+        TASK,
+    );
     assert_eq!(task.assignee(), Some("Bob Carter"));
     assert_eq!(
         task.branch(),
@@ -192,10 +192,7 @@ fn a_note_without_optional_fields_reads_them_as_absent() {
     assert_eq!(note.agent(), None);
     assert_eq!(note.task(), None);
     assert_eq!(note.supersedes(), None);
-    assert_eq!(
-        note.tags(),
-        ["checkout-flow", "domain-model", "term"]
-    );
+    assert_eq!(note.tags(), ["checkout-flow", "domain-model", "term"]);
     assert!(note.links().is_empty());
     assert!(note.declared_fields().is_empty());
 }
@@ -236,8 +233,7 @@ fn note(fields: &str) -> String {
     format!("---\n{fields}---\nThe body.\n")
 }
 
-const WELL_FORMED: &str =
-    "title: Guest checkout option\nauthor: Bob Carter\ncreated: 2026-11-03\n";
+const WELL_FORMED: &str = "title: Guest checkout option\nauthor: Bob Carter\ncreated: 2026-11-03\n";
 
 #[test]
 fn a_title_continued_on_a_second_line_is_not_a_field_on_one_line() {
@@ -248,7 +244,7 @@ fn a_title_continued_on_a_second_line_is_not_a_field_on_one_line() {
         problems("note.stock", &text),
         [Message::BadFrontmatter {
             record: name("note.stock"),
-            at: span(3, 3, 25),
+            at: span(3, 3, 29),
             form: Form::OneLine
         }]
     );
@@ -263,9 +259,9 @@ fn a_title_whose_quoted_value_holds_a_line_break_is_not_one_line() {
         problems("note.stock", &text),
         [Message::BadValue {
             record: name("note.stock"),
-            at: span(2, 8, 45),
+            at: span(2, 8, 47),
             field: "title".to_owned(),
-            value: "The chat stock warning\nfollows the quota".to_owned(),
+            value: "The cart stock warning\nfollows the warehouse".to_owned(),
             form: Form::OneLine,
             values: Vec::new(),
             settings: None,
@@ -275,8 +271,7 @@ fn a_title_whose_quoted_value_holds_a_line_break_is_not_one_line() {
 
 #[test]
 fn a_built_in_field_spelled_with_a_capital_is_an_unknown_field_near_the_built_in() {
-    let text =
-        note("Title: Guest checkout option\nauthor: Bob Carter\ncreated: 2026-11-03\n");
+    let text = note("Title: Guest checkout option\nauthor: Bob Carter\ncreated: 2026-11-03\n");
     let messages = problems("note.guest-checkout-option", &text);
     assert!(messages.contains(&Message::UnknownField {
         record: name("note.guest-checkout-option"),
@@ -289,14 +284,13 @@ fn a_built_in_field_spelled_with_a_capital_is_an_unknown_field_near_the_built_in
 
 #[test]
 fn a_title_with_a_colon_and_a_space_outside_quotes_is_broken_yaml() {
-    let text = note(
-        "title: Report: the coupon is per cart\nauthor: Bob Carter\ncreated: 2026-11-03\n",
-    );
+    let text =
+        note("title: Report: the coupon is per cart\nauthor: Bob Carter\ncreated: 2026-11-03\n");
     assert_eq!(
         problems("note.report", &text),
         [Message::BadFrontmatter {
             record: name("note.report"),
-            at: span(2, 8, 29),
+            at: span(2, 8, 30),
             form: Form::Quoted
         }]
     );
@@ -361,7 +355,7 @@ fn a_record_without_author_and_created_misses_both_fields() {
 
 #[test]
 fn a_field_written_twice_is_reported_on_its_second_line() {
-    let text = note(&format!("{WELL_FORMED}author: Maksim Yaromin\n"));
+    let text = note(&format!("{WELL_FORMED}author: Alice Baker\n"));
     assert_eq!(
         problems("note.twice", &text),
         [Message::BadFrontmatter {
@@ -401,7 +395,7 @@ fn built_in_values_out_of_their_form_are_bad_values() {
             },
             Message::BadValue {
                 record: record_name,
-                at: span(6, 7, 14),
+                at: span(6, 7, 13),
                 field: "task".to_owned(),
                 value: "the-cart-task".to_owned(),
                 form: Form::Name,
@@ -414,8 +408,7 @@ fn built_in_values_out_of_their_form_are_bad_values() {
 
 #[test]
 fn a_date_that_no_calendar_has_is_a_bad_value() {
-    let text =
-        note("title: Guest checkout option\nauthor: Bob Carter\ncreated: 2026-02-30\n");
+    let text = note("title: Guest checkout option\nauthor: Bob Carter\ncreated: 2026-02-30\n");
     assert!(matches!(
         problems("note.date", &text)[..],
         [Message::BadValue {
@@ -497,7 +490,7 @@ fn setting_the_title_changes_the_title_line_and_no_other_byte() {
 #[test]
 fn a_value_that_yaml_would_misread_is_written_in_double_quotes() {
     let mut note = record("note.guest-checkout-option", NOTE);
-    let title = "Report: the # of coupons is \"per chat\"";
+    let title = "Report: the # of coupons is \"per cart\"";
     note.set("title", title).unwrap();
     assert_eq!(
         frontmatter_as_yaml(&note.print())["title"].as_str(),
@@ -512,10 +505,7 @@ fn a_field_the_record_lacks_is_added_in_its_place_among_the_built_in_fields() {
     note.set("agent", "codex").unwrap();
     assert_eq!(
         note.print(),
-        NOTE.replace(
-            "author: Bob Carter\n",
-            "author: Bob Carter\nagent: codex\n"
-        )
+        NOTE.replace("author: Bob Carter\n", "author: Bob Carter\nagent: codex\n")
     );
 }
 
@@ -576,7 +566,10 @@ fn a_pattern_that_begins_with_a_star_is_written_in_double_quotes() {
 
 #[test]
 fn the_dated_items_at_the_end_of_a_task_are_its_log() {
-    let task = record("task.cart-stock-warning-follows-the-current-warehouse", TASK);
+    let task = record(
+        "task.cart-stock-warning-follows-the-current-warehouse",
+        TASK,
+    );
     let log = task.log();
     assert_eq!(log.len(), 2);
     assert_eq!(log[1].date, "2026-11-12");
@@ -591,10 +584,10 @@ fn the_dated_items_at_the_end_of_a_task_are_its_log() {
 #[test]
 fn a_log_entry_continues_on_lines_indented_by_two_spaces_and_may_name_no_agent() {
     let text = note(WELL_FORMED)
-        + "- 2026-11-13 Maksim Yaromin: Reviewed: the auto case holds.\n  The order view is next.\n";
+        + "- 2026-11-13 Alice Baker: Reviewed: the auto case holds.\n  The order view is next.\n";
     let log = record("task.stock", &text).log();
     let entry = &log[0];
-    assert_eq!(entry.author, "Maksim Yaromin");
+    assert_eq!(entry.author, "Alice Baker");
     assert_eq!(entry.agent, None);
     assert_eq!(
         entry.text,
@@ -604,14 +597,16 @@ fn a_log_entry_continues_on_lines_indented_by_two_spaces_and_may_name_no_agent()
 
 #[test]
 fn a_dated_item_followed_by_a_paragraph_is_not_in_the_log() {
-    let text =
-        note(WELL_FORMED) + "- 2026-11-13 Maksim Yaromin: Reviewed.\n\nA closing paragraph.\n";
+    let text = note(WELL_FORMED) + "- 2026-11-13 Alice Baker: Reviewed.\n\nA closing paragraph.\n";
     assert!(record("task.stock", &text).log().is_empty());
 }
 
 #[test]
 fn the_task_list_items_of_a_task_are_its_steps_in_order() {
-    let task = record("task.cart-stock-warning-follows-the-current-warehouse", TASK);
+    let task = record(
+        "task.cart-stock-warning-follows-the-current-warehouse",
+        TASK,
+    );
     let steps = task.steps();
     let steps: Vec<(bool, &str)> = steps
         .iter()
@@ -678,15 +673,13 @@ fn a_record_without_task_list_items_or_dated_items_has_no_steps_and_no_log() {
 
 #[test]
 fn the_twenty_ninth_of_february_is_a_date_in_a_leap_year() {
-    let text =
-        note("title: Guest checkout option\nauthor: Bob Carter\ncreated: 2028-02-29\n");
+    let text = note("title: Guest checkout option\nauthor: Bob Carter\ncreated: 2028-02-29\n");
     assert_eq!(record("note.leap", &text).created(), "2028-02-29");
 }
 
 #[test]
 fn the_twenty_ninth_of_february_is_a_bad_value_outside_a_leap_year() {
-    let text =
-        note("title: Guest checkout option\nauthor: Bob Carter\ncreated: 2027-02-29\n");
+    let text = note("title: Guest checkout option\nauthor: Bob Carter\ncreated: 2027-02-29\n");
     assert!(matches!(
         problems("note.leap", &text)[..],
         [Message::BadValue {
@@ -705,7 +698,7 @@ fn a_declared_field_is_added_after_tags_and_before_paths() {
     rule.set("review-by", "spring").unwrap();
     assert_eq!(
         rule.print(),
-        RULE_FOR_ONE_FILE.replace("tags: shipping\n", "tags: shipping\nreview-by: spring\n")
+        RULE_FOR_ONE_FILE.replace("tags: pricing\n", "tags: pricing\nreview-by: spring\n")
     );
 }
 
@@ -733,5 +726,5 @@ fn an_item_of_paths_placed_in_its_file_is_the_span_a_diagnostic_underlines() {
         "decision.price-change-leaves-placed-orders",
         RULE_FOR_ONE_FILE,
     );
-    assert_eq!(rule.paths()[0].1.in_file(FILE), span(7, 5, 45));
+    assert_eq!(rule.paths()[0].1.in_file(FILE), span(7, 5, 33));
 }

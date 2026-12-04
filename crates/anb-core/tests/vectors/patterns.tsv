@@ -17,7 +17,7 @@ src/components/*.tsx	app/src/components/Button.tsx	no
 *.md	docs/md	no
 /*.md	README.md	yes
 /*.md	docs/README.md	no
-web/**/*.{ts,tsx}	libs/index.ts	yes
+web/**/*.{ts,tsx}	web/index.ts	yes
 web/**/*.{ts,tsx}	web/ui/button/Button.tsx	yes
 web/**/*.{ts,tsx}	web/ui/button/Button.js	no
-web/**/*.{ts,tsx}	apps/libs/index.ts	no
+web/**/*.{ts,tsx}	apps/web/index.ts	no

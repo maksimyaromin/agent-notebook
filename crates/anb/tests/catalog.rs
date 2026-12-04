@@ -1036,19 +1036,19 @@ fn replies() -> String {
     text
 }
 
-/// A migration of a notebook of 433 records, the global notebook's
+/// A migration of a notebook of 93 records, the global notebook's
 /// migration and its dry run, and a dry run of two records with every
 /// change a field can undergo.
 fn migrations() -> Vec<Reply> {
     let counted = [
-        (Place::Shared, Type::Task, 64),
-        (Place::Shared, Type::Rule, 19),
-        (Place::Shared, Type::Decision, 17),
-        (Place::Shared, Type::Note, 25),
-        (Place::Archive, Type::Task, 220),
-        (Place::Archive, Type::Rule, 7),
-        (Place::Archive, Type::Decision, 66),
-        (Place::Archive, Type::Note, 15),
+        (Place::Shared, Type::Task, 12),
+        (Place::Shared, Type::Rule, 6),
+        (Place::Shared, Type::Decision, 9),
+        (Place::Shared, Type::Note, 7),
+        (Place::Archive, Type::Task, 40),
+        (Place::Archive, Type::Rule, 2),
+        (Place::Archive, Type::Decision, 14),
+        (Place::Archive, Type::Note, 3),
     ];
     let mut records = Vec::new();
     for (place, record_type, count) in counted {
@@ -1131,7 +1131,7 @@ fn migrations() -> Vec<Reply> {
                     },
                     FieldChange::Linked {
                         field: "link".to_owned(),
-                        target: "https://tracker.example.com/0/1/2".to_owned(),
+                        target: "https://tracker.example.com/shop/issues/2".to_owned(),
                     },
                 ],
             },

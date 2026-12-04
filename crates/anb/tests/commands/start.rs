@@ -23,7 +23,10 @@ mod a_task_named_exactly {
         );
         repository.anb(&["add", "note", "A parcel is one box"]);
         let record = repository.read(".agent-notebook/notes/note.a-parcel-is-one-box.md");
-        assert!(record.contains("task: task.weigh-every-parcel\n"), "{record}");
+        assert!(
+            record.contains("task: task.weigh-every-parcel\n"),
+            "{record}"
+        );
     }
 }
 
@@ -54,8 +57,9 @@ mod a_task_named_by_text {
         let repository = with_two_stock_tasks();
         let started = repository.anb(&["start", "Cart", "sto"]);
         assert!(
-            stdout(&started)
-                .starts_with("     Started task.cart-stock-warning-follows-the-current-warehouse\n"),
+            stdout(&started).starts_with(
+                "     Started task.cart-stock-warning-follows-the-current-warehouse\n"
+            ),
             "{started:?}"
         );
     }

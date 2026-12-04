@@ -3,10 +3,7 @@ use super::*;
 /// Five records of three types written on different days.
 fn notebook() -> Repository {
     let repository = Repository::new();
-    repository.write(
-        "src/shipping/parcel-weight.utils.ts",
-        "export {};\n",
-    );
+    repository.write("src/shipping/parcel-weight.utils.ts", "export {};\n");
     repository.write(
         ".agent-notebook/config.toml",
         "format = 2\n\n[fields.priority]\non = [\"task\"]\n",
@@ -106,7 +103,7 @@ fn selects_the_records_bound_to_a_path_as_the_first_touch_would() {
 #[test]
 fn selects_by_a_tag_a_person_and_a_declared_field() {
     let repository = notebook();
-    let tagged = repository.anb(&["list", "--tag", "workflow"]);
+    let tagged = repository.anb(&["list", "--tag", "payments"]);
     assert_eq!(
         lines(&tagged)[0],
         "rule.ship-only-paid-orders  Never ship an order before it is paid"
@@ -171,7 +168,10 @@ fn with_json_prints_one_object_per_record_with_its_typed_fields() {
         .map(|line| serde_json::from_str(line).unwrap())
         .collect();
     assert_eq!(records.len(), 2);
-    assert_eq!(records[0]["name"], "decision.shipping-follows-parcel-weight");
+    assert_eq!(
+        records[0]["name"],
+        "decision.shipping-follows-parcel-weight"
+    );
     assert_eq!(records[0]["type"], "rule");
     assert_eq!(records[0]["created"], "2026-11-02");
     assert_eq!(records[0]["tags"][0], "stock");

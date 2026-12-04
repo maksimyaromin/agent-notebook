@@ -200,10 +200,7 @@ mod a_record_bound_to_a_pattern {
             "{added:?}"
         );
         let record = repository.read(".agent-notebook/rules/rule.parcels-are-weighed.md");
-        assert!(
-            record.contains("paths:\n  - src/shipping/**\n"),
-            "{record}"
-        );
+        assert!(record.contains("paths:\n  - src/shipping/**\n"), "{record}");
     }
 
     #[test]
@@ -332,7 +329,10 @@ mod the_task {
             "{added:?}"
         );
         let record = repository.read(".agent-notebook/notes/note.a-parcel-is-one-box.md");
-        assert!(record.contains("task: task.weigh-every-parcel\n"), "{record}");
+        assert!(
+            record.contains("task: task.weigh-every-parcel\n"),
+            "{record}"
+        );
     }
 
     #[test]
@@ -417,13 +417,22 @@ mod a_tag {
             "express-shipping",
         ]);
         let record = repository.read(".agent-notebook/notes/note.parcel-scale.md");
-        assert!(record.contains("tags: billing, express-shipping\n"), "{record}");
+        assert!(
+            record.contains("tags: billing, express-shipping\n"),
+            "{record}"
+        );
     }
 
     #[test]
     fn with_a_comma_is_refused() {
         let repository = Repository::new();
-        let added = repository.anb(&["add", "note", "Parcel scale", "--tag", "billing,express-shipping"]);
+        let added = repository.anb(&[
+            "add",
+            "note",
+            "Parcel scale",
+            "--tag",
+            "billing,express-shipping",
+        ]);
         assert_eq!(
             refusal(&added),
             "error[bad-value]: tags cannot be \"billing,express-shipping\""
@@ -467,7 +476,8 @@ mod a_superseding_record {
             "{added:?}"
         );
         assert!(
-            repository.exists(".agent-notebook/archive/decisions/decision.carrier-fallback-order.md")
+            repository
+                .exists(".agent-notebook/archive/decisions/decision.carrier-fallback-order.md")
         );
         assert!(!repository.exists(".agent-notebook/decisions/decision.carrier-fallback-order.md"));
     }
@@ -492,11 +502,13 @@ mod a_superseding_record {
         ]);
         assert_eq!(added.status.code(), Some(0), "{added:?}");
         assert!(
-            repository
-                .exists(".agent-notebook/local/archive/decisions/decision.carrier-fallback-order.md")
+            repository.exists(
+                ".agent-notebook/local/archive/decisions/decision.carrier-fallback-order.md"
+            )
         );
         assert!(
-            !repository.exists(".agent-notebook/archive/decisions/decision.carrier-fallback-order.md")
+            !repository
+                .exists(".agent-notebook/archive/decisions/decision.carrier-fallback-order.md")
         );
     }
 }

@@ -470,10 +470,7 @@ mod to_global {
     #[test]
     fn of_a_record_bound_to_paths_is_refused_naming_them() {
         let (repository, home) = (Repository::new(), Home::new());
-        repository.write(
-            "src/shipping/parcel-weight.utils.ts",
-            "export {};\n",
-        );
+        repository.write("src/shipping/parcel-weight.utils.ts", "export {};\n");
         repository.record(
             ".agent-notebook/rules/decision.shipping-follows-parcel-weight.md",
             "Shipping follows the parcel's weight",
@@ -485,7 +482,11 @@ mod to_global {
         let moved = anb_with(
             &repository,
             &home,
-            &["move", "decision.shipping-follows-parcel-weight", "--global"],
+            &[
+                "move",
+                "decision.shipping-follows-parcel-weight",
+                "--global",
+            ],
         );
         assert_eq!(
             refusal(&moved),

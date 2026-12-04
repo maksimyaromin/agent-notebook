@@ -38,27 +38,24 @@ fn the_task_of_the_specification_is_rewritten_byte_for_byte_with_its_declaration
             "type: task",
             "state: open",
             "title: Cart totals show the currency beside every amount",
-            "by: Maksim Yaromin",
-            "from: task.prices-read-the-way-the-product-does",
+            "by: Alice Baker",
+            "from: task.prices-read-the-way-the-shop-prints-them",
             "priority: 3",
             "created: 2026-11-19",
             "updated: 2026-11-19",
         ],
         "",
     );
-    let storage = migrated(&[(
-        "tasks/task.cart-totals-show-the-currency.md",
-        before,
-    )]);
+    let storage = migrated(&[("tasks/task.cart-totals-show-the-currency.md", before)]);
     assert_eq!(
         storage
             .read("tasks/task.cart-totals-show-the-currency.md")
             .unwrap(),
         "---
 title: Cart totals show the currency beside every amount
-author: Maksim Yaromin
+author: Alice Baker
 created: 2026-11-19
-task: task.prices-read-the-way-the-product-does
+task: task.prices-read-the-way-the-shop-prints-them
 priority: 3
 ---
 "
@@ -92,7 +89,7 @@ mod where_a_record_goes {
                 &format!("state: {state}"),
                 &format!("kind: {kind}"),
                 "title: git answers in two seconds",
-                "by: Maksim Yaromin",
+                "by: Alice Baker",
                 "created: 2026-10-01",
             ],
             "",
@@ -107,7 +104,7 @@ mod where_a_record_goes {
         )]);
         assert_eq!(
             text(&storage, "rules/decision.git-answers-in-two-seconds.md"),
-            "---\ntitle: git answers in two seconds\nauthor: Maksim Yaromin\ncreated: 2026-10-01\n---\n"
+            "---\ntitle: git answers in two seconds\nauthor: Alice Baker\ncreated: 2026-10-01\n---\n"
         );
         assert!(
             !storage
@@ -124,7 +121,7 @@ mod where_a_record_goes {
         )]);
         assert_eq!(
             text(&storage, "decisions/decision.git-answers-in-two-seconds.md"),
-            "---\ntitle: git answers in two seconds\nauthor: Maksim Yaromin\ncreated: 2026-10-01\n---\n"
+            "---\ntitle: git answers in two seconds\nauthor: Alice Baker\ncreated: 2026-10-01\n---\n"
         );
     }
 
@@ -167,7 +164,7 @@ mod where_a_record_goes {
                     "state: active",
                     "kind: term",
                     "title: Parcel scale",
-                    "by: Maksim Yaromin",
+                    "by: Alice Baker",
                     "tags: shipping,billing",
                     "created: 2026-10-01",
                 ],
@@ -175,7 +172,8 @@ mod where_a_record_goes {
             ),
         )]);
         assert!(
-            text(&storage, "notes/note.parcel-scale.md").contains("\ntags: shipping, billing, term\n")
+            text(&storage, "notes/note.parcel-scale.md")
+                .contains("\ntags: shipping, billing, term\n")
         );
     }
 
@@ -194,7 +192,11 @@ mod where_a_record_goes {
                 "",
             ),
         )]);
-        assert!(storage.exists("archive/notes/note.parcel-scale.md").unwrap());
+        assert!(
+            storage
+                .exists("archive/notes/note.parcel-scale.md")
+                .unwrap()
+        );
     }
 
     fn question(state: &str) -> String {
@@ -204,7 +206,7 @@ mod where_a_record_goes {
                 "type: question",
                 &format!("state: {state}"),
                 "title: Who pays for retries?",
-                "by: Maksim Yaromin",
+                "by: Alice Baker",
                 "created: 2026-10-01",
             ],
             "",
@@ -219,7 +221,7 @@ mod where_a_record_goes {
         )]);
         assert_eq!(
             text(&storage, "notes/question.who-pays-for-retries.md"),
-            "---\ntitle: Who pays for retries?\nauthor: Maksim Yaromin\ncreated: 2026-10-01\ntags: question\n---\n"
+            "---\ntitle: Who pays for retries?\nauthor: Alice Baker\ncreated: 2026-10-01\ntags: question\n---\n"
         );
     }
 
@@ -254,7 +256,7 @@ mod where_a_record_goes {
                 "type: task",
                 &format!("state: {state}"),
                 "title: Parse the fences",
-                "by: Maksim Yaromin",
+                "by: Alice Baker",
                 "created: 2026-09-01",
             ],
             "",
@@ -266,7 +268,7 @@ mod where_a_record_goes {
         let storage = migrated(&[("tasks/task.parse-the-fences.md", task("open"))]);
         assert_eq!(
             text(&storage, "tasks/task.parse-the-fences.md"),
-            "---\ntitle: Parse the fences\nauthor: Maksim Yaromin\ncreated: 2026-09-01\n---\n"
+            "---\ntitle: Parse the fences\nauthor: Alice Baker\ncreated: 2026-09-01\n---\n"
         );
     }
 
@@ -276,7 +278,7 @@ mod where_a_record_goes {
             let storage = migrated(&[("tasks/task.parse-the-fences.md", task(state))]);
             assert_eq!(
                 text(&storage, "archive/tasks/task.parse-the-fences.md"),
-                "---\ntitle: Parse the fences\nauthor: Maksim Yaromin\ncreated: 2026-09-01\n---\n",
+                "---\ntitle: Parse the fences\nauthor: Alice Baker\ncreated: 2026-09-01\n---\n",
                 "{state}"
             );
             assert!(!storage.exists("tasks/task.parse-the-fences.md").unwrap());
@@ -308,12 +310,12 @@ mod fields {
     fn by_via_and_taken_by_become_author_agent_and_assignee() {
         assert_eq!(
             task_with(&[
-                "by: Maksim Yaromin",
+                "by: Alice Baker",
                 "via: claude-code",
                 "taken-by: Bob Carter",
                 "state: active",
             ]),
-            "---\ntitle: Parse the fences\nauthor: Maksim Yaromin\nagent: claude-code\nassignee: Bob Carter\ncreated: 2026-09-01\n---\n"
+            "---\ntitle: Parse the fences\nauthor: Alice Baker\nagent: claude-code\nassignee: Bob Carter\ncreated: 2026-09-01\n---\n"
         );
     }
 
@@ -368,7 +370,7 @@ mod fields {
                     "type: decision",
                     "state: active",
                     "title: \"Fences: parsed once\"",
-                    "by: Maksim Yaromin",
+                    "by: Alice Baker",
                     "task: task.parse-the-fences",
                     "tags: parser,fences",
                     "supersedes: decision.fences-twice",
@@ -379,7 +381,7 @@ mod fields {
         )]);
         assert_eq!(
             text(&storage, "decisions/decision.quoted.md"),
-            "---\ntitle: \"Fences: parsed once\"\nauthor: Maksim Yaromin\ncreated: 2026-09-01\ntask: task.parse-the-fences\nsupersedes: decision.fences-twice\ntags: parser,fences\n---\n"
+            "---\ntitle: \"Fences: parsed once\"\nauthor: Alice Baker\ncreated: 2026-09-01\ntask: task.parse-the-fences\nsupersedes: decision.fences-twice\ntags: parser,fences\n---\n"
         );
     }
 
@@ -423,12 +425,12 @@ mod fields {
     fn a_link_keeps_its_target_and_loses_its_label() {
         assert!(
             task_with(&[
-                "link: issue https://tracker.example.com/0/1/2",
+                "link: issue https://tracker.example.com/shop/issues/2",
                 "link: within task.epic",
                 "link: code src/parser.rs",
             ])
             .ends_with(
-                "links:\n  - https://tracker.example.com/0/1/2\n  - task.epic\n  - src/parser.rs\n---\n"
+                "links:\n  - https://tracker.example.com/shop/issues/2\n  - task.epic\n  - src/parser.rs\n---\n"
             )
         );
     }
@@ -532,7 +534,7 @@ mod fields {
                         "type: note",
                         "state: active",
                         "title: Parcel scale",
-                        "to: Maksim Yaromin",
+                        "to: Alice Baker",
                         "reviewed-by: Bob Carter",
                         "created: 2026-10-01",
                     ],
@@ -572,9 +574,7 @@ on = [\"note\"]
 
     #[test]
     fn a_value_format_2_would_read_otherwise_is_quoted() {
-        assert!(
-            task_with(&["by: Maksim: the owner"]).contains("\nauthor: \"Maksim: the owner\"\n")
-        );
+        assert!(task_with(&["by: Alice: the owner"]).contains("\nauthor: \"Alice: the owner\"\n"));
     }
 }
 

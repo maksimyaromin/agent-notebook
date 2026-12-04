@@ -21,7 +21,7 @@ fn with_rules() -> Repository {
         "",
     );
     repository.record(
-        ".agent-notebook/decisions/decision.parcels-are-weighed-per-turn.md",
+        ".agent-notebook/decisions/decision.parcels-are-weighed-per-order.md",
         "Parcels are weighed per order",
         "2026-12-02",
         "paths:\n  - src/shipping.rs\n",
@@ -91,7 +91,7 @@ fn names_the_open_tasks_when_several_name_the_branch() {
             &format!(".agent-notebook/tasks/{task}.md"),
             "Meter",
             "2026-12-03",
-            "branch: fix/scaleing\n",
+            "branch: fix/weighing\n",
             "",
         );
     }
@@ -113,8 +113,8 @@ fn with_a_path_from_a_subdirectory_prints_what_is_bound_to_that_file() {
     assert_eq!(
         stdout(&printed),
         "agent-notebook: 1 decision is bound to src/shipping.rs
-  decision  decision.parcels-are-weighed-per-turn: Parcels are weighed per order
-Read it before you change what it describes: .agent-notebook/decisions/decision.parcels-are-weighed-per-turn.md
+  decision  decision.parcels-are-weighed-per-order: Parcels are weighed per order
+Read it before you change what it describes: .agent-notebook/decisions/decision.parcels-are-weighed-per-order.md
 ",
         "{printed:?}"
     );
@@ -131,11 +131,15 @@ fn with_a_path_outside_the_repository_refuses() {
 
 #[test]
 fn with_a_message_prints_the_records_it_names() {
-    let printed = with_rules().anb(&["context", "--prompt", "are parcels weighed for every order?"]);
+    let printed = with_rules().anb(&[
+        "context",
+        "--prompt",
+        "are parcels weighed for every order?",
+    ]);
     assert_eq!(
         stdout(&printed),
         "agent-notebook: 1 record matches this message
-  decision.parcels-are-weighed-per-turn: Parcels are weighed per order
+  decision.parcels-are-weighed-per-order: Parcels are weighed per order
 `anb show <name>` prints a record.
 ",
         "{printed:?}"

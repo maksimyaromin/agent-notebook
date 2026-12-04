@@ -37,9 +37,9 @@ const OLD: &str = "src/catalog/price-list.service.ts";
 const NEW: &str = "src/pricing/price-catalog.service.ts";
 const RULE: &str = ".agent-notebook/rules/decision.price-change-leaves-placed-orders.md";
 
-/// The rule of the real case, bound to a file a later commit renamed, with
-/// a link to an archived decision and an archived note that names it.
-fn the_real_case() -> Repository {
+/// A rule bound to a file a later commit renamed, with a link to an
+/// archived decision and an archived note that names it.
+fn a_renamed_rule() -> Repository {
     let repository = Repository::new();
     repository.write(OLD, "export class PriceListService {}\n");
     repository.record(
@@ -72,7 +72,7 @@ fn the_real_case() -> Repository {
 
 #[test]
 fn prints_the_record_under_what_its_file_cannot_say_about_itself() {
-    let repository = the_real_case();
+    let repository = a_renamed_rule();
     let shown = repository.anb(&["show", "decision.price-change-leaves-placed-orders"]);
     assert_eq!(
         stdout(&shown),
@@ -128,7 +128,7 @@ fn prints_a_task_with_its_records_and_its_working_files() {
 
 #[test]
 fn of_a_name_no_record_has_is_refused_with_the_nearest_names() {
-    let repository = the_real_case();
+    let repository = a_renamed_rule();
     let shown = repository.anb(&["show", "decision.price-change"]);
     assert_eq!(
         refusal(&shown),
@@ -138,7 +138,7 @@ fn of_a_name_no_record_has_is_refused_with_the_nearest_names() {
 
 #[test]
 fn with_json_prints_the_typed_fields() {
-    let repository = the_real_case();
+    let repository = a_renamed_rule();
     let shown = repository.anb(&[
         "show",
         "decision.price-change-leaves-placed-orders",

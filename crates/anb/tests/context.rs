@@ -14,8 +14,7 @@ use std::collections::BTreeSet;
 
 const DIRECTORY: &str = ".agent-notebook";
 
-/// The eleven rules without paths of a real notebook, as their records
-/// name them.
+/// Eleven rules without paths, as their records name them.
 const RULES: [(&str, &str); 11] = [
     (
         "decision.a-cart-expires-after-a-day",
@@ -191,7 +190,7 @@ Rules of this repository (11). Each is a file in .agent-notebook/rules/ that giv
         };
         let lines = catalog::session_start(&session, DIRECTORY, None);
         let printed: usize = lines[3..].iter().map(|line| line.chars().count() + 1).sum();
-        assert_eq!(printed, 647);
+        assert_eq!(printed, 581);
         assert_eq!(
             printed,
             context::rule_lines_size(RULES.iter().map(|(_, title)| *title))

@@ -110,8 +110,8 @@ fn service(first_words: [&str; 3]) -> String {
     text
 }
 
-/// Notes that fill a notebook to the size of the real one: `bound` of them
-/// are bound to the README, which stays where it is.
+/// Notes that fill a notebook: `bound` of them are bound to the README,
+/// which stays where it is.
 fn fill(repository: &Repository, count: usize, bound: usize) {
     repository.write("README.md", "The repository.\n");
     for number in 1..=count {
@@ -129,11 +129,11 @@ fn fill(repository: &Repository, count: usize, bound: usize) {
     }
 }
 
-/// The real case: a rule bound to a file that a later commit renamed, in a
-/// notebook of 48 records with 31 bindings.
+/// A rule bound to a file that a later commit renamed, in a notebook of 48
+/// records with 12 bindings.
 fn renamed_file() -> (Repository, String) {
     let repository = Repository::new();
-    fill(&repository, 124, 30);
+    fill(&repository, 47, 11);
     repository.write(
         ".agent-notebook/archive/notes/note.retired-meter.md",
         "---\ntitle: The retired meter\nauthor: Alice Baker\ncreated: 2026-09-01\npaths:\n  - README.md\n---\nAn archived note.\n",
@@ -149,7 +149,7 @@ fn renamed_file() -> (Repository, String) {
     repository.write(
         RULE,
         &format!(
-            "---\ntitle: A price changed in the catalog leaves the totals of placed orders as they were\nauthor: Bob Carter\ncreated: 2026-10-26\ntags: shipping\npaths:\n  - {OLD}\n---\nA price the shop owner changes applies from the next order on.\n"
+            "---\ntitle: A price changed in the catalog leaves the totals of placed orders as they were\nauthor: Bob Carter\ncreated: 2026-10-26\ntags: pricing\npaths:\n  - {OLD}\n---\nA price the shop owner changes applies from the next order on.\n"
         ),
     );
     repository.commit("Bob Carter", "2026-10-26", "remember the rule");
@@ -163,7 +163,7 @@ fn renamed_file() -> (Repository, String) {
     (repository, rename)
 }
 
-mod the_real_case {
+mod a_renamed_file {
     use super::*;
 
     #[test]
@@ -177,7 +177,7 @@ mod the_real_case {
  --> {RULE}:7:5
   |
 7 |   - {OLD}
-  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ now {NEW}
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ now {NEW}
   |
   = note: renamed in {rename} (Alice Baker, 2026-10-26), 70% similar
   = help: `anb check --fix` rewrites the path; read the rule first if the rename changed what it covers
@@ -272,7 +272,7 @@ mod a_diagnostic_of_the_full_format {
     fn names_the_commit_that_deleted_a_bound_file() {
         let repository = Repository::new();
         let constants = "src/currency/currency.constants.ts";
-        repository.write(constants, "export const CURRENCY = 'tenant';\n");
+        repository.write(constants, "export const CURRENCY = 'EUR';\n");
         repository.write(
             ".agent-notebook/notes/note.currency-primitives.md",
             &format!(
@@ -290,7 +290,7 @@ mod a_diagnostic_of_the_full_format {
  --> .agent-notebook/notes/note.currency-primitives.md:7:5
   |
 7 |   - {constants}
-  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ deleted in {removed} (Bob Carter, 2026-11-20)
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ deleted in {removed} (Bob Carter, 2026-11-20)
   |
   = help: bind the note to the code that replaced the file, or archive the note
 
@@ -313,7 +313,10 @@ mod a_diagnostic_of_the_full_format {
                 ),
             );
         };
-        decision("carriers-fall-back-by-price", "The carriers fall back by price");
+        decision(
+            "carriers-fall-back-by-price",
+            "The carriers fall back by price",
+        );
         decision(
             "carriers-fall-back-by-speed",
             "The carriers fall back by speed",
@@ -326,15 +329,15 @@ mod a_diagnostic_of_the_full_format {
         assert_eq!(
             stdout(&checked),
             "error[superseded-twice]: decision.carrier-fallback-order is superseded by two records
- --> .agent-notebook/decisions/decision.carriers-fall-back-by-speed.md:6:13
+ --> .agent-notebook/decisions/decision.carriers-fall-back-by-price.md:6:13
   |
 6 | supersedes: decision.carrier-fallback-order
-  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   |
- ::: .agent-notebook/decisions/decision.carriers-fall-back-by-price.md:6:13
+ ::: .agent-notebook/decisions/decision.carriers-fall-back-by-speed.md:6:13
   |
 6 | supersedes: decision.carrier-fallback-order
-  |             ---------------------------- superseded here as well
+  |             ------------------------------- superseded here as well
   |
   = help: decide between them, then write one decision that supersedes both, or archive one
 
@@ -385,7 +388,7 @@ mod a_diagnostic_of_the_full_format {
         );
         repository.write(
             ".agent-notebook/tasks/task.abandoned-cart-loses-coupon.md",
-            "---\ntitle: An abandoned cart loses its coupon\nauthor: Alice Baker\nagent: claude-code\nassignee: Alice Baker\ncreated: 2026-11-12\nbranch: fix/abandoned-cart-coupon\ntags: usage\npriorty: 1\n---\nThe usage of an aborted turn is lost.\n",
+            "---\ntitle: An abandoned cart loses its coupon\nauthor: Alice Baker\nagent: claude-code\nassignee: Alice Baker\ncreated: 2026-11-12\nbranch: fix/abandoned-cart-coupon\ntags: coupons\npriorty: 1\n---\nThe coupon of an abandoned cart is lost.\n",
         );
         let checked = repository.anb(&["check"]);
         assert_eq!(
@@ -432,8 +435,8 @@ mod the_formats_for_programs {
                 }),
                 serde_json::json!({
                     "code": "summary",
-                    "records": 125,
-                    "bindings": 31,
+                    "records": 48,
+                    "bindings": 12,
                     "errors": 1,
                     "warnings": 0,
                     "fixable": 1,
@@ -486,7 +489,7 @@ mod the_formats_for_programs {
         assert_eq!(
             stdout(&checked),
             format!(
-                "::error file={RULE},line=7,col=5,endColumn=50,title=anb moved::the bound file was renamed to {NEW}\n"
+                "::error file={RULE},line=7,col=5,endColumn=38,title=anb moved::the bound file was renamed to {NEW}\n"
             )
         );
     }
