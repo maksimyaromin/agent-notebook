@@ -150,7 +150,7 @@ fn live(notebook: &Notebook) -> impl Iterator<Item = &RecordFile> {
     notebook
         .records()
         .iter()
-        .filter(|file| file.place != Place::Archive)
+        .filter(|file| !file.place.is_archive())
 }
 
 fn span(file: &RecordFile, at: Position) -> Span {

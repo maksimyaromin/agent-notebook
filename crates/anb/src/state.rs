@@ -1,10 +1,13 @@
 //! What one working tree keeps under the notebook's `local/state/`: the
-//! lock every writing command takes, and the current task.
+//! lock every writing command takes, the current task of the working tree,
+//! and one file for each session.
 
 use crate::fs_storage::create_directory_tree;
+use anb_core::notebook::Notebook;
+use anb_core::record::{Name, Type};
 use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const STATE: &str = "local/state";
 
@@ -39,16 +42,138 @@ pub fn lock(notebook: &Path, waiting: impl FnOnce()) -> io::Result<Lock> {
     Ok(Lock { _file: file })
 }
 
-/// The name of the working tree's current task: the first line of
-/// `local/state/task`, while the branch on its second line, when it names
-/// one, is the branch checked out.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CurrentTask {
+    One(Name),
+    None,
+    /// More than one open task names the checked-out branch, and neither
+    /// the session nor the working tree chose one.
+    Several {
+        branch: String,
+        tasks: Vec<Name>,
+    },
+}
+
+/// The current task: the open task the file of `session` names, else the
+/// one `local/state/task` names while its branch is checked out, else the
+/// one open task that names the checked-out `branch`. `branch` is
+/// `None` on a detached head or without git.
 #[must_use]
-pub fn current_task(notebook: &Path, branch: Option<&str>) -> Option<String> {
-    let text = fs::read_to_string(notebook.join(STATE).join("task")).ok()?;
+pub fn current_task(
+    directory: &Path,
+    notebook: &Notebook,
+    session: Option<&str>,
+    branch: Option<&str>,
+) -> CurrentTask {
+    let open = |name: Option<String>| {
+        let name = Name::parse(name?.trim()).ok()?;
+        notebook
+            .find(&name)
+            .filter(|file| !file.place.is_archive() && file.record_type == Type::Task)
+            .map(|_| name)
+    };
+    let of_session = session
+        .and_then(|session| session_file(directory, session))
+        .and_then(|file| fs::read_to_string(file).ok())
+        .and_then(|text| open(text.lines().next().map(str::to_owned)));
+    if let Some(task) = of_session.or_else(|| open(working_tree_task(directory, branch))) {
+        return CurrentTask::One(task);
+    }
+    let Some(branch) = branch else {
+        return CurrentTask::None;
+    };
+    let mut tasks: Vec<Name> = notebook
+        .tasks_on_branch(branch)
+        .into_iter()
+        .map(|file| file.record.name().clone())
+        .collect();
+    match tasks.len() {
+        0 => CurrentTask::None,
+        1 => CurrentTask::One(tasks.remove(0)),
+        _ => CurrentTask::Several {
+            branch: branch.to_owned(),
+            tasks,
+        },
+    }
+}
+
+/// The task `local/state/task` names on its first line, while the branch
+/// on its second line, when it names one, is `branch`.
+fn working_tree_task(directory: &Path, branch: Option<&str>) -> Option<String> {
+    let text = fs::read_to_string(directory.join(STATE).join("task")).ok()?;
     let mut lines = text.lines().map(str::trim);
     let task = lines.next().filter(|task| !task.is_empty())?;
     match lines.next().filter(|recorded| !recorded.is_empty()) {
         Some(recorded) if Some(recorded) != branch => None,
         _ => Some(task.to_owned()),
     }
+}
+
+/// Records `task` as the current task of the working tree, with the
+/// checked-out `branch`, and of `session` when there is one. The lines
+/// of a session's file after the first are kept.
+///
+/// # Errors
+/// The error of creating or writing a file under `local/state/`.
+pub fn set_current_task(
+    directory: &Path,
+    task: &str,
+    session: Option<&str>,
+    branch: Option<&str>,
+) -> io::Result<()> {
+    let state = directory.join(STATE);
+    create_directory_tree(&state)?;
+    fs::write(
+        state.join("task"),
+        format!("{task}\n{}\n", branch.unwrap_or_default()),
+    )?;
+    let Some(file) = session.and_then(|session| session_file(directory, session)) else {
+        return Ok(());
+    };
+    create_directory_tree(&state.join("sessions"))?;
+    let rest = fs::read_to_string(&file)
+        .ok()
+        .and_then(|text| text.split_once('\n').map(|(_, rest)| rest.to_owned()))
+        .unwrap_or_default();
+    fs::write(file, format!("{task}\n{rest}"))
+}
+
+/// Ends `task` as a current task: removes `local/state/task` when it
+/// names `task`, and empties the first line of each session's file that
+/// names it.
+///
+/// # Errors
+/// The error of reading, writing or removing a file under `local/state/`.
+pub fn clear_current_task(directory: &Path, task: &str) -> io::Result<()> {
+    let state = directory.join(STATE);
+    let names_task = |text: &str| text.lines().next().map(str::trim) == Some(task);
+    let working_tree = state.join("task");
+    if fs::read_to_string(&working_tree).is_ok_and(|text| names_task(&text)) {
+        fs::remove_file(working_tree)?;
+    }
+    let Ok(sessions) = fs::read_dir(state.join("sessions")) else {
+        return Ok(());
+    };
+    for session in sessions {
+        let file = session?.path();
+        let Ok(text) = fs::read_to_string(&file) else {
+            continue;
+        };
+        if names_task(&text) {
+            let rest = text.split_once('\n').map_or("", |(_, rest)| rest);
+            fs::write(&file, format!("\n{rest}"))?;
+        }
+    }
+    Ok(())
+}
+
+/// The file of the session `session`. An id that is not one plain file
+/// name names no file, so that no id reaches outside `sessions/`.
+fn session_file(directory: &Path, session: &str) -> Option<PathBuf> {
+    let plain = !session.is_empty()
+        && session != "."
+        && session != ".."
+        && !session.contains(['/', '\\'])
+        && !session.chars().any(char::is_control);
+    plain.then(|| directory.join(STATE).join("sessions").join(session))
 }

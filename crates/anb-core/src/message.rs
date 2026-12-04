@@ -313,6 +313,39 @@ pub enum Message {
         #[serde(flatten)]
         problem: BadBinding,
     },
+    /// Several open tasks match the text of `anb start`; `tasks` holds
+    /// each, newest first.
+    AmbiguousTask {
+        text: String,
+        tasks: Vec<Titled>,
+    },
+    /// A tag given to a command is not one word of lowercase letters,
+    /// digits and hyphens.
+    #[serde(rename = "bad-value")]
+    BadTag {
+        tag: String,
+    },
+    /// `anb restore` was given a record outside the archive.
+    NotArchived {
+        name: Name,
+        file: String,
+    },
+    /// `anb close` was given no outcome, and the settings require one.
+    NoOutcome,
+    /// A command needs the current task, and none is found.
+    NoTask,
+    /// More than one open task names the checked-out branch, so none is
+    /// the current task.
+    #[serde(rename = "ambiguous-task")]
+    TasksOnBranch {
+        branch: String,
+        tasks: Vec<Name>,
+    },
+    /// The task is in the archive: it was closed.
+    ClosedTask {
+        name: Name,
+        file: String,
+    },
     /// `text`, a title or a name, gives no slug.
     #[serde(rename = "bad-name")]
     NoSlug {
@@ -516,6 +549,13 @@ pub enum Form {
     Name,
     /// One of the values a declared field takes.
     OneOf,
+}
+
+/// A record's name and title, as a refusal lists a candidate.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Titled {
+    pub name: Name,
+    pub title: String,
 }
 
 /// A place where bound text or a bound file was found.

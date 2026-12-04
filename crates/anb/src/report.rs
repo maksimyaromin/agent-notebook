@@ -179,6 +179,14 @@ pub fn replies(
         for line in catalog::reply(reply) {
             status(&line, styled, out)?;
         }
+        if let Some(warning) = catalog::reply_warning(reply) {
+            let word = level_word(Level::Warning);
+            if styled {
+                writeln!(out, "\x1b[1;33m{word}\x1b[0m: {warning}")?;
+            } else {
+                writeln!(out, "{word}: {warning}")?;
+            }
+        }
     }
     Ok(())
 }
@@ -613,6 +621,13 @@ fn place(message: &Message) -> Place {
         | Message::AmbiguousBinding { .. }
         | Message::NoBinding { .. }
         | Message::NotABinding { .. }
+        | Message::NotArchived { .. }
+        | Message::BadTag { .. }
+        | Message::NoOutcome
+        | Message::NoTask
+        | Message::TasksOnBranch { .. }
+        | Message::AmbiguousTask { .. }
+        | Message::ClosedTask { .. }
         | Message::NoSlug { .. }
         | Message::CommittedReferrers { .. }
         | Message::LocalTargets { .. }

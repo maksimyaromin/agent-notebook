@@ -13,8 +13,8 @@ use anb_core::config::{self, ConfigProblem, SettingsFile, Value};
 use anb_core::history::Commit;
 use anb_core::message::{Changes, Form, Location, Message, Referrer, Renamed};
 use anb_core::notebook::{Place, Reference};
-use anb_core::record::{BUILT_IN_FIELDS, Name, Type};
-use anb_core::write::{AuthorSource, GitChange, Replaced, Reply};
+use anb_core::record::{BUILT_IN_FIELDS, Entry, Name, Type};
+use anb_core::write::{AuthorSource, GitChange, NextStep, Replaced, Reply, WorkingFiles, Written};
 
 pub const ABOUT: &str =
     "agent-notebook: a project's working memory as typed records in plain files";
@@ -67,6 +67,20 @@ pub const ARCHIVE_HELP: &str = "List the archive as well";
 pub const LIST_LOCAL_HELP: &str = "List only the records under local/";
 pub const LIST_GLOBAL_HELP: &str = "List the global notebook in the home directory";
 pub const LIMIT_HELP: &str = "Print at most this many records";
+pub const LOG_ABOUT: &str = "Append an entry to the log of a task";
+pub const LOG_TEXT_HELP: &str = "The entry; it may have several lines";
+pub const LOG_TASK_HELP: &str = "The task whose log it goes to; the current task by default";
+pub const ARCHIVE_ABOUT: &str = "Move records to the archive";
+pub const RESTORE_ABOUT: &str = "Move records from the archive back to the working set";
+pub const NAMES_HELP: &str = "The names of the records";
+pub const CLOSE_ABOUT: &str = "Write a task's outcome and move it to the archive";
+pub const CLOSE_TASK_HELP: &str = "The task to close; the current task by default";
+pub const OUTCOME_HELP: &str = "How the task ended: done, dropped or replaced, and why";
+pub const WITH_RECORDS_HELP: &str = "Move the records that name the task to the archive as well";
+pub const KEEP_RECORDS_HELP: &str = "Keep the records that name the task in the working set";
+pub const START_ABOUT: &str = "Make a task the current task";
+pub const START_TASK_HELP: &str =
+    "The task's name, or text whose every part begins a word of its name or title";
 pub const MOVE_ABOUT: &str =
     "Move records between the shared notebook, local/ and the global notebook";
 pub const MOVE_NAMES_HELP: &str = "The names of the records, moved together";
@@ -331,6 +345,47 @@ pub fn text(message: &Message) -> Text {
         } => Text::new("a URL is not a binding").help("pass it with --link"),
         Message::NotABinding { binding, .. } => Text::new(format!("{binding} is not a binding"))
             .help("pass a path or a pattern, and #L<first>-L<last> after a path for lines"),
+        Message::BadTag { tag } => Text::new(format!("tags cannot be \"{tag}\""))
+            .note("expected one word of lowercase letters, digits and hyphens")
+            .help("pass each tag with its own --tag"),
+        Message::NotArchived { name, file } => Text::new(format!("{name} is not in the archive"))
+            .note(file.clone())
+            .help(format!("`anb show {name}` prints it")),
+        Message::NoOutcome => {
+            Text::new("a task is closed with an outcome").help("pass --outcome \"<how it ended>\"")
+        }
+        Message::NoTask => {
+            Text::new("no current task").help("`anb start <task>` sets it, or pass --task")
+        }
+        Message::TasksOnBranch { branch, tasks } => {
+            let mut text = Text::new(format!(
+                "{} open tasks name the branch {branch}",
+                number(tasks.len())
+            ))
+            .help("run `anb start` with one of these names");
+            text.notes = listed(tasks.iter().map(ToString::to_string), tasks.len(), "tasks");
+            text
+        }
+        Message::AmbiguousTask { text, tasks } => {
+            let mut text = Text::new(format!(
+                "{} open tasks match \"{text}\"",
+                number(tasks.len())
+            ))
+            .help("run `anb start` with one of these names");
+            text.notes = listed(
+                tasks
+                    .iter()
+                    .map(|task| format!("{}: {}", task.name, task.title)),
+                tasks.len(),
+                "tasks",
+            );
+            text
+        }
+        Message::ClosedTask { name, file } => Text::new(format!("{name} is closed"))
+            .note(file.clone())
+            .help(format!(
+                "`anb show {name}` prints it; `anb restore {name}` reopens it"
+            )),
         Message::NoSlug { text } => Text::new(format!("\"{text}\" gives no name"))
             .help("pass --name with lowercase letters, digits and hyphens"),
         Message::CommittedReferrers { name, referrers } => {
@@ -422,17 +477,7 @@ pub fn reply(reply: &Reply) -> Vec<Status> {
                 subject: record.to_string(),
                 facts,
             }];
-            lines.extend(bindings.iter().map(|binding| {
-                Status {
-                    word: "Bound",
-                    subject: binding.path.clone(),
-                    facts: binding
-                        .checksum
-                        .iter()
-                        .map(|checksum| format!("checksum: {checksum}"))
-                        .collect(),
-                }
-            }));
+            lines.extend(bindings.iter().map(written));
             lines.extend(archived.iter().map(|archived| Status {
                 word: "Archived",
                 subject: archived.to_string(),
@@ -444,24 +489,7 @@ pub fn reply(reply: &Reply) -> Vec<Status> {
             record,
             binding,
             replaced,
-        } => {
-            let mut facts = vec![format!("path: {}", binding.path)];
-            facts.extend(
-                binding
-                    .checksum
-                    .iter()
-                    .map(|checksum| format!("checksum: {checksum}")),
-            );
-            facts.extend(replaced.iter().map(|replaced| match replaced {
-                Replaced::Checksum(checksum) => format!("replaces checksum: {checksum}"),
-                Replaced::Path(path) => format!("replaces path: {path}"),
-            }));
-            vec![Status {
-                word: "Bound",
-                subject: record.to_string(),
-                facts,
-            }]
-        }
+        } => vec![bound(record, binding, replaced.as_ref())],
         Reply::Removed { record, binding } => vec![Status {
             word: "Removed",
             subject: binding.clone(),
@@ -472,24 +500,235 @@ pub fn reply(reply: &Reply) -> Vec<Status> {
             from,
             to,
             git,
-        } => vec![Status {
-            word: "Moved",
+        } => vec![record_moved(record, from, to, *git)],
+        Reply::Archived {
+            record,
+            file,
+            referrers,
+        } => vec![archived(record, file, referrers)],
+        Reply::Restored { record, file } => vec![Status {
+            word: "Restored",
             subject: record.to_string(),
-            facts: vec![
-                format!("from: {from}"),
-                format!("to: {to}"),
-                format!(
-                    "git: {}",
-                    match git {
-                        GitChange::NewFile =>
-                            "a new file; it reaches the team when it is committed",
-                        GitChange::DeletedFile =>
-                            "a deleted file; earlier commits still contain the record",
-                        GitChange::Nothing => "nothing; neither place is committed",
-                    }
-                ),
-            ],
+            facts: vec![file.clone()],
         }],
+        Reply::Closed {
+            record,
+            file,
+            kept,
+            archived,
+            files,
+            ..
+        } => closed(record, file, kept, archived, files.as_ref()),
+        Reply::Logged { record, entry } => vec![Status {
+            word: "Logged",
+            subject: record.to_string(),
+            facts: entry_lines(entry),
+        }],
+        Reply::Started {
+            record,
+            file,
+            assignee,
+            branch,
+            branch_written,
+            next_step,
+        } => vec![Status {
+            word: "Started",
+            subject: record.to_string(),
+            facts: started(
+                file,
+                assignee.as_deref(),
+                branch.as_deref(),
+                *branch_written,
+                next_step.as_ref(),
+            ),
+        }],
+    }
+}
+
+fn bound(record: &Name, binding: &Written, replaced: Option<&Replaced>) -> Status {
+    let mut facts = vec![format!("path: {}", binding.path)];
+    facts.extend(
+        binding
+            .checksum
+            .iter()
+            .map(|checksum| format!("checksum: {checksum}")),
+    );
+    facts.extend(replaced.map(|replaced| match replaced {
+        Replaced::Checksum(checksum) => format!("replaces checksum: {checksum}"),
+        Replaced::Path(path) => format!("replaces path: {path}"),
+    }));
+    Status {
+        word: "Bound",
+        subject: record.to_string(),
+        facts,
+    }
+}
+
+fn record_moved(record: &Name, from: &str, to: &str, git: GitChange) -> Status {
+    Status {
+        word: "Moved",
+        subject: record.to_string(),
+        facts: vec![
+            format!("from: {from}"),
+            format!("to: {to}"),
+            format!(
+                "git: {}",
+                match git {
+                    GitChange::NewFile => "a new file; it reaches the team when it is committed",
+                    GitChange::DeletedFile =>
+                        "a deleted file; earlier commits still contain the record",
+                    GitChange::Nothing => "nothing; neither place is committed",
+                }
+            ),
+        ],
+    }
+}
+
+/// The facts of a started task: its file, whose it is, its branch and
+/// its next step.
+fn started(
+    file: &str,
+    assignee: Option<&str>,
+    branch: Option<&str>,
+    branch_written: bool,
+    next_step: Option<&NextStep>,
+) -> Vec<String> {
+    let mut facts = vec![file.to_owned()];
+    facts.extend(assignee.map(|assignee| format!("assignee: {assignee}")));
+    facts.extend(branch.map(|branch| {
+        if branch_written {
+            format!("branch: {branch}, written to the task")
+        } else {
+            format!("branch: {branch}")
+        }
+    }));
+    facts.extend(next_step.map(|step| {
+        format!(
+            "next step ({} of {}): {}",
+            step.position, step.count, step.text
+        )
+    }));
+    facts
+}
+
+/// A binding `anb add` wrote, with the checksum of its lines.
+fn written(binding: &Written) -> Status {
+    Status {
+        word: "Bound",
+        subject: binding.path.clone(),
+        facts: binding
+            .checksum
+            .iter()
+            .map(|checksum| format!("checksum: {checksum}"))
+            .collect(),
+    }
+}
+
+fn archived(record: &Name, file: &str, referrers: &[Name]) -> Status {
+    let mut facts = vec![file.to_owned()];
+    if !referrers.is_empty() {
+        let names: Vec<String> = referrers.iter().map(ToString::to_string).collect();
+        let refer = if referrers.len() == 1 {
+            "refers"
+        } else {
+            "refer"
+        };
+        facts.push(format!(
+            "{} in the working set {refer} to it: {}",
+            count(referrers.len(), "record", "records"),
+            joined(&names)
+        ));
+    }
+    Status {
+        word: "Archived",
+        subject: record.to_string(),
+        facts,
+    }
+}
+
+fn closed(
+    record: &Name,
+    file: &str,
+    kept: &[Name],
+    archived: &[Name],
+    files: Option<&WorkingFiles>,
+) -> Vec<Status> {
+    let mut lines = vec![Status {
+        word: "Closed",
+        subject: record.to_string(),
+        facts: vec![file.to_owned()],
+    }];
+    lines.extend(kept.iter().map(|kept| Status {
+        word: "Kept",
+        subject: kept.to_string(),
+        facts: vec!["it names this task and stays in the working set".to_owned()],
+    }));
+    lines.extend(archived.iter().map(|archived| Status {
+        word: "Archived",
+        subject: archived.to_string(),
+        facts: Vec::new(),
+    }));
+    lines.extend(files.map(|files| Status {
+        word: "Kept",
+        subject: format!("{}/", files.directory),
+        facts: vec![format!(
+            "{}, {}",
+            count(files.count, "file", "files"),
+            size(files.bytes)
+        )],
+    }));
+    lines
+}
+
+/// A size the way cargo prints one, as in `Packaged 9 files, 67.9KiB`:
+/// the largest power of 1024 the size reaches, at most EiB, with one
+/// decimal; below 1KiB the bytes with no decimal.
+#[allow(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss
+)]
+fn size(bytes: u64) -> String {
+    const UNITS: [&str; 7] = ["B", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB"];
+    let bytes = bytes as f32;
+    let unit = ((bytes.log2() / 10.0) as usize).min(UNITS.len() - 1);
+    let size = bytes / 1024_f32.powi(unit as i32);
+    if unit == 0 {
+        format!("{size}{}", UNITS[unit])
+    } else {
+        format!("{size:.1}{}", UNITS[unit])
+    }
+}
+
+/// A log entry as a reply shows it: the date, the author and the agent,
+/// the text, and each further line of the text indented as the log
+/// indents it.
+fn entry_lines(entry: &Entry) -> Vec<String> {
+    let who = match &entry.agent {
+        Some(agent) => format!("{}/{agent}", entry.author),
+        None => entry.author.clone(),
+    };
+    let mut lines = entry.text.lines().filter(|line| !line.trim().is_empty());
+    let mut facts = vec![format!(
+        "{} {who}: {}",
+        entry.date,
+        lines.next().unwrap_or_default()
+    )];
+    facts.extend(lines.map(|line| format!("  {line}")));
+    facts
+}
+
+/// The warning a reply ends with, if any.
+#[must_use]
+pub fn reply_warning(reply: &Reply) -> Option<String> {
+    match reply {
+        Reply::Closed { unchecked, .. } if *unchecked > 0 => Some(if *unchecked == 1 {
+            "1 step is unchecked".to_owned()
+        } else {
+            format!("{} steps are unchecked", number(*unchecked))
+        }),
+        _ => None,
     }
 }
 
@@ -559,7 +798,7 @@ fn binding_status(binding: &BindingStatus) -> String {
 fn mark(place: Option<Place>) -> &'static str {
     match place {
         Some(Place::Shared) => "",
-        Some(Place::Archive) => " (archived)",
+        Some(Place::Archive | Place::LocalArchive) => " (archived)",
         Some(Place::Local) => " (local)",
         None => " (no record)",
     }

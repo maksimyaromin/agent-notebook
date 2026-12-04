@@ -469,6 +469,41 @@ error[bad-name]: "???" gives no name
  |
  = help: pass --name with lowercase letters, digits and hyphens
 
+error[bad-value]: tags cannot be "billing,express-shipping"
+ |
+ = note: expected one word of lowercase letters, digits and hyphens
+ = help: pass each tag with its own --tag
+
+error[no-task]: no current task
+ |
+ = help: `anb start <task>` sets it, or pass --task
+
+error[ambiguous-task]: 2 open tasks name the branch fix/scale
+ |
+ = note: task.abandoned-cart-loses-coupon
+ = note: task.price-rounding
+ = help: run `anb start` with one of these names
+
+error[ambiguous-task]: 2 open tasks match "stock warning"
+ |
+ = note: task.cart-stock-warning-follows-the-current-warehouse: The cart stock warning follows the current warehouse alone
+ = note: task.stock-warning-email-per-warehouse: The stock warning email is sent per warehouse
+ = help: run `anb start` with one of these names
+
+error[closed-task]: task.abandoned-cart-loses-coupon is closed
+ |
+ = note: .agent-notebook/archive/tasks/task.abandoned-cart-loses-coupon.md
+ = help: `anb show task.abandoned-cart-loses-coupon` prints it; `anb restore task.abandoned-cart-loses-coupon` reopens it
+
+error[not-archived]: decision.price-change-leaves-placed-orders is not in the archive
+ |
+ = note: .agent-notebook/rules/decision.price-change-leaves-placed-orders.md
+ = help: `anb show decision.price-change-leaves-placed-orders` prints it
+
+error[no-outcome]: a task is closed with an outcome
+ |
+ = help: pass --outcome "<how it ended>"
+
 error[local-reference]: 2 committed records refer to decision.search-vendor-shortlist
  |
  = note: task.choose-a-search-vendor names it in links
@@ -521,7 +556,7 @@ error[duplicate-name]: a record named decision.prompts-are-in-english exists
  = note: ~/.agent-notebook/archive/decisions/decision.prompts-are-in-english.md
  = help: keep the record where it is
 
-     Summary 19,526 records, 1 binding: 72 errors, 12 warnings
+     Summary 19,526 records, 1 binding: 79 errors, 12 warnings
              6 errors can be fixed with `anb check --fix`
 
        Fixed decision.price-change-leaves-placed-orders
@@ -604,6 +639,13 @@ error[no-binding] decision.git-answers-in-two-seconds is not bound to crates/anb
 error[bad-binding] a URL is not a binding
 error[bad-binding] crates/anb/src/git.rs#Lx is not a binding
 error[bad-name] "???" gives no name
+error[bad-value] tags cannot be "billing,express-shipping"
+error[no-task] no current task
+error[ambiguous-task] 2 open tasks name the branch fix/scale
+error[ambiguous-task] 2 open tasks match "stock warning"
+error[closed-task] task.abandoned-cart-loses-coupon is closed
+error[not-archived] decision.price-change-leaves-placed-orders is not in the archive
+error[no-outcome] a task is closed with an outcome
 error[local-reference] 2 committed records refer to decision.search-vendor-shortlist
 error[local-reference] note.vendor-quote-for-search refers to task.compare-search-vendors, which exists only under local/
 error[local-reference] note.vendor-quote-for-search refers to 2 records that exist only under local/
@@ -614,7 +656,7 @@ error[project-reference] decision.prompts-are-in-english refers to 2 records of 
 error[project-reference] 1 record of this project refers to decision.prompts-are-in-english
 error[project-reference] 2 records of the global notebook refer to decision.prompts-are-in-english
 error[duplicate-name] a record named decision.prompts-are-in-english exists
-     Summary 19,526 records, 1 binding: 72 errors, 12 warnings
+     Summary 19,526 records, 1 binding: 79 errors, 12 warnings
              6 errors can be fixed with `anb check --fix`
 
 warning[bad-config]: delivery.rules cannot be "lists"
@@ -645,6 +687,40 @@ warning[bad-config]: delivery.rules cannot be "lists"
              replaces path: crates/anb/src/git.rs#L29-L35
      Removed crates/anb/src/git.rs#L29-L35
              from decision.git-answers-in-two-seconds
+     Started task.cart-stock-warning-follows-the-current-warehouse
+             .agent-notebook/tasks/task.cart-stock-warning-follows-the-current-warehouse.md
+             assignee: Bob Carter
+             branch: fix/cart-stock-warning-for-the-current-warehouse, written to the task
+             next step (3 of 3): the order view keeps the summed rule, and its test says so
+     Started task.weigh-every-parcel
+             .agent-notebook/tasks/task.weigh-every-parcel.md
+             assignee: Maksim Yaromin
+             branch: fix/scale
+      Logged task.cart-stock-warning-follows-the-current-warehouse
+             2026-12-03 Bob Carter/claude-code: The order view keeps the summed rule; its test states it.
+      Logged task.weigh-every-parcel
+             2026-12-04 Maksim Yaromin: Two findings:
+               the meter double counts
+               the cache hides it
+      Closed task.cart-stock-warning-follows-the-current-warehouse
+             .agent-notebook/archive/tasks/task.cart-stock-warning-follows-the-current-warehouse.md
+        Kept decision.stock-alert-is-per-warehouse
+             it names this task and stays in the working set
+    Archived note.stock-research
+        Kept .agent-notebook/local/files/task.cart-stock-warning-follows-the-current-warehouse/
+             3 files, 47.1KiB
+warning: 1 step is unchecked
+      Closed task.weigh-every-parcel
+             .agent-notebook/archive/tasks/task.weigh-every-parcel.md
+warning: 2 steps are unchecked
+    Archived decision.order-snapshot-origins
+             .agent-notebook/archive/decisions/decision.order-snapshot-origins.md
+             1 record in the working set refers to it: decision.price-change-leaves-placed-orders
+    Archived decision.carrier-fallback-order
+             .agent-notebook/archive/decisions/decision.carrier-fallback-order.md
+             2 records in the working set refer to it: decision.git-answers-in-two-seconds and note.parcel-scale
+    Restored decision.order-snapshot-origins
+             .agent-notebook/decisions/decision.order-snapshot-origins.md
        Moved note.vendor-quote-for-search
              from: .agent-notebook/local/notes/note.vendor-quote-for-search.md
              to: .agent-notebook/notes/note.vendor-quote-for-search.md
@@ -723,6 +799,19 @@ List the archive as well
 List only the records under local/
 List the global notebook in the home directory
 Print at most this many records
+Make a task the current task
+The task's name, or text whose every part begins a word of its name or title
+Append an entry to the log of a task
+The entry; it may have several lines
+The task whose log it goes to; the current task by default
+Write a task's outcome and move it to the archive
+The task to close; the current task by default
+How the task ended: done, dropped or replaced, and why
+Move the records that name the task to the archive as well
+Keep the records that name the task in the working set
+Move records to the archive
+Move records from the archive back to the working set
+The names of the records
 Use the notebook in this directory instead of .agent-notebook; ANB_NOTEBOOK by default
 Move records between the shared notebook, local/ and the global notebook
 The names of the records, moved together

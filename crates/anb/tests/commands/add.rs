@@ -401,6 +401,47 @@ mod a_declared_field {
     }
 }
 
+mod a_tag {
+    use super::*;
+
+    #[test]
+    fn is_written_with_the_others_comma_separated() {
+        let repository = Repository::new();
+        repository.anb(&[
+            "add",
+            "note",
+            "Parcel scale",
+            "--tag",
+            "billing",
+            "--tag",
+            "express-shipping",
+        ]);
+        let record = repository.read(".agent-notebook/notes/note.parcel-scale.md");
+        assert!(record.contains("tags: billing, express-shipping\n"), "{record}");
+    }
+
+    #[test]
+    fn with_a_comma_is_refused() {
+        let repository = Repository::new();
+        let added = repository.anb(&["add", "note", "Parcel scale", "--tag", "billing,express-shipping"]);
+        assert_eq!(
+            refusal(&added),
+            "error[bad-value]: tags cannot be \"billing,express-shipping\""
+        );
+        assert!(!repository.exists(".agent-notebook/notes"));
+    }
+
+    #[test]
+    fn with_a_capital_letter_is_refused() {
+        let repository = Repository::new();
+        let added = repository.anb(&["add", "note", "Parcel scale", "--tag", "Billing"]);
+        assert_eq!(
+            refusal(&added),
+            "error[bad-value]: tags cannot be \"Billing\""
+        );
+    }
+}
+
 mod a_superseding_record {
     use super::*;
 
@@ -429,6 +470,34 @@ mod a_superseding_record {
             repository.exists(".agent-notebook/archive/decisions/decision.carrier-fallback-order.md")
         );
         assert!(!repository.exists(".agent-notebook/decisions/decision.carrier-fallback-order.md"));
+    }
+
+    #[test]
+    fn moves_a_local_record_it_replaces_to_the_archive_under_local() {
+        let repository = Repository::new();
+        repository.record(
+            ".agent-notebook/local/decisions/decision.carrier-fallback-order.md",
+            "The carriers fall back in a fixed order",
+            "2026-10-01",
+            "",
+            "",
+        );
+        let added = repository.anb(&[
+            "add",
+            "decision",
+            "The carriers fall back by price",
+            "--local",
+            "--supersedes",
+            "decision.carrier-fallback-order",
+        ]);
+        assert_eq!(added.status.code(), Some(0), "{added:?}");
+        assert!(
+            repository
+                .exists(".agent-notebook/local/archive/decisions/decision.carrier-fallback-order.md")
+        );
+        assert!(
+            !repository.exists(".agent-notebook/archive/decisions/decision.carrier-fallback-order.md")
+        );
     }
 }
 

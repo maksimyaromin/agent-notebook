@@ -8,17 +8,18 @@ use crate::report::{
     self, BindingStatus, Diagnostic, Format, Link, Referral, Report, View, WorkingFile,
 };
 use crate::settings;
-use crate::state;
+use crate::state::{self, CurrentTask};
 use crate::working_tree::WorkingTree;
 use anb_core::StorageError;
 use anb_core::check;
+use anb_core::config::CloseRecords;
 use anb_core::config::{Config, FORMAT};
 use anb_core::history::{History, NoHistory};
 use anb_core::message::Message;
 use anb_core::notebook::{Notebook, Place, Query, RecordFile, Reference};
-use anb_core::record::{Name, Type};
+use anb_core::record::{Entry, Name, Type};
 use anb_core::tree::{MemoryTree, Tree, TreeError};
-use anb_core::write::{self, AuthorSource, Destination, Draft, Opened, Reply};
+use anb_core::write::{self, AuthorSource, Destination, Draft, Opened, Reply, WorkingFiles};
 use clap::{Args, Parser, Subcommand};
 use std::io::{self, ErrorKind, IsTerminal, Read as _, Write};
 use std::path::{Path, PathBuf};
@@ -47,6 +48,16 @@ enum Command {
     Show(ShowArgs),
     #[command(about = catalog::LIST_ABOUT)]
     List(ListArgs),
+    #[command(about = catalog::START_ABOUT)]
+    Start(StartArgs),
+    #[command(about = catalog::LOG_ABOUT)]
+    Log(LogArgs),
+    #[command(about = catalog::CLOSE_ABOUT)]
+    Close(CloseArgs),
+    #[command(about = catalog::ARCHIVE_ABOUT)]
+    Archive(NamesArgs),
+    #[command(about = catalog::RESTORE_ABOUT)]
+    Restore(NamesArgs),
     #[command(about = catalog::MOVE_ABOUT)]
     Move(MoveArgs),
 }
@@ -144,6 +155,38 @@ struct ListArgs {
 }
 
 #[derive(Debug, Args)]
+struct StartArgs {
+    #[arg(value_name = "TASK", required = true, help = catalog::START_TASK_HELP)]
+    task: Vec<String>,
+}
+
+#[derive(Debug, Args)]
+struct LogArgs {
+    #[arg(help = catalog::LOG_TEXT_HELP)]
+    text: String,
+    #[arg(long, value_name = "NAME", help = catalog::LOG_TASK_HELP)]
+    task: Option<String>,
+}
+
+#[derive(Debug, Args)]
+struct CloseArgs {
+    #[arg(value_name = "TASK", help = catalog::CLOSE_TASK_HELP)]
+    task: Option<String>,
+    #[arg(long, value_name = "TEXT", help = catalog::OUTCOME_HELP)]
+    outcome: Option<String>,
+    #[arg(long, conflicts_with = "keep_records", help = catalog::WITH_RECORDS_HELP)]
+    with_records: bool,
+    #[arg(long, help = catalog::KEEP_RECORDS_HELP)]
+    keep_records: bool,
+}
+
+#[derive(Debug, Args)]
+struct NamesArgs {
+    #[arg(value_name = "NAME", required = true, help = catalog::NAMES_HELP)]
+    names: Vec<String>,
+}
+
+#[derive(Debug, Args)]
 #[command(group = clap::ArgGroup::new("destination").required(true))]
 struct MoveArgs {
     #[arg(value_name = "NAME", required = true, help = catalog::MOVE_NAMES_HELP)]
@@ -230,6 +273,11 @@ pub fn main() -> ExitCode {
         Command::Show(args) => run_show(start, &args, json),
         Command::List(args) => run_list(start, &args, json),
         Command::Move(args) => run_move(start, &args, json),
+        Command::Start(args) => run_start(start, &args, json),
+        Command::Log(args) => run_log(start, &args, json),
+        Command::Close(args) => run_close(start, &args, json),
+        Command::Archive(args) => run_archive_or_restore(start, &args, json, write::archive),
+        Command::Restore(args) => run_archive_or_restore(start, &args, json, write::restore),
     };
     match outcome {
         Ok(exit) => exit,
@@ -372,7 +420,10 @@ fn add(
     let task = match (&args.task, args.no_task) {
         (Some(task), _) => Some(named(task)?),
         (None, true) => None,
-        (None, false) => current_task(location, &notebook),
+        (None, false) => match current_task(location, &notebook) {
+            CurrentTask::One(task) => Some(task),
+            CurrentTask::None | CurrentTask::Several { .. } => None,
+        },
     };
     let draft = Draft {
         record_type: record_type(&args.record_type),
@@ -381,11 +432,7 @@ fn add(
         name: args.name.clone(),
         author,
         author_from,
-        agent: args.agent.clone().or_else(|| {
-            std::env::var("ANB_AGENT")
-                .ok()
-                .filter(|agent| !agent.is_empty())
-        }),
+        agent: agent(args.agent.as_ref()),
         created: jiff::Zoned::now().date().to_string(),
         task,
         supersedes: args.supersedes.as_ref().map(named).transpose()?,
@@ -437,19 +484,21 @@ fn body(args: &AddArgs) -> Result<String, Refusal> {
     std::fs::read_to_string(path).map_err(unreadable)
 }
 
-/// The current task of this working tree: the one `local/state/task` names
-/// while its branch is checked out, else the one open task that names the
-/// branch.
-fn current_task(location: &Location, notebook: &Notebook) -> Option<Name> {
+fn current_task(location: &Location, notebook: &Notebook) -> CurrentTask {
     let branch = git::branch(&location.root);
-    let from_state = state::current_task(&location.directory, branch.as_deref())
-        .and_then(|task| Name::parse(&task).ok())
-        .filter(|task| notebook.find(task).is_some());
-    from_state.or_else(|| {
-        notebook
-            .task_on_branch(branch.as_deref()?)
-            .map(|task| task.record.name().clone())
-    })
+    state::current_task(
+        &location.directory,
+        notebook,
+        session().as_deref(),
+        branch.as_deref(),
+    )
+}
+
+/// The session the harness reported to this command, in `ANB_SESSION`.
+fn session() -> Option<String> {
+    std::env::var("ANB_SESSION")
+        .ok()
+        .filter(|session| !session.is_empty())
 }
 
 fn record_type(word: &str) -> Type {
@@ -457,6 +506,174 @@ fn record_type(word: &str) -> Type {
         .into_iter()
         .find(|record_type| record_type.word() == word)
         .unwrap_or(Type::Note)
+}
+
+/// `anb start`.
+fn run_start(start: &Origin, args: &StartArgs, json: bool) -> Result<ExitCode, Refusal> {
+    let location = locate(start, false)?;
+    let (mut storage, config) = open(&location, &MemoryTree::new())?;
+    let branch = git::branch(&location.root);
+    let recorded = branch
+        .as_deref()
+        .filter(|branch| !git::is_default_branch(&location.root, branch));
+    let person = author().ok().map(|(person, _)| person);
+    let _lock = lock(&location)?;
+    let notebook = read_notebook(&storage, &location)?;
+    let reply = write::start(
+        &mut storage,
+        &notebook,
+        &config,
+        &args.task.join(" "),
+        recorded,
+        person.as_deref(),
+    )?;
+    if let Reply::Started { record, .. } = &reply {
+        state::set_current_task(
+            &location.directory,
+            record.as_str(),
+            session().as_deref(),
+            branch.as_deref(),
+        )
+        .map_err(|error| state_unwritable(&location, &error))?;
+    }
+    print_replies(&[reply], json)
+}
+
+/// `anb log`.
+fn run_log(start: &Origin, args: &LogArgs, json: bool) -> Result<ExitCode, Refusal> {
+    let location = locate(start, false)?;
+    let (mut storage, _) = open(&location, &MemoryTree::new())?;
+    let entry = entry(&args.text)?;
+    let _lock = lock(&location)?;
+    let notebook = read_notebook(&storage, &location)?;
+    let task = task_or_current(&location, &notebook, args.task.as_deref())?;
+    let reply = write::log(&mut storage, &notebook, &task, &entry)?;
+    print_replies(&[reply], json)
+}
+
+type MoveRecords = fn(&mut FsStorage, &Notebook, &[String]) -> Result<Vec<Reply>, Refusal>;
+
+/// `anb archive` and `anb restore`: `move_records` moves the named
+/// records between the working set and the archive.
+fn run_archive_or_restore(
+    start: &Origin,
+    args: &NamesArgs,
+    json: bool,
+    move_records: MoveRecords,
+) -> Result<ExitCode, Refusal> {
+    let location = locate(start, false)?;
+    let (mut storage, _) = open(&location, &MemoryTree::new())?;
+    let _lock = lock(&location)?;
+    let notebook = read_notebook(&storage, &location)?;
+    let replies = move_records(&mut storage, &notebook, &args.names)?;
+    print_replies(&replies, json)
+}
+
+/// `anb close`.
+fn run_close(start: &Origin, args: &CloseArgs, json: bool) -> Result<ExitCode, Refusal> {
+    let location = locate(start, false)?;
+    let (mut storage, config) = open(&location, &MemoryTree::new())?;
+    let outcome = args.outcome.as_deref().map(entry).transpose()?;
+    let records = match (args.with_records, args.keep_records) {
+        (true, _) => Some(CloseRecords::Archive),
+        (_, true) => Some(CloseRecords::Keep),
+        _ => None,
+    };
+    let _lock = lock(&location)?;
+    let notebook = read_notebook(&storage, &location)?;
+    let task = task_or_current(&location, &notebook, args.task.as_deref())?;
+    let mut reply = write::close(
+        &mut storage,
+        &notebook,
+        &config,
+        &task,
+        outcome.as_ref(),
+        records,
+    )?;
+    if let Reply::Closed { record, files, .. } = &mut reply {
+        state::clear_current_task(&location.directory, record.as_str())
+            .map_err(|error| state_unwritable(&location, &error))?;
+        *files = measure_working_files(&location, record);
+    }
+    print_replies(&[reply], json)
+}
+
+/// The task's directory of working files, `local/files/<task>/`, with
+/// how many files it holds at any depth and their bytes.
+fn measure_working_files(location: &Location, task: &Name) -> Option<WorkingFiles> {
+    let relative = format!("local/files/{task}");
+    let directory = location.directory.join(&relative);
+    if !directory.is_dir() {
+        return None;
+    }
+    let (mut count, mut bytes) = (0, 0);
+    let mut pending = vec![directory];
+    while let Some(directory) = pending.pop() {
+        let Ok(entries) = std::fs::read_dir(&directory) else {
+            continue;
+        };
+        for entry in entries.filter_map(Result::ok) {
+            let Ok(metadata) = entry.metadata() else {
+                continue;
+            };
+            if metadata.is_dir() {
+                pending.push(entry.path());
+            } else if metadata.is_file() {
+                count += 1;
+                bytes += metadata.len();
+            }
+        }
+    }
+    Some(WorkingFiles {
+        directory: format!("{}/{relative}", location.name),
+        count,
+        bytes,
+    })
+}
+
+/// A log entry of today by the author of new records.
+fn entry(text: &str) -> Result<Entry, Refusal> {
+    let (author, _) = author()?;
+    Ok(Entry {
+        date: jiff::Zoned::now().date().to_string(),
+        author,
+        agent: agent(None),
+        text: text.to_owned(),
+    })
+}
+
+/// `--agent` when it is given, else `ANB_AGENT`.
+fn agent(given: Option<&String>) -> Option<String> {
+    given.cloned().or_else(|| {
+        std::env::var("ANB_AGENT")
+            .ok()
+            .filter(|agent| !agent.is_empty())
+    })
+}
+
+/// The task `named` names, else the current task.
+fn task_or_current(
+    location: &Location,
+    notebook: &Notebook,
+    named: Option<&str>,
+) -> Result<String, Refusal> {
+    if let Some(named) = named {
+        return Ok(named.to_owned());
+    }
+    match current_task(location, notebook) {
+        CurrentTask::One(task) => Ok(task.to_string()),
+        CurrentTask::None => Err(Box::new(Message::NoTask)),
+        CurrentTask::Several { branch, tasks } => {
+            Err(Box::new(Message::TasksOnBranch { branch, tasks }))
+        }
+    }
+}
+
+fn state_unwritable(location: &Location, error: &io::Error) -> Refusal {
+    Box::new(Message::Unwritable {
+        path: format!("{}/local/state", location.name),
+        detail: error.to_string(),
+    })
 }
 
 /// `anb bind`.
@@ -704,7 +921,10 @@ fn run_list(start: &Origin, args: &ListArgs, json: bool) -> Result<ExitCode, Ref
         vec![Place::Shared, Place::Local]
     };
     if args.archive {
-        places.push(Place::Archive);
+        places.push(Place::LocalArchive);
+        if !args.local {
+            places.push(Place::Archive);
+        }
     }
     let query = Query {
         places,
@@ -880,7 +1100,7 @@ fn live(notebook: &Notebook) -> impl Iterator<Item = &RecordFile> {
     notebook
         .records()
         .iter()
-        .filter(|file| file.place != Place::Archive)
+        .filter(|file| !file.place.is_archive())
 }
 
 /// Colour on a terminal, never in a pipe or where `NO_COLOR` is set.

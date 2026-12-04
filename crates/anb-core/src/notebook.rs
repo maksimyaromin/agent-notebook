@@ -20,17 +20,36 @@ pub enum Place {
     Archive,
     /// `local/`: this machine's personal records, never committed.
     Local,
+    /// `local/archive/`: this machine's records that have ended.
+    LocalArchive,
 }
 
 impl Place {
-    const ALL: [Place; 3] = [Place::Shared, Place::Archive, Place::Local];
+    const ALL: [Place; 4] = [
+        Place::Shared,
+        Place::Archive,
+        Place::Local,
+        Place::LocalArchive,
+    ];
 
-    fn prefix(self) -> &'static str {
+    /// The directory of the place in the notebook, empty or ending in `/`.
+    pub(crate) fn prefix(self) -> &'static str {
         match self {
             Place::Shared => "",
             Place::Archive => "archive/",
             Place::Local => "local/",
+            Place::LocalArchive => "local/archive/",
         }
+    }
+
+    #[must_use]
+    pub fn is_archive(self) -> bool {
+        matches!(self, Place::Archive | Place::LocalArchive)
+    }
+
+    #[must_use]
+    pub fn is_local(self) -> bool {
+        matches!(self, Place::Local | Place::LocalArchive)
     }
 }
 
@@ -93,7 +112,7 @@ impl Notebook {
     }
 
     /// Every record, in the order the notebook reads them: the working set,
-    /// the archive, then `local/`, each by type and name.
+    /// the archive, then `local/` and its archive, each by type and name.
     #[must_use]
     pub fn records(&self) -> &[RecordFile] {
         &self.files
@@ -126,7 +145,7 @@ impl Notebook {
     pub fn bound_to(&self, path: &str) -> Vec<&RecordFile> {
         self.files
             .iter()
-            .filter(|file| file.place != Place::Archive)
+            .filter(|file| !file.place.is_archive())
             .filter(|file| file.is_bound_to(path))
             .collect()
     }
@@ -194,16 +213,17 @@ impl Notebook {
         selected
     }
 
-    /// The one open task that names `branch` in its `branch` field.
+    /// The open tasks that name `branch` in their `branch` field.
     #[must_use]
-    pub fn task_on_branch(&self, branch: &str) -> Option<&RecordFile> {
-        let mut tasks = self.files.iter().filter(|file| {
-            file.place != Place::Archive
-                && file.record_type == Type::Task
-                && file.record.branch() == Some(branch)
-        });
-        let task = tasks.next()?;
-        tasks.next().is_none().then_some(task)
+    pub fn tasks_on_branch(&self, branch: &str) -> Vec<&RecordFile> {
+        self.files
+            .iter()
+            .filter(|file| {
+                !file.place.is_archive()
+                    && file.record_type == Type::Task
+                    && file.record.branch() == Some(branch)
+            })
+            .collect()
     }
 
     /// The records that refer to `name`, archived ones too, one entry for
@@ -496,6 +516,6 @@ impl Loading<'_> {
     fn only_local(&self, name: &Name) -> bool {
         self.names
             .get(name)
-            .is_some_and(|files| files.iter().all(|(place, _)| *place == Place::Local))
+            .is_some_and(|files| files.iter().all(|(place, _)| place.is_local()))
     }
 }

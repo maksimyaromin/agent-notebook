@@ -62,6 +62,32 @@ pub fn branch(root: &Path) -> Option<String> {
     (!branch.is_empty()).then(|| branch.to_owned())
 }
 
+/// Whether `branch` is the default branch of the repository at `root`:
+/// the branch `origin`'s HEAD names, else, where no remote names one,
+/// `init.defaultBranch`, `main` or `master`.
+#[must_use]
+pub fn is_default_branch(root: &Path, branch: &str) -> bool {
+    let ask = |args: &[&str]| {
+        answered(
+            Command::new("git").current_dir(root).args(args),
+            String::new(),
+        )
+        .and_then(|bytes| String::from_utf8(bytes).ok())
+        .map(|answer| answer.trim().to_owned())
+        .filter(|answer| !answer.is_empty())
+    };
+    if let Some(head) = ask(&[
+        "symbolic-ref",
+        "--quiet",
+        "--short",
+        "refs/remotes/origin/HEAD",
+    ]) {
+        return head.strip_prefix("origin/") == Some(branch);
+    }
+    let configured = ask(&["config", "--get", "init.defaultBranch"]);
+    configured.as_deref() == Some(branch) || branch == "main" || branch == "master"
+}
+
 /// What `command` writes to stdout when it is given `query` and finishes
 /// successfully inside [`DEADLINE`]; `None` for every other outcome,
 /// including a child that ran out of time and was killed for it.

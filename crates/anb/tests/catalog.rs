@@ -10,10 +10,10 @@ use anb_core::binding::{BadBinding, Lines};
 use anb_core::check::{Change, Repair};
 use anb_core::config::{self, ConfigProblem, SettingsFile, Value};
 use anb_core::history::Commit;
-use anb_core::message::{Changes, Form, Level, Location, Message, Referrer, Renamed, Span};
+use anb_core::message::{Changes, Form, Level, Location, Message, Referrer, Renamed, Span, Titled};
 use anb_core::notebook::{Place, Reference};
-use anb_core::record::{Name, Type};
-use anb_core::write::{AuthorSource, GitChange, Replaced, Reply, Written};
+use anb_core::record::{Entry, Name, Type};
+use anb_core::write::{AuthorSource, GitChange, NextStep, Replaced, Reply, WorkingFiles, Written};
 use std::fmt::Write as _;
 
 const RULE: &str = ".agent-notebook/rules/decision.price-change-leaves-placed-orders.md";
@@ -532,6 +532,36 @@ fn messages() -> Vec<Message> {
         Message::NoSlug {
             text: "???".to_owned(),
         },
+        Message::BadTag {
+            tag: "billing,express-shipping".to_owned(),
+        },
+        Message::NoTask,
+        Message::TasksOnBranch {
+            branch: "fix/scale".to_owned(),
+            tasks: vec![task.clone(), name("task.price-rounding")],
+        },
+        Message::AmbiguousTask {
+            text: "stock warning".to_owned(),
+            tasks: vec![
+                Titled {
+                    name: name("task.cart-stock-warning-follows-the-current-warehouse"),
+                    title: "The cart stock warning follows the current warehouse alone".to_owned(),
+                },
+                Titled {
+                    name: name("task.stock-warning-email-per-warehouse"),
+                    title: "The stock warning email is sent per warehouse".to_owned(),
+                },
+            ],
+        },
+        Message::ClosedTask {
+            name: task.clone(),
+            file: ".agent-notebook/archive/tasks/task.abandoned-cart-loses-coupon.md".to_owned(),
+        },
+        Message::NotArchived {
+            name: rule.clone(),
+            file: RULE.to_owned(),
+        },
+        Message::NoOutcome,
         Message::CommittedReferrers {
             name: name("decision.search-vendor-shortlist"),
             referrers: vec![
@@ -656,6 +686,83 @@ fn replies() -> String {
         Reply::Removed {
             record: decision.clone(),
             binding: "crates/anb/src/git.rs#L29-L35".to_owned(),
+        },
+        Reply::Started {
+            record: name("task.cart-stock-warning-follows-the-current-warehouse"),
+            file: ".agent-notebook/tasks/task.cart-stock-warning-follows-the-current-warehouse.md"
+                .to_owned(),
+            assignee: Some("Bob Carter".to_owned()),
+            branch: Some(
+                "fix/cart-stock-warning-for-the-current-warehouse".to_owned(),
+            ),
+            branch_written: true,
+            next_step: Some(NextStep {
+                position: 3,
+                count: 3,
+                text: "the order view keeps the summed rule, and its test says so".to_owned(),
+            }),
+        },
+        Reply::Started {
+            record: name("task.weigh-every-parcel"),
+            file: ".agent-notebook/tasks/task.weigh-every-parcel.md".to_owned(),
+            assignee: Some("Maksim Yaromin".to_owned()),
+            branch: Some("fix/scale".to_owned()),
+            branch_written: false,
+            next_step: None,
+        },
+        Reply::Logged {
+            record: name("task.cart-stock-warning-follows-the-current-warehouse"),
+            entry: Entry {
+                date: "2026-12-03".to_owned(),
+                author: "Bob Carter".to_owned(),
+                agent: Some("claude-code".to_owned()),
+                text: "The order view keeps the summed rule; its test states it.".to_owned(),
+            },
+        },
+        Reply::Logged {
+            record: name("task.weigh-every-parcel"),
+            entry: Entry {
+                date: "2026-12-04".to_owned(),
+                author: "Maksim Yaromin".to_owned(),
+                agent: None,
+                text: "Two findings:\nthe meter double counts\nthe cache hides it".to_owned(),
+            },
+        },
+        Reply::Closed {
+            record: name("task.cart-stock-warning-follows-the-current-warehouse"),
+            file: ".agent-notebook/archive/tasks/task.cart-stock-warning-follows-the-current-warehouse.md"
+                .to_owned(),
+            kept: vec![name("decision.stock-alert-is-per-warehouse")],
+            archived: vec![name("note.stock-research")],
+            files: Some(WorkingFiles {
+                directory: ".agent-notebook/local/files/task.cart-stock-warning-follows-the-current-warehouse"
+                    .to_owned(),
+                count: 3,
+                bytes: 48_213,
+            }),
+            unchecked: 1,
+        },
+        Reply::Closed {
+            record: name("task.weigh-every-parcel"),
+            file: ".agent-notebook/archive/tasks/task.weigh-every-parcel.md".to_owned(),
+            kept: Vec::new(),
+            archived: Vec::new(),
+            files: None,
+            unchecked: 2,
+        },
+        Reply::Archived {
+            record: name("decision.order-snapshot-origins"),
+            file: ".agent-notebook/archive/decisions/decision.order-snapshot-origins.md".to_owned(),
+            referrers: vec![name("decision.price-change-leaves-placed-orders")],
+        },
+        Reply::Archived {
+            record: name("decision.carrier-fallback-order"),
+            file: ".agent-notebook/archive/decisions/decision.carrier-fallback-order.md".to_owned(),
+            referrers: vec![decision.clone(), name("note.parcel-scale")],
+        },
+        Reply::Restored {
+            record: name("decision.order-snapshot-origins"),
+            file: ".agent-notebook/decisions/decision.order-snapshot-origins.md".to_owned(),
         },
         Reply::Moved {
             record: name("note.vendor-quote-for-search"),
@@ -818,6 +925,19 @@ fn helps() -> String {
         catalog::LIST_LOCAL_HELP,
         catalog::LIST_GLOBAL_HELP,
         catalog::LIMIT_HELP,
+        catalog::START_ABOUT,
+        catalog::START_TASK_HELP,
+        catalog::LOG_ABOUT,
+        catalog::LOG_TEXT_HELP,
+        catalog::LOG_TASK_HELP,
+        catalog::CLOSE_ABOUT,
+        catalog::CLOSE_TASK_HELP,
+        catalog::OUTCOME_HELP,
+        catalog::WITH_RECORDS_HELP,
+        catalog::KEEP_RECORDS_HELP,
+        catalog::ARCHIVE_ABOUT,
+        catalog::RESTORE_ABOUT,
+        catalog::NAMES_HELP,
         catalog::NOTEBOOK_HELP,
         catalog::MOVE_ABOUT,
         catalog::MOVE_NAMES_HELP,

@@ -6,15 +6,16 @@
 
 use crate::binding::{BadBinding, Binding, Checksum, Item, Lines, Pattern, checksum, locate};
 use crate::check;
-use crate::config::Config;
+use crate::config::{CloseRecords, Config};
 use crate::history::History;
-use crate::message::{Message, Referrer};
-use crate::notebook::{Notebook, Place, RecordFile};
-use crate::record::{Name, Record, Type};
+use crate::message::{Message, Referrer, Titled};
+use crate::notebook::{Notebook, Place, Query, RecordFile, Reference};
+use crate::record::{Entry, Name, Record, Type, is_tag};
 use crate::tree::{Kind, Tree, TreeError, is_text};
 use crate::{Storage, StorageError};
 use serde::Serialize;
 use std::collections::HashSet;
+use std::fmt::Write as _;
 
 /// What a command wrote, as a program reads it and the catalog words it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -42,12 +43,66 @@ pub enum Reply {
         record: Name,
         binding: String,
     },
+    Logged {
+        record: Name,
+        entry: Entry,
+    },
+    Archived {
+        record: Name,
+        file: String,
+        /// The records outside the archive that refer to it.
+        referrers: Vec<Name>,
+    },
+    Restored {
+        record: Name,
+        file: String,
+    },
+    Closed {
+        record: Name,
+        /// The task's file in the archive.
+        file: String,
+        /// The records that name the task and stay in the working set.
+        kept: Vec<Name>,
+        /// The records that name the task and moved to the archive with it.
+        archived: Vec<Name>,
+        /// The task's working files, which the command line measures.
+        files: Option<WorkingFiles>,
+        /// How many steps of the task are unchecked.
+        unchecked: usize,
+    },
+    Started {
+        record: Name,
+        file: String,
+        assignee: Option<String>,
+        /// The branch the task names after the start.
+        branch: Option<String>,
+        /// Whether the start wrote `branch` into the task.
+        branch_written: bool,
+        next_step: Option<NextStep>,
+    },
     Moved {
         record: Name,
         from: String,
         to: String,
         git: GitChange,
     },
+}
+
+/// The directory of a task's working files under `local/files/`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct WorkingFiles {
+    pub directory: String,
+    pub count: usize,
+    pub bytes: u64,
+}
+
+/// The first unchecked step of a task, and where it stands among all.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct NextStep {
+    /// From 1.
+    pub position: usize,
+    pub count: usize,
+    pub text: String,
 }
 
 /// What git sees of a moved record in the next commit: the shared working
@@ -170,6 +225,9 @@ pub fn add(
     for (field, _) in &draft.fields {
         declared(config, &settings, field, draft.record_type)?;
     }
+    if let Some(tag) = draft.tags.iter().find(|tag| !is_tag(tag)) {
+        return Err(Box::new(Message::BadTag { tag: tag.clone() }));
+    }
     let bindings = draft
         .paths
         .iter()
@@ -182,7 +240,7 @@ pub fn add(
         .write(storage_path(notebook, &file), &record.print())
         .map_err(|error| unwritable(&error))?;
     if let Some(replaced) = replaced {
-        archive(storage, notebook, replaced)?;
+        archive_superseded(storage, notebook, replaced)?;
     }
     Ok(Reply::Added {
         record: name,
@@ -298,6 +356,332 @@ pub fn unbind(
     })
 }
 
+/// Makes the task `text` names the current task: the reply names it, and
+/// the command line records it for the session and the working tree. The
+/// task records `branch`, the checked-out branch unless it is the
+/// repository's default one, when the settings say so; it is assigned to
+/// `person` when it has no assignee.
+///
+/// # Errors
+/// The message of the first reason `text` names no open task.
+pub fn start(
+    storage: &mut impl Storage,
+    notebook: &Notebook,
+    config: &Config,
+    text: &str,
+    branch: Option<&str>,
+    person: Option<&str>,
+) -> Result<Reply, Refusal> {
+    let file = task_named(notebook, text)?;
+    let mut record = file.record.clone();
+    let placed = |unplaced: crate::record::Unplaced| first(unplaced.place(&file.path), &file.path);
+    if let (None, Some(person)) = (record.assignee(), person) {
+        record.set("assignee", person).map_err(placed)?;
+    }
+    let branch_written = match branch {
+        Some(branch) if config.task.branch && record.branch() != Some(branch) => {
+            record.set("branch", branch).map_err(placed)?;
+            true
+        }
+        _ => false,
+    };
+    if record.print() != file.record.print() {
+        storage
+            .write(storage_path(notebook, &file.path), &record.print())
+            .map_err(|error| unwritable(&error))?;
+    }
+    Ok(Reply::Started {
+        record: record.name().clone(),
+        file: file.path.clone(),
+        assignee: record.assignee().map(str::to_owned),
+        branch: record.branch().map(str::to_owned),
+        branch_written,
+        next_step: next_step(&record),
+    })
+}
+
+/// Appends `entry` to the log of the task `task` names. Every byte the
+/// file held stays as it was.
+///
+/// # Errors
+/// The message of the first reason `task` names no open task, and the
+/// first error of the storage.
+pub fn log(
+    storage: &mut impl Storage,
+    notebook: &Notebook,
+    task: &str,
+    entry: &Entry,
+) -> Result<Reply, Refusal> {
+    let file = open_task(existing(notebook, task)?)?;
+    let path = storage_path(notebook, &file.path);
+    let text = storage.read(path).map_err(|error| unwritable(&error))?;
+    storage
+        .write(path, &appended(&text, entry))
+        .map_err(|error| unwritable(&error))?;
+    Ok(Reply::Logged {
+        record: file.record.name().clone(),
+        entry: entry.clone(),
+    })
+}
+
+/// `text` with `entry` as its last lines, in the line ending the file
+/// is written with. A blank line of the entry's text would end the log
+/// there, so it is left out.
+fn appended(text: &str, entry: &Entry) -> String {
+    let line_end = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    let mut appended = text.to_owned();
+    if !appended.is_empty() && !appended.ends_with('\n') {
+        appended.push_str(line_end);
+    }
+    let who = match &entry.agent {
+        Some(agent) => format!("{}/{agent}", entry.author),
+        None => entry.author.clone(),
+    };
+    let mut lines = entry.text.lines().filter(|line| !line.trim().is_empty());
+    let first = lines.next().unwrap_or_default();
+    let _ = write!(appended, "- {} {who}: {first}{line_end}", entry.date);
+    for line in lines {
+        let _ = write!(appended, "  {line}{line_end}");
+    }
+    appended
+}
+
+/// Closes the task `task` names: appends `outcome` to its log, removes
+/// its branch, moves it to the archive, and moves the records that name it
+/// there too when `records`, else the settings, say so.
+///
+/// # Errors
+/// [`Message::NoOutcome`] when the settings require an outcome and none
+/// is given; the message of the first reason `task` names no open task;
+/// the first error of the storage.
+pub fn close(
+    storage: &mut impl Storage,
+    notebook: &Notebook,
+    config: &Config,
+    task: &str,
+    outcome: Option<&Entry>,
+    records: Option<CloseRecords>,
+) -> Result<Reply, Refusal> {
+    let file = open_task(existing(notebook, task)?)?;
+    if outcome.is_none() && config.close.outcome {
+        return Err(Box::new(Message::NoOutcome));
+    }
+    let name = file.record.name();
+    let mut named_by: Vec<&RecordFile> = Vec::new();
+    for referrer in notebook.referrers(name) {
+        let live = !referrer.file.place.is_archive();
+        if live
+            && referrer.reference == Reference::Task
+            && !named_by
+                .iter()
+                .any(|known| known.path == referrer.file.path)
+        {
+            named_by.push(referrer.file);
+        }
+    }
+    let with_records = records.unwrap_or(config.close.records) == CloseRecords::Archive;
+    let moving: Vec<&RecordFile> = if with_records {
+        named_by.clone()
+    } else {
+        Vec::new()
+    };
+    for moved in std::iter::once(file).chain(moving.iter().copied()) {
+        vacant(storage, notebook, moved)?;
+    }
+    let mut record = file.record.clone();
+    record
+        .remove("branch")
+        .map_err(|unplaced| first(unplaced.place(&file.path), &file.path))?;
+    let text = match outcome {
+        Some(outcome) => appended(&record.print(), outcome),
+        None => record.print(),
+    };
+    let closed = move_to_archive(storage, notebook, file, &text)?;
+    for moved in &moving {
+        let text = storage
+            .read(storage_path(notebook, &moved.path))
+            .map_err(|error| unwritable(&error))?;
+        move_to_archive(storage, notebook, moved, &text)?;
+    }
+    let names = |files: &[&RecordFile]| -> Vec<Name> {
+        files
+            .iter()
+            .map(|file| file.record.name().clone())
+            .collect()
+    };
+    Ok(Reply::Closed {
+        record: name.clone(),
+        file: closed,
+        kept: if with_records {
+            Vec::new()
+        } else {
+            names(&named_by)
+        },
+        archived: names(&moving),
+        files: None,
+        unchecked: record.steps().iter().filter(|step| !step.done).count(),
+    })
+}
+
+/// Moves the records `names` names to the archive, each file unchanged.
+/// Nothing moves unless every name names a record outside the archive.
+///
+/// # Errors
+/// The message of the first name that names no such record, and the first
+/// error of the storage.
+pub fn archive(
+    storage: &mut impl Storage,
+    notebook: &Notebook,
+    names: &[String],
+) -> Result<Vec<Reply>, Refusal> {
+    let mut files: Vec<&RecordFile> = Vec::new();
+    for name in names {
+        let file = writable(notebook, name)?;
+        vacant(storage, notebook, file)?;
+        if !files.iter().any(|known| known.path == file.path) {
+            files.push(file);
+        }
+    }
+    let mut replies = Vec::new();
+    for file in files {
+        let text = storage
+            .read(storage_path(notebook, &file.path))
+            .map_err(|error| unwritable(&error))?;
+        let moved = move_to_archive(storage, notebook, file, &text)?;
+        let mut referrers: Vec<Name> = Vec::new();
+        for referrer in notebook.referrers(file.record.name()) {
+            let name = referrer.file.record.name();
+            if !referrer.file.place.is_archive() && !referrers.contains(name) {
+                referrers.push(name.clone());
+            }
+        }
+        replies.push(Reply::Archived {
+            record: file.record.name().clone(),
+            file: moved,
+            referrers,
+        });
+    }
+    Ok(replies)
+}
+
+/// Moves the records `names` names from the archive back to the working
+/// set, each file unchanged. Nothing moves unless every name names a
+/// record in the archive.
+///
+/// # Errors
+/// The message of the first name that names no such record, and the first
+/// error of the storage.
+pub fn restore(
+    storage: &mut impl Storage,
+    notebook: &Notebook,
+    names: &[String],
+) -> Result<Vec<Reply>, Refusal> {
+    let mut moves: Vec<(&RecordFile, &str, String)> = Vec::new();
+    for name in names {
+        let file = existing(notebook, name)?;
+        if !file.place.is_archive() {
+            return Err(Box::new(Message::NotArchived {
+                name: file.record.name().clone(),
+                file: file.path.clone(),
+            }));
+        }
+        let from = storage_path(notebook, &file.path);
+        let place = if file.place.is_local() {
+            Place::Local
+        } else {
+            Place::Shared
+        };
+        let to = moved_path(notebook, file, place);
+        if storage.exists(&to).map_err(|error| unwritable(&error))? {
+            return Err(Box::new(Message::NameTaken {
+                name: file.record.name().clone(),
+                file: format!("{}/{to}", notebook.directory()),
+            }));
+        }
+        if !moves.iter().any(|(known, ..)| known.path == file.path) {
+            moves.push((file, from, to));
+        }
+    }
+    let mut replies = Vec::new();
+    for (file, from, to) in moves {
+        storage
+            .read(from)
+            .and_then(|text| storage.write(&to, &text))
+            .and_then(|()| storage.remove(from))
+            .map_err(|error| unwritable(&error))?;
+        replies.push(Reply::Restored {
+            record: file.record.name().clone(),
+            file: format!("{}/{to}", notebook.directory()),
+        });
+    }
+    Ok(replies)
+}
+
+fn next_step(record: &Record) -> Option<NextStep> {
+    let steps = record.steps();
+    let position = steps.iter().position(|step| !step.done)?;
+    Some(NextStep {
+        position: position + 1,
+        count: steps.len(),
+        text: steps[position].text.clone(),
+    })
+}
+
+/// The open task `text` names: the task of that name, else the one open
+/// task whose name or title has a word that each part of `text` begins.
+fn task_named<'a>(notebook: &'a Notebook, text: &str) -> Result<&'a RecordFile, Refusal> {
+    if let Some(file) = Name::parse(text).ok().and_then(|name| notebook.find(&name)) {
+        return open_task(file);
+    }
+    let query = |places: Vec<Place>| Query {
+        places,
+        record_type: Some(Type::Task),
+        text: text.split_whitespace().map(str::to_owned).collect(),
+        ..Query::default()
+    };
+    let open = notebook.select(&query(vec![Place::Shared, Place::Local]));
+    match open[..] {
+        [file] => return Ok(file),
+        [] => {}
+        _ => {
+            return Err(Box::new(Message::AmbiguousTask {
+                text: text.to_owned(),
+                tasks: open
+                    .iter()
+                    .map(|file| Titled {
+                        name: file.record.name().clone(),
+                        title: file.record.title().to_owned(),
+                    })
+                    .collect(),
+            }));
+        }
+    }
+    match notebook
+        .select(&query(vec![Place::Archive, Place::LocalArchive]))
+        .first()
+    {
+        Some(closed) => open_task(closed),
+        None => existing(notebook, text),
+    }
+}
+
+/// `file` when it is a task outside the archive.
+fn open_task(file: &RecordFile) -> Result<&RecordFile, Refusal> {
+    if file.record_type != Type::Task {
+        return Err(Box::new(Message::NotATask {
+            name: file.record.name().clone(),
+            record_type: file.record_type,
+        }));
+    }
+    if file.place.is_archive() {
+        return Err(Box::new(Message::ClosedTask {
+            name: file.record.name().clone(),
+            file: file.path.clone(),
+        }));
+    }
+    Ok(file)
+}
+
 /// Moves the records named `names` to `destination`, each file unchanged.
 /// A name is looked up in `project`, then in `global`. The names are
 /// checked as one move before anything is written, so a record and the
@@ -404,7 +788,7 @@ impl<'a> Notebooks<'a> {
                     nearest: self.project.0.nearest(text, NEAREST),
                 }));
             };
-            if record.file.place == Place::Archive {
+            if record.file.place.is_archive() {
                 return Err(Box::new(Message::Archived {
                     name: record.file.record.name().clone(),
                     file: record.file.path.clone(),
@@ -502,7 +886,7 @@ impl<'a> Notebooks<'a> {
             .targets(record.file)
             .into_iter()
             .filter(|target| {
-                target.record.is_some_and(|file| file.place == Place::Local) && stays(&target.name)
+                target.record.is_some_and(|file| file.place.is_local()) && stays(&target.name)
             })
             .map(|target| target.name)
             .collect();
@@ -562,7 +946,7 @@ impl<'a> Notebooks<'a> {
             }));
         }
         let referrers = referrers(source, name, |file| {
-            file.place != Place::Archive && stays(file.record.name())
+            !file.place.is_archive() && stays(file.record.name())
         });
         if !referrers.is_empty() {
             return Err(Box::new(Message::ReferrersLeftBehind {
@@ -675,7 +1059,7 @@ const NEAREST: usize = 3;
 /// The record named `text` outside the archive.
 fn writable<'a>(notebook: &'a Notebook, text: &str) -> Result<&'a RecordFile, Refusal> {
     let file = existing(notebook, text)?;
-    if file.place == Place::Archive {
+    if file.place.is_archive() {
         return Err(Box::new(Message::Archived {
             name: file.record.name().clone(),
             file: file.path.clone(),
@@ -1166,18 +1550,63 @@ fn storage_path<'a>(notebook: &Notebook, file: &'a str) -> &'a str {
 }
 
 /// Moves a record's file, unchanged, to the same directory under `archive/`.
-fn archive(
+fn archive_superseded(
     storage: &mut impl Storage,
     notebook: &Notebook,
     file: &RecordFile,
 ) -> Result<(), Refusal> {
+    vacant(storage, notebook, file)?;
+    let text = storage
+        .read(storage_path(notebook, &file.path))
+        .map_err(|error| unwritable(&error))?;
+    move_to_archive(storage, notebook, file, &text).map(|_| ())
+}
+
+/// The path in the notebook a record's file has in the archive: under
+/// `local/archive/` when it is under `local/`, else under `archive/`.
+fn archive_path(notebook: &Notebook, file: &RecordFile) -> String {
+    let archive = if file.place.is_local() {
+        Place::LocalArchive
+    } else {
+        Place::Archive
+    };
+    moved_path(notebook, file, archive)
+}
+
+/// The path in the notebook `file` has once it is moved to `place`.
+fn moved_path(notebook: &Notebook, file: &RecordFile, place: Place) -> String {
     let from = storage_path(notebook, &file.path);
-    let to = format!("archive/{}", from.strip_prefix("local/").unwrap_or(from));
-    let moved = storage
-        .read(from)
-        .and_then(|text| storage.write(&to, &text))
-        .and_then(|()| storage.remove(from));
-    moved.map_err(|error| unwritable(&error))
+    let within = from.strip_prefix(file.place.prefix()).unwrap_or(from);
+    format!("{}{within}", place.prefix())
+}
+
+/// Refuses to move `file` to the archive over a file already there.
+fn vacant(storage: &impl Storage, notebook: &Notebook, file: &RecordFile) -> Result<(), Refusal> {
+    let to = archive_path(notebook, file);
+    match storage.exists(&to) {
+        Ok(false) => Ok(()),
+        Ok(true) => Err(Box::new(Message::NameTaken {
+            name: file.record.name().clone(),
+            file: format!("{}/{to}", notebook.directory()),
+        })),
+        Err(error) => Err(unwritable(&error)),
+    }
+}
+
+/// Writes `text` as `file`'s file in the archive and removes the file
+/// it had; returns the new file from the repository root.
+fn move_to_archive(
+    storage: &mut impl Storage,
+    notebook: &Notebook,
+    file: &RecordFile,
+    text: &str,
+) -> Result<String, Refusal> {
+    let to = archive_path(notebook, file);
+    storage
+        .write(&to, text)
+        .and_then(|()| storage.remove(storage_path(notebook, &file.path)))
+        .map_err(|error| unwritable(&error))?;
+    Ok(format!("{}/{to}", notebook.directory()))
 }
 
 fn not_a_binding(text: &str, problem: BadBinding) -> Refusal {

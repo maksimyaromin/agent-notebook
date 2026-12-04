@@ -47,6 +47,13 @@ impl Type {
 /// format 1 had and whose names stay valid.
 pub const TYPE_WORDS: [&str; 5] = ["task", "rule", "decision", "note", "question"];
 
+/// Whether `text` is one tag: a word of lowercase letters, digits and
+/// hyphens.
+#[must_use]
+pub fn is_tag(text: &str) -> bool {
+    is_slug(text)
+}
+
 fn is_slug(text: &str) -> bool {
     !text.is_empty()
         && text.chars().all(|character| {
@@ -142,7 +149,7 @@ impl fmt::Display for Name {
 }
 
 /// One entry of a task's log: `- <date> <author>[/<agent>]: <text>`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Entry {
     pub date: String,
     pub author: String,
