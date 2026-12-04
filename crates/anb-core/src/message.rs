@@ -435,7 +435,7 @@ pub enum Message {
         lines: Lines,
         count: usize,
     },
-    /// The file has a zero byte in its first 8,000 bytes.
+    /// The file is binary by git's test, [`is_text`](crate::tree::is_text).
     NotText {
         path: String,
     },

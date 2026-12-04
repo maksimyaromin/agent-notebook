@@ -494,8 +494,8 @@ impl Loading<'_> {
 
     /// Reports each record of the shared working set that refers to a
     /// record that exists only under `local/`, or links or is bound to a
-    /// path under it. The archive is
-    /// checked for its files' shape and names only.
+    /// path under it: in another clone that reference names nothing. An
+    /// archived record may name what has gone since, so it is not reported.
     fn report_local_references(&mut self) {
         for file in self.files.iter().filter(|file| file.place == Place::Shared) {
             let names = references(&file.record)

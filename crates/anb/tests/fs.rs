@@ -117,6 +117,42 @@ fn a_symlink_is_no_record_of_the_notebook() {
     );
 }
 
+#[cfg(unix)]
+#[test]
+fn a_symlinked_type_directory_is_no_part_of_the_notebook() {
+    let dir = TempDir::new().unwrap();
+    let outside = TempDir::new().unwrap();
+    let mut storage = storage_in(&dir);
+    fs::write(outside.path().join("task.there.md"), "there").unwrap();
+    std::os::unix::fs::symlink(outside.path(), dir.path().join("tasks")).unwrap();
+
+    assert_eq!(storage.list("tasks").unwrap(), Vec::<String>::new());
+    assert_eq!(
+        storage.read("tasks/task.there.md"),
+        Err(StorageError::NotFound {
+            path: "tasks/task.there.md".to_owned()
+        })
+    );
+    assert_eq!(storage.exists("tasks/task.there.md"), Ok(false));
+    assert!(storage.write("tasks/task.new.md", "written").is_err());
+    assert!(storage.write("tasks/task.there.md", "written").is_err());
+    assert!(storage.remove("tasks/task.there.md").is_err());
+    let mut behind: Vec<String> = fs::read_dir(outside.path())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    behind.sort();
+    assert_eq!(
+        behind,
+        vec!["task.there.md"],
+        "nothing is added behind the link"
+    );
+    assert_eq!(
+        fs::read_to_string(outside.path().join("task.there.md")).unwrap(),
+        "there"
+    );
+}
+
 /// The temp file is the atomic write's own business: when the rename cannot
 /// land, the failure is the caller's to see and the leftover is not.
 #[test]

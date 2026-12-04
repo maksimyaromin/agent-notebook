@@ -1,4 +1,4 @@
-//! Every sentence the format 2 command line prints.
+//! Every sentence the command line prints.
 //!
 //! The Core returns typed values and never words them. This module is the
 //! one place that does: [`text`] matches every [`Message`] once, so a
@@ -170,6 +170,22 @@ pub const STANDARD_OUTPUT: &str = "standard output";
 /// The note that stands where a commit would be named, when the repository
 /// has no history to ask: no git, or a shallow clone.
 pub const NO_HISTORY: &str = "history is not available here, so the commit is not named";
+
+/// The detail of the storage error on writing a record's file that is a
+/// symlink.
+pub const SYMLINK_NOT_A_RECORD: &str = "a symlink is not a record";
+
+/// The detail of the storage error on writing below a directory of the
+/// notebook that is a symlink.
+pub const SYMLINK_NOT_A_DIRECTORY: &str = "a symlink is not a directory of the notebook";
+
+/// The detail of the storage error on listing a private `.tmp` directory
+/// that holds a symlink.
+pub const SYMLINK_NOT_PRIVATE: &str = "a symlink is not private metadata";
+
+/// The detail of the storage error on writing into a private `.tmp`
+/// directory whose `.gitignore` ignores less than everything.
+pub const PRIVATE_IGNORE_FILE: &str = "private metadata needs an internal .gitignore containing only '*'; preserve and inspect the existing file";
 
 /// The words of one diagnostic.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]

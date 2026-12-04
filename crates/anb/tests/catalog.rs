@@ -1282,6 +1282,17 @@ fn helps() -> String {
     .join("\n")
 }
 
+/// The details the filesystem adapter gives a storage error it raises itself.
+fn storage_details() -> String {
+    [
+        catalog::SYMLINK_NOT_A_RECORD,
+        catalog::SYMLINK_NOT_A_DIRECTORY,
+        catalog::SYMLINK_NOT_PRIVATE,
+        catalog::PRIVATE_IGNORE_FILE,
+    ]
+    .join("\n")
+}
+
 /// Every text of the setup wizard: its questions and options, the two
 /// notes and the closing command.
 fn wizard_texts() -> String {
@@ -1560,7 +1571,7 @@ fn every_text_of_the_catalog() {
     };
     let help = helps();
     insta::assert_snapshot!(format!(
-        "{}\n{}\n{}\n{}\n{help}\n\n{}\n\n{}\n\n{}",
+        "{}\n{}\n{}\n{}\n{help}\n\n{}\n\n{}\n\n{}\n\n{}",
         rendered(&report, Format::Full),
         rendered(&report, Format::Concise),
         rendered(&clean, Format::Full),
@@ -1568,6 +1579,7 @@ fn every_text_of_the_catalog() {
         wizard_texts(),
         session_texts(),
         catalog::SKILL,
+        storage_details(),
     ));
 }
 

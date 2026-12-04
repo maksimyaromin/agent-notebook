@@ -1,7 +1,7 @@
-//! Writing records: a new record, and the bindings of one.
+//! The commands that write a notebook's records over a [`Storage`].
 //!
 //! A command refuses before it writes: every rule of a binding is checked
-//! against the tree first, so that a binding written today can be checked
+//! against the tree first, so that every binding it writes can be checked
 //! later.
 
 use crate::binding::{BadBinding, Binding, Checksum, Item, Lines, Pattern, checksum, locate};
@@ -1476,8 +1476,9 @@ fn name(draft: &Draft) -> Result<Name, Refusal> {
     })
 }
 
-/// How much of a title a name carries. Format 1 cut its names here, and a
-/// title gives the name it gave there.
+/// The most bytes of a slug. A notebook of the older format cut its names
+/// at this length, so a title gives the name in a migrated notebook that it
+/// gave there.
 const SLUG_CAP: usize = 64;
 
 /// The slug of a title: ASCII letters and digits lowercased, every other

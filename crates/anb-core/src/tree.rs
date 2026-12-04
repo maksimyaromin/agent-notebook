@@ -10,9 +10,9 @@ use std::collections::BTreeMap;
 /// (`FIRST_FEW_BYTES` in its `xdiff-interface.c`).
 const FIRST_FEW_BYTES: usize = 8000;
 
-/// Whether a file is text: no zero byte in its first 8,000 bytes, the test
-/// git applies. A file of any adapter is searched for bound lines only when
-/// it passes.
+/// Whether a file is text: no zero byte in its first `FIRST_FEW_BYTES`
+/// bytes, the test git applies. A file of any adapter is searched for bound
+/// lines only when it passes.
 #[must_use]
 pub fn is_text(bytes: &[u8]) -> bool {
     !bytes.iter().take(FIRST_FEW_BYTES).any(|byte| *byte == 0)
@@ -26,7 +26,6 @@ pub enum Kind {
     Missing,
 }
 
-/// Errors an adapter may report.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TreeError {
     NotFound {

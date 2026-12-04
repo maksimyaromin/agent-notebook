@@ -1,10 +1,10 @@
 //! What the host asks git, and the deadline it asks under.
 //!
-//! Every answer is a convenience: an identity to sign a new record with,
-//! whether a cited commit still exists, the commits a check names. None is
-//! worth waiting on without end — a writer asks with the notebook locked, and the session
-//! hook asks under a contract to fail soft — so a git that does not answer
-//! in time is killed and has answered nothing.
+//! Every answer is a convenience, such as the identity a new record is
+//! signed with or the commits a check names. None is worth waiting on
+//! without end: a writer asks with the notebook locked, and a hook asks
+//! under a contract to fail soft. So a git that does not answer in time is
+//! killed and has answered nothing.
 
 use anb_core::history::{Commit, History, Removal, Rename};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};

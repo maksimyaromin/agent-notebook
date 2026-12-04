@@ -12,6 +12,7 @@
 //! for a file it did not write, and following one would let a link
 //! committed to a project decide what a later reader's `show` prints.
 
+use crate::catalog;
 use anb_core::{Storage, StorageError};
 use sha2::{Digest, Sha256};
 use std::fmt::Write as _;
@@ -96,6 +97,16 @@ impl FsStorage {
         }
     }
 
+    /// The first directory of `path`, from the root down, that is a
+    /// symlink. The filesystem follows a link anywhere in a path, so a check
+    /// of the file alone would let a linked directory decide what is read
+    /// and written.
+    fn linked_directory<'p>(&self, path: &'p str) -> Option<&'p str> {
+        path.match_indices('/')
+            .map(|(end, _)| &path[..end])
+            .find(|directory| is_symlink(&self.absolute(directory)))
+    }
+
     fn ignore_private_directory(&self, path: &str) -> Result<(), StorageError> {
         let Some(directory) = private_directory(path) else {
             return Ok(());
@@ -107,16 +118,22 @@ impl FsStorage {
         let ignore = format!("{directory}/.gitignore");
         match self.read(&ignore) {
             Ok(content) if matches!(content.as_str(), "*" | "*\n") => Ok(()),
-            Ok(_) => Err(self.failed(&ignore, &std::io::Error::new(
-                ErrorKind::InvalidInput,
-                "private metadata needs an internal .gitignore containing only '*'; preserve and inspect the existing file",
-            ))),
+            Ok(_) => Err(self.failed(
+                &ignore,
+                &std::io::Error::new(ErrorKind::InvalidInput, catalog::PRIVATE_IGNORE_FILE),
+            )),
             Err(StorageError::NotFound { .. }) => self.write_atomically(&ignore, "*\n"),
             Err(error) => Err(error),
         }
     }
 
     fn write_atomically(&self, path: &str, content: &str) -> Result<(), StorageError> {
+        if let Some(link) = self.linked_directory(path) {
+            return Err(self.failed(
+                link,
+                &std::io::Error::new(ErrorKind::InvalidInput, catalog::SYMLINK_NOT_A_DIRECTORY),
+            ));
+        }
         let target = self.absolute(path);
         if is_symlink(&target) {
             return Err(self.failed(path, &symlink_refused()));
@@ -145,6 +162,9 @@ impl FsStorage {
 
 impl Storage for FsStorage {
     fn list(&self, dir: &str) -> Result<Vec<String>, StorageError> {
+        if self.linked_directory(&format!("{dir}/")).is_some() {
+            return Ok(Vec::new());
+        }
         let entries = match fs::read_dir(self.absolute(dir)) {
             Ok(entries) => entries,
             Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
@@ -157,7 +177,7 @@ impl Storage for FsStorage {
             if private && is_symlink(&entry.path()) {
                 return Err(StorageError::Io {
                     path: entry.path().display().to_string(),
-                    detail: "a symlink is not private metadata".to_owned(),
+                    detail: catalog::SYMLINK_NOT_PRIVATE.to_owned(),
                 });
             }
             if !names_a_file(&entry) {
@@ -175,7 +195,7 @@ impl Storage for FsStorage {
 
     fn read(&self, path: &str) -> Result<String, StorageError> {
         let absolute = self.absolute(path);
-        if is_symlink(&absolute) {
+        if self.linked_directory(path).is_some() || is_symlink(&absolute) {
             if private_directory(path).is_some() {
                 return Err(self.failed(path, &symlink_refused()));
             }
@@ -203,6 +223,11 @@ impl Storage for FsStorage {
     }
 
     fn remove(&mut self, path: &str) -> Result<(), StorageError> {
+        if self.linked_directory(path).is_some() {
+            return Err(StorageError::NotFound {
+                path: path.to_owned(),
+            });
+        }
         match fs::remove_file(self.absolute(path)) {
             Ok(()) => Ok(()),
             Err(error) if error.kind() == ErrorKind::NotFound => Err(StorageError::NotFound {
@@ -215,6 +240,9 @@ impl Storage for FsStorage {
     /// The filesystem answers this from the inode, so an id's existence
     /// costs a `stat` rather than the record it names.
     fn exists(&self, path: &str) -> Result<bool, StorageError> {
+        if self.linked_directory(path).is_some() {
+            return Ok(false);
+        }
         match fs::symlink_metadata(self.absolute(path)) {
             Ok(found) => Ok(found.is_file()),
             Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
@@ -245,7 +273,7 @@ fn is_symlink(path: &Path) -> bool {
 }
 
 fn symlink_refused() -> std::io::Error {
-    std::io::Error::new(ErrorKind::InvalidInput, "a symlink is not a record")
+    std::io::Error::new(ErrorKind::InvalidInput, catalog::SYMLINK_NOT_A_RECORD)
 }
 
 /// A temporary file owned by one write. Error unwinding removes it unless

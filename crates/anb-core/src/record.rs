@@ -43,8 +43,9 @@ impl Type {
     }
 }
 
-/// The words a name begins with: the four types, and `question`, which
-/// format 1 had and whose names stay valid.
+/// The words a name begins with: the four types, and `question`. A notebook
+/// of the older format had questions, and `anb migrate` files them as notes
+/// that keep their names.
 pub const TYPE_WORDS: [&str; 5] = ["task", "rule", "decision", "note", "question"];
 
 /// Whether `text` is one tag: a word of lowercase letters, digits and

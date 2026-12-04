@@ -12,7 +12,9 @@ use sha2::{Digest, Sha256};
 
 use super::Lines;
 
-/// The modulus, the Mersenne prime 2^61 − 1.
+/// The modulus of the polynomial, 2^61 − 1. It is part of the format, as
+/// [`base`] is: another modulus gives every range other digits, and every
+/// binding written before it would fail.
 const MODULUS: u64 = (1 << 61) - 1;
 
 /// Sixteen lowercase hexadecimal digits in a record.

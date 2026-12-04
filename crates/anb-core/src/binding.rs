@@ -11,7 +11,6 @@ use serde::Serialize;
 /// An item of a record's `paths` list as the record holds it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Item {
-    /// A bare string.
     String(String),
     /// A mapping, its keys and values in the order the record writes them.
     Mapping(Vec<(String, String)>),
@@ -22,7 +21,6 @@ pub enum Item {
 pub enum Binding {
     /// A file, a directory or a pattern.
     Pattern(Pattern),
-    /// A range of lines in one file, with their checksum.
     Lines {
         path: String,
         lines: Lines,

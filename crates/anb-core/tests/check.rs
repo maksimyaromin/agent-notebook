@@ -257,8 +257,7 @@ mod a_binding_to_lines {
         span(DECISION, 6, 11, "crates/anb/src/git.rs#L29-L35".len())
     }
 
-    /// The value of `checksum`, which `modified` underlines, as the sample
-    /// of a changed binding shows it (9:15 in a record two lines longer).
+    /// The value of `checksum`, which `modified` underlines.
     fn checksum_at() -> Span {
         span(DECISION, 7, 15, 16)
     }

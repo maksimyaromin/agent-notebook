@@ -1,4 +1,4 @@
-//! The format 2 command line: the clap definitions, and one function for
+//! The command line: the clap definitions, and one function for
 //! each command that builds the adapters, calls the Core and prints.
 
 use crate::catalog;
@@ -397,7 +397,7 @@ fn notebook_variable() -> Option<std::ffi::OsString> {
     std::env::var_os(NOTEBOOK_ENV).filter(|named| !named.is_empty())
 }
 
-/// The entry point of the format 2 command line. A wrong command line exits
+/// The entry point of the command line. A wrong command line exits
 /// with clap's code 2, as a command that cannot run does.
 #[must_use]
 pub fn main() -> ExitCode {
@@ -500,7 +500,7 @@ fn run_update(start: &Origin, args: &UpdateArgs, json: bool) -> Result<ExitCode,
     let target = if let Some(target) = &args.version {
         target.clone()
     } else {
-        let location = locate(start, false)?;
+        let location = find_notebook(start, false)?;
         let tree = WorkingTree::open(location.root.clone());
         let storage = FsStorage::new(location.directory.clone());
         let config = settings::load(&storage, &tree, &location.name);
@@ -549,7 +549,7 @@ type Refusal = Box<Message>;
 
 /// A notebook on disk: the repository it stands in, its directory, and
 /// the name messages give the directory.
-struct Location {
+struct NotebookDir {
     root: PathBuf,
     directory: PathBuf,
     name: String,
@@ -558,7 +558,7 @@ struct Location {
 
 /// The notebook of the project `start` runs in, or with `global` the
 /// global notebook in the home directory.
-fn locate(start: &Origin, global: bool) -> Result<Location, Refusal> {
+fn find_notebook(start: &Origin, global: bool) -> Result<NotebookDir, Refusal> {
     let location = if global {
         let Some(home) = std::env::var_os("HOME").filter(|home| !home.is_empty()) else {
             return Err(Box::new(Message::NoNotebook {
@@ -566,7 +566,7 @@ fn locate(start: &Origin, global: bool) -> Result<Location, Refusal> {
             }));
         };
         let home = PathBuf::from(home);
-        Location {
+        NotebookDir {
             directory: home.join(NOTEBOOK_DIR),
             root: home,
             name: format!("~/{NOTEBOOK_DIR}"),
@@ -575,7 +575,7 @@ fn locate(start: &Origin, global: bool) -> Result<Location, Refusal> {
     } else {
         let root = project_anchor(&start.directory).to_path_buf();
         let directory = start.project_notebook();
-        Location {
+        NotebookDir {
             name: relative_name(&root, &directory),
             directory,
             root,
@@ -609,7 +609,7 @@ fn relative_name(root: &Path, directory: &Path) -> String {
 /// The notebook's storage and settings to read, refused when the notebook
 /// is written in format 1. A newer format is read as far as this build
 /// understands it.
-fn open(location: &Location, tree: &impl Tree) -> Result<(FsStorage, Config), Refusal> {
+fn open(location: &NotebookDir, tree: &impl Tree) -> Result<(FsStorage, Config), Refusal> {
     let storage = FsStorage::new(location.directory.clone());
     let config = settings::load(&storage, tree, &location.name);
     ensure_current(&storage, &config, location)?;
@@ -623,7 +623,7 @@ fn open(location: &Location, tree: &impl Tree) -> Result<(FsStorage, Config), Re
 fn ensure_current(
     storage: &FsStorage,
     config: &Config,
-    location: &Location,
+    location: &NotebookDir,
 ) -> Result<(), Refusal> {
     let settings = storage.exists(TEAM_FILE).unwrap_or(true);
     if config.format < FORMAT || !settings {
@@ -639,7 +639,7 @@ fn ensure_current(
 /// The notebook's storage and settings to write, refused as well when this
 /// anb is older than the notebook's `min-version`, or the notebook is
 /// written in a format newer than this build writes.
-fn open_to_write(location: &Location, tree: &impl Tree) -> Result<(FsStorage, Config), Refusal> {
+fn open_to_write(location: &NotebookDir, tree: &impl Tree) -> Result<(FsStorage, Config), Refusal> {
     let (storage, config) = open(location, tree)?;
     ensure_writable(&config)?;
     Ok((storage, config))
@@ -691,12 +691,12 @@ fn warn_reader(config: &Config, json: bool) {
     let _ = report::diagnostic(&message, styled(&stderr), &mut stderr.lock());
 }
 
-fn read_notebook(storage: &FsStorage, location: &Location) -> Result<Notebook, Refusal> {
+fn read_notebook(storage: &FsStorage, location: &NotebookDir) -> Result<Notebook, Refusal> {
     Notebook::load(storage, &location.name).map_err(|error| unreadable(&location.root, error))
 }
 
 /// The notebook's lock; a wait for it is announced on standard error.
-fn lock(location: &Location) -> Result<state::Lock, Refusal> {
+fn lock(location: &NotebookDir) -> Result<state::Lock, Refusal> {
     state::lock(&location.directory, || {
         let _ = report::status_line(
             &catalog::blocking(),
@@ -712,9 +712,8 @@ fn lock(location: &Location) -> Result<state::Lock, Refusal> {
     })
 }
 
-/// `anb add`.
 fn run_add(start: &Origin, args: &AddArgs, json: bool) -> Result<ExitCode, Refusal> {
-    let location = locate(start, args.global)?;
+    let location = find_notebook(start, args.global)?;
     if args.global {
         return add(&location, &MemoryTree::new(), args, json);
     }
@@ -723,7 +722,7 @@ fn run_add(start: &Origin, args: &AddArgs, json: bool) -> Result<ExitCode, Refus
 }
 
 fn add(
-    location: &Location,
+    location: &NotebookDir,
     tree: &impl Tree,
     args: &AddArgs,
     json: bool,
@@ -802,12 +801,16 @@ fn body(args: &AddArgs) -> Result<String, Refusal> {
     std::fs::read_to_string(path).map_err(unreadable)
 }
 
-fn current_task(location: &Location, notebook: &Notebook) -> CurrentTask {
+fn current_task(location: &NotebookDir, notebook: &Notebook) -> CurrentTask {
     current_task_of(location, notebook, session().as_deref())
 }
 
 /// The current task as `session` finds it.
-fn current_task_of(location: &Location, notebook: &Notebook, session: Option<&str>) -> CurrentTask {
+fn current_task_of(
+    location: &NotebookDir,
+    notebook: &Notebook,
+    session: Option<&str>,
+) -> CurrentTask {
     let branch = git::branch(&location.root);
     state::current_task(&location.directory, notebook, session, branch.as_deref())
 }
@@ -830,7 +833,7 @@ fn record_type(word: &str) -> Type {
 
 /// `anb start`.
 fn run_start(start: &Origin, args: &StartArgs, json: bool) -> Result<ExitCode, Refusal> {
-    let location = locate(start, false)?;
+    let location = find_notebook(start, false)?;
     let tree = WorkingTree::open(location.root.clone());
     let (mut storage, config) = open_to_write(&location, &tree)?;
     let branch = git::branch(&location.root);
@@ -862,7 +865,7 @@ fn run_start(start: &Origin, args: &StartArgs, json: bool) -> Result<ExitCode, R
 
 /// `anb log`.
 fn run_log(start: &Origin, args: &LogArgs, json: bool) -> Result<ExitCode, Refusal> {
-    let location = locate(start, false)?;
+    let location = find_notebook(start, false)?;
     let (mut storage, _) = open_to_write(&location, &MemoryTree::new())?;
     let entry = entry(&args.text)?;
     let _lock = lock(&location)?;
@@ -882,7 +885,7 @@ fn run_archive_or_restore(
     json: bool,
     move_records: MoveRecords,
 ) -> Result<ExitCode, Refusal> {
-    let location = locate(start, false)?;
+    let location = find_notebook(start, false)?;
     let (mut storage, _) = open_to_write(&location, &MemoryTree::new())?;
     let _lock = lock(&location)?;
     let notebook = read_notebook(&storage, &location)?;
@@ -892,7 +895,7 @@ fn run_archive_or_restore(
 
 /// `anb close`.
 fn run_close(start: &Origin, args: &CloseArgs, json: bool) -> Result<ExitCode, Refusal> {
-    let location = locate(start, false)?;
+    let location = find_notebook(start, false)?;
     let tree = WorkingTree::open(location.root.clone());
     let (mut storage, config) = open_to_write(&location, &tree)?;
     let outcome = args.outcome.as_deref().map(entry).transpose()?;
@@ -922,7 +925,7 @@ fn run_close(start: &Origin, args: &CloseArgs, json: bool) -> Result<ExitCode, R
 
 /// The task's directory of working files, `local/files/<task>/`, with
 /// how many files it holds at any depth and their bytes.
-fn measure_working_files(location: &Location, task: &Name) -> Option<WorkingFiles> {
+fn measure_working_files(location: &NotebookDir, task: &Name) -> Option<WorkingFiles> {
     let relative = format!("local/files/{task}");
     let directory = location.directory.join(&relative);
     if !directory.is_dir() {
@@ -979,7 +982,7 @@ fn agent(given: Option<&String>) -> Option<String> {
 
 /// The task `named` names, else the current task.
 fn task_or_current(
-    location: &Location,
+    location: &NotebookDir,
     notebook: &Notebook,
     named: Option<&str>,
 ) -> Result<String, Refusal> {
@@ -995,16 +998,15 @@ fn task_or_current(
     }
 }
 
-fn state_unwritable(location: &Location, error: &io::Error) -> Refusal {
+fn state_unwritable(location: &NotebookDir, error: &io::Error) -> Refusal {
     Box::new(Message::Unwritable {
         path: format!("{}/local/state", location.name),
         detail: error.to_string(),
     })
 }
 
-/// `anb bind`.
 fn run_bind(start: &Origin, args: &BindArgs, json: bool) -> Result<ExitCode, Refusal> {
-    let location = locate(start, false)?;
+    let location = find_notebook(start, false)?;
     let tree = WorkingTree::open(location.root.clone());
     match GitHistory::open(&location.root) {
         Some(history) => bind(&location, &tree, &history, args, json),
@@ -1013,7 +1015,7 @@ fn run_bind(start: &Origin, args: &BindArgs, json: bool) -> Result<ExitCode, Ref
 }
 
 fn bind(
-    location: &Location,
+    location: &NotebookDir,
     tree: &impl Tree,
     history: &impl History,
     args: &BindArgs,
@@ -1061,7 +1063,7 @@ fn run_show(start: &Origin, args: &ShowArgs, json: bool) -> Result<ExitCode, Ref
 }
 
 fn project_view(start: &Origin, name: &str, json: bool) -> Result<View, Refusal> {
-    let location = locate(start, false)?;
+    let location = find_notebook(start, false)?;
     let tree = WorkingTree::open(location.root.clone());
     let (storage, config) = open(&location, &tree)?;
     warn_reader(&config, json);
@@ -1074,7 +1076,7 @@ fn project_view(start: &Origin, name: &str, json: bool) -> Result<View, Refusal>
 }
 
 fn global_view(start: &Origin, name: &str) -> Result<View, Refusal> {
-    let location = locate(start, true)?;
+    let location = find_notebook(start, true)?;
     let tree = MemoryTree::new();
     let (storage, _) = open(&location, &tree)?;
     let notebook = read_notebook(&storage, &location)?;
@@ -1084,7 +1086,7 @@ fn global_view(start: &Origin, name: &str) -> Result<View, Refusal> {
 
 /// What `anb show` prints of `file`.
 fn view(
-    location: &Location,
+    location: &NotebookDir,
     notebook: &Notebook,
     file: &RecordFile,
     tree: &impl Tree,
@@ -1145,7 +1147,7 @@ fn view(
 }
 
 /// The files in a task's directory of working files, `local/files/<task>/`.
-fn working_files(location: &Location, file: &RecordFile) -> Vec<WorkingFile> {
+fn working_files(location: &NotebookDir, file: &RecordFile) -> Vec<WorkingFile> {
     if file.record_type != Type::Task {
         return Vec::new();
     }
@@ -1175,7 +1177,7 @@ fn working_files(location: &Location, file: &RecordFile) -> Vec<WorkingFile> {
 /// is copied beside itself first. It never writes over a journal of 0.10
 /// that holds files to recover.
 fn run_migrate(start: &Origin, args: &MigrateArgs, json: bool) -> Result<ExitCode, Refusal> {
-    let location = locate(start, args.global)?;
+    let location = find_notebook(start, args.global)?;
     let mut storage = FsStorage::new(location.directory.clone());
     ensure_migratable(&storage, &location)?;
     let unreadable = |error| unreadable(&location.root, error);
@@ -1266,7 +1268,7 @@ fn run_migrate(start: &Origin, args: &MigrateArgs, json: bool) -> Result<ExitCod
 /// Refuses a migration of a notebook that requires a newer anb, that is
 /// format 2 or newer already, or that holds the journals of a migration
 /// 0.10 did not finish.
-fn ensure_migratable(storage: &FsStorage, location: &Location) -> Result<(), Refusal> {
+fn ensure_migratable(storage: &FsStorage, location: &NotebookDir) -> Result<(), Refusal> {
     ensure_writable(&settings::load(storage, &MemoryTree::new(), &location.name))?;
     if let Some(format) = settings::format(storage).filter(|format| *format >= i64::from(FORMAT)) {
         return Err(Box::new(Message::CurrentFormat {
@@ -1289,7 +1291,7 @@ fn ensure_migratable(storage: &FsStorage, location: &Location) -> Result<(), Ref
 
 /// Rewrites the parts 0.10 installed into the repository of the migrated
 /// notebook at `location`, as `anb setup` writes them.
-fn rewrite_installed(location: Location, json: bool) -> Result<ExitCode, Refusal> {
+fn rewrite_installed(location: NotebookDir, json: bool) -> Result<ExitCode, Refusal> {
     let site = setup::Site {
         repository: location.root,
         notebook: location.directory,
@@ -1482,7 +1484,7 @@ fn remove_directories(notebook: &Path, store: Option<&Path>, planned: &migrate::
 /// Refuses a migration that could not be undone: a copy of the global
 /// notebook would be written over an earlier one, or git does not hold
 /// every file of the project's notebook.
-fn undoable(location: &Location, copy: Option<&(PathBuf, String)>) -> Result<(), Refusal> {
+fn undoable(location: &NotebookDir, copy: Option<&(PathBuf, String)>) -> Result<(), Refusal> {
     if let Some((path, name)) = copy {
         if path.exists() {
             return Err(Box::new(Message::CopyExists { copy: name.clone() }));
@@ -1552,7 +1554,7 @@ fn run_move(start: &Origin, args: &MoveArgs, json: bool) -> Result<ExitCode, Ref
     } else {
         Destination::Global
     };
-    let location = locate(start, false)?;
+    let location = find_notebook(start, false)?;
     let tree = WorkingTree::open(location.root.clone());
     let (mut storage, config) = open_to_write(&location, &tree)?;
     let _lock = lock(&location)?;
@@ -1577,7 +1579,7 @@ fn run_move(start: &Origin, args: &MoveArgs, json: bool) -> Result<ExitCode, Ref
         )?;
         return print_replies(&replies, json);
     }
-    let global = locate(start, true)?;
+    let global = find_notebook(start, true)?;
     let empty = MemoryTree::new();
     let (mut global_storage, global_config) = open_to_write(&global, &empty)?;
     let _global_lock = if same_directory(&global.directory, &location.directory) {
@@ -1609,7 +1611,7 @@ fn same_directory(one: &Path, other: &Path) -> bool {
 /// of each; with `--prompt`, what the message brings. Every text is
 /// printed whole, whatever the `delivery` settings are.
 fn run_context(start: &Origin, args: &ContextArgs, json: bool) -> Result<ExitCode, Refusal> {
-    let location = locate(start, false)?;
+    let location = find_notebook(start, false)?;
     let tree = WorkingTree::open(location.root.clone());
     let (storage, config) = open(&location, &tree)?;
     warn_reader(&config, json);
@@ -1752,7 +1754,7 @@ fn within<T: Send + 'static>(
 
 /// What `event` brings to the session, empty when it brings nothing.
 fn brought(origin: &Origin, harness: &dyn Hooks, event: &Event) -> Brought {
-    let Ok(location) = locate(origin, false) else {
+    let Ok(location) = find_notebook(origin, false) else {
         return Brought::default();
     };
     let tree = WorkingTree::open(location.root.clone());
@@ -1814,7 +1816,7 @@ struct ReadFailed;
 /// A hook run on one event of `session`, in the project at `location`.
 struct Hook<'a> {
     origin: &'a Origin,
-    location: &'a Location,
+    location: &'a NotebookDir,
     harness: &'a dyn Hooks,
     config: &'a Config,
     notebook: &'a Notebook,
@@ -1978,8 +1980,8 @@ struct Listed {
 /// The global notebook, when it exists, is not the project's own and is
 /// written in format 2 or later. A global notebook of format 1 is left out
 /// until it is migrated.
-fn global_notebook(start: &Origin, project: &Location) -> Result<Option<Notebook>, Refusal> {
-    let Ok(global) = locate(start, true) else {
+fn global_notebook(start: &Origin, project: &NotebookDir) -> Result<Option<Notebook>, Refusal> {
+    let Ok(global) = find_notebook(start, true) else {
         return Ok(None);
     };
     if same_directory(&global.directory, &project.directory) {
@@ -2086,9 +2088,8 @@ fn check_skill(
     })
 }
 
-/// `anb list`.
 fn run_list(start: &Origin, args: &ListArgs, json: bool) -> Result<ExitCode, Refusal> {
-    let location = locate(start, args.global)?;
+    let location = find_notebook(start, args.global)?;
     let tree = MemoryTree::new();
     let (storage, config) = open(&location, &tree)?;
     warn_reader(&config, json);
@@ -2159,7 +2160,7 @@ fn finish(written: io::Result<()>) -> Result<ExitCode, Refusal> {
 
 /// `anb check`: exits 1 when an error is left, 0 otherwise.
 fn run_check(start: &Origin, args: &CheckArgs) -> Result<ExitCode, Box<Message>> {
-    let location = locate(start, false)?;
+    let location = find_notebook(start, false)?;
     let root = location.root.clone();
     let tree = WorkingTree::open(root.clone());
     let (mut storage, config) = if args.fix {
@@ -2195,7 +2196,7 @@ fn run_check(start: &Origin, args: &CheckArgs) -> Result<ExitCode, Box<Message>>
 }
 
 fn checked(
-    location: &Location,
+    location: &NotebookDir,
     storage: &mut FsStorage,
     tree: &WorkingTree,
     history: &impl History,
