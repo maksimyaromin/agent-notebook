@@ -69,9 +69,9 @@ export default defineConfig({
         starlightLlmsTxt({
           projectName: 'agent-notebook',
           description:
-            'agent-notebook gives coding agents a deterministic CLI for working memory. Skills define the workflow and can be rewritten or replaced; sharing the Markdown records through git is optional.',
+            'agent-notebook keeps what a team and its agents know about a repository as Markdown records committed with the code, checks them against the code, and tells an agent session what they hold.',
           details:
-            'Tasks, Decisions, Notes and Questions have explicit lifecycles and relationships. Commands check changes and report results or refusals in bounded text or JSON. The supplied skills cover session handoffs and interactive maps. Notebook location, git sharing and personal knowledge across projects are configurable choices.',
+            'Records are tasks, rules, decisions and notes. A decision can be bound to lines of code with a checksum, and anb check fails when those lines move, change or are deleted. anb context prints the current task and the rules at the start of a session, and the records bound to a file before the agent changes it; anb setup installs hooks that print the same texts.',
           optionalLinks: [
             {
               label: 'Commands',
@@ -81,17 +81,17 @@ export default defineConfig({
             {
               label: 'Records and files',
               url: pageUrl('reference/records'),
-              description: 'The four record types, their states, the envelope keys and the file format.',
+              description: 'The directory tree, the four record types, their fields, names, links and bindings, and the checksum of bound lines.',
             },
             {
-              label: 'Replies',
+              label: 'Messages',
               url: pageUrl('reference/replies'),
-              description: 'The reply contract: ok lines, tables, bounds, JSON, refusals and try lines.',
+              description: 'Every reply, diagnostic and refusal the tool prints, rendered from the binary.',
             },
             {
-              label: 'Refusals and findings',
-              url: pageUrl('reference/refusals'),
-              description: 'Every refusal code with its example and repair, and the check findings by severity.',
+              label: 'Configuration',
+              url: pageUrl('reference/configuration'),
+              description: 'Every setting with its default and the source of the default.',
             },
           ],
         }),

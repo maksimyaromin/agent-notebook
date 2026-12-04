@@ -21,6 +21,8 @@ Update the Cargo workspace version, every npm package version and the launcher's
 sh scripts/release/check-versions.sh
 ```
 
+The quickstart shows the output of `anb setup`, which prints the version, so `./scripts/docs-reference.sh` renders it again for the new version.
+
 Write the release entry in `CHANGELOG.md` under a heading such as `## agent-notebook v2026.09.12.0.9.0`. Start with what the release changes for a user, use the applicable `New`, `Improved`, `Fixed` and `Upgrade notes` sections, and name the package version. Include pull request references when available. The workflow extracts this entry as the release notes and refuses a tag without one. Inspect the extraction before tagging:
 
 ```sh

@@ -13,27 +13,12 @@ export const sidebar = [
     items: [{ slug: 'start/what-it-is' }, { slug: 'start/quickstart' }],
   },
   {
-    label: 'Guides',
-    items: [
-      { slug: 'guides/ideas' },
-      { slug: 'guides/domain' },
-      { slug: 'guides/session' },
-      { slug: 'guides/tasks' },
-      { slug: 'guides/knowledge' },
-      { slug: 'guides/agents' },
-      { slug: 'guides/customization' },
-      { slug: 'guides/atlas' },
-      { slug: 'guides/your-own-notebook' },
-    ],
-  },
-  {
     label: 'Reference',
     items: [
       { slug: 'reference/commands' },
       { slug: 'reference/records' },
-      { slug: 'reference/status' },
+      { slug: 'reference/configuration' },
       { slug: 'reference/replies' },
-      { slug: 'reference/refusals' },
       { slug: 'reference/measurements' },
     ],
   },

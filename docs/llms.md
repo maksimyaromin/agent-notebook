@@ -1,6 +1,6 @@
 ---
 title: llms.txt and AGENTS.md
-description: 'Plain Markdown exports of the book and instructions for agents using or developing anb.'
+description: 'Plain Markdown exports of the book, and where an agent that uses or develops anb starts.'
 ---
 
 ## Read the book as Markdown
@@ -17,11 +17,9 @@ Use the index to choose a page, or the full export when the task needs the whole
 
 ## Use a notebook in a project
 
-`anb setup --agent <host>` installs the workflow skill and references alongside the agent instructions. Choose `claude-code`, `codex` or `agents-md`. Start with `anb recall` for current work, the conversation's remembered Task and the standing rules. Read the selected Task before continuing; several active Tasks do not imply that the first one is yours.
+`anb setup` installs the reference skill where each agent finds skills, a short block in the agent's instructions, and hooks that print what a session should know. In a session without hooks, `anb context` prints the current task and the rules, and `anb context <path>` prints the records bound to a file before it changes. `anb --help` and `anb <command> --help` list the commands, and `--json` prints the typed fields of any reply.
 
-Use `anb --help` or `anb <verb> --help` to look up commands. Default replies use standard TOON, and `--json` provides the same structured result. The installed skill includes the working method, examples and recovery guidance without requiring this site. Team workflow extensions belong in `.agents/anb.md`; personal practices can stay in a personal notebook.
-
-Reading needs no installation or special skill. Notebook records are ordinary Markdown with typed headers, meaningful titles, short bodies and links to related records or external sources. An agent that only reads repository files can still use the knowledge. See [Agent integrations](guides/agents.md) for setup and [Personal memory](guides/your-own-notebook.md) for audience boundaries.
+Reading needs no installation and no skill. Records are Markdown files under `.agent-notebook/` with a short frontmatter, meaningful titles and links to related records or outside sources, so an agent that only reads the repository's files can still use them. [Records and files](reference/records.md) describes the format.
 
 ## Change this repository
 

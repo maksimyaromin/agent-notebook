@@ -1,12 +1,19 @@
 #!/bin/sh
-# The reference pages the binary writes: the command list and the message
-# catalog come from `anb skill`, so the site cannot say what the tool does
-# not do. `--check` fails when a committed page differs from the rendering.
+# The pages the binary writes. The command list and the message catalog come
+# from `anb skill`, and an output block in any page is the binary's own
+# output on a fixture repository, so the site cannot say what the tool does
+# not do.
+# `--check` fails when a committed page differs from the rendering.
 set -eu
 cd "$(dirname "$0")/.."
+root=$(pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-cargo run --quiet --locked -- skill "$tmp" >/dev/null
+cargo build --quiet --locked
+target=$(cargo metadata --format-version 1 --no-deps | sed -n 's/.*"target_directory":"\([^"]*\)".*/\1/p')
+mkdir "$tmp/bin"
+ln -s "$target/debug/anb" "$tmp/bin/anb"
+"$tmp/bin/anb" skill "$tmp/skill" >/dev/null
 
 # A skill reference becomes a docs page: Starlight frontmatter in front, the
 # title heading dropped (the page has its own), the contents list dropped
@@ -21,19 +28,91 @@ page() {
     { skip = 0; begun = 1; print }
   ' "$1"
 }
-page "$tmp/references/commands.md" "Commands" "Every anb command with its options and one reply, rendered from the binary." > "$tmp/commands.page"
-page "$tmp/references/messages.md" "Messages" "Every diagnostic and refusal anb prints, with an example and the help line that resolves it, rendered from the binary." > "$tmp/replies.page"
+mkdir -p "$tmp/pages/reference"
+page "$tmp/skill/references/commands.md" "Commands" "Every anb command with its options and one reply, rendered from the binary." > "$tmp/pages/reference/commands.md"
+page "$tmp/skill/references/messages.md" "Messages" "Every diagnostic and refusal anb prints, with an example and the help line that resolves it, rendered from the binary." > "$tmp/pages/reference/replies.md"
+rendered="reference/commands.md reference/replies.md"
+
+# A page shows the binary's output through three comments, which the site
+# does not draw:
+#
+#   <!-- fixture: shop -->   the page runs in a git repository made from
+#                            scripts/docs-fixtures/shop/, committed by Alice
+#                            Baker
+#   <!-- run: <command> -->  runs a command there and shows nothing, for a
+#                            step the page tells in words
+#   <!-- output -->          the next fenced block is a transcript: each line
+#                            that begins with "$ " is run there, in page
+#                            order, and is followed by what it printed
+#
+# The repository's commits carry a fixed date, so a commit hash a page shows
+# changes only with the files committed: the version setup writes, the
+# skill it installs. The binary runs with an empty home directory, so no
+# personal notebook of the machine reaches a page. It dates a record or a
+# log entry by the clock, so the date of the run is printed as the
+# fixture's day.
+day=2026-12-01
+transcript() {
+  fixture=$(sed -n 's/^<!-- fixture: \(.*\) -->$/\1/p' "docs/$1" | head -n 1)
+  repository="$tmp/fixtures/$1"
+  mkdir -p "$repository" "$tmp/home/$1"
+  cp -R "scripts/docs-fixtures/$fixture/." "$repository"
+  (
+    cd "$repository"
+    export PATH="$tmp/bin:$PATH" HOME="$tmp/home/$1" TZ=UTC NO_COLOR=1 GIT_CONFIG_NOSYSTEM=1
+    export GIT_AUTHOR_DATE="${day}T09:00:00Z" GIT_COMMITTER_DATE="${day}T09:00:00Z"
+    unset ANB_NOTEBOOK ANB_AUTHOR ANB_AGENT ANB_SESSION CODEX_THREAD_ID CLAUDE_ENV_FILE CLICOLOR_FORCE
+    git init --quiet --initial-branch=main
+    git config user.name "Alice Baker"
+    git config user.email alice@example.com
+    git add --all
+    git commit --quiet --message "Start the shop"
+    awk -v day="$day" '
+      BEGIN { "date +%Y-%m-%d" | getline today; close("date +%Y-%m-%d") }
+      /^<!-- run: .* -->$/ {
+        print
+        command = substr($0, 11, length($0) - 14)
+        if (system("(" command ") >/dev/null 2>&1") != 0) {
+          print "the step `" command "` failed" > "/dev/stderr"
+          exit 1
+        }
+        next
+      }
+      /^<!-- output -->$/ { print; marked = 1; next }
+      marked && /^```/ { print; marked = 0; inside = 1; next }
+      inside && /^```/ { print; inside = 0; next }
+      inside && /^\$ / {
+        print
+        command = "(" substr($0, 3) ") 2>&1"
+        while ((command | getline line) > 0) {
+          gsub(today, day, line)
+          print line
+        }
+        close(command)
+        next
+      }
+      inside { next }
+      { print }
+    ' "$root/docs/$1"
+  )
+}
+for path in $(grep -rl '^<!-- fixture: ' docs | sed 's|^docs/||'); do
+  mkdir -p "$tmp/pages/$(dirname "$path")"
+  transcript "$path" > "$tmp/pages/$path"
+  rendered="$rendered $path"
+done
 
 if [ "${1:-}" = "--check" ]; then
   status=0
-  for name in commands replies; do
-    if ! diff -u "docs/reference/$name.md" "$tmp/$name.page" >/dev/null 2>&1; then
-      echo "docs/reference/$name.md differs from the binary's rendering; run ./scripts/docs-reference.sh"
+  for path in $rendered; do
+    if ! diff -u "docs/$path" "$tmp/pages/$path" >/dev/null 2>&1; then
+      echo "docs/$path differs from the binary's rendering; run ./scripts/docs-reference.sh"
       status=1
     fi
   done
   exit $status
 fi
-cp "$tmp/commands.page" docs/reference/commands.md
-cp "$tmp/replies.page" docs/reference/replies.md
-echo "ok: docs/reference/commands.md and docs/reference/replies.md rendered"
+for path in $rendered; do
+  cp "$tmp/pages/$path" "docs/$path"
+  echo "ok: docs/$path rendered"
+done
