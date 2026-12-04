@@ -325,7 +325,7 @@ The checksum covers every character of the bound lines except three: the line en
 - the whole range is indented or dedented by the same whitespace, as when a function moves into a module or is wrapped in a block;
 - line endings change between LF and CRLF, or trailing whitespace is stripped.
 
-Any other change gives a different checksum: a changed token, a changed comment, changed spacing inside a line, a line joined or split, an inserted blank line, one line indented differently from its neighbours. The last case matters in Python, YAML and Makefiles, where the indentation of one line changes the meaning. The conformance vectors in `crates/anb-core/tests/vectors/checksums.tsv` pin each case on seven lines of a Rust file:
+Any other change gives a different checksum: a changed token, a changed comment, changed spacing inside a line, a line joined or split, an inserted blank line, one line indented differently from its neighbours. The last case matters in Python, YAML and Makefiles, where the indentation of one line changes the meaning. The [conformance vectors](#conformance-vectors) pin each case on seven lines of a Rust file:
 
 | Change | Checksum |
 |---|---|
@@ -368,6 +368,18 @@ When the lines are no longer where the record says, anb looks for a window of th
 
 The files searched are those git lists (`git ls-files -co --exclude-standard`), without `.agent-notebook/`, and without files that have a zero byte in their first 8,000 bytes. That is the test git itself uses to call a file binary (`FIRST_FEW_BYTES` in its `xdiff-interface.c`, read on 2026-12-03).
 
+### Conformance vectors
+
+The vectors under [`crates/anb-core/tests/vectors/`](https://github.com/maksimyaromin/agent-notebook/tree/main/crates/anb-core/tests/vectors) let a second implementation of the checksum, the search and the patterns prove that it reads bindings as anb does. Each table is tab-separated, a line that begins with `#` is a comment, and a file a row names is in the same directory. The directory's `.gitattributes` sets `-text`, so git keeps every file byte for byte, line ends included.
+
+| Table | A row holds | An implementation passes when |
+|---|---|---|
+| `checksums.tsv` | a file, the first and the last line of a range, and a checksum | the checksum of those lines is the checksum of the row |
+| `locations.tsv` | a file, the number of lines in a window, a wanted checksum, and the first line of each window that has it, as many as there are | the search of the file finds those windows and no other |
+| `patterns.tsv` | a pattern, a path relative to the repository root, and `yes` or `no` | the pattern matches the path when the row says `yes`, and only then |
+
+In this repository `cargo test -p anb-core --test checksum --test pattern` reads the three tables.
+
 ### The check of one binding
 
 For a binding with lines:
@@ -401,7 +413,7 @@ Whether a binding passes never depends on history. History names the commit, and
 - For changed lines: `git log --format='%h %an %ad %s' <record's commit>..HEAD -- <path>` lists the commits that touched the file since. The diagnostic prints the first three and the count.
 - The help line prints the command that shows the change: `git diff <record's commit> HEAD -- <path>`.
 
-One run of the check asks git each of these questions once for all the bindings that need it. A git call that does not answer within the deadline on [Measurements](measurements.md#the-deadlines) is abandoned.
+One run of the check asks git each of these questions once for all the bindings that need it. A git call that does not answer within 1 second is abandoned, and [Measurements](measurements.md#how-long-the-check-and-the-context-take) gives the source of the deadline.
 
 ### What a binding does not claim
 
