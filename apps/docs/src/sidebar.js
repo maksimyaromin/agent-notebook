@@ -15,6 +15,14 @@ export const sidebar = [
   {
     label: 'Setups',
     items: [
+      { slug: 'setups' },
+      { slug: 'setups/claude-code' },
+      { slug: 'setups/codex' },
+      { slug: 'setups/pi' },
+      { slug: 'setups/agents-md' },
+      { slug: 'setups/other-agents' },
+      { slug: 'setups/session-start' },
+      { slug: 'setups/keep-and-check' },
       { slug: 'setups/pocock-skills' },
       { slug: 'setups/superpowers' },
       { slug: 'setups/spec-kit' },
