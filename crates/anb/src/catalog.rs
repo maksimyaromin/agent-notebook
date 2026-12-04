@@ -269,6 +269,8 @@ pub fn text(message: &Message) -> Text {
             .help("`anb update` installs it; until then this anb reads the notebook and does not write it"),
         Message::OlderFormat => Text::new("this notebook is format 1")
             .help("`anb migrate --dry-run` shows what migration changes"),
+        Message::GlobalOlderFormat => Text::new("this notebook is format 1")
+            .help("`anb migrate --global --dry-run` shows what migration changes"),
         Message::CurrentFormat { format } => {
             Text::new(format!("this notebook is format {format} already"))
         }

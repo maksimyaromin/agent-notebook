@@ -403,6 +403,7 @@ fn refusals() -> Vec<Message> {
             path: "/home/ada/anb/notes".to_owned(),
         },
         Message::OlderFormat,
+        Message::GlobalOlderFormat,
         Message::NewerFormat { format: 3 },
         Message::VersionTooOld {
             file: SETTINGS.to_owned(),

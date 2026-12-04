@@ -6,14 +6,16 @@
 //! stopped half way is finished by running it again: the files it already
 //! rewrote are format 2, and they lend their fields to the declarations.
 
+mod grammar;
+
 use crate::binding::Item;
 use crate::config::{DeclaredField, FORMAT, MIN_VERSION};
-use crate::format1::{FindingCode, RecordFile};
 use crate::notebook::{Place, type_directory};
 use crate::record::{BUILT_IN_FIELDS, FieldValue, Name, Type, compose};
 use crate::tree::{Kind, Tree};
 use crate::write::Reply;
 use crate::{Storage, StorageError};
+use grammar::Format1Record;
 use semver::Version;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -376,15 +378,9 @@ impl Source<'_> {
     /// 1 record whose fields can be read: a frontmatter with an `id`,
     /// closed by its fence.
     fn rewrite(&self, tree: &dyn Tree) -> Option<(Rewrite, String)> {
-        let file = RecordFile::parse(self.text);
+        let file = Format1Record::parse(self.text);
         file.field("id")?;
-        let unread = file.findings().iter().any(|finding| {
-            matches!(
-                finding.code,
-                FindingCode::NoEnvelope | FindingCode::UnclosedEnvelope
-            )
-        });
-        if unread {
+        if !file.is_closed() {
             return None;
         }
         let file_name = self.path.rsplit('/').next()?;
@@ -444,7 +440,7 @@ struct Fields {
 }
 
 impl Fields {
-    fn read(file: &RecordFile, text: &str, word: &str, tree: &dyn Tree) -> Self {
+    fn read(file: &Format1Record, text: &str, word: &str, tree: &dyn Tree) -> Self {
         let mut fields = Fields::default();
         let mut seen: BTreeMap<&str, usize> = BTreeMap::new();
         let assigned = file.field("taken-by").is_some();
@@ -454,7 +450,7 @@ impl Fields {
             let line = file
                 .field_entries(key)
                 .nth(*occurrence)
-                .and_then(|(_, line)| line);
+                .map(|(_, line)| line);
             *occurrence += 1;
             let written = written_value(text, line);
             let said = match key {
@@ -636,7 +632,7 @@ fn written_value(text: &str, line: Option<usize>) -> Option<String> {
 /// Adds the fields that format 2 does not build in of `text`, the file of
 /// a format 2 record of `record_type`.
 fn carry(carried: &mut BTreeMap<String, Vec<Type>>, text: &str, record_type: Type) {
-    for (field, _) in RecordFile::parse(text).fields() {
+    for (field, _) in Format1Record::parse(text).fields() {
         if BUILT_IN_FIELDS.contains(&field) {
             continue;
         }
@@ -660,7 +656,7 @@ fn carry_format_2(
                 let Ok(text) = notebook.read(&path) else {
                     continue;
                 };
-                if RecordFile::parse(&text).field("id").is_none() {
+                if Format1Record::parse(&text).field("id").is_none() {
                     carry(carried, &text, record_type);
                 }
             }

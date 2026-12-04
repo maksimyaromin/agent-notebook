@@ -34,8 +34,8 @@ Shared project meaning belongs in the project notebook. A personal practice belo
 
 | Path | What it holds |
 |---|---|
-| `crates/anb-core` | the record model and grammar, notebook operations, memory queries, Status, Debt and check; no filesystem, git or network of its own |
-| `crates/anb` | the command line: clap, filesystem storage, one structured TOON/JSON projection, recovery, locking, sessions, hooks, setup and skill generation |
+| `crates/anb-core` | the record and its grammar, bindings and their checksum, the notebook, check, the context a session receives, the writing commands, settings, and the migration from format 1; no filesystem, git or network of its own |
+| `crates/anb` | the command line: clap, the catalog of every printed text, the reports, filesystem storage, git, the harness adapters and hooks, setup and its wizard, update, and skill generation |
 | `.agents/skills/` | the skill the tool installs into projects, `anb`, rendered from the binary |
 | `docs/`, `apps/docs` | the book and the Astro Starlight app that serves it; `tools/docs/check.mjs` is the docs check |
 | `packages/` | the npm shim package and one package per platform; `scripts/release/` the release tooling |

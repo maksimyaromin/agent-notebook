@@ -1155,7 +1155,8 @@ mod the_notebook_as_a_whole {
     }
 
     #[test]
-    fn without_a_limit_a_rule_list_that_passes_a_hook_text_of_ten_thousand_characters_fails() {
+    fn with_the_default_limit_title_lines_of_ten_thousand_characters_pass_and_longer_ones_are_reported()
+     {
         let title = "t".repeat(97);
         let many: Vec<&str> = std::iter::repeat_n(title.as_str(), 100).collect();
         assert_eq!(found(&rules(&many), &Config::default()), []);

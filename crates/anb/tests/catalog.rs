@@ -230,6 +230,7 @@ fn messages() -> Vec<Message> {
             },
         ),
         Message::OlderFormat,
+        Message::GlobalOlderFormat,
         Message::CurrentFormat { format: 2 },
         Message::UncommittedChanges {
             directory: ".agent-notebook".to_owned(),

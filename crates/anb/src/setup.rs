@@ -5,7 +5,7 @@
 //! a `managed-by: anb` line, a link by its name and target, a CI file by
 //! its name.
 
-mod format1;
+mod version_0_10;
 
 use crate::git;
 use crate::harness::{
@@ -562,6 +562,9 @@ pub fn global(site: &Site, rules: Option<RulesDelivery>) -> Result<Setup, Box<Me
     let mut setup = Setup::new(&site.repository);
     let file = PathBuf::from(&site.name).join(SETTINGS);
     if site.read(&file)?.is_none() {
+        if has_entries(&site.notebook) {
+            return Err(Box::new(Message::GlobalOlderFormat));
+        }
         setup.push(written(site, &file, NEW_SETTINGS.to_owned(), false));
     }
     let directories = site.directories();
@@ -600,12 +603,12 @@ pub fn global_removal(site: &Site) -> Setup {
 /// # Errors
 /// As [`changes`], and a file that cannot be written.
 pub fn migration(site: &Site) -> Result<Option<Reply>, Box<Message>> {
-    let agents = format1::installed(site)?;
+    let agents = version_0_10::installed(site)?;
     if agents.is_empty() {
         return Ok(None);
     }
     let mut cleaned = Vec::new();
-    for change in format1::removal(site)? {
+    for change in version_0_10::removal(site)? {
         harness::write(&site.repository, std::slice::from_ref(&change))?;
         cleaned.push(Row::of(site, change));
     }
@@ -924,7 +927,7 @@ fn skill_row(site: &Site, directory: &str) -> Result<Row, Box<Message>> {
             });
         }
     }
-    for file in format1::SKILL_FILES {
+    for file in version_0_10::SKILL_FILES {
         let path = root.join(file);
         if present && site.read(&path)?.is_some() {
             changes.push(Change {
@@ -964,7 +967,7 @@ fn skill_removal_row(site: &Site, directory: &str, files: &[&str]) -> Result<Row
     } else {
         files.to_vec()
     };
-    names.extend(format1::SKILL_FILES);
+    names.extend(version_0_10::SKILL_FILES);
     for file in names {
         let path = root.join(file);
         if site.read(&path)?.is_some() {
@@ -986,8 +989,8 @@ fn skill_removal_row(site: &Site, directory: &str, files: &[&str]) -> Result<Row
 /// The removal of the atlas skill of 0.10 wherever it is anb's.
 fn atlas_rows(site: &Site) -> Result<Vec<Row>, Box<Message>> {
     let mut rows = Vec::new();
-    for directory in format1::ATLAS_DIRECTORIES {
-        let row = skill_removal_row(site, directory, &format1::ATLAS_FILES)?;
+    for directory in version_0_10::ATLAS_DIRECTORIES {
+        let row = skill_removal_row(site, directory, &version_0_10::ATLAS_FILES)?;
         if row.action == SetupAction::Removed {
             rows.push(row);
         }

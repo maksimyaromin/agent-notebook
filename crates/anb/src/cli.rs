@@ -553,6 +553,7 @@ struct Location {
     root: PathBuf,
     directory: PathBuf,
     name: String,
+    global: bool,
 }
 
 /// The notebook of the project `start` runs in, or with `global` the
@@ -569,6 +570,7 @@ fn locate(start: &Origin, global: bool) -> Result<Location, Refusal> {
             directory: home.join(NOTEBOOK_DIR),
             root: home,
             name: format!("~/{NOTEBOOK_DIR}"),
+            global: true,
         }
     } else {
         let root = project_anchor(&start.directory).to_path_buf();
@@ -577,6 +579,7 @@ fn locate(start: &Origin, global: bool) -> Result<Location, Refusal> {
             name: relative_name(&root, &directory),
             directory,
             root,
+            global: false,
         }
     };
     if location.directory.is_dir() {
@@ -609,7 +612,7 @@ fn relative_name(root: &Path, directory: &Path) -> String {
 fn open(location: &Location, tree: &impl Tree) -> Result<(FsStorage, Config), Refusal> {
     let storage = FsStorage::new(location.directory.clone());
     let config = settings::load(&storage, tree, &location.name);
-    ensure_current(&storage, &config)?;
+    ensure_current(&storage, &config, location)?;
     Ok((storage, config))
 }
 
@@ -617,10 +620,18 @@ fn open(location: &Location, tree: &impl Tree) -> Result<(FsStorage, Config), Re
 /// or one without `config.toml`, which 0.10 never wrote and `setup` and
 /// `migrate` always write. A directory that cannot be read is not refused
 /// here, so that the read which follows reports why.
-fn ensure_current(storage: &FsStorage, config: &Config) -> Result<(), Refusal> {
+fn ensure_current(
+    storage: &FsStorage,
+    config: &Config,
+    location: &Location,
+) -> Result<(), Refusal> {
     let settings = storage.exists(TEAM_FILE).unwrap_or(true);
     if config.format < FORMAT || !settings {
-        return Err(Box::new(Message::OlderFormat));
+        return Err(Box::new(if location.global {
+            Message::GlobalOlderFormat
+        } else {
+            Message::OlderFormat
+        }));
     }
     Ok(())
 }
@@ -1171,7 +1182,6 @@ fn run_migrate(start: &Origin, args: &MigrateArgs, json: bool) -> Result<ExitCod
     } else {
         let home = std::env::var_os("HOME").map(PathBuf::from);
         user_root(home.as_deref())
-            .ok()
             .and_then(|user| personal_root(&location.root, &user).ok())
             .filter(|store| store.is_dir())
     };

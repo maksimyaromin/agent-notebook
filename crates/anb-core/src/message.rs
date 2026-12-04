@@ -86,6 +86,9 @@ pub enum Message {
     },
     /// The notebook is written in format 1.
     OlderFormat,
+    /// The global notebook is written in format 1.
+    #[serde(rename = "older-format")]
+    GlobalOlderFormat,
     /// `anb migrate` was given a notebook already written in `format`.
     CurrentFormat {
         format: u32,

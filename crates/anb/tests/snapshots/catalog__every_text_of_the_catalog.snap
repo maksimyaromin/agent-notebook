@@ -110,6 +110,10 @@ error[older-format]: this notebook is format 1
  |
  = help: `anb migrate --dry-run` shows what migration changes
 
+error[older-format]: this notebook is format 1
+ |
+ = help: `anb migrate --global --dry-run` shows what migration changes
+
 error[current-format]: this notebook is format 2 already
 
 error[uncommitted-changes]: .agent-notebook has uncommitted changes
@@ -657,7 +661,7 @@ error[duplicate-name]: a record named decision.emails-are-in-english exists
  = note: ~/.agent-notebook/archive/decisions/decision.emails-are-in-english.md
  = help: keep the record where it is
 
-     Summary 19,526 records, 1 binding: 98 errors, 15 warnings
+     Summary 19,526 records, 1 binding: 99 errors, 15 warnings
              6 errors can be fixed with `anb check --fix`
 
        Fixed decision.order-delete-keeps-invoices
@@ -687,6 +691,7 @@ error[update-failed] `pnpm add --global @supolka/agent-notebook@0.12.0` did not 
 error[update-failed] `pnpm add --global @supolka/agent-notebook@0.12.0` was stopped before it exited
 error[shadowed] the anb on PATH is still anb 0.11.4
 .agent-notebook/config.toml: warning[bad-config] min-version cannot be "0.12"
+error[older-format] this notebook is format 1
 error[older-format] this notebook is format 1
 error[current-format] this notebook is format 2 already
 error[uncommitted-changes] .agent-notebook has uncommitted changes
@@ -779,7 +784,7 @@ error[project-reference] decision.emails-are-in-english refers to 2 records of t
 error[project-reference] 1 record of this project refers to decision.emails-are-in-english
 error[project-reference] 2 records of the global notebook refer to decision.emails-are-in-english
 error[duplicate-name] a record named decision.emails-are-in-english exists
-     Summary 19,526 records, 1 binding: 98 errors, 15 warnings
+     Summary 19,526 records, 1 binding: 99 errors, 15 warnings
              6 errors can be fixed with `anb check --fix`
 
 warning[bad-config]: delivery.rules cannot be "lists"

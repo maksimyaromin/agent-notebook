@@ -29,6 +29,16 @@ fn list_is_refused_with_the_command_that_migrates_it() {
 }
 
 #[test]
+fn list_of_the_global_notebook_is_refused_with_the_command_that_migrates_it() {
+    let listed = format_1().anb(&["list", "--global"]);
+    assert_eq!(refusal(&listed), REFUSAL);
+    assert!(
+        stderr(&listed).contains("`anb migrate --global --dry-run`"),
+        "{listed:?}"
+    );
+}
+
+#[test]
 fn list_is_refused_when_config_toml_names_format_1() {
     let repository = format_1();
     repository.write(".agent-notebook/config.toml", "format = 1\n");
@@ -62,6 +72,18 @@ fn setup_is_refused_on_a_notebook_without_either_settings_file() {
     fs::remove_file(repository.root().join(".agent-notebook/config")).unwrap();
     let set_up = repository.anb(&["setup", "--yes"]);
     assert_eq!(refusal(&set_up), REFUSAL);
+    assert!(!repository.exists(".agent-notebook/config.toml"));
+}
+
+#[test]
+fn setup_of_the_global_notebook_is_refused_and_writes_no_settings() {
+    let repository = format_1();
+    let set_up = repository.anb(&["setup", "--global"]);
+    assert_eq!(refusal(&set_up), REFUSAL);
+    assert!(
+        stderr(&set_up).contains("`anb migrate --global --dry-run`"),
+        "{set_up:?}"
+    );
     assert!(!repository.exists(".agent-notebook/config.toml"));
 }
 

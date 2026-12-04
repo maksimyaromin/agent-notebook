@@ -304,6 +304,12 @@ error[older-format]: this notebook is format 1
  = help: `anb migrate --dry-run` shows what migration changes
 ```
 
+```text
+error[older-format]: this notebook is format 1
+ |
+ = help: `anb migrate --global --dry-run` shows what migration changes
+```
+
 ### newer-format
 
 ```text

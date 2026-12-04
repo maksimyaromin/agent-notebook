@@ -12,10 +12,8 @@
 //! for a file it did not write, and following one would let a link
 //! committed to a project decide what a later reader's `show` prints.
 
-use anb_core::format1::{ARCHIVE_DIR, RecordType};
 use anb_core::{Storage, StorageError};
 use sha2::{Digest, Sha256};
-use std::ffi::OsStr;
 use std::fmt::Write as _;
 use std::fs;
 use std::io::{ErrorKind, Write as _};
@@ -58,145 +56,17 @@ pub fn project_anchor(start: &Path) -> &Path {
     start
 }
 
-/// Where the notebook lives when nobody names one: `.agent-notebook` in the
-/// project `start` belongs to. At the repository root it appears on first
-/// write; outside any repository, `start` itself hosts it.
-#[must_use]
-pub fn resolve_root(start: &Path) -> PathBuf {
-    project_anchor(start).join(NOTEBOOK_DIR)
-}
-
-/// The notebook root for this call: the one the flags name, else the one
-/// the environment names, else [`resolve_root`]'s default. A notebook may
-/// sit beside the code and be committed with it, hide in a git-ignored
-/// corner, or live outside the repository altogether.
-///
-/// `--notebook` and `--global` name a root two ways and share the flag
-/// rung, so a call using both is refused rather than ranked. `--global`
-/// names the user's own notebook, `NOTEBOOK_DIR` in `home`, which is the
-/// same directory a call made from the home directory would find.
-///
-/// A named path anchors differently from `from_env`, because they are typed
-/// at different moments: a flag arrives with a known working directory and
-/// is read from there, while `ANB_NOTEBOOK` is exported once and outlives
-/// every `cd`, so it is read from the project. Anchoring the variable on
-/// the working directory would make one export mean a different notebook in
-/// every directory. `home` is exported the same way, and is required
-/// absolute for the same reason.
-///
-/// # Errors
-/// The reason, when both flags name a root, or when `--global` has no
-/// absolute home to name one in.
-pub fn notebook_root(
-    start: &Path,
-    named: Option<&Path>,
-    global: bool,
-    home: Option<&Path>,
-    from_env: Option<&OsStr>,
-) -> Result<PathBuf, String> {
-    if global {
-        if named.is_some() {
-            return Err("notebook: pass exactly one of --notebook <path>, --global".to_owned());
-        }
-        return user_root(home);
-    }
-    if let Some(named) = named {
-        return Ok(start.join(named));
-    }
-    Ok(match from_env.filter(|chosen| !chosen.is_empty()) {
-        Some(chosen) => project_anchor(start).join(chosen),
-        None => resolve_root(start),
-    })
-}
-
 /// The user's own notebook root inside `home`: the notebook `--global`
-/// names, and the one Recall may include as an explicit personal audience.
-///
-/// # Errors
-/// The reason, when there is no absolute home to name one in.
-pub fn user_root(home: Option<&Path>) -> Result<PathBuf, String> {
-    let Some(home) = home else {
-        return Err(
-            "notebook: --global names a notebook in the home directory, and this run knows no home"
-                .to_owned(),
-        );
-    };
-    if !home.is_absolute() {
-        return Err(format!(
-            "notebook: the home directory is not an absolute path: {}",
-            home.display()
-        ));
-    }
-    Ok(home.join(NOTEBOOK_DIR))
-}
-
-/// Why `root` cannot hold a notebook, when it cannot. A path that names a
-/// file is not a directory to put records in, and the first write's "File
-/// exists" would be a true error about the wrong thing.
+/// names. `None` without a home, or with one that is not an absolute
+/// path.
 #[must_use]
-pub fn unusable_root(root: &Path) -> Option<String> {
-    if root.exists() && !root.is_dir() {
-        return Some(format!(
-            "notebook: {} is a file, not a notebook directory",
-            root.display()
-        ));
-    }
-    record_directories()
-        .chain(std::iter::once(".migrations.tmp".to_owned()))
-        .chain(std::iter::once(
-            crate::format1::session::DIRECTORY.to_owned(),
-        ))
-        .map(|relative| root.join(relative))
-        .find(|directory| is_symlink(directory))
-        .map(|directory| {
-            format!(
-                "notebook: {} is a link, not a notebook directory",
-                directory.display()
-            )
-        })
+pub fn user_root(home: Option<&Path>) -> Option<PathBuf> {
+    home.filter(|home| home.is_absolute())
+        .map(|home| home.join(NOTEBOOK_DIR))
 }
-
-/// Every directory under the root that a record's path passes through.
-///
-/// The seam refuses a record that is a symlink, but it walks a directory
-/// without asking: a `tasks` linked elsewhere and committed to a project
-/// would have every listing read files the notebook never wrote, and every
-/// write land outside it. The set is the notebook's own and settled, so
-/// proving it costs one `lstat` each and no reading at all.
-fn record_directories() -> impl Iterator<Item = String> {
-    std::iter::once(ARCHIVE_DIR.to_owned()).chain(RecordType::ALL.into_iter().flat_map(|of| {
-        let directory = of.directory();
-        [directory.to_owned(), format!("{ARCHIVE_DIR}/{directory}")]
-    }))
-}
-
-/// Name this run's leavings in the notebook's own ignore file: the lock a
-/// writer takes and the temp file an interrupted write leaves behind belong
-/// to a machine, not to the project's history.
-///
-/// A notebook that already states its own rules keeps them, and a root that
-/// refuses the file works exactly as well — only git sees the difference.
-pub fn ignore_leavings(root: &Path) {
-    let _ = fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(root.join(".gitignore"))
-        .and_then(|mut file| std::io::Write::write_all(&mut file, ignored_names().as_bytes()));
-}
-
-/// The lock file's name in the notebook root. It carries no `.md` suffix
-/// and sits outside every type directory, so no listing, query, or check
-/// can mistake it for a record.
-pub const LOCK_FILE: &str = ".lock";
 
 /// The suffix on the temp file [`FsStorage::write`] renames from.
 const TEMP_SUFFIX: &str = "tmp";
-
-/// What a notebook committed with its project must not carry: the two
-/// names a run leaves behind, each written by the code above it.
-fn ignored_names() -> String {
-    format!("# A run's leavings, not the project's history.\n{LOCK_FILE}\n*.{TEMP_SUFFIX}\n")
-}
 
 pub const NOTEBOOK_ENV: &str = "ANB_NOTEBOOK";
 

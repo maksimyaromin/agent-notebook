@@ -685,6 +685,7 @@ fn place(message: &Message) -> Place {
         Message::NewerFormat { .. }
         | Message::ReadByOlderVersion { .. }
         | Message::OlderFormat
+        | Message::GlobalOlderFormat
         | Message::CurrentFormat { .. }
         | Message::UncommittedChanges { .. }
         | Message::NoRepository { .. }

@@ -25,7 +25,6 @@ dependencies = [
  "jsonc-parser",
  "libc",
  "portable-pty",
- "reddb-io-toon",
  "semver",
  "serde",
  "serde_json",
@@ -906,15 +905,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "513962919efc330f829edb2535844d1b912b0fbe2ca165d613e4e8788bb05a5a"
 dependencies = [
  "rand_core",
-]
-
-[[package]]
-name = "reddb-io-toon"
-version = "0.29.8"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "972efbbd42db652a44aa1a6dbd8cd8a76dd2b7a1c5f3b0028411c9e7d0f79b86"
-dependencies = [
- "serde_json",
 ]
 
 [[package]]
