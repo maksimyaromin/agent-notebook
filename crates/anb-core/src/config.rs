@@ -8,6 +8,7 @@
 //! leaves the value before it in force; loading never fails.
 
 use crate::message::Message;
+use crate::record::{BUILT_IN_FIELDS, Type};
 use serde::Serialize;
 use std::collections::BTreeMap;
 
@@ -268,21 +269,6 @@ const WARNINGS: &[&str] = &[
     "shared-branch",
     "bad-config",
 ];
-const TYPES: &[&str] = &["task", "rule", "decision", "note"];
-const BUILT_IN_FIELDS: &[&str] = &[
-    "title",
-    "author",
-    "agent",
-    "created",
-    "tags",
-    "task",
-    "paths",
-    "links",
-    "supersedes",
-    "assignee",
-    "branch",
-];
-
 /// One key of section-and-name form, such as `limits.prompt`.
 struct Setting {
     key: &'static str,
@@ -558,7 +544,13 @@ impl Layering {
             return None;
         };
         let on = types(on).or_else(|| {
-            self.bad_value(file, &format!("{key}.on"), on, Form::Types(TYPES), None);
+            self.bad_value(
+                file,
+                &format!("{key}.on"),
+                on,
+                Form::Types(&Type::WORDS),
+                None,
+            );
             None
         });
         let values = match table.get("values") {
@@ -695,7 +687,7 @@ fn warnings(value: &Value) -> Option<Vec<String>> {
 }
 
 fn types(value: &Value) -> Option<Vec<String>> {
-    words_of(value, |name| TYPES.contains(&name)).filter(|types| !types.is_empty())
+    words_of(value, |name| Type::WORDS.contains(&name)).filter(|types| !types.is_empty())
 }
 
 fn one_line_strings(value: &Value) -> Option<Vec<String>> {

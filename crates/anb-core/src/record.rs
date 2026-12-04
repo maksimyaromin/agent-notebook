@@ -10,6 +10,39 @@ use std::fmt::{self, Write as _};
 
 const FENCE: &str = "---";
 
+/// The four types of record. A record's type is the directory it is filed
+/// in, which may differ from the word its name begins with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Type {
+    Task,
+    Rule,
+    Decision,
+    Note,
+}
+
+impl Type {
+    pub const ALL: [Type; 4] = [Type::Task, Type::Rule, Type::Decision, Type::Note];
+
+    /// The word of each type, in the order of [`Type::ALL`].
+    pub const WORDS: [&'static str; 4] = [
+        Type::Task.word(),
+        Type::Rule.word(),
+        Type::Decision.word(),
+        Type::Note.word(),
+    ];
+
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
+            Type::Task => "task",
+            Type::Rule => "rule",
+            Type::Decision => "decision",
+            Type::Note => "note",
+        }
+    }
+}
+
 /// The words a name begins with: the four types, and `question`, which
 /// format 1 had and whose names stay valid.
 pub const TYPE_WORDS: [&str; 5] = ["task", "rule", "decision", "note", "question"];
@@ -331,7 +364,7 @@ impl Record {
     pub fn declared_fields(&self) -> Vec<(&str, &str)> {
         self.fields
             .iter()
-            .filter(|field| !BUILT_IN.contains(&field.key.as_str()))
+            .filter(|field| !BUILT_IN_FIELDS.contains(&field.key.as_str()))
             .filter_map(|field| match &field.value {
                 Value::Scalar(value) => Some((field.key.as_str(), value.as_str())),
                 Value::List(_) => None,
@@ -414,7 +447,7 @@ impl Record {
 }
 
 /// The built-in fields in the order a new field is written.
-const BUILT_IN: [&str; 11] = [
+pub const BUILT_IN_FIELDS: [&str; 11] = [
     "title",
     "author",
     "agent",
@@ -561,7 +594,7 @@ impl Scan<'_> {
                 record: self.name.clone(),
                 at: line.span(key).in_file(UNPLACED),
                 field: key.to_owned(),
-                near: BUILT_IN
+                near: BUILT_IN_FIELDS
                     .iter()
                     .find(|field| **field == normalized)
                     .map(|field| (*field).to_owned()),
@@ -652,9 +685,13 @@ fn read_entry(line: &str) -> Option<Entry> {
 }
 
 /// Where a field goes when it is added: built-in fields in the order of
-/// [`BUILT_IN`], declared fields after `tags` and before `paths`.
+/// [`BUILT_IN_FIELDS`], declared fields after `tags` and before `paths`.
 fn rank(key: &str) -> usize {
-    let position = |field: &str| BUILT_IN.iter().position(|built_in| *built_in == field);
+    let position = |field: &str| {
+        BUILT_IN_FIELDS
+            .iter()
+            .position(|built_in| *built_in == field)
+    };
     position(key).map_or_else(
         || position("tags").map_or(0, |tags| tags * 2 + 1),
         |index| index * 2,

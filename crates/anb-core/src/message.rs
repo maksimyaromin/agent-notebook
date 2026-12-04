@@ -35,6 +35,19 @@ pub enum Message {
     BadName {
         file: String,
     },
+    /// `files` are every file of the name, in the order the notebook reads
+    /// them.
+    DuplicateName {
+        name: Name,
+        files: Vec<String>,
+    },
+    /// A committed record refers to `target`, a record or a path that
+    /// exists only under `local/`.
+    LocalReference {
+        record: Name,
+        file: String,
+        target: String,
+    },
     MissingField {
         record: Name,
         file: String,
@@ -68,6 +81,8 @@ impl Message {
             | Message::BadFrontmatter { .. }
             | Message::NoFrontmatter { .. }
             | Message::BadName { .. }
+            | Message::DuplicateName { .. }
+            | Message::LocalReference { .. }
             | Message::MissingField { .. }
             | Message::BadValue { .. }
             | Message::UnknownField { .. } => Level::Error,
