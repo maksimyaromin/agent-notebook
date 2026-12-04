@@ -3,8 +3,12 @@
 //! The Core never words a message. The command line turns each value into
 //! its sentence, and a program reads the same value as JSON.
 
+use crate::binding::{BadBinding, Lines};
+use crate::check::Warning;
 use crate::config::{ConfigProblem, SettingsFile};
-use crate::record::Name;
+use crate::history::Commit;
+use crate::notebook::Reference;
+use crate::record::{Name, Type};
 use serde::{Serialize, Serializer};
 
 /// A message serializes to its code, its level and its typed fields.
@@ -60,6 +64,10 @@ pub enum Message {
         field: String,
         value: String,
         form: Form,
+        /// The values a declared field takes, when its value is not one
+        /// of them.
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        values: Vec<String>,
     },
     UnknownField {
         record: Name,
@@ -68,6 +76,130 @@ pub enum Message {
         field: String,
         near: Option<String>,
     },
+    /// `declared_on` holds the types a declared field is declared for, and
+    /// is `None` for a built-in field.
+    MisplacedField {
+        record: Name,
+        #[serde(flatten)]
+        at: Span,
+        field: String,
+        #[serde(rename = "type")]
+        record_type: Type,
+        declared_on: Option<Vec<String>>,
+    },
+    MissingRecord {
+        record: Name,
+        #[serde(flatten)]
+        at: Span,
+        reference: Reference,
+        target: Name,
+    },
+    MissingMention {
+        record: Name,
+        #[serde(flatten)]
+        at: Span,
+        target: Name,
+    },
+    MissingLink {
+        record: Name,
+        #[serde(flatten)]
+        at: Span,
+        target: String,
+    },
+    /// `names` runs from `record` along `reference` back to `record`.
+    Cycle {
+        record: Name,
+        #[serde(flatten)]
+        at: Span,
+        reference: Reference,
+        names: Vec<Name>,
+    },
+    Superseded {
+        record: Name,
+        file: String,
+        by: Name,
+    },
+    /// `record` is the first record of the working set that supersedes
+    /// `target`, and `also` the `supersedes` lines of the others.
+    SupersededTwice {
+        record: Name,
+        #[serde(flatten)]
+        at: Span,
+        target: Name,
+        also: Vec<Span>,
+    },
+    BadBinding {
+        record: Name,
+        #[serde(flatten)]
+        at: Span,
+        #[serde(flatten)]
+        problem: BadBinding,
+    },
+    RuleWithLines {
+        record: Name,
+        #[serde(flatten)]
+        at: Span,
+    },
+    NoChecksum {
+        record: Name,
+        #[serde(flatten)]
+        at: Span,
+        path: String,
+        lines: Lines,
+    },
+    /// The bound text, or the bound file, is at another path. `places`
+    /// holds the first three places found, in path order, and `more`
+    /// counts the rest.
+    Moved {
+        record: Name,
+        #[serde(rename = "type")]
+        record_type: Type,
+        #[serde(flatten)]
+        at: Span,
+        places: Vec<Location>,
+        more: usize,
+        renamed: Option<Renamed>,
+    },
+    /// The bound file exists and the bound lines are nowhere. `path` is the
+    /// bound file, or the file it was renamed to.
+    Modified {
+        record: Name,
+        #[serde(rename = "type")]
+        record_type: Type,
+        #[serde(flatten)]
+        at: Span,
+        path: String,
+        renamed: Option<Renamed>,
+        changes: Option<Changes>,
+    },
+    /// Neither the bound file nor the bound text exists, or the pattern
+    /// matches no file. `pattern` is whether the binding is a pattern other
+    /// than a plain path.
+    Deleted {
+        record: Name,
+        #[serde(rename = "type")]
+        record_type: Type,
+        #[serde(flatten)]
+        at: Span,
+        path: String,
+        pattern: bool,
+        removed_in: Option<Commit>,
+    },
+    /// `size` counts the characters of the title lines of the `rules`
+    /// rules that name no path; `directory` is where rules are filed.
+    RulesOverLimit {
+        directory: String,
+        size: usize,
+        limit: usize,
+        rules: usize,
+    },
+    SharedBranch {
+        record: Name,
+        #[serde(flatten)]
+        at: Span,
+        other: Name,
+        branch: String,
+    },
 }
 
 impl Message {
@@ -75,17 +207,22 @@ impl Message {
     /// raise it.
     #[must_use]
     pub fn level(&self) -> Level {
+        if self.warning().is_some() {
+            Level::Warning
+        } else {
+            Level::Error
+        }
+    }
+
+    /// The code of a warning, which the settings may silence or raise.
+    #[must_use]
+    pub fn warning(&self) -> Option<Warning> {
         match self {
-            Message::BadConfig { .. } => Level::Warning,
-            Message::NewerFormat { .. }
-            | Message::BadFrontmatter { .. }
-            | Message::NoFrontmatter { .. }
-            | Message::BadName { .. }
-            | Message::DuplicateName { .. }
-            | Message::LocalReference { .. }
-            | Message::MissingField { .. }
-            | Message::BadValue { .. }
-            | Message::UnknownField { .. } => Level::Error,
+            Message::BadConfig { .. } => Some(Warning::BadConfig),
+            Message::MissingMention { .. } => Some(Warning::MissingMention),
+            Message::MissingLink { .. } => Some(Warning::MissingLink),
+            Message::SharedBranch { .. } => Some(Warning::SharedBranch),
+            _ => None,
         }
     }
 }
@@ -145,4 +282,30 @@ pub enum Form {
     Date,
     Tags,
     Name,
+    /// One of the values a declared field takes.
+    OneOf,
+}
+
+/// A place where bound text or a bound file was found.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Location {
+    pub path: String,
+    pub lines: Option<Lines>,
+}
+
+/// The rename that took a bound path to `to`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Renamed {
+    pub to: String,
+    pub commit: Commit,
+    pub similarity: u32,
+}
+
+/// The commits that changed a bound file since `since`, the commit that
+/// last wrote the record: the first three, newest first, and their count.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Changes {
+    pub since: String,
+    pub commits: Vec<Commit>,
+    pub count: usize,
 }

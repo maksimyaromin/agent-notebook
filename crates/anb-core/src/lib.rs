@@ -19,11 +19,14 @@
 //! ```
 
 pub mod binding;
+pub mod check;
 pub mod config;
 pub mod format1;
+pub mod history;
 pub mod message;
 pub mod notebook;
 pub mod record;
+pub mod tree;
 
 mod storage;
 

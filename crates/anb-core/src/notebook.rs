@@ -8,7 +8,7 @@ use crate::{Storage, StorageError};
 use serde::Serialize;
 use std::collections::BTreeMap;
 
-mod mention;
+pub(crate) mod mention;
 
 /// Where a record is filed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,8 +45,11 @@ pub struct RecordFile {
 
 #[derive(Debug, Clone)]
 pub struct Notebook {
+    directory: String,
     files: Vec<RecordFile>,
     messages: Vec<Message>,
+    /// Every file with a well-formed name, whether its text is a record or not.
+    names: BTreeMap<Name, Vec<(Place, String)>>,
 }
 
 impl Notebook {
@@ -75,9 +78,30 @@ impl Notebook {
         loading.report_duplicates();
         loading.report_local_references();
         Ok(Self {
+            directory: directory.to_owned(),
             files: loading.files,
             messages: loading.messages,
+            names: loading.names,
         })
+    }
+
+    /// The notebook's directory from the repository root.
+    #[must_use]
+    pub fn directory(&self) -> &str {
+        &self.directory
+    }
+
+    /// Every record, in the order the notebook reads them: the working set,
+    /// the archive, then `local/`, each by type and name.
+    #[must_use]
+    pub fn records(&self) -> &[RecordFile] {
+        &self.files
+    }
+
+    /// Whether a file of the notebook carries `name`, a record or a file
+    /// whose text is not one.
+    pub(crate) fn holds(&self, name: &Name) -> bool {
+        self.names.contains_key(name)
     }
 
     /// What the files gave that is not a record of the format: bad names,
@@ -164,11 +188,11 @@ fn references(record: &Record) -> Vec<(Name, Reference)> {
     let links = record
         .links()
         .into_iter()
-        .filter_map(|link| Name::parse(link).ok())
+        .filter_map(|(link, _)| Name::parse(link).ok())
         .map(|name| (name, Reference::Link));
     let mentions = mention::mentions(record.body())
         .into_iter()
-        .map(|name| (name, Reference::Mention));
+        .map(|(name, _)| (name, Reference::Mention));
     fields.chain(links).chain(mentions).collect()
 }
 
@@ -266,7 +290,7 @@ impl Loading<'_> {
                 .record
                 .links()
                 .into_iter()
-                .map(str::to_owned)
+                .map(|(link, _)| link.to_owned())
                 .chain(bound)
                 .filter(|path| path.starts_with(&local_files));
             let mut targets: Vec<String> = Vec::new();

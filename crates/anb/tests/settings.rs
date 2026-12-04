@@ -484,7 +484,7 @@ mod the_format {
     fn a_newer_format_is_refused_for_writing() {
         assert_eq!(
             load("format = 3\n").ensure_writable(),
-            Err(Message::NewerFormat { format: 3 })
+            Err(Box::new(Message::NewerFormat { format: 3 }))
         );
     }
 }

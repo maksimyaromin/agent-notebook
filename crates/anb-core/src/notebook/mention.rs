@@ -3,13 +3,14 @@
 
 use crate::record::{Name, TYPE_WORDS};
 
-/// The names `body` mentions, first appearance first, each once. A name
+/// The names `body` mentions, first appearance first, each once with the
+/// byte offset of its first appearance. A name
 /// stands at an ASCII word boundary on both sides: `subtask.x` and
 /// `task.x_y` mention nothing, `(task.x)` and a sentence-final `task.x.`
 /// mention `task.x`.
-pub(super) fn mentions(body: &str) -> Vec<Name> {
+pub(crate) fn mentions(body: &str) -> Vec<(Name, usize)> {
     let bytes = body.as_bytes();
-    let mut found: Vec<Name> = Vec::new();
+    let mut found: Vec<(Name, usize)> = Vec::new();
     let mut at = 0;
     while at < bytes.len() {
         if bytes[at] == b'`' {
@@ -26,9 +27,10 @@ pub(super) fn mentions(body: &str) -> Vec<Name> {
         }
         match name_at(body, at) {
             Some(name) => {
+                let start = at;
                 at += name.as_str().len();
-                if !found.contains(&name) {
-                    found.push(name);
+                if !found.iter().any(|(known, _)| *known == name) {
+                    found.push((name, start));
                 }
             }
             None => at += 1,

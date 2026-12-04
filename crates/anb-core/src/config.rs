@@ -7,6 +7,7 @@
 //! A key or a value the format does not take is a [`Message::BadConfig`] and
 //! leaves the value before it in force; loading never fails.
 
+use crate::check::Warning;
 use crate::message::Message;
 use crate::record::{BUILT_IN_FIELDS, Type};
 use serde::Serialize;
@@ -165,8 +166,8 @@ pub struct CloseSettings {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CheckSettings {
     pub at_session_start: bool,
-    pub allow: Vec<String>,
-    pub deny: Vec<String>,
+    pub allow: Vec<Warning>,
+    pub deny: Vec<Warning>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -253,22 +254,16 @@ impl Config {
     /// # Errors
     /// [`Message::NewerFormat`] when the notebook is written in a format
     /// newer than [`FORMAT`]: what this build writes would not be that format.
-    pub fn ensure_writable(&self) -> Result<(), Message> {
+    pub fn ensure_writable(&self) -> Result<(), Box<Message>> {
         if self.format > FORMAT {
-            return Err(Message::NewerFormat {
+            return Err(Box::new(Message::NewerFormat {
                 format: self.format,
-            });
+            }));
         }
         Ok(())
     }
 }
 
-const WARNINGS: &[&str] = &[
-    "missing-mention",
-    "missing-link",
-    "shared-branch",
-    "bad-config",
-];
 /// One key of section-and-name form, such as `limits.prompt`.
 struct Setting {
     key: &'static str,
@@ -384,17 +379,17 @@ const SETTINGS: &[Setting] = &[
     },
     Setting {
         key: "check.allow",
-        form: Form::Warnings(WARNINGS),
+        form: Form::Warnings(&Warning::CODES),
         local: false,
         set: |config, value| assign(warnings(value), &mut config.check.allow),
-        current: |config| Some(strings(&config.check.allow)),
+        current: |config| Some(codes(&config.check.allow)),
     },
     Setting {
         key: "check.deny",
-        form: Form::Warnings(WARNINGS),
+        form: Form::Warnings(&Warning::CODES),
         local: false,
         set: |config, value| assign(warnings(value), &mut config.check.deny),
-        current: |config| Some(strings(&config.check.deny)),
+        current: |config| Some(codes(&config.check.deny)),
     },
 ];
 
@@ -682,8 +677,14 @@ fn words_of(value: &Value, accepts: impl Fn(&str) -> bool) -> Option<Vec<String>
         .collect()
 }
 
-fn warnings(value: &Value) -> Option<Vec<String>> {
-    words_of(value, |code| WARNINGS.contains(&code))
+fn warnings(value: &Value) -> Option<Vec<Warning>> {
+    let Value::Array(items) = value else {
+        return None;
+    };
+    items
+        .iter()
+        .map(|item| word(item).and_then(Warning::parse))
+        .collect()
 }
 
 fn types(value: &Value) -> Option<Vec<String>> {
@@ -698,8 +699,13 @@ fn integer(number: u32) -> Value {
     Value::Integer(i64::from(number))
 }
 
-fn strings(items: &[String]) -> Value {
-    Value::Array(items.iter().cloned().map(Value::String).collect())
+fn codes(warnings: &[Warning]) -> Value {
+    Value::Array(
+        warnings
+            .iter()
+            .map(|warning| Value::String(warning.code().to_owned()))
+            .collect(),
+    )
 }
 
 fn field_name(name: &str) -> bool {

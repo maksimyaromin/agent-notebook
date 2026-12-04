@@ -172,6 +172,19 @@ struct Field {
     value_at: Position,
     /// The field's lines as they stand in the file, items included.
     raw: String,
+    /// Where each item of a list stands, in the order of its items.
+    layout: Vec<ItemLayout>,
+}
+
+/// The lines of one item of a list as the file writes them.
+#[derive(Debug, Clone)]
+struct ItemLayout {
+    /// The item's bytes within the field's raw text.
+    lines: std::ops::Range<usize>,
+    /// The spaces before its `-`.
+    indent: usize,
+    /// The place of each value: the string, or each value of a mapping.
+    values: Vec<Position>,
 }
 
 #[derive(Debug, Clone)]
@@ -190,7 +203,7 @@ impl Record {
     /// Every message the text alone gives, to be placed in the record's file.
     pub fn parse(name: Name, text: &str) -> Result<Self, Unplaced> {
         let frontmatter =
-            Frontmatter::read(&name, text).map_err(|message| Unplaced(vec![message]))?;
+            Frontmatter::read(&name, text).map_err(|message| Unplaced(vec![*message]))?;
         let mut messages = frontmatter.messages;
         messages.extend(check_fields(&name, &frontmatter.fields));
         if !messages.is_empty() {
@@ -237,19 +250,43 @@ impl Record {
         let line_end = self.line_end();
         let mut lines = format!("{key}:{line_end}");
         for item in items {
-            match item {
-                Item::String(text) => {
-                    let _ = write!(lines, "  - {}{line_end}", encode(text));
-                }
-                Item::Mapping(pairs) => {
-                    for (index, (key, value)) in pairs.iter().enumerate() {
-                        let mark = if index == 0 { "  - " } else { "    " };
-                        let _ = write!(lines, "{mark}{key}: {}{line_end}", encode(value));
-                    }
-                }
-            }
+            lines.push_str(&item_lines(item, 2, line_end));
         }
         self.replace(key, &lines)
+    }
+
+    /// Sets the item at `index` of a list field. Only the lines of that
+    /// item change, written at the item's own indentation.
+    ///
+    /// # Errors
+    /// The messages the record would give with the item, and then the
+    /// record is unchanged.
+    ///
+    /// # Panics
+    /// When the field has no item at `index`.
+    pub fn set_item(&mut self, key: &str, index: usize, item: &Item) -> Result<(), Unplaced> {
+        let line_end = self.line_end();
+        let field = self.field(key).expect("the field holds the item");
+        let layout = &field.layout[index];
+        let mut lines = field.raw[..layout.lines.start].to_owned();
+        lines.push_str(&item_lines(item, layout.indent, line_end));
+        lines.push_str(&field.raw[layout.lines.end..]);
+        self.replace(key, &lines)
+    }
+
+    /// The place of the value `name` of the mapping at `index` of a list
+    /// field; for a string item, the place of the string.
+    #[must_use]
+    pub fn item_value_at(&self, key: &str, index: usize, name: &str) -> Option<Position> {
+        let field = self.field(key)?;
+        let layout = field.layout.get(index)?;
+        match &self.list(key).get(index)?.0 {
+            Item::String(_) => layout.values.first().copied(),
+            Item::Mapping(pairs) => {
+                let pair = pairs.iter().position(|(pair, _)| pair == name)?;
+                layout.values.get(pair).copied()
+            }
+        }
     }
 
     /// Puts `lines` in place of the field `key`, or where the field
@@ -337,12 +374,13 @@ impl Record {
         self.list("paths")
     }
 
+    /// The items of `links`, each with the place it is written.
     #[must_use]
-    pub fn links(&self) -> Vec<&str> {
+    pub fn links(&self) -> Vec<(&str, Position)> {
         self.list("links")
             .iter()
-            .filter_map(|(item, _)| match item {
-                Item::String(link) => Some(link.as_str()),
+            .filter_map(|(item, at)| match item {
+                Item::String(link) => Some((link.as_str(), *at)),
                 Item::Mapping(_) => None,
             })
             .collect()
@@ -427,6 +465,34 @@ impl Record {
         &self.body
     }
 
+    /// The line of the file the body begins on.
+    #[must_use]
+    pub fn body_line(&self) -> usize {
+        let frontmatter = self.open_fence.matches('\n').count()
+            + self
+                .fields
+                .iter()
+                .map(|field| field.raw.matches('\n').count())
+                .sum::<usize>()
+            + self.close_fence.matches('\n').count();
+        frontmatter + 1
+    }
+
+    /// The key of every field, in file order, with the place it is written.
+    #[must_use]
+    pub fn keys(&self) -> Vec<(&str, Position)> {
+        self.fields
+            .iter()
+            .map(|field| (field.key.as_str(), field.key_at))
+            .collect()
+    }
+
+    /// The place of the value of the field `key`.
+    #[must_use]
+    pub fn value_at(&self, key: &str) -> Option<Position> {
+        self.field(key).map(|field| field.value_at)
+    }
+
     fn field(&self, key: &str) -> Option<&Field> {
         self.fields.iter().find(|field| field.key == key)
     }
@@ -492,7 +558,7 @@ impl Line<'_> {
 }
 
 impl Frontmatter {
-    fn read(name: &Name, text: &str) -> Result<Self, Message> {
+    fn read(name: &Name, text: &str) -> Result<Self, Box<Message>> {
         let mut lines = text
             .split_inclusive('\n')
             .enumerate()
@@ -503,10 +569,10 @@ impl Frontmatter {
             })
             .peekable();
         let Some(open) = lines.next().filter(|line| line.content == FENCE) else {
-            return Err(Message::NoFrontmatter {
+            return Err(Box::new(Message::NoFrontmatter {
                 record: name.clone(),
                 file: UNPLACED.to_owned(),
-            });
+            }));
         };
         let mut scan = Scan {
             name,
@@ -526,7 +592,7 @@ impl Frontmatter {
                 });
             }
             let Some((key, value)) = scan.field_line(&line) else {
-                return Err(scan.bad(line.span(line.content), Form::Field));
+                return Err(Box::new(scan.bad(line.span(line.content), Form::Field)));
             };
             let mut field = Field {
                 key: key.to_owned(),
@@ -534,6 +600,7 @@ impl Frontmatter {
                 value: Value::Scalar(String::new()),
                 value_at: line.span(value),
                 raw: line.raw.to_owned(),
+                layout: Vec::new(),
             };
             if !value.is_empty() {
                 field.value = Value::Scalar(scan.decode(&line, value));
@@ -541,7 +608,9 @@ impl Frontmatter {
                 .peek()
                 .is_some_and(|next| split_item(next.content).is_some())
             {
-                field.value = Value::List(scan.items(&mut lines, &mut field.raw));
+                let (items, layout) = scan.items(&mut lines, &mut field.raw);
+                field.value = Value::List(items);
+                field.layout = layout;
             } else if LISTS.contains(&key) {
                 field.value = Value::List(Vec::new());
             }
@@ -552,14 +621,14 @@ impl Frontmatter {
             }
             fields.push(field);
         }
-        Err(scan.bad(
+        Err(Box::new(scan.bad(
             Position {
                 line: 1,
                 column: 1,
                 length: FENCE.len(),
             },
             Form::Field,
-        ))
+        )))
     }
 }
 
@@ -607,19 +676,27 @@ impl Scan<'_> {
         &mut self,
         lines: &mut std::iter::Peekable<impl Iterator<Item = Line<'l>>>,
         raw: &mut String,
-    ) -> Vec<(Item, Position)> {
+    ) -> (Vec<(Item, Position)>, Vec<ItemLayout>) {
         let mut items = Vec::new();
+        let mut layout = Vec::new();
         while let Some(line) = lines.next_if(|next| split_item(next.content).is_some()) {
             let Some((indent, text)) = split_item(line.content) else {
                 break;
             };
             self.offset += line.raw.len();
+            let start = raw.len();
             raw.push_str(line.raw);
             let at = line.span(text);
             let Some((key, value)) = split_field(text).filter(|(key, _)| is_field_name(key)) else {
                 items.push((Item::String(self.decode(&line, text)), at));
+                layout.push(ItemLayout {
+                    lines: start..raw.len(),
+                    indent,
+                    values: vec![at],
+                });
                 continue;
             };
+            let mut values = vec![line.span(value)];
             let mut pairs = vec![(key.to_owned(), self.decode(&line, value))];
             let continuation = " ".repeat(indent + 2);
             while let Some(next) = lines.next_if(|next| {
@@ -635,12 +712,18 @@ impl Scan<'_> {
                     .strip_prefix(&continuation)
                     .and_then(split_field)
                 {
+                    values.push(next.span(value));
                     pairs.push((key.to_owned(), self.decode(&next, value)));
                 }
             }
             items.push((Item::Mapping(pairs), at));
+            layout.push(ItemLayout {
+                lines: start..raw.len(),
+                indent,
+                values,
+            });
         }
-        items
+        (items, layout)
     }
 
     /// The value a YAML reader takes from `value`: a plain scalar, a
@@ -731,6 +814,25 @@ fn encode(value: &str) -> String {
     quoted
 }
 
+/// The lines of `item` as a list writes it, its `-` after `indent` spaces.
+fn item_lines(item: &Item, indent: usize, line_end: &str) -> String {
+    let mark = format!("{}- ", " ".repeat(indent));
+    let continuation = " ".repeat(indent + 2);
+    let mut lines = String::new();
+    match item {
+        Item::String(text) => {
+            let _ = write!(lines, "{mark}{}{line_end}", encode(text));
+        }
+        Item::Mapping(pairs) => {
+            for (index, (key, value)) in pairs.iter().enumerate() {
+                let start = if index == 0 { &mark } else { &continuation };
+                let _ = write!(lines, "{start}{key}: {}{line_end}", encode(value));
+            }
+        }
+    }
+    lines
+}
+
 /// The fields whose value is a list.
 const LISTS: [&str; 2] = ["paths", "links"];
 
@@ -791,6 +893,7 @@ fn check_shape(name: &Name, field: &Field) -> Option<Message> {
                 field: field.key.clone(),
                 value: value.clone(),
                 form,
+                values: Vec::new(),
             }),
     }
 }

@@ -123,8 +123,9 @@ fn a_rule_for_every_session_reads_its_built_in_fields() {
     assert_eq!(rule.agent(), Some("claude-code"));
     assert_eq!(rule.created(), "2026-09-08");
     assert_eq!(rule.tags(), ["payments", "shipping"]);
+    let links: Vec<&str> = rule.links().iter().map(|(link, _)| *link).collect();
     assert_eq!(
-        rule.links(),
+        links,
         [
             "docs/payments.md",
             "docs/shipping.md"
@@ -170,7 +171,7 @@ fn a_rule_for_one_file_reads_its_pattern_as_a_bare_string() {
             "src/catalog/price-list.service.ts".to_owned()
         )]
     );
-    assert_eq!(rule.links()[0], "decision.order-snapshot-origins");
+    assert_eq!(rule.links()[0].0, "decision.order-snapshot-origins");
 }
 
 #[test]
@@ -266,6 +267,7 @@ fn a_title_whose_quoted_value_holds_a_line_break_is_not_one_line() {
             field: "title".to_owned(),
             value: "The chat stock warning\nfollows the quota".to_owned(),
             form: Form::OneLine,
+            values: Vec::new(),
         }]
     );
 }
@@ -382,21 +384,24 @@ fn built_in_values_out_of_their_form_are_bad_values() {
                 at: span(4, 10, 10),
                 field: "created".to_owned(),
                 value: "03.11.2026".to_owned(),
-                form: Form::Date
+                form: Form::Date,
+                values: Vec::new(),
             },
             Message::BadValue {
                 record: record_name.clone(),
                 at: span(5, 7, 12),
                 field: "tags".to_owned(),
                 value: "Domain Model".to_owned(),
-                form: Form::Tags
+                form: Form::Tags,
+                values: Vec::new(),
             },
             Message::BadValue {
                 record: record_name,
                 at: span(6, 7, 14),
                 field: "task".to_owned(),
                 value: "the-cart-task".to_owned(),
-                form: Form::Name
+                form: Form::Name,
+                values: Vec::new(),
             },
         ]
     );

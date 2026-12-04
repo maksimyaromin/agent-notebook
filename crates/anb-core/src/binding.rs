@@ -6,6 +6,8 @@ mod pattern;
 pub use checksum::{Checksum, ChecksumError, NotAChecksum, checksum, locate};
 pub use pattern::Pattern;
 
+use serde::Serialize;
+
 /// An item of a record's `paths` list as the record holds it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Item {
@@ -123,7 +125,7 @@ impl Location {
 }
 
 /// A range of lines in a file, numbered from 1, both ends included.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 pub struct Lines {
     first: usize,
     last: usize,
@@ -152,7 +154,9 @@ impl Lines {
         }
     }
 
-    fn fragment(self) -> String {
+    /// The GitHub fragment of the range: `#L29-L35`, or `#L29` for one line.
+    #[must_use]
+    pub fn fragment(self) -> String {
         if self.first == self.last {
             format!("#L{}", self.first)
         } else {
@@ -181,7 +185,8 @@ pub enum BindingError {
 }
 
 /// How an item fails to be a binding.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "problem", rename_all = "kebab-case")]
 pub enum BadBinding {
     /// Neither a path or a pattern, nor a mapping of `path` and `checksum`.
     NotABinding,
