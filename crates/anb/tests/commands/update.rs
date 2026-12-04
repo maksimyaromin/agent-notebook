@@ -1,6 +1,6 @@
-//! `anb update`, run by a copy of the binary placed where a global
-//! install of npm or pnpm puts it. A fake package manager and a fake anb
-//! stand on `PATH`: nothing here runs a real package manager.
+//! `anb update`, run by the binary linked where a global install of npm
+//! or pnpm puts it. A fake package manager and a fake anb stand on `PATH`:
+//! nothing here runs a real package manager.
 
 use super::*;
 use std::os::unix::fs::PermissionsExt;
@@ -43,9 +43,9 @@ impl Manager {
     }
 }
 
-/// A machine of its own: a copy of the binary where a package manager's
-/// global install puts it, a fake of that package manager in `tools`, and
-/// the file where the fake writes its working directory and its arguments.
+/// A machine of its own: the binary linked where a package manager's global
+/// install puts it, a fake of that package manager in `tools`, and the file
+/// where the fake writes its working directory and its arguments.
 struct Machine {
     _dir: TempDir,
     /// The temporary directory with its links resolved, as the binary
@@ -64,7 +64,8 @@ impl Machine {
     /// succeeds, prints a line of its own and links an anb that prints the
     /// version it installed.
     fn new(manager: Manager, code: i32) -> Machine {
-        let dir = TempDir::new().unwrap();
+        // A hard link needs the binary's file system: the target directory's.
+        let dir = TempDir::new_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
         let machine = Machine {
             root: dir.path().canonicalize().unwrap(),
             _dir: dir,
@@ -72,7 +73,10 @@ impl Machine {
         };
         let binary = machine.binary();
         fs::create_dir_all(binary.parent().unwrap()).unwrap();
-        fs::copy(env!("CARGO_BIN_EXE_anb"), &binary).unwrap();
+        // A hard link, not a copy: macOS checks a newly written executable
+        // file before its first run, which takes seconds and longer on a busy
+        // machine; the built binary has passed that check already.
+        fs::hard_link(env!("CARGO_BIN_EXE_anb"), &binary).unwrap();
         let bin = machine.bin();
         fs::create_dir_all(&bin).unwrap();
         fs::create_dir_all(machine.tools()).unwrap();
@@ -95,7 +99,7 @@ impl Machine {
         &self.root
     }
 
-    /// The copy of the binary, where the global install put it.
+    /// The binary, where the global install put it.
     fn binary(&self) -> PathBuf {
         self.root().join(self.manager.binary())
     }
@@ -147,8 +151,8 @@ impl Machine {
         .unwrap()
     }
 
-    /// The copy of the binary run with `args` in `repository`, with
-    /// `path` as `PATH` and no terminal.
+    /// The binary run with `args` in `repository`, with `path` as `PATH`
+    /// and no terminal.
     fn run(&self, repository: &Repository, path: &std::ffi::OsStr, args: &[&str]) -> Output {
         repository
             .command_of(&self.binary(), args)
@@ -158,8 +162,8 @@ impl Machine {
             .expect("the binary runs")
     }
 
-    /// The copy of the binary run with `args` in `repository`, with
-    /// `directories` first on `PATH`.
+    /// The binary run with `args` in `repository`, with `directories`
+    /// first on `PATH`.
     fn update(&self, repository: &Repository, directories: &[PathBuf], args: &[&str]) -> Output {
         self.run(repository, &self.path(directories), args)
     }
@@ -420,7 +424,7 @@ mod a_requirement_this_anb_meets {
     }
 }
 
-/// The copy of the binary in a pseudo-terminal, where it can ask.
+/// The binary in a pseudo-terminal, where it can ask.
 mod on_a_terminal {
     use super::*;
     use crate::terminal::{ENTER, ESC, Terminal};

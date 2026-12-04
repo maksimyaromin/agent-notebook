@@ -28,6 +28,7 @@ insta.workspace = true
 tempfile.workspace = true
 
 [target.'cfg(unix)'.dev-dependencies]
+libc = "0.2.191"
 portable-pty = "0.9.0"
 vt100 = "0.18.1"
 

@@ -13,13 +13,19 @@ use tempfile::TempDir;
 
 const ROWS: u16 = 60;
 
+/// How long a wait lasts before the test fails. It bounds a hang, so a
+/// passing test never reaches it. It is long because macOS checks a newly
+/// written executable file before its first run, and on a busy machine that
+/// check has taken over ten seconds.
+const DEADLINE: Duration = Duration::from_secs(60);
+
 /// A program running in a pseudo-terminal.
 pub struct Terminal {
     columns: u16,
     output: Arc<Mutex<Vec<u8>>>,
     input: Box<dyn Write + Send>,
     child: Box<dyn Child + Send + Sync>,
-    _master: Box<dyn MasterPty + Send>,
+    master: Box<dyn MasterPty + Send>,
     _home: TempDir,
 }
 
@@ -77,7 +83,7 @@ impl Terminal {
             output,
             input: pair.master.take_writer().unwrap(),
             child,
-            _master: pair.master,
+            master: pair.master,
             _home: home,
         }
     }
@@ -104,17 +110,13 @@ impl Terminal {
         rows.join("\n").trim_end().to_owned()
     }
 
-    /// Waits until `ready` holds for the screen, for at most ten
-    /// seconds, and answers with the screen.
+    /// Waits until `ready` holds for the screen and answers with it.
     pub fn wait_for(&self, ready: impl Fn(&str) -> bool) -> String {
-        let deadline = Instant::now() + Duration::from_secs(10);
-        loop {
+        poll(|| {
             let screen = self.screen();
-            if ready(&screen) || Instant::now() > deadline {
-                return screen;
-            }
-            std::thread::sleep(Duration::from_millis(20));
-        }
+            ready(&screen).then_some(screen)
+        })
+        .unwrap_or_else(|| panic!("no screen met the condition; the last:\n{}", self.screen()))
     }
 
     /// Whether the terminal broke a line the program wrote because it
@@ -129,21 +131,49 @@ impl Terminal {
         (0..ROWS).any(|row| parser.screen().row_wrapped(row))
     }
 
+    /// Writes `keys` once the program reads keys, that is once it has
+    /// turned off the terminal's line mode. Keys written in line mode are
+    /// echoed onto the screen and Ctrl-C there is a signal. The console
+    /// crate, which cliclack reads keys with, turns line mode off for each
+    /// key it reads and back on after it, so a key sent right after a
+    /// question appears can land in line mode.
     pub fn press(&mut self, keys: &str) {
+        assert!(
+            poll(|| self.reads_keys().then_some(())).is_some(),
+            "the program never read a key; the screen:\n{}",
+            self.screen()
+        );
         self.input.write_all(keys.as_bytes()).unwrap();
         self.input.flush().unwrap();
     }
 
+    fn reads_keys(&self) -> bool {
+        self.master
+            .get_termios()
+            .is_some_and(|termios| termios.local_flags.bits() & libc::ICANON == 0)
+    }
+
     /// Waits for the process to end and answers with its exit code.
     pub fn exit_code(&mut self) -> u32 {
-        let deadline = Instant::now() + Duration::from_secs(10);
-        loop {
-            if let Some(status) = self.child.try_wait().unwrap() {
-                return status.exit_code();
-            }
-            assert!(Instant::now() < deadline, "{}", self.screen());
-            std::thread::sleep(Duration::from_millis(20));
+        match poll(|| self.child.try_wait().unwrap()) {
+            Some(status) => status.exit_code(),
+            None => panic!("the program never exited; the screen:\n{}", self.screen()),
         }
+    }
+}
+
+/// Calls `probe` until it answers, or answers `None` once the deadline
+/// passes.
+fn poll<T>(mut probe: impl FnMut() -> Option<T>) -> Option<T> {
+    let deadline = Instant::now() + DEADLINE;
+    loop {
+        if let Some(answer) = probe() {
+            return Some(answer);
+        }
+        if Instant::now() > deadline {
+            return None;
+        }
+        std::thread::sleep(Duration::from_millis(20));
     }
 }
 
@@ -156,3 +186,28 @@ impl Drop for Terminal {
 pub const ENTER: &str = "\r";
 pub const ESC: &str = "\x1b";
 pub const CTRL_C: &str = "\x03";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_key_pressed_before_the_program_reads_keys_reaches_it_unechoed() {
+        let directory = TempDir::new().unwrap();
+        let mut terminal = Terminal::start(
+            directory.path(),
+            40,
+            &[
+                "sh",
+                "-c",
+                "printf ready; sleep 1; stty raw -echo; key=$(dd bs=1 count=1 2>/dev/null); \
+                 stty sane; printf '\\nkey %s\\n' \"$key\"",
+            ],
+            &[],
+        );
+        terminal.wait_for(|screen| screen == "ready");
+        terminal.press("x");
+        assert_eq!(terminal.exit_code(), 0);
+        assert_eq!(terminal.screen(), "ready\nkey x");
+    }
+}
