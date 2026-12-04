@@ -18,10 +18,10 @@ use anb_core::record::{Entry, Name, Type};
 use anb_core::write::{AuthorSource, GitChange, NextStep, Replaced, Reply, WorkingFiles, Written};
 use std::fmt::Write as _;
 
-const RULE: &str = ".agent-notebook/rules/decision.price-change-leaves-placed-orders.md";
+const RULE: &str = ".agent-notebook/rules/decision.order-delete-keeps-invoices.md";
 const DECISION: &str = ".agent-notebook/decisions/decision.git-answers-in-two-seconds.md";
-const NOTE: &str = ".agent-notebook/notes/note.parcel-scale.md";
-const TASK: &str = ".agent-notebook/tasks/task.abandoned-cart-loses-coupon.md";
+const NOTE: &str = ".agent-notebook/notes/note.cart-total.md";
+const TASK: &str = ".agent-notebook/tasks/task.abandoned-cart-loses-discount.md";
 
 fn name(text: &str) -> Name {
     Name::parse(text).unwrap()
@@ -50,9 +50,9 @@ fn renamed(to: &str) -> Renamed {
         to: to.to_owned(),
         commit: commit(
             "5b1f3c8a2",
-            "Maksim Yaromin",
+            "Alice Baker",
             "2026-10-26",
-            "move prices into pricing",
+            "move orders into shop",
         ),
         similarity: 70,
     }
@@ -75,13 +75,13 @@ fn bad_config(file: SettingsFile, problem: ConfigProblem) -> Message {
 
 #[allow(clippy::too_many_lines)]
 fn messages() -> Vec<Message> {
-    let rule = name("decision.price-change-leaves-placed-orders");
+    let rule = name("decision.order-delete-keeps-invoices");
     let decision = name("decision.git-answers-in-two-seconds");
-    let note = name("note.parcel-scale");
-    let task = name("task.abandoned-cart-loses-coupon");
+    let note = name("note.cart-total");
+    let task = name("task.abandoned-cart-loses-discount");
     let deadline_raised = commit(
         "4be1a07",
-        "Maksim Yaromin",
+        "Alice Baker",
         "2026-12-09",
         "raise the git deadline to five seconds",
     );
@@ -141,9 +141,9 @@ fn messages() -> Vec<Message> {
         Message::UncommittedChanges {
             directory: ".agent-notebook".to_owned(),
             files: vec![
-                ".agent-notebook/tasks/task.cart-stock-warning.md".to_owned(),
-                ".agent-notebook/tasks/task.weigh-every-parcel.md".to_owned(),
-                ".agent-notebook/notes/note.parcel-scale.md".to_owned(),
+                ".agent-notebook/tasks/task.low-stock-warning.md".to_owned(),
+                ".agent-notebook/tasks/task.price-every-item.md".to_owned(),
+                ".agent-notebook/notes/note.cart-total.md".to_owned(),
                 ".agent-notebook/notes/note.vendor-quote-for-search.md".to_owned(),
                 ".agent-notebook/decisions/decision.search-vendor-shortlist.md".to_owned(),
             ],
@@ -201,13 +201,13 @@ fn messages() -> Vec<Message> {
             form: Form::Quoted,
         },
         Message::BadName {
-            file: ".agent-notebook/notes/Usage Meter.md".to_owned(),
+            file: ".agent-notebook/notes/Cart Total.md".to_owned(),
         },
         Message::DuplicateName {
             name: note.clone(),
             files: vec![
                 NOTE.to_owned(),
-                ".agent-notebook/archive/notes/note.parcel-scale.md".to_owned(),
+                ".agent-notebook/archive/notes/note.cart-total.md".to_owned(),
             ],
         },
         Message::LocalReference {
@@ -282,7 +282,7 @@ fn messages() -> Vec<Message> {
         Message::MissingMention {
             record: note.clone(),
             at: span(NOTE, 7, 14, 17),
-            target: name("note.parcel-ledger"),
+            target: name("note.order-ledger"),
         },
         Message::MissingLink {
             record: note.clone(),
@@ -293,24 +293,24 @@ fn messages() -> Vec<Message> {
             record: task.clone(),
             at: span(TASK, 5, 7, 29),
             reference: Reference::Task,
-            names: vec![task.clone(), name("task.weigh-every-parcel"), task.clone()],
+            names: vec![task.clone(), name("task.price-every-item"), task.clone()],
         },
         Message::Superseded {
-            record: name("decision.carrier-fallback-order"),
-            file: ".agent-notebook/decisions/decision.carrier-fallback-order.md".to_owned(),
-            by: name("decision.carriers-fall-back-by-price"),
+            record: name("decision.payment-fallback-order"),
+            file: ".agent-notebook/decisions/decision.payment-fallback-order.md".to_owned(),
+            by: name("decision.payment-falls-back-by-price"),
         },
         Message::SupersededTwice {
-            record: name("decision.carriers-fall-back-by-price"),
+            record: name("decision.payment-falls-back-by-price"),
             at: span(
-                ".agent-notebook/decisions/decision.carriers-fall-back-by-price.md",
+                ".agent-notebook/decisions/decision.payment-falls-back-by-price.md",
                 6,
                 13,
                 28,
             ),
-            target: name("decision.carrier-fallback-order"),
+            target: name("decision.payment-fallback-order"),
             also: vec![span(
-                ".agent-notebook/decisions/decision.carriers-fall-back-by-speed.md",
+                ".agent-notebook/decisions/decision.payment-falls-back-by-latency.md",
                 6,
                 13,
                 28,
@@ -325,7 +325,7 @@ fn messages() -> Vec<Message> {
             record: note.clone(),
             at: span(NOTE, 7, 5, 15),
             problem: BadBinding::TrailingSlash {
-                pattern: "src/shipping/**".to_owned(),
+                pattern: "src/cart/**".to_owned(),
             },
         },
         Message::BadBinding {
@@ -347,25 +347,25 @@ fn messages() -> Vec<Message> {
             record: rule.clone(),
             record_type: Type::Rule,
             at: span(RULE, 7, 5, 45),
-            from: "src/catalog/price-list.service.ts".to_owned(),
+            from: "src/orders/order-api.ts".to_owned(),
             places: vec![place(
-                "src/pricing/price-catalog.service.ts",
+                "src/orders/order-management.ts",
                 0,
                 0,
             )],
             more: 0,
             renamed: Some(renamed(
-                "src/pricing/price-catalog.service.ts",
+                "src/orders/order-management.ts",
             )),
         },
         Message::Moved {
             record: note.clone(),
             record_type: Type::Note,
             at: span(NOTE, 7, 5, 18),
-            from: "src/shipping/**".to_owned(),
-            places: vec![place("src/billing/usage/**", 0, 0)],
+            from: "src/cart/**".to_owned(),
+            places: vec![place("src/billing/**", 0, 0)],
             more: 0,
-            renamed: Some(renamed("src/billing/usage/**")),
+            renamed: Some(renamed("src/billing/**")),
         },
         Message::Moved {
             record: decision.clone(),
@@ -408,14 +408,14 @@ fn messages() -> Vec<Message> {
             path: "crates/anb/src/process.rs".to_owned(),
             renamed: Some(Renamed {
                 to: "crates/anb/src/process.rs".to_owned(),
-                commit: commit("51c0e2a", "Maksim Yaromin", "2026-12-05", "rename git.rs"),
+                commit: commit("51c0e2a", "Alice Baker", "2026-12-05", "rename git.rs"),
                 similarity: 64,
             }),
             changes: Some(Changes {
                 since: "9c41d2e".to_owned(),
                 commits: vec![
                     deadline_raised.clone(),
-                    commit("51c0e2a", "Maksim Yaromin", "2026-12-05", "rename git.rs"),
+                    commit("51c0e2a", "Alice Baker", "2026-12-05", "rename git.rs"),
                     commit(
                         "3f1aa20",
                         "Bob Carter",
@@ -438,7 +438,7 @@ fn messages() -> Vec<Message> {
             record: note.clone(),
             record_type: Type::Note,
             at: span(NOTE, 7, 5, 45),
-            path: "src/currency/currency.constants.ts".to_owned(),
+            path: "src/shop/shop-constants.ts".to_owned(),
             pattern: false,
             removed_in: Some(commit(
                 "7d02c1e",
@@ -451,7 +451,7 @@ fn messages() -> Vec<Message> {
             record: note.clone(),
             record_type: Type::Note,
             at: span(NOTE, 7, 5, 45),
-            path: "src/currency/currency.constants.ts".to_owned(),
+            path: "src/shop/shop-constants.ts".to_owned(),
             pattern: false,
             removed_in: None,
         },
@@ -459,7 +459,7 @@ fn messages() -> Vec<Message> {
             record: rule.clone(),
             record_type: Type::Rule,
             at: span(RULE, 7, 5, 21),
-            path: "src/currency/**".to_owned(),
+            path: "src/shop/**".to_owned(),
             pattern: true,
             removed_in: None,
         },
@@ -480,8 +480,8 @@ fn messages() -> Vec<Message> {
         Message::SharedBranch {
             record: task.clone(),
             at: span(TASK, 7, 9, 22),
-            other: name("task.weigh-every-parcel"),
-            branch: "fix/abandoned-cart-coupon".to_owned(),
+            other: name("task.price-every-item"),
+            branch: "fix/abandoned-cart-discount".to_owned(),
         },
         Message::NoAuthor,
         Message::NoRecord {
@@ -497,8 +497,8 @@ fn messages() -> Vec<Message> {
             file: NOTE.to_owned(),
         },
         Message::Archived {
-            name: name("decision.carrier-fallback-order"),
-            file: ".agent-notebook/archive/decisions/decision.carrier-fallback-order.md".to_owned(),
+            name: name("decision.payment-fallback-order"),
+            file: ".agent-notebook/archive/decisions/decision.payment-fallback-order.md".to_owned(),
         },
         Message::NotATask {
             name: note.clone(),
@@ -521,7 +521,7 @@ fn messages() -> Vec<Message> {
             path: "src/constants.ts".to_owned(),
         },
         Message::NoMatch {
-            pattern: "src/currency/**".to_owned(),
+            pattern: "src/shop/**".to_owned(),
         },
         Message::Outside {
             path: "../elsewhere.rs".to_owned(),
@@ -586,19 +586,19 @@ fn messages() -> Vec<Message> {
             text: "???".to_owned(),
         },
         Message::BadTag {
-            tag: "billing,express-shipping".to_owned(),
+            tag: "billing,cart".to_owned(),
         },
         Message::NoTask,
         Message::TasksOnBranch {
-            branch: "fix/scale".to_owned(),
+            branch: "fix/cart".to_owned(),
             tasks: vec![task.clone(), name("task.price-rounding")],
         },
         Message::AmbiguousTask {
             text: "stock warning".to_owned(),
             tasks: vec![
                 Titled {
-                    name: name("task.cart-stock-warning-follows-the-current-warehouse"),
-                    title: "The cart stock warning follows the current warehouse alone".to_owned(),
+                    name: name("task.low-stock-warning-follows-the-current-stock"),
+                    title: "The low stock warning follows the current stock alone".to_owned(),
                 },
                 Titled {
                     name: name("task.stock-warning-email-per-warehouse"),
@@ -608,7 +608,7 @@ fn messages() -> Vec<Message> {
         },
         Message::ClosedTask {
             name: task.clone(),
-            file: ".agent-notebook/archive/tasks/task.abandoned-cart-loses-coupon.md".to_owned(),
+            file: ".agent-notebook/archive/tasks/task.abandoned-cart-loses-discount.md".to_owned(),
         },
         Message::NotArchived {
             name: rule.clone(),
@@ -644,47 +644,47 @@ fn messages() -> Vec<Message> {
             path: ".agent-notebook/local/files/task.compare-search-vendors/quote.pdf".to_owned(),
         },
         Message::BoundToPaths {
-            name: name("decision.shipping-follows-parcel-weight"),
-            paths: vec!["src/shipping/parcel-weight.utils.ts".to_owned()],
+            name: name("decision.prices-follow-the-supplier"),
+            paths: vec!["src/cart/cart-total.ts".to_owned()],
         },
         Message::TargetsLeftBehind {
-            name: name("decision.prompts-are-in-english"),
-            targets: vec![name("task.translate-the-prompts")],
+            name: name("decision.emails-are-in-english"),
+            targets: vec![name("task.translate-the-emails")],
             global: false,
         },
         Message::TargetsLeftBehind {
-            name: name("decision.prompts-are-in-english"),
+            name: name("decision.emails-are-in-english"),
             targets: vec![
-                name("note.prompt-style"),
-                name("decision.prompts-in-any-language"),
+                name("note.email-style"),
+                name("decision.emails-in-any-language"),
             ],
             global: true,
         },
         Message::ReferrersLeftBehind {
-            name: name("decision.prompts-are-in-english"),
+            name: name("decision.emails-are-in-english"),
             referrers: vec![Referrer {
-                record: name("task.translate-the-prompts"),
+                record: name("task.translate-the-emails"),
                 reference: Reference::Task,
             }],
             global: false,
         },
         Message::ReferrersLeftBehind {
-            name: name("decision.prompts-are-in-english"),
+            name: name("decision.emails-are-in-english"),
             referrers: vec![
                 Referrer {
-                    record: name("note.prompt-style"),
+                    record: name("note.email-style"),
                     reference: Reference::Link,
                 },
                 Referrer {
-                    record: name("decision.prompts-in-any-language"),
+                    record: name("decision.emails-in-any-language"),
                     reference: Reference::Supersedes,
                 },
             ],
             global: true,
         },
         Message::NameInDestination {
-            name: name("decision.prompts-are-in-english"),
-            file: "~/.agent-notebook/archive/decisions/decision.prompts-are-in-english.md"
+            name: name("decision.emails-are-in-english"),
+            file: "~/.agent-notebook/archive/decisions/decision.emails-are-in-english.md"
                 .to_owned(),
         },
     ]
@@ -701,7 +701,7 @@ fn replies() -> String {
             record: decision.clone(),
             record_type: Type::Decision,
             file: DECISION.to_owned(),
-            author: "Maksim Yaromin".to_owned(),
+            author: "Alice Baker".to_owned(),
             author_from: AuthorSource::GitUserName,
             task: Some(name("task.check-asks-git-for-renames")),
             bindings: vec![Written {
@@ -718,7 +718,7 @@ fn replies() -> String {
             author_from: AuthorSource::AnbAuthor,
             task: None,
             bindings: vec![Written {
-                path: "src/shipping/**".to_owned(),
+                path: "src/cart/**".to_owned(),
                 checksum: None,
             }],
             archived: None,
@@ -744,81 +744,81 @@ fn replies() -> String {
             binding: "crates/anb/src/git.rs#L29-L35".to_owned(),
         },
         Reply::Started {
-            record: name("task.cart-stock-warning-follows-the-current-warehouse"),
-            file: ".agent-notebook/tasks/task.cart-stock-warning-follows-the-current-warehouse.md"
+            record: name("task.low-stock-warning-follows-the-current-stock"),
+            file: ".agent-notebook/tasks/task.low-stock-warning-follows-the-current-stock.md"
                 .to_owned(),
             assignee: Some("Bob Carter".to_owned()),
-            branch: Some(
-                "fix/cart-stock-warning-for-the-current-warehouse".to_owned(),
-            ),
+            branch: Some("fix/low-stock-warning-for-every-warehouse".to_owned()),
             branch_written: true,
             next_step: Some(NextStep {
                 position: 3,
                 count: 3,
-                text: "the order view keeps the summed rule, and its test says so".to_owned(),
+                text: "the order view keeps the summed total, and its test says so".to_owned(),
             }),
         },
         Reply::Started {
-            record: name("task.weigh-every-parcel"),
-            file: ".agent-notebook/tasks/task.weigh-every-parcel.md".to_owned(),
-            assignee: Some("Maksim Yaromin".to_owned()),
-            branch: Some("fix/scale".to_owned()),
+            record: name("task.price-every-item"),
+            file: ".agent-notebook/tasks/task.price-every-item.md".to_owned(),
+            assignee: Some("Alice Baker".to_owned()),
+            branch: Some("fix/cart".to_owned()),
             branch_written: false,
             next_step: None,
         },
         Reply::Logged {
-            record: name("task.cart-stock-warning-follows-the-current-warehouse"),
+            record: name("task.low-stock-warning-follows-the-current-stock"),
             entry: Entry {
                 date: "2026-12-03".to_owned(),
                 author: "Bob Carter".to_owned(),
                 agent: Some("claude-code".to_owned()),
-                text: "The order view keeps the summed rule; its test states it.".to_owned(),
+                text: "The order view keeps the summed total; its test states it.".to_owned(),
             },
         },
         Reply::Logged {
-            record: name("task.weigh-every-parcel"),
+            record: name("task.price-every-item"),
             entry: Entry {
                 date: "2026-12-04".to_owned(),
-                author: "Maksim Yaromin".to_owned(),
+                author: "Alice Baker".to_owned(),
                 agent: None,
-                text: "Two findings:\nthe meter double counts\nthe cache hides it".to_owned(),
+                text: "Two findings:\nthe cart double counts\nthe cache hides it".to_owned(),
             },
         },
         Reply::Closed {
-            record: name("task.cart-stock-warning-follows-the-current-warehouse"),
-            file: ".agent-notebook/archive/tasks/task.cart-stock-warning-follows-the-current-warehouse.md"
-                .to_owned(),
-            kept: vec![name("decision.stock-alert-is-per-warehouse")],
+            record: name("task.low-stock-warning-follows-the-current-stock"),
+            file:
+                ".agent-notebook/archive/tasks/task.low-stock-warning-follows-the-current-stock.md"
+                    .to_owned(),
+            kept: vec![name("decision.stock-notification-is-per-warehouse")],
             archived: vec![name("note.stock-research")],
             files: Some(WorkingFiles {
-                directory: ".agent-notebook/local/files/task.cart-stock-warning-follows-the-current-warehouse"
-                    .to_owned(),
+                directory:
+                    ".agent-notebook/local/files/task.low-stock-warning-follows-the-current-stock"
+                        .to_owned(),
                 count: 3,
                 bytes: 48_213,
             }),
             unchecked: 1,
         },
         Reply::Closed {
-            record: name("task.weigh-every-parcel"),
-            file: ".agent-notebook/archive/tasks/task.weigh-every-parcel.md".to_owned(),
+            record: name("task.price-every-item"),
+            file: ".agent-notebook/archive/tasks/task.price-every-item.md".to_owned(),
             kept: Vec::new(),
             archived: Vec::new(),
             files: None,
             unchecked: 2,
         },
         Reply::Archived {
-            record: name("decision.order-snapshot-origins"),
-            file: ".agent-notebook/archive/decisions/decision.order-snapshot-origins.md".to_owned(),
-            referrers: vec![name("decision.price-change-leaves-placed-orders")],
+            record: name("decision.invoice-origins"),
+            file: ".agent-notebook/archive/decisions/decision.invoice-origins.md".to_owned(),
+            referrers: vec![name("decision.order-delete-keeps-invoices")],
         },
         Reply::Archived {
-            record: name("decision.carrier-fallback-order"),
-            file: ".agent-notebook/archive/decisions/decision.carrier-fallback-order.md".to_owned(),
-            referrers: vec![decision.clone(), name("note.parcel-scale")],
+            record: name("decision.payment-fallback-order"),
+            file: ".agent-notebook/archive/decisions/decision.payment-fallback-order.md".to_owned(),
+            referrers: vec![decision.clone(), name("note.cart-total")],
         },
         Reply::Restored {
-            record: name("decision.order-snapshot-origins"),
-            file: ".agent-notebook/decisions/decision.order-snapshot-origins.md".to_owned(),
+            record: name("decision.invoice-origins"),
+            file: ".agent-notebook/decisions/decision.invoice-origins.md".to_owned(),
         },
         Reply::Moved {
             record: name("note.vendor-quote-for-search"),
@@ -833,9 +833,9 @@ fn replies() -> String {
             git: GitChange::DeletedFile,
         },
         Reply::Moved {
-            record: name("decision.prompts-are-in-english"),
-            from: ".agent-notebook/local/decisions/decision.prompts-are-in-english.md".to_owned(),
-            to: "~/.agent-notebook/decisions/decision.prompts-are-in-english.md".to_owned(),
+            record: name("decision.emails-are-in-english"),
+            from: ".agent-notebook/local/decisions/decision.emails-are-in-english.md".to_owned(),
+            to: "~/.agent-notebook/decisions/decision.emails-are-in-english.md".to_owned(),
             git: GitChange::Nothing,
         },
     ];
@@ -844,18 +844,18 @@ fn replies() -> String {
     report::replies(&replies, false, false, &mut out).unwrap();
     report::status_line(&catalog::blocking(), false, &mut out).unwrap();
     let view = View {
-        name: name("decision.price-change-leaves-placed-orders"),
+        name: name("decision.order-delete-keeps-invoices"),
         record_type: Type::Rule,
         place: Place::Shared,
         file: RULE.to_owned(),
         bindings: vec![
             BindingStatus {
-                path: "src/catalog/price-list.service.ts".to_owned(),
+                path: "src/orders/order-api.ts".to_owned(),
                 status: "moved".to_owned(),
-                to: vec!["src/pricing/price-catalog.service.ts".to_owned()],
+                to: vec!["src/orders/order-management.ts".to_owned()],
             },
             BindingStatus {
-                path: "src/memory/**".to_owned(),
+                path: "src/orders/**".to_owned(),
                 status: "unchanged".to_owned(),
                 to: Vec::new(),
             },
@@ -867,7 +867,7 @@ fn replies() -> String {
         ],
         links_to: vec![
             Link {
-                record: name("decision.order-snapshot-origins"),
+                record: name("decision.invoice-origins"),
                 place: Some(Place::Archive),
             },
             Link {
@@ -880,21 +880,22 @@ fn replies() -> String {
             },
         ],
         superseded_by: vec![Referral {
-            record: name("decision.price-change-forgets-everywhere"),
+            record: name("decision.order-delete-removes-everywhere"),
             place: Place::Shared,
             reference: Reference::Supersedes,
         }],
         named_by: vec![Referral {
-            record: name("decision.refund-review-keeps-the-receipt"),
+            record: name("decision.refund-removes-confirmed-orders"),
             place: Place::Archive,
             reference: Reference::Mention,
         }],
         records: Vec::new(),
         files: vec![WorkingFile {
-            path: ".agent-notebook/local/files/task.weigh-every-parcel/stock-research.md".to_owned(),
+            path: ".agent-notebook/local/files/task.price-every-item/stock-research.md".to_owned(),
             size: 12_345,
         }],
-        text: "---\ntitle: A price changed in the catalog leaves the totals of placed orders as they were\n---\n".to_owned(),
+        text: "---\ntitle: A deleted order leaves the invoices already sent as they were\n---\n"
+            .to_owned(),
     };
     report::show(&view, false, &mut out).unwrap();
     let mut text = String::from_utf8(out).unwrap();
@@ -989,14 +990,14 @@ fn migrations() -> Vec<Reply> {
         copy: None,
         records: vec![
             Rewrite {
-                record: name("decision.price-change-leaves-placed-orders"),
+                record: name("decision.order-delete-keeps-invoices"),
                 record_type: Type::Rule,
                 place: Place::Shared,
-                from: ".agent-notebook/decisions/decision.price-change-leaves-placed-orders.md"
+                from: ".agent-notebook/decisions/decision.order-delete-keeps-invoices.md"
                     .to_owned(),
                 to: RULE.to_owned(),
                 changes: vec![
-                    dropped("id", "decision.price-change-leaves-placed-orders"),
+                    dropped("id", "decision.order-delete-keeps-invoices"),
                     dropped("type", "decision"),
                     dropped("state", "active"),
                     dropped("kind", "rule"),
@@ -1006,7 +1007,7 @@ fn migrations() -> Vec<Reply> {
                     },
                     FieldChange::Bound {
                         field: "link".to_owned(),
-                        binding: "src/memory/**".to_owned(),
+                        binding: "src/orders/**".to_owned(),
                     },
                     FieldChange::Linked {
                         field: "link".to_owned(),
@@ -1171,20 +1172,20 @@ fn session_texts() -> String {
         text: text.to_owned(),
     };
     let task = Task {
-        name: name("task.abandoned-cart-loses-coupon"),
-        title: "An abandoned cart loses its coupon".to_owned(),
+        name: name("task.abandoned-cart-loses-discount"),
+        title: "An abandoned cart loses its discount".to_owned(),
         file: TASK.to_owned(),
         assignee: Some("Bob Carter".to_owned()),
         next_step: Some(NextStep {
             position: 2,
             count: 3,
-            text: "meter the aborted turn".to_owned(),
+            text: "price the abandoned cart".to_owned(),
         }),
         log: vec![
             entry("2026-11-11", "Reproduced on main."),
             entry(
                 "2026-11-12",
-                "The meter runs before the abort.\nThe fix is in review.",
+                "The discount ends before the cart.\nThe fix is in review.",
             ),
         ],
     };
@@ -1199,18 +1200,18 @@ fn session_texts() -> String {
     };
     let started = Session {
         task: SessionTask::One(Box::new(task)),
-        rules: vec!["Never ship an order before its payment is captured".to_owned()],
+        rules: vec!["Do not ship an order until its payment is confirmed".to_owned()],
         local: Vec::new(),
-        global: vec!["Never push without the owner's word".to_owned()],
+        global: vec!["Never refund without a receipt".to_owned()],
         errors: Some(2),
     };
     let several = Session {
         task: SessionTask::Several {
             branch: "fix/shipping".to_owned(),
             tasks: vec![
-                name("task.abandoned-cart-loses-coupon"),
-                name("task.weigh-every-parcel"),
-                name("task.weigh-tool-calls"),
+                name("task.abandoned-cart-loses-discount"),
+                name("task.price-every-item"),
+                name("task.price-shipping"),
             ],
         },
         rules: Vec::new(),
@@ -1313,10 +1314,10 @@ fn every_text_of_the_catalog() {
         .collect();
     let changes = vec![
         Change {
-            record: name("decision.price-change-leaves-placed-orders"),
+            record: name("decision.order-delete-keeps-invoices"),
             repair: Repair::Rewritten {
-                old: "src/catalog/price-list.service.ts".to_owned(),
-                new: "src/pricing/price-catalog.service.ts".to_owned(),
+                old: "src/orders/order-api.ts".to_owned(),
+                new: "src/orders/order-management.ts".to_owned(),
             },
         },
         Change {
@@ -1327,9 +1328,9 @@ fn every_text_of_the_catalog() {
             },
         },
         Change {
-            record: name("decision.carrier-fallback-order"),
+            record: name("decision.payment-fallback-order"),
             repair: Repair::Archived {
-                by: name("decision.carriers-fall-back-by-price"),
+                by: name("decision.payment-falls-back-by-price"),
             },
         },
     ];
@@ -1368,6 +1369,19 @@ fn every_text_of_the_catalog() {
     ));
 }
 
+/// A harness lists only a skill's name and description, so the description
+/// alone decides whether an agent reads the skill.
+#[test]
+fn the_skill_description_says_when_it_applies_within_the_agent_skills_cap() {
+    let description = catalog::SKILL
+        .lines()
+        .find_map(|line| line.strip_prefix("description: "))
+        .expect("the frontmatter has a description");
+
+    assert!(description.starts_with("Use when "), "{description}");
+    assert!(description.chars().count() < 1024, "{description}");
+}
+
 /// A list inside a message has three items and then a count of the rest.
 mod a_list_of_more_than_three {
     use super::*;
@@ -1375,18 +1389,18 @@ mod a_list_of_more_than_three {
     #[test]
     fn names_three_files_and_counts_the_rest() {
         let files: Vec<String> = (1..=5)
-            .map(|copy| format!(".agent-notebook/notes/copy-{copy}/note.parcel-scale.md"))
+            .map(|copy| format!(".agent-notebook/notes/copy-{copy}/note.cart-total.md"))
             .collect();
         let text = catalog::text(&Message::DuplicateName {
-            name: name("note.parcel-scale"),
+            name: name("note.cart-total"),
             files,
         });
         assert_eq!(
             text.notes,
             [
-                ".agent-notebook/notes/copy-1/note.parcel-scale.md",
-                ".agent-notebook/notes/copy-2/note.parcel-scale.md",
-                ".agent-notebook/notes/copy-3/note.parcel-scale.md",
+                ".agent-notebook/notes/copy-1/note.cart-total.md",
+                ".agent-notebook/notes/copy-2/note.cart-total.md",
+                ".agent-notebook/notes/copy-3/note.cart-total.md",
                 "and 2 more files",
             ]
         );
@@ -1395,10 +1409,10 @@ mod a_list_of_more_than_three {
     #[test]
     fn counts_one_more_file_in_the_singular() {
         let files: Vec<String> = (1..=4)
-            .map(|copy| format!(".agent-notebook/notes/copy-{copy}/note.parcel-scale.md"))
+            .map(|copy| format!(".agent-notebook/notes/copy-{copy}/note.cart-total.md"))
             .collect();
         let text = catalog::text(&Message::DuplicateName {
-            name: name("note.parcel-scale"),
+            name: name("note.cart-total"),
             files,
         });
         assert_eq!(
@@ -1410,7 +1424,7 @@ mod a_list_of_more_than_three {
     #[test]
     fn names_three_values_and_counts_the_rest() {
         let text = catalog::text(&Message::BadValue {
-            record: name("task.abandoned-cart-loses-coupon"),
+            record: name("task.abandoned-cart-loses-discount"),
             at: span(TASK, 9, 11, 6),
             field: "priority".to_owned(),
             value: "urgent".to_owned(),

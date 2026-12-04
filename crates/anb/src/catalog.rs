@@ -1635,7 +1635,7 @@ fn deleted(record_type: Type, pattern: bool, removed_in: Option<&Commit>) -> Tex
     }
 }
 
-/// A commit as a diagnostic names it: `5b1f3c8a2 (Maksim Yaromin, 2026-10-26)`.
+/// A commit as a diagnostic names it: `5b1f3c8a2 (Alice Baker, 2026-10-26)`.
 fn commit(commit: &Commit) -> String {
     format!("{} ({}, {})", commit.id, commit.author, commit.date)
 }
@@ -2185,7 +2185,7 @@ fn number(number: usize) -> String {
 /// hand; `anb skill` renders the two references beside it.
 pub const SKILL: &str = r#"---
 name: anb
-description: Use when a repository has an `.agent-notebook/` directory, when a line that begins `agent-notebook:` appears in the session, or when `anb check` prints a diagnostic such as error[modified].
+description: Use when a task asks what a team decided or knows, or asks to find, read or write a task, rule, decision or note in `.agent-notebook/`; when a line that begins `agent-notebook:` appears in the session; or when `anb` refuses a command or `anb check` prints a diagnostic such as error[modified].
 metadata:
   managed-by: anb
 ---
