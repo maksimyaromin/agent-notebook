@@ -3,7 +3,7 @@
 
 use crate::binding::Binding;
 use crate::message::Message;
-use crate::record::{Name, Record, Type};
+use crate::record::{Name, Position, Record, Type};
 use crate::{Storage, StorageError};
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -188,7 +188,7 @@ impl Notebook {
     #[must_use]
     pub fn targets(&self, file: &RecordFile) -> Vec<Target<'_>> {
         let mut targets: Vec<Target<'_>> = Vec::new();
-        for (name, reference) in references(&file.record) {
+        for (name, reference, _) in references(&file.record) {
             if &name != file.record.name() && !targets.iter().any(|known| known.name == name) {
                 let record = self.find(&name);
                 targets.push(Target {
@@ -243,8 +243,8 @@ impl Notebook {
             .flat_map(|file| {
                 references(&file.record)
                     .into_iter()
-                    .filter(|(target, _)| target == name)
-                    .map(move |(_, reference)| Referrer { file, reference })
+                    .filter(|(target, _, _)| target == name)
+                    .map(move |(_, reference, _)| Referrer { file, reference })
             })
             .collect()
     }
@@ -252,30 +252,28 @@ impl Notebook {
 
 impl RecordFile {
     /// The paths under `local/` of the notebook in `directory` that this
-    /// record links or is bound to, each once.
+    /// record links or is bound to, each once with the first place it is
+    /// written.
     #[must_use]
-    pub fn local_paths(&self, directory: &str) -> Vec<String> {
-        let local_files = format!("{directory}/local/");
-        let bound = self
-            .record
-            .paths()
-            .iter()
-            .filter_map(|(item, _)| Binding::parse(item).ok())
-            .map(|binding| match binding {
+    pub fn local_paths(&self, directory: &str) -> Vec<(String, Position)> {
+        let bound = self.record.paths().iter().filter_map(|(item, at)| {
+            let path = match Binding::parse(item).ok()? {
                 Binding::Pattern(pattern) => pattern.as_str().to_owned(),
                 Binding::Lines { path, .. } => path,
-            });
-        let mut paths: Vec<String> = Vec::new();
-        for path in self
+            };
+            Some((path, *at))
+        });
+        let mut paths: Vec<(String, Position)> = Vec::new();
+        for (path, at) in self
             .record
             .links()
             .into_iter()
-            .map(|(link, _)| link.to_owned())
+            .map(|(link, at)| (link.to_owned(), at))
             .chain(bound)
-            .filter(|path| path.starts_with(&local_files))
+            .filter(|(path, _)| is_local_path(directory, path))
         {
-            if !paths.contains(&path) {
-                paths.push(path);
+            if !paths.iter().any(|(known, _)| *known == path) {
+                paths.push((path, at));
             }
         }
         paths
@@ -402,25 +400,34 @@ pub struct Referrer<'a> {
     pub reference: Reference,
 }
 
-/// The names `record` refers to, each with how, in the order of
+/// The names `record` refers to, each with how and where, in the order of
 /// [`Reference`].
-fn references(record: &Record) -> Vec<(Name, Reference)> {
+fn references(record: &Record) -> Vec<(Name, Reference, Position)> {
     let fields = [
-        (record.task(), Reference::Task),
-        (record.supersedes(), Reference::Supersedes),
+        ("task", record.task(), Reference::Task),
+        ("supersedes", record.supersedes(), Reference::Supersedes),
     ];
     let fields = fields
         .into_iter()
-        .filter_map(|(name, reference)| name.map(|name| (name, reference)));
+        .filter_map(|(key, name, reference)| Some((name?, reference, record.value_at(key)?)));
     let links = record
         .links()
         .into_iter()
-        .filter_map(|(link, _)| Name::parse(link).ok())
-        .map(|name| (name, Reference::Link));
+        .filter_map(|(link, at)| Some((Name::parse(link).ok()?, Reference::Link, at)));
     let mentions = mention::mentions(record.body())
         .into_iter()
-        .map(|(name, _)| (name, Reference::Mention));
+        .map(|(name, offset)| {
+            let at = record.body_position(offset, name.as_str().chars().count());
+            (name, Reference::Mention, at)
+        });
     fields.chain(links).chain(mentions).collect()
+}
+
+/// Whether `path`, a path from the repository root, is under `local/` of
+/// the notebook in `directory`.
+pub(crate) fn is_local_path(directory: &str, path: &str) -> bool {
+    path.strip_prefix(directory)
+        .is_some_and(|inside| inside.starts_with("/local/"))
 }
 
 pub(crate) fn covers(binding: &Binding, path: &str) -> bool {
@@ -500,22 +507,24 @@ impl Loading<'_> {
         for file in self.files.iter().filter(|file| file.place == Place::Shared) {
             let names = references(&file.record)
                 .into_iter()
-                .map(|(name, _)| name)
-                .filter(|name| self.only_local(name))
-                .map(|name| name.to_string());
+                .filter(|(name, _, _)| self.only_local(name))
+                .map(|(name, _, at)| (name.to_string(), at));
             let paths = file.local_paths(self.directory);
-            let mut targets: Vec<String> = Vec::new();
-            for target in names.chain(paths) {
-                if !targets.contains(&target) {
-                    targets.push(target);
+            let mut targets: Vec<(String, Position)> = Vec::new();
+            for (target, at) in names.chain(paths) {
+                if !targets.iter().any(|(known, _)| *known == target) {
+                    targets.push((target, at));
                 }
             }
-            self.messages
-                .extend(targets.into_iter().map(|target| Message::LocalReference {
-                    record: file.record.name().clone(),
-                    file: file.path.clone(),
-                    target,
-                }));
+            self.messages.extend(
+                targets
+                    .into_iter()
+                    .map(|(target, at)| Message::LocalReference {
+                        record: file.record.name().clone(),
+                        at: at.in_file(&file.path),
+                        target,
+                    }),
+            );
         }
     }
 

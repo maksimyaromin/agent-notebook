@@ -110,8 +110,7 @@ mod to_local {
         assert!(repository.exists(LOCAL_DECISION));
     }
 
-    /// The decision of the spec's sample, which a task links and another
-    /// decision mentions.
+    /// The decision, which a task links and another decision mentions.
     fn referred_to() -> Repository {
         let repository = with_decision();
         repository.record(

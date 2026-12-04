@@ -200,7 +200,7 @@ fn diagnostics() -> Vec<Message> {
         },
         Message::LocalReference {
             record: name(DECISION),
-            file: DECISION_FILE.to_owned(),
+            at: at(DECISION_FILE, 8, 5, 17),
             target: "note.my-git-setup".to_owned(),
         },
         Message::Cycle {

@@ -8,6 +8,22 @@ fn with_git_rs() -> Repository {
     repository
 }
 
+#[test]
+fn a_url_in_path_is_refused_as_a_bad_binding() {
+    let repository = Repository::new();
+    let added = repository.anb(&[
+        "add",
+        "note",
+        "Carrier API",
+        "--path",
+        "https://example.com/docs/carrier-api",
+    ]);
+    assert_eq!(
+        refusal(&added),
+        "error[bad-binding]: a URL is not a binding"
+    );
+}
+
 mod the_name {
     use super::*;
 
@@ -64,7 +80,7 @@ mod a_record_bound_to_lines {
     use super::*;
 
     #[test]
-    fn is_written_with_the_checksum_of_its_lines_and_replies_as_the_spec_shows() {
+    fn is_written_with_the_checksum_of_its_lines_and_replies_with_the_binding() {
         let repository = with_git_rs();
         repository.record(
             ".agent-notebook/tasks/task.check-asks-git-for-renames.md",

@@ -43,6 +43,7 @@ $ anb setup --extends .claude/skills/our-method/anb.toml
        Wrote .agent-notebook/config.toml
              min-version = "0.10.0"
              extends = [".claude/skills/our-method/anb.toml"]
+             2 fields declared by it: priority, review-by
        Wrote .agent-notebook/.gitignore
        Wrote .claude/settings.json
              3 hook entries: SessionStart, UserPromptSubmit, PreToolUse
@@ -71,7 +72,7 @@ $ anb add task "Show the shipping fee on the receipt" --field priority=p1
              author: Alice Baker (git user.name)
 $ anb add task "Accept gift cards" --field priority=urgent
 error[bad-value]: priority cannot be "urgent"
---> .agent-notebook/tasks/task.accept-gift-cards.md:5:10
+--> .agent-notebook/tasks/task.accept-gift-cards.md:5:11
  = help: use one of these values, or add this one to the values of [fields.priority] in .agent-notebook/config.toml
 $ anb add task "Accept gift cards" --field priority=p2
        Added task.accept-gift-cards

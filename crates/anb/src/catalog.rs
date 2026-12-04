@@ -57,6 +57,7 @@ pub const GLOBAL_HELP: &str = "Write the record in the global notebook in the ho
 pub const JSON_HELP: &str = "Print the typed fields as JSON";
 pub const NOTEBOOK_HELP: &str =
     "Use the notebook in this directory instead of .agent-notebook; ANB_NOTEBOOK by default";
+pub const NOTEBOOK_GLOBAL_HELP: &str = "Use the global notebook in the home directory";
 pub const BIND_ABOUT: &str = "Write or replace a binding of a record and compute its checksum";
 pub const RECORD_HELP: &str = "The name of the record";
 pub const BINDINGS_HELP: &str = "A path or a pattern, or lines as <path>#L<first>-L<last>";
@@ -289,6 +290,7 @@ pub fn text(message: &Message) -> Text {
             .help("`anb migrate --global --dry-run` shows what migration changes"),
         Message::CurrentFormat { format } => {
             Text::new(format!("this notebook is format {format} already"))
+                .help("`anb check` checks the notebook")
         }
         Message::UncommittedChanges { directory, files } => {
             let mut text =
@@ -369,13 +371,15 @@ pub fn text(message: &Message) -> Text {
                 .parent()
                 .map(|directory| directory.display().to_string())
                 .unwrap_or_default();
-            Text::new(format!("the anb on PATH is still anb {found}"))
-                .note(format!(
-                    "{path} comes first on PATH; {manager} installed anb {version} in {directory}"
-                ))
-                .help(format!(
-                    "remove the older anb, or put {directory} before {first} on PATH"
-                ))
+            let text = Text::new(format!("the anb on PATH is still anb {found}")).note(format!(
+                "{path} comes first on PATH; {manager} installed anb {version} in {directory}"
+            ));
+            if first == *directory {
+                return text.help("remove the older anb");
+            }
+            text.help(format!(
+                "remove the older anb, or put {directory} before {first} on PATH"
+            ))
         }
         Message::NoLinks => Text::new("this clone cannot hold a link")
             .note("git's core.symlinks is off")
@@ -392,7 +396,7 @@ pub fn text(message: &Message) -> Text {
         ))
         .help(format!("add this by hand: {entry}")),
         Message::UnclosedBlock { file } => Text::new(format!(
-            "{file} has the line {BEGIN} and no line {END} after it"
+            "{file} has the line {BEGIN} and no end line after it"
         ))
         .help(format!(
             "add the line {END} where the block ends, or remove the line {BEGIN}, then run the command again"
@@ -481,12 +485,7 @@ pub fn text(message: &Message) -> Text {
             rules,
             ..
         } => rules_over_limit(settings, *size, *limit, *rules),
-        Message::SharedBranch {
-            record,
-            other,
-            branch,
-            ..
-        } => shared_branch(record, other, branch),
+        Message::SharedBranch { other, branch, .. } => shared_branch(other, branch),
         Message::NoAuthor => Text::new("no author")
             .note("git user.name is not set and ANB_AUTHOR is empty")
             .help("run `git config user.name \"<your name>\"`"),
@@ -973,6 +972,11 @@ fn setup_fact(fact: &SetupFact) -> String {
         SetupFact::NoRules { personal: false } => "no rules yet".to_owned(),
         SetupFact::Line { line } => format!("1 line: {line}"),
         SetupFact::Include { line } => format!("add to .gitlab-ci.yml: {line}"),
+        SetupFact::FieldsDeclared { fields } => format!(
+            "{} declared by it: {}",
+            count(fields.len(), "field", "fields"),
+            fields.join(", ")
+        ),
     }
 }
 
@@ -1790,10 +1794,18 @@ fn update_failed(
         (Some(code), _) => Text::new(format!("`{command}` exited with code {code}"))
             .note(still)
             .help("the output above is the package manager's own"),
-        (None, Some(detail)) => Text::new(format!("`{command}` did not start"))
-            .note(detail)
-            .note(still),
-        (None, None) => Text::new(format!("`{command}` was stopped before it exited")).note(still),
+        (None, Some(detail)) => {
+            let program = command.split(' ').next().unwrap_or(command);
+            Text::new(format!("`{command}` did not start"))
+                .note(detail)
+                .note(still)
+                .help(format!(
+                    "put {program} on PATH, then run `anb update` again"
+                ))
+        }
+        (None, None) => Text::new(format!("`{command}` was stopped before it exited"))
+            .note(still)
+            .help("run `anb update` again"),
     }
 }
 
@@ -2004,11 +2016,10 @@ fn rules_over_limit(settings: &str, size: usize, limit: usize, rules: usize) -> 
     ))
 }
 
-fn shared_branch(record: &Name, other: &Name, branch: &str) -> Text {
-    Text::new(format!(
-        "{record} and {other} both name the branch {branch}"
-    ))
-    .help("a session on this branch cannot tell which task is current; remove the branch from one")
+fn shared_branch(other: &Name, branch: &str) -> Text {
+    Text::new(format!("{other} names the branch {branch} as well")).help(
+        "a session on this branch cannot tell which task is current; remove the branch from one",
+    )
 }
 
 /// `settings` is the file that declares the field, for a declared field.

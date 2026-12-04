@@ -210,7 +210,8 @@ pub enum Message {
     /// exists only under `local/`.
     LocalReference {
         record: Name,
-        file: String,
+        #[serde(flatten)]
+        at: Span,
         target: String,
     },
     MissingField {

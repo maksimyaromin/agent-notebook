@@ -16,7 +16,9 @@ use crate::settings;
 use crate::skill::Skill;
 use crate::update;
 use crate::working_tree::WorkingTree;
-use anb_core::config::{ConfigProblem, Content, Delivery, FORMAT, RulesDelivery, SettingsFile};
+use anb_core::config::{
+    ConfigProblem, Content, Delivery, FORMAT, RulesDelivery, SettingsFile, Value,
+};
 use anb_core::message::Message;
 use anb_core::record::{Name, Record};
 use anb_core::write::{Reply, SetupAction, SetupFact, SetupFile};
@@ -700,18 +702,18 @@ fn settings_row(site: &Site, plan: &Plan) -> Result<(Row, Delivery), Box<Message
         });
     }
     for path in &plan.extends {
-        let problem = match settings::extended(&tree, path) {
-            Content::Table { .. } => None,
-            Content::Malformed { line } => Some(ConfigProblem::Malformed { line }),
-            Content::Missing | Content::Unreadable => Some(ConfigProblem::Missing),
-        };
-        if let Some(problem) = problem {
-            return Err(Box::new(Message::BadConfig {
+        let refused = |problem| {
+            Box::new(Message::BadConfig {
                 file: SettingsFile::Extended(path.clone()),
                 directory: site.name.clone(),
                 problem: Box::new(problem),
-            }));
-        }
+            })
+        };
+        let table = match settings::extended(&tree, path) {
+            Content::Table { table, .. } => table,
+            Content::Malformed { line } => return Err(refused(ConfigProblem::Malformed { line })),
+            Content::Missing | Content::Unreadable => return Err(refused(ConfigProblem::Missing)),
+        };
         let extends = document[EXTENDS].or_insert(toml_edit::value(toml_edit::Array::new()));
         if let Some(list) = extends.as_array_mut()
             && !list.iter().any(|item| item.as_str() == Some(path))
@@ -721,6 +723,13 @@ fn settings_row(site: &Site, plan: &Plan) -> Result<(Row, Delivery), Box<Message
                 key: EXTENDS.to_owned(),
                 value: list.to_string().trim().to_owned(),
             });
+            if let Some(Value::Table(fields)) = table.get(FIELDS)
+                && !fields.is_empty()
+            {
+                facts.push(SetupFact::FieldsDeclared {
+                    fields: fields.keys().cloned().collect(),
+                });
+            }
         }
     }
     let after = document.to_string();
@@ -835,6 +844,7 @@ const FIRST_TOUCH: &str = "first-touch";
 const PROMPT: &str = "prompt";
 const RULES: &str = "rules";
 const EXTENDS: &str = "extends";
+const FIELDS: &str = "fields";
 
 /// Sets `delivery.<key>`, in a `[delivery]` table where the file has
 /// none.

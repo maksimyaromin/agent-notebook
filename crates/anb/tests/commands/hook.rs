@@ -366,6 +366,83 @@ mod every_event {
         assert_eq!(stdout(&output), "");
     }
 
+    /// A `git` first on `PATH` that delays `git rev-parse`, the first git
+    /// call the hook makes once its input has ended, by 0.9 seconds, short of
+    /// the 1 second after which anb kills a call of git; every call then runs
+    /// the real git.
+    #[cfg(unix)]
+    fn slow_git() -> (TempDir, std::ffi::OsString) {
+        use std::os::unix::fs::PermissionsExt;
+        let path = std::env::var_os("PATH").unwrap();
+        let real = std::env::split_paths(&path)
+            .map(|directory| directory.join("git"))
+            .find(|git| git.is_file())
+            .unwrap();
+        let tools = TempDir::new().unwrap();
+        let git = tools.path().join("git");
+        fs::write(
+            &git,
+            format!(
+                "#!/bin/sh\n[ \"$1\" = rev-parse ] && sleep 0.9\nexec '{}' \"$@\"\n",
+                real.display()
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(&git, fs::Permissions::from_mode(0o755)).unwrap();
+        let path = std::env::join_paths(
+            std::iter::once(tools.path().to_path_buf()).chain(std::env::split_paths(&path)),
+        )
+        .unwrap();
+        (tools, path)
+    }
+
+    /// The hook run with a slow git at a session start, whose event's input
+    /// ends `after` the hook started.
+    #[cfg(unix)]
+    fn session_start_ending_after(after: std::time::Duration) -> Output {
+        let repository = with_rules();
+        let (_tools, path) = slow_git();
+        // The first run of a newly built binary can take a second while the
+        // system checks it; that run is this one, not the hook's.
+        repository.anb(&["--version"]);
+        let mut child = repository
+            .command(&["hook", "--agent", "claude-code"])
+            .env("PATH", path)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .expect("the binary runs");
+        let mut input = child.stdin.take().unwrap();
+        input
+            .write_all(
+                event(&repository, "session-start-startup")
+                    .to_string()
+                    .as_bytes(),
+            )
+            .unwrap();
+        std::thread::sleep(after);
+        drop(input);
+        child.wait_with_output().unwrap()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn whose_work_ends_within_the_deadline_answers() {
+        let output = session_start_ending_after(std::time::Duration::ZERO);
+        assert_eq!(output.status.code(), Some(0));
+        assert_ne!(stdout(&output), "");
+    }
+
+    /// The input ends 1.5 seconds in and the work takes 0.9 seconds more:
+    /// past the deadline of 2 seconds, which the work alone would meet.
+    #[cfg(unix)]
+    #[test]
+    fn counts_the_wait_for_its_input_against_the_deadline_of_its_work() {
+        let output = session_start_ending_after(std::time::Duration::from_millis(1500));
+        assert_eq!(output.status.code(), Some(0));
+        assert_eq!(stdout(&output), "");
+    }
+
     #[test]
     fn prints_nothing_when_it_brings_nothing() {
         let repository = with_rules();

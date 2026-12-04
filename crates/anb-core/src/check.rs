@@ -15,7 +15,7 @@ use crate::context;
 use crate::history::History;
 use crate::message::{Form, Level, Message, Span};
 use crate::notebook::mention::mentions;
-use crate::notebook::{Notebook, Place, RecordFile, Reference, edit_distance};
+use crate::notebook::{Notebook, Place, RecordFile, Reference, edit_distance, is_local_path};
 use crate::record::{BUILT_IN_FIELDS, Name, Position, Type};
 use crate::tree::{Kind, Tree, TreeError};
 use assessment::{Finding, Status};
@@ -328,7 +328,9 @@ fn references(notebook: &Notebook, tree: &impl Tree, file: &RecordFile) -> Vec<M
                     target,
                 });
             }
-        } else if tree.kind(link.strip_prefix("./").unwrap_or(link)) == Kind::Missing {
+        } else if !(file.place == Place::Shared && is_local_path(notebook.directory(), link))
+            && tree.kind(link.strip_prefix("./").unwrap_or(link)) == Kind::Missing
+        {
             messages.push(Message::MissingLink {
                 record: record.name().clone(),
                 at: span(file, at),
@@ -338,27 +340,15 @@ fn references(notebook: &Notebook, tree: &impl Tree, file: &RecordFile) -> Vec<M
     }
     for (target, offset) in mentions(record.body()) {
         if !notebook.holds(&target) {
-            let at = body_position(file, offset, target.as_str().chars().count());
+            let at = record.body_position(offset, target.as_str().chars().count());
             messages.push(Message::MissingMention {
                 record: record.name().clone(),
-                at,
+                at: span(file, at),
                 target,
             });
         }
     }
     messages
-}
-
-/// The span of `length` characters at byte `offset` of a record's body.
-fn body_position(file: &RecordFile, offset: usize, length: usize) -> Span {
-    let before = &file.record.body()[..offset];
-    let line_start = before.rfind('\n').map_or(0, |newline| newline + 1);
-    let position = Position {
-        line: file.record.body_line() + before.matches('\n').count(),
-        column: before[line_start..].chars().count() + 1,
-        length,
-    };
-    span(file, position)
 }
 
 /// The cycles of `task` parents and of `supersedes` edges among the

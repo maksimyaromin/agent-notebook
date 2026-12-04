@@ -5,6 +5,7 @@ mod pattern;
 
 pub use checksum::{Checksum, ChecksumError, LineValues, NotAChecksum, checksum, locate};
 pub use pattern::Pattern;
+pub(crate) use pattern::{GLOB, escape, plain_path};
 
 use serde::Serialize;
 

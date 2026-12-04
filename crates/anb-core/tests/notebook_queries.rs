@@ -2,7 +2,7 @@
 //! filed, and what the files say about each other.
 
 use anb_core::MemoryStorage;
-use anb_core::message::Message;
+use anb_core::message::{Message, Span};
 use anb_core::notebook::{Notebook, Place, Reference};
 use anb_core::record::{Name, Type};
 
@@ -486,10 +486,17 @@ mod committed_records_and_local_ones {
         "task.compare-search-vendors",
     );
 
-    fn local_reference(target: &str) -> Message {
+    /// The local reference of note.vendor-quote-for-search to `target`,
+    /// written at `line` and `column` of its file.
+    fn local_reference(target: &str, line: usize, column: usize) -> Message {
         Message::LocalReference {
             record: name("note.vendor-quote-for-search"),
-            file: ".agent-notebook/notes/note.vendor-quote-for-search.md".to_owned(),
+            at: Span {
+                file: ".agent-notebook/notes/note.vendor-quote-for-search.md".to_owned(),
+                line,
+                column,
+                length: target.chars().count(),
+            },
             target: target.to_owned(),
         }
     }
@@ -503,7 +510,7 @@ mod committed_records_and_local_ones {
                 record(&format!("task: {}\n", LOCAL_TASK.1), ""),
             ),
         ]);
-        assert_eq!(notebook.messages(), [local_reference(LOCAL_TASK.1)]);
+        assert_eq!(notebook.messages(), [local_reference(LOCAL_TASK.1, 5, 7)]);
     }
 
     #[test]
@@ -515,7 +522,7 @@ mod committed_records_and_local_ones {
                 record("", &format!("Found while working on {}.\n", LOCAL_TASK.1)),
             ),
         ]);
-        assert_eq!(notebook.messages(), [local_reference(LOCAL_TASK.1)]);
+        assert_eq!(notebook.messages(), [local_reference(LOCAL_TASK.1, 6, 24)]);
     }
 
     #[test]
@@ -525,7 +532,7 @@ mod committed_records_and_local_ones {
             "notes/note.vendor-quote-for-search.md",
             record(&format!("links:\n  - {path}\n"), ""),
         )]);
-        assert_eq!(notebook.messages(), [local_reference(path)]);
+        assert_eq!(notebook.messages(), [local_reference(path, 6, 5)]);
     }
 
     #[test]
@@ -561,7 +568,7 @@ mod committed_records_and_local_ones {
                 record(&format!("supersedes: {}\n", LOCAL_TASK.1), ""),
             ),
         ]);
-        assert_eq!(notebook.messages(), [local_reference(LOCAL_TASK.1)]);
+        assert_eq!(notebook.messages(), [local_reference(LOCAL_TASK.1, 5, 13)]);
     }
 
     #[test]
@@ -573,7 +580,7 @@ mod committed_records_and_local_ones {
                 record(&format!("links:\n  - {}\n", LOCAL_TASK.1), ""),
             ),
         ]);
-        assert_eq!(notebook.messages(), [local_reference(LOCAL_TASK.1)]);
+        assert_eq!(notebook.messages(), [local_reference(LOCAL_TASK.1, 6, 5)]);
     }
 
     #[test]
@@ -583,6 +590,6 @@ mod committed_records_and_local_ones {
             "notes/note.vendor-quote-for-search.md",
             record(&format!("paths:\n  - {path}\n"), ""),
         )]);
-        assert_eq!(notebook.messages(), [local_reference(path)]);
+        assert_eq!(notebook.messages(), [local_reference(path, 6, 5)]);
     }
 }

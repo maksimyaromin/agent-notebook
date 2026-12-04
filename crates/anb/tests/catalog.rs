@@ -306,7 +306,7 @@ fn messages() -> Vec<Message> {
         },
         Message::LocalReference {
             record: note.clone(),
-            file: NOTE.to_owned(),
+            at: span(NOTE, 6, 5, 13),
             target: "note.my-draft".to_owned(),
         },
         Message::MissingField {
@@ -1651,6 +1651,70 @@ mod a_list_of_more_than_three {
             Some("expected one of 1, 2, 3 and 2 more")
         );
     }
+}
+
+#[test]
+fn a_diagnostic_drawn_without_its_file_names_the_column_its_excerpt_underlines() {
+    let mut drawn = Vec::new();
+    report::diagnostic(
+        &Message::MissingRecord {
+            record: name("note.cart-total"),
+            at: span(NOTE, 5, 7, 9),
+            reference: Reference::Task,
+            target: name("task.gone"),
+        },
+        false,
+        &mut drawn,
+    )
+    .unwrap();
+    let drawn = String::from_utf8(drawn).unwrap();
+    assert!(drawn.contains(&format!("--> {NOTE}:5:7\n")), "{drawn}");
+}
+
+/// An error always has at least one way to resolve it.
+#[test]
+fn every_error_has_a_help_line() {
+    let without: Vec<String> = messages()
+        .iter()
+        .filter(|message| message.level() == Level::Error)
+        .map(catalog::text)
+        .filter(|text| text.helps.is_empty())
+        .map(|text| text.headline)
+        .collect();
+    assert!(without.is_empty(), "{without:#?}");
+}
+
+/// A headline and a label are at most 100 characters, the width rustfmt
+/// gives a line of code by default.
+#[test]
+fn every_headline_and_label_has_at_most_100_characters() {
+    let texts: Vec<_> = messages().iter().map(catalog::text).collect();
+    let longer: Vec<&String> = texts
+        .iter()
+        .flat_map(|text| {
+            [
+                Some(&text.headline),
+                text.label.as_ref(),
+                text.also.as_ref(),
+                text.concise.as_ref(),
+            ]
+        })
+        .flatten()
+        .filter(|line| line.chars().count() > 100)
+        .collect();
+    assert!(longer.is_empty(), "{longer:#?}");
+}
+
+#[test]
+fn a_shadowing_anb_in_the_directory_the_package_manager_linked_is_only_to_be_removed() {
+    let text = catalog::text(&Message::Shadowed {
+        found: "0.11.4".to_owned(),
+        path: "/Users/alice/.nvm/versions/node/v24.22.1/bin/anb".to_owned(),
+        manager: "npm".to_owned(),
+        version: version("0.12.0"),
+        directory: "/Users/alice/.nvm/versions/node/v24.22.1/bin".to_owned(),
+    });
+    assert_eq!(text.helps, ["remove the older anb"]);
 }
 
 #[test]

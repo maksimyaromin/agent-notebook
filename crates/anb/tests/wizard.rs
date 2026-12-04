@@ -79,7 +79,7 @@ fn with_claude_codex_and_github() -> Repository {
         "AGENTS.md",
         "# The shop\n\nRun `npm test` before a commit.\n",
     );
-    repository.write(".codex/config.toml", "model = \"gpt-5\"\n");
+    repository.write(".codex/config.toml", "approval_policy = \"on-request\"\n");
     repository.write(".github/workflows/ci.yml", "name: CI\n");
     repository
 }
@@ -586,6 +586,24 @@ mod on_a_terminal {
             terminal
                 .screen()
                 .starts_with("       Found .claude/, .codex/, .github/workflows/")
+        );
+    }
+
+    #[test]
+    fn check_lists_what_setup_would_write_and_asks_nothing() {
+        let repository = with_claude_codex_and_github();
+        let mut terminal = start(
+            &repository,
+            100,
+            None,
+            &[env!("CARGO_BIN_EXE_anb"), "setup", "--check"],
+        );
+        terminal.exit_code();
+        let screen = terminal.screen();
+        assert!(!screen.contains("agent-notebook setup"), "{screen}");
+        assert!(
+            screen.contains("Found .claude/, .codex/, .github/workflows/"),
+            "{screen}"
         );
     }
 

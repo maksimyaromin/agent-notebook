@@ -550,6 +550,22 @@ mod an_option {
     }
 
     #[test]
+    fn extends_names_the_fields_the_file_declares() {
+        let repository = Repository::new();
+        repository.write(
+            "method/anb.toml",
+            "[fields.priority]\non = [\"task\"]\n\n[fields.review-by]\non = [\"rule\", \"decision\"]\n",
+        );
+        let printed = repository.setup(&["setup", "--extends", "method/anb.toml"]);
+        assert!(
+            printed.contains(
+                "             extends = [\"method/anb.toml\"]\n             2 fields declared by it: priority, review-by\n"
+            ),
+            "{printed}"
+        );
+    }
+
+    #[test]
     fn extends_naming_a_file_that_does_not_exist_is_refused() {
         let repository = Repository::new();
         let refused = repository.anb(&["setup", "--extends", "method/anb.toml"]);

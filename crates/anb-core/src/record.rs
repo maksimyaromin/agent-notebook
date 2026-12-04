@@ -563,6 +563,18 @@ impl Record {
         frontmatter + 1
     }
 
+    /// The place of `length` characters at byte `offset` of the body.
+    #[must_use]
+    pub fn body_position(&self, offset: usize, length: usize) -> Position {
+        let before = &self.body[..offset];
+        let line_start = before.rfind('\n').map_or(0, |newline| newline + 1);
+        Position {
+            line: self.body_line() + before.matches('\n').count(),
+            column: before[line_start..].chars().count() + 1,
+            length,
+        }
+    }
+
     /// The key of every field, in file order, with the place it is written.
     #[must_use]
     pub fn keys(&self) -> Vec<(&str, Position)> {

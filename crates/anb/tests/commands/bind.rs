@@ -27,11 +27,25 @@ fn paths(repository: &Repository) -> String {
     record[start..end].to_owned()
 }
 
+#[test]
+fn a_url_is_refused_as_a_bad_binding() {
+    let repository = deadline_raised();
+    let bound = repository.anb(&[
+        "bind",
+        "decision.git-answers-in-two-seconds",
+        "https://example.com/docs/git",
+    ]);
+    assert_eq!(
+        refusal(&bound),
+        "error[bad-binding]: a URL is not a binding"
+    );
+}
+
 mod a_record_whose_lines_changed {
     use super::*;
 
     #[test]
-    fn is_confirmed_by_binding_the_lines_again_as_the_spec_shows() {
+    fn is_confirmed_by_binding_the_lines_again() {
         let repository = deadline_raised();
         let bound = repository.anb(&[
             "bind",

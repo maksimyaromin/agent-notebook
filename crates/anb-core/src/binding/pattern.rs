@@ -73,6 +73,38 @@ pub(super) fn check_text(text: &str) -> Result<(), BadBinding> {
     }
 }
 
+/// The characters a pattern reads as syntax.
+pub(crate) const GLOB: [char; 7] = ['*', '?', '[', ']', '{', '}', '\\'];
+
+/// `path` as a pattern that matches exactly it.
+pub(crate) fn escape(path: &str) -> String {
+    let mut escaped = String::with_capacity(path.len());
+    for character in path.chars() {
+        if GLOB.contains(&character) {
+            escaped.push('\\');
+        }
+        escaped.push(character);
+    }
+    escaped
+}
+
+/// The path a pattern names when it is a plain path: a pattern with no
+/// glob syntax but characters escaped with a backslash, which the path
+/// holds unescaped.
+pub(crate) fn plain_path(pattern: &str) -> Option<String> {
+    let text = pattern.strip_prefix('/').unwrap_or(pattern);
+    let mut path = String::with_capacity(text.len());
+    let mut characters = text.chars();
+    while let Some(character) = characters.next() {
+        match character {
+            '\\' => path.push(characters.next()?),
+            '*' | '?' | '[' | '{' => return None,
+            _ => path.push(character),
+        }
+    }
+    Some(path)
+}
+
 /// The glob that matches what the pattern matches: a leading slash anchors
 /// a pattern at the root, as a slash inside it does, and a pattern without
 /// a slash matches at any depth.

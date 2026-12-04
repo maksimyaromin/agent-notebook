@@ -91,10 +91,12 @@ error[update-failed]: `pnpm add --global @supolka/agent-notebook@0.12.0` did not
  |
  = note: No such file or directory (os error 2)
  = note: anb is still 0.11.4
+ = help: put pnpm on PATH, then run `anb update` again
 
 error[update-failed]: `pnpm add --global @supolka/agent-notebook@0.12.0` was stopped before it exited
  |
  = note: anb is still 0.11.4
+ = help: run `anb update` again
 
 error[shadowed]: the anb on PATH is still anb 0.11.4
  |
@@ -115,6 +117,8 @@ error[older-format]: this notebook is format 1
  = help: `anb migrate --global --dry-run` shows what migration changes
 
 error[current-format]: this notebook is format 2 already
+ |
+ = help: `anb check` checks the notebook
 
 error[uncommitted-changes]: .agent-notebook has uncommitted changes
  |
@@ -173,7 +177,7 @@ error[not-managed]: .claude/rules/agent-notebook exists and anb did not write it
  |
  = help: add this by hand: .claude/rules/agent-notebook -> ../../.agent-notebook/rules; or move the file away and run the command again
 
-error[unclosed-block]: AGENTS.md has the line <!-- agent-notebook:begin --> and no line <!-- agent-notebook:end --> after it
+error[unclosed-block]: AGENTS.md has the line <!-- agent-notebook:begin --> and no end line after it
  |
  = help: add the line <!-- agent-notebook:end --> where the block ends, or remove the line <!-- agent-notebook:begin -->, then run the command again
 
@@ -200,8 +204,12 @@ error[duplicate-name]: two records are named note.cart-total
  = help: rename one; a name is unique across the working set, the archive and local
 
 error[local-reference]: a committed record refers to note.my-draft, which exists only under local/
---> .agent-notebook/notes/note.cart-total.md
- = help: add the target to the shared notebook, or remove the reference
+ --> .agent-notebook/notes/note.cart-total.md:6:5
+  |
+6 | line 06 of the record, long enough to underline any part of it that a sample names
+  |     ^^^^^^^^^^^^^
+  |
+  = help: add the target to the shared notebook, or remove the reference
 
 error[missing-field]: the record has no author
 --> .agent-notebook/notes/note.cart-total.md
@@ -460,7 +468,7 @@ error[rules-over-limit]: the titles of the rules without paths total 4,212 chara
  = note: 1 rule has no paths, so every session lists it
  = help: bind a rule to the paths it concerns, archive a rule that no longer applies, or raise limits.rules in .agent-notebook/config.toml
 
-warning[shared-branch]: task.abandoned-cart-loses-discount and task.price-every-item both name the branch fix/abandoned-cart-discount
+warning[shared-branch]: task.price-every-item names the branch fix/abandoned-cart-discount as well
  --> .agent-notebook/tasks/task.abandoned-cart-loses-discount.md:7:9
   |
 7 | line 07 of the record, long enough to underline any part of it that a sample names
@@ -706,12 +714,12 @@ error[not-managed] .claude/settings.json is not valid JSON
 error[not-managed] the hooks in .claude/settings.json are not in the shape the harness documents
 error[skill-differs] .claude/skills/anb/SKILL.md differs from what anb skill writes
 error[not-managed] .claude/rules/agent-notebook exists and anb did not write it
-error[unclosed-block] AGENTS.md has the line <!-- agent-notebook:begin --> and no line <!-- agent-notebook:end --> after it
+error[unclosed-block] AGENTS.md has the line <!-- agent-notebook:begin --> and no end line after it
 .agent-notebook/notes/note.cart-total.md: error[no-frontmatter] .agent-notebook/notes/note.cart-total.md does not begin with a frontmatter block
 .agent-notebook/notes/note.cart-total.md:2:8: error[bad-frontmatter] the frontmatter is not a list of fields
 .agent-notebook/notes/Cart Total.md: error[bad-name] .agent-notebook/notes/Cart Total.md is not named <word>.<slug>.md
 .agent-notebook/notes/note.cart-total.md: error[duplicate-name] two records are named note.cart-total
-.agent-notebook/notes/note.cart-total.md: error[local-reference] a committed record refers to note.my-draft, which exists only under local/
+.agent-notebook/notes/note.cart-total.md:6:5: error[local-reference] a committed record refers to note.my-draft, which exists only under local/
 .agent-notebook/notes/note.cart-total.md: error[missing-field] the record has no author
 .agent-notebook/notes/note.cart-total.md:4:10: error[bad-value] created cannot be "03.11.2026"
 .agent-notebook/tasks/task.abandoned-cart-loses-discount.md:9:11: error[bad-value] priority cannot be "urgent"
@@ -743,7 +751,7 @@ error[unclosed-block] AGENTS.md has the line <!-- agent-notebook:begin --> and n
 .agent-notebook/rules/decision.order-delete-keeps-invoices.md:7:5: error[deleted] the pattern matches no file
 .agent-notebook/rules/: error[rules-over-limit] the titles of the rules without paths total 4,212 characters; the limit is 4,000
 .agent-notebook/rules/: error[rules-over-limit] the titles of the rules without paths total 4,212 characters; the limit is 4,000
-.agent-notebook/tasks/task.abandoned-cart-loses-discount.md:7:9: warning[shared-branch] task.abandoned-cart-loses-discount and task.price-every-item both name the branch fix/abandoned-cart-discount
+.agent-notebook/tasks/task.abandoned-cart-loses-discount.md:7:9: warning[shared-branch] task.price-every-item names the branch fix/abandoned-cart-discount as well
 error[no-author] no author
 error[no-record] no record is named decision.git-answers-in-one-seconds
 error[duplicate-name] a record named note.cart-total exists

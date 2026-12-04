@@ -31,7 +31,7 @@ fn migrated(files: &[(&str, String)]) -> MemoryStorage {
 }
 
 #[test]
-fn the_task_of_the_specification_is_rewritten_byte_for_byte_with_its_declaration() {
+fn a_task_of_format_1_is_rewritten_byte_for_byte_with_its_declaration() {
     let before = format1(
         &[
             "id: task.cart-totals-show-the-currency",

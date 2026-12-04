@@ -4,7 +4,9 @@
 //! against the tree first, so that every binding it writes can be checked
 //! later.
 
-use crate::binding::{BadBinding, Binding, Checksum, Item, Lines, Pattern, checksum, locate};
+use crate::binding::{
+    BadBinding, Binding, Checksum, GLOB, Item, Lines, Pattern, checksum, escape, locate,
+};
 use crate::check;
 use crate::config::{CloseRecords, Config};
 use crate::history::History;
@@ -204,6 +206,8 @@ pub enum SetupFact {
     Line { line: String },
     /// The line the team adds to its pipeline to run the job.
     Include { line: String },
+    /// The fields an extended settings file declares.
+    FieldsDeclared { fields: Vec<String> },
 }
 
 /// The directory of a task's working files under `local/files/`.
@@ -1014,7 +1018,7 @@ impl<'a> Notebooks<'a> {
                 targets,
             }));
         }
-        if let Some(path) = record
+        if let Some((path, _)) = record
             .file
             .local_paths(project.directory())
             .into_iter()
@@ -1194,6 +1198,9 @@ fn resolve(
     record_type: Type,
     text: &str,
 ) -> Result<Binding, Refusal> {
+    if text.contains("://") {
+        return Err(not_a_binding(text, BadBinding::Url));
+    }
     let (path, fragment) = match text.rsplit_once("#L") {
         Some((path, fragment)) if fragment.starts_with(|first: char| first.is_ascii_digit()) => {
             (path, Some(fragment))
@@ -1264,23 +1271,8 @@ fn pattern(tree: &impl Tree, text: &str, path: &str) -> Result<Binding, Refusal>
     Ok(Binding::Pattern(pattern))
 }
 
-/// The characters a pattern reads as syntax.
-const GLOB: [char; 7] = ['*', '?', '[', ']', '{', '}', '\\'];
-
 fn is_glob(path: &str) -> bool {
     path.contains(GLOB)
-}
-
-/// `path` as a pattern that matches exactly it.
-fn escape(path: &str) -> String {
-    let mut escaped = String::with_capacity(path.len());
-    for character in path.chars() {
-        if GLOB.contains(&character) {
-            escaped.push('\\');
-        }
-        escaped.push(character);
-    }
-    escaped
 }
 
 /// The binding of `lines` of the file at `path`, trimmed to its first and

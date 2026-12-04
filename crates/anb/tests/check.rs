@@ -223,6 +223,80 @@ mod a_renamed_file {
     }
 }
 
+/// A decision bound to `pages/[id].tsx`, written escaped as `anb add`
+/// writes it, and a later commit that renamed the file.
+mod a_renamed_file_whose_name_holds_glob_characters {
+    use super::*;
+
+    const DECISION: &str = ".agent-notebook/decisions/decision.product-pages-are-routes.md";
+
+    fn renamed() -> Repository {
+        let repository = Repository::new();
+        repository.write("pages/[id].tsx", "export default function Product() {}\n");
+        repository.write(
+            DECISION,
+            "---\ntitle: Product pages are routes\nauthor: Alice Baker\ncreated: 2026-11-02\npaths:\n  - pages/\\[id\\].tsx\n---\n",
+        );
+        repository.commit("Alice Baker", "2026-11-02", "remember the decision");
+        fs::create_dir_all(repository.root().join("routes")).unwrap();
+        repository.git(&["mv", "pages/[id].tsx", "routes/[id].tsx"]);
+        repository.commit("Bob Carter", "2026-11-03", "move pages into routes");
+        repository
+    }
+
+    #[test]
+    fn is_reported_moved() {
+        let repository = renamed();
+        let checked = repository.anb(&["check", "--output-format", "concise"]);
+        assert!(
+            stdout(&checked).starts_with(&format!(
+                "{DECISION}:6:5: error[moved] the bound file was renamed to routes/[id].tsx\n"
+            )),
+            "{checked:?}"
+        );
+    }
+
+    #[test]
+    fn is_repaired_by_fix_which_writes_the_new_path_escaped() {
+        let repository = renamed();
+        let fixed = repository.anb(&["check", "--fix"]);
+        assert_eq!(fixed.status.code(), Some(0), "{fixed:?}");
+        let decision = fs::read_to_string(repository.root().join(DECISION)).unwrap();
+        assert!(decision.contains("  - routes/\\[id\\].tsx\n"), "{decision}");
+    }
+}
+
+/// A committed note that links to one working file of a task and is bound
+/// to another, on a machine where neither exists.
+mod a_committed_record_that_names_files_under_local {
+    use super::*;
+
+    const NOTE: &str = ".agent-notebook/notes/note.carrier-rates.md";
+    const RATES: &str = ".agent-notebook/local/files/task.compare-carriers/rates.csv";
+    const QUOTES: &str = ".agent-notebook/local/files/task.compare-carriers/quotes.md";
+
+    #[test]
+    fn is_a_local_reference_at_the_line_of_each_and_nothing_else() {
+        let repository = Repository::new();
+        repository.write(
+            NOTE,
+            &format!(
+                "---\ntitle: Carrier rates\nauthor: Alice Baker\ncreated: 2026-11-21\nlinks:\n  - {RATES}\npaths:\n  - {QUOTES}\n---\n"
+            ),
+        );
+        let checked = repository.anb(&["check", "--output-format", "concise"]);
+        assert_eq!(
+            stdout(&checked),
+            format!(
+                "{NOTE}:6:5: error[local-reference] a committed record refers to {RATES}, which exists only under local/
+{NOTE}:8:5: error[local-reference] a committed record refers to {QUOTES}, which exists only under local/
+     Summary 1 record, 1 binding: 2 errors, 0 warnings
+"
+            )
+        );
+    }
+}
+
 mod a_diagnostic_of_the_full_format {
     use super::*;
 

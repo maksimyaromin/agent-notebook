@@ -94,6 +94,8 @@ struct CheckArgs {
     output_format: Format,
     #[arg(long, value_name = "PATH", help = catalog::OUTPUT_FILE_HELP)]
     output_file: Option<PathBuf>,
+    #[arg(long, conflicts_with = "notebook", help = catalog::NOTEBOOK_GLOBAL_HELP)]
+    global: bool,
 }
 
 #[derive(Debug, Args)]
@@ -142,6 +144,8 @@ struct BindArgs {
     replace: Option<String>,
     #[arg(long, value_name = "BINDING", conflicts_with_all = ["bindings", "replace"], help = catalog::REMOVE_HELP)]
     remove: Option<String>,
+    #[arg(long, conflicts_with_all = ["notebook", "bindings", "replace"], help = catalog::NOTEBOOK_GLOBAL_HELP)]
+    global: bool,
 }
 
 #[derive(Debug, Args)]
@@ -182,6 +186,8 @@ struct ListArgs {
 struct StartArgs {
     #[arg(value_name = "TASK", required = true, help = catalog::START_TASK_HELP)]
     task: Vec<String>,
+    #[arg(long, conflicts_with = "notebook", help = catalog::NOTEBOOK_GLOBAL_HELP)]
+    global: bool,
 }
 
 #[derive(Debug, Args)]
@@ -190,6 +196,8 @@ struct LogArgs {
     text: String,
     #[arg(long, value_name = "NAME", help = catalog::LOG_TASK_HELP)]
     task: Option<String>,
+    #[arg(long, conflicts_with = "notebook", help = catalog::NOTEBOOK_GLOBAL_HELP)]
+    global: bool,
 }
 
 #[derive(Debug, Args)]
@@ -202,12 +210,16 @@ struct CloseArgs {
     with_records: bool,
     #[arg(long, help = catalog::KEEP_RECORDS_HELP)]
     keep_records: bool,
+    #[arg(long, conflicts_with = "notebook", help = catalog::NOTEBOOK_GLOBAL_HELP)]
+    global: bool,
 }
 
 #[derive(Debug, Args)]
 struct NamesArgs {
     #[arg(value_name = "NAME", required = true, help = catalog::NAMES_HELP)]
     names: Vec<String>,
+    #[arg(long, conflicts_with = "notebook", help = catalog::NOTEBOOK_GLOBAL_HELP)]
+    global: bool,
 }
 
 #[derive(Debug, Args)]
@@ -229,6 +241,8 @@ struct ContextArgs {
     paths: Vec<PathBuf>,
     #[arg(long, value_name = "TEXT", conflicts_with = "paths", help = catalog::CONTEXT_PROMPT_HELP)]
     prompt: Option<String>,
+    #[arg(long, conflicts_with = "notebook", help = catalog::NOTEBOOK_GLOBAL_HELP)]
+    global: bool,
 }
 
 #[derive(Debug, Args)]
@@ -811,7 +825,7 @@ fn current_task_of(
     notebook: &Notebook,
     session: Option<&str>,
 ) -> CurrentTask {
-    let branch = git::branch(&location.root);
+    let branch = branch(location);
     state::current_task(&location.directory, notebook, session, branch.as_deref())
 }
 
@@ -833,16 +847,28 @@ fn record_type(word: &str) -> Type {
 
 /// `anb start`.
 fn run_start(start: &Origin, args: &StartArgs, json: bool) -> Result<ExitCode, Refusal> {
-    let location = find_notebook(start, false)?;
+    let location = find_notebook(start, args.global)?;
+    if location.global {
+        return start_task(&location, &MemoryTree::new(), args, json);
+    }
     let tree = WorkingTree::open(location.root.clone());
-    let (mut storage, config) = open_to_write(&location, &tree)?;
-    let branch = git::branch(&location.root);
+    start_task(&location, &tree, args, json)
+}
+
+fn start_task(
+    location: &NotebookDir,
+    tree: &impl Tree,
+    args: &StartArgs,
+    json: bool,
+) -> Result<ExitCode, Refusal> {
+    let (mut storage, config) = open_to_write(location, tree)?;
+    let branch = branch(location);
     let recorded = branch
         .as_deref()
         .filter(|branch| !git::is_default_branch(&location.root, branch));
     let person = author().ok().map(|(person, _)| person);
-    let _lock = lock(&location)?;
-    let notebook = read_notebook(&storage, &location)?;
+    let _lock = lock(location)?;
+    let notebook = read_notebook(&storage, location)?;
     let reply = write::start(
         &mut storage,
         &notebook,
@@ -858,14 +884,23 @@ fn run_start(start: &Origin, args: &StartArgs, json: bool) -> Result<ExitCode, R
             session().as_deref(),
             branch.as_deref(),
         )
-        .map_err(|error| state_unwritable(&location, &error))?;
+        .map_err(|error| state_unwritable(location, &error))?;
     }
     print_replies(&[reply], json)
 }
 
+/// The branch checked out in the repository the notebook stands in; none
+/// for the global notebook, which stands in no repository.
+fn branch(location: &NotebookDir) -> Option<String> {
+    if location.global {
+        return None;
+    }
+    git::branch(&location.root)
+}
+
 /// `anb log`.
 fn run_log(start: &Origin, args: &LogArgs, json: bool) -> Result<ExitCode, Refusal> {
-    let location = find_notebook(start, false)?;
+    let location = find_notebook(start, args.global)?;
     let (mut storage, _) = open_to_write(&location, &MemoryTree::new())?;
     let entry = entry(&args.text)?;
     let _lock = lock(&location)?;
@@ -885,7 +920,7 @@ fn run_archive_or_restore(
     json: bool,
     move_records: MoveRecords,
 ) -> Result<ExitCode, Refusal> {
-    let location = find_notebook(start, false)?;
+    let location = find_notebook(start, args.global)?;
     let (mut storage, _) = open_to_write(&location, &MemoryTree::new())?;
     let _lock = lock(&location)?;
     let notebook = read_notebook(&storage, &location)?;
@@ -895,18 +930,30 @@ fn run_archive_or_restore(
 
 /// `anb close`.
 fn run_close(start: &Origin, args: &CloseArgs, json: bool) -> Result<ExitCode, Refusal> {
-    let location = find_notebook(start, false)?;
+    let location = find_notebook(start, args.global)?;
+    if location.global {
+        return close_task(&location, &MemoryTree::new(), args, json);
+    }
     let tree = WorkingTree::open(location.root.clone());
-    let (mut storage, config) = open_to_write(&location, &tree)?;
+    close_task(&location, &tree, args, json)
+}
+
+fn close_task(
+    location: &NotebookDir,
+    tree: &impl Tree,
+    args: &CloseArgs,
+    json: bool,
+) -> Result<ExitCode, Refusal> {
+    let (mut storage, config) = open_to_write(location, tree)?;
     let outcome = args.outcome.as_deref().map(entry).transpose()?;
     let records = match (args.with_records, args.keep_records) {
         (true, _) => Some(CloseRecords::Archive),
         (_, true) => Some(CloseRecords::Keep),
         _ => None,
     };
-    let _lock = lock(&location)?;
-    let notebook = read_notebook(&storage, &location)?;
-    let task = task_or_current(&location, &notebook, args.task.as_deref())?;
+    let _lock = lock(location)?;
+    let notebook = read_notebook(&storage, location)?;
+    let task = task_or_current(location, &notebook, args.task.as_deref())?;
     let mut reply = write::close(
         &mut storage,
         &notebook,
@@ -917,8 +964,8 @@ fn run_close(start: &Origin, args: &CloseArgs, json: bool) -> Result<ExitCode, R
     )?;
     if let Reply::Closed { record, files, .. } = &mut reply {
         state::clear_current_task(&location.directory, record.as_str())
-            .map_err(|error| state_unwritable(&location, &error))?;
-        *files = measure_working_files(&location, record);
+            .map_err(|error| state_unwritable(location, &error))?;
+        *files = measure_working_files(location, record);
     }
     print_replies(&[reply], json)
 }
@@ -1006,7 +1053,10 @@ fn state_unwritable(location: &NotebookDir, error: &io::Error) -> Refusal {
 }
 
 fn run_bind(start: &Origin, args: &BindArgs, json: bool) -> Result<ExitCode, Refusal> {
-    let location = find_notebook(start, false)?;
+    let location = find_notebook(start, args.global)?;
+    if location.global {
+        return bind(&location, &MemoryTree::new(), &NoHistory, args, json);
+    }
     let tree = WorkingTree::open(location.root.clone());
     match GitHistory::open(&location.root) {
         Some(history) => bind(&location, &tree, &history, args, json),
@@ -1051,11 +1101,22 @@ fn print_replies(replies: &[Reply], json: bool) -> Result<ExitCode, Refusal> {
 }
 
 /// `anb show`: the record of that name in the project's notebook, or with
-/// `--global` in the global one when the project has none.
+/// `--global` in the global one when the project has no notebook or no
+/// record of that name.
 fn run_show(start: &Origin, args: &ShowArgs, json: bool) -> Result<ExitCode, Refusal> {
     let view = match project_view(start, &args.name, json) {
         Ok(view) => view,
-        Err(_) if args.global => global_view(start, &args.name)?,
+        Err(refusal)
+            if args.global
+                && matches!(
+                    *refusal,
+                    Message::NoNotebook { .. }
+                        | Message::NoNotebookAt { .. }
+                        | Message::NoRecord { .. }
+                ) =>
+        {
+            global_view(start, &args.name)?
+        }
         Err(refusal) => return Err(refusal),
     };
     let mut stdout = io::stdout().lock();
@@ -1611,24 +1672,37 @@ fn same_directory(one: &Path, other: &Path) -> bool {
 /// of each; with `--prompt`, what the message brings. Every text is
 /// printed whole, whatever the `delivery` settings are.
 fn run_context(start: &Origin, args: &ContextArgs, json: bool) -> Result<ExitCode, Refusal> {
-    let location = find_notebook(start, false)?;
+    let location = find_notebook(start, args.global)?;
+    if location.global {
+        return context_of(start, &location, &MemoryTree::new(), args, json);
+    }
     let tree = WorkingTree::open(location.root.clone());
-    let (storage, config) = open(&location, &tree)?;
+    context_of(start, &location, &tree, args, json)
+}
+
+fn context_of(
+    start: &Origin,
+    location: &NotebookDir,
+    tree: &impl Tree,
+    args: &ContextArgs,
+    json: bool,
+) -> Result<ExitCode, Refusal> {
+    let (storage, config) = open(location, tree)?;
     warn_reader(&config, json);
-    let notebook = read_notebook(&storage, &location)?;
+    let notebook = read_notebook(&storage, location)?;
     let none = BTreeSet::new();
     let mut stdout = io::stdout().lock();
     let written = if let Some(message) = &args.prompt {
         let records = context::prompt(&notebook, message, &none, &config);
         report::context(&catalog::prompt(&records), &records, json, &mut stdout)
     } else if args.paths.is_empty() {
-        let global = global_notebook(start, &location)?;
-        let current = current_task(&location, &notebook);
+        let global = global_notebook(start, location)?;
+        let current = current_task(location, &notebook);
         let person = author().ok().map(|(person, _)| person);
         let session = context::session(
             &notebook,
             global.as_ref(),
-            &tree,
+            tree,
             &current,
             person.as_deref(),
             &config,
@@ -1640,7 +1714,7 @@ fn run_context(start: &Origin, args: &ContextArgs, json: bool) -> Result<ExitCod
         let mut touches = Vec::new();
         for path in &args.paths {
             let path = repository_path(&location.root, &start.directory, path)?;
-            touches.push(context::touch(&notebook, &tree, &path, &none).map_err(tree_unreadable)?);
+            touches.push(context::touch(&notebook, tree, &path, &none).map_err(tree_unreadable)?);
         }
         let mut text: Vec<String> = Vec::new();
         for lines in touches.iter().map(catalog::first_touch) {
@@ -2160,72 +2234,63 @@ fn finish(written: io::Result<()>) -> Result<ExitCode, Refusal> {
 
 /// `anb check`: exits 1 when an error is left, 0 otherwise.
 fn run_check(start: &Origin, args: &CheckArgs) -> Result<ExitCode, Box<Message>> {
-    let location = find_notebook(start, false)?;
-    let root = location.root.clone();
-    let tree = WorkingTree::open(root.clone());
-    let (mut storage, config) = if args.fix {
-        open_to_write(&location, &tree)?
-    } else {
-        open(&location, &tree)?
-    };
-    let _lock = if args.fix {
-        Some(lock(&location)?)
-    } else {
-        None
-    };
-    match GitHistory::open(&root) {
-        Some(history) => checked(
-            &location,
-            &mut storage,
-            &tree,
-            &history,
-            true,
-            &config,
-            args,
-        ),
-        None => checked(
-            &location,
-            &mut storage,
-            &tree,
-            &NoHistory,
-            false,
-            &config,
-            args,
-        ),
+    let location = find_notebook(start, args.global)?;
+    if location.global {
+        return checked(&location, &MemoryTree::new(), &NoHistory, false, args);
+    }
+    let tree = WorkingTree::open(location.root.clone());
+    match GitHistory::open(&location.root) {
+        Some(history) => checked(&location, &tree, &history, true, args),
+        None => checked(&location, &tree, &NoHistory, false, args),
     }
 }
 
 fn checked(
     location: &NotebookDir,
-    storage: &mut FsStorage,
-    tree: &WorkingTree,
+    tree: &impl Tree,
     history: &impl History,
     asked: bool,
-    config: &Config,
     args: &CheckArgs,
 ) -> Result<ExitCode, Box<Message>> {
+    let (mut storage, config) = if args.fix {
+        open_to_write(location, tree)?
+    } else {
+        open(location, tree)?
+    };
+    let _lock = if args.fix {
+        Some(lock(location)?)
+    } else {
+        None
+    };
     let unreadable = |error| unreadable(&location.root, error);
-    let mut notebook = read_notebook(storage, location)?;
+    let mut notebook = read_notebook(&storage, location)?;
     let mut changes = Vec::new();
     if args.fix {
-        changes = check::fix(storage, &notebook, tree, history).map_err(|error| match error {
-            check::FixError::Tree(error) => tree_unreadable(error),
-            check::FixError::Storage(error) => unreadable(error),
-        })?;
-        notebook = read_notebook(storage, location)?;
+        changes =
+            check::fix(&mut storage, &notebook, tree, history).map_err(|error| match error {
+                check::FixError::Tree(error) => tree_unreadable(error),
+                check::FixError::Storage(error) => unreadable(error),
+            })?;
+        notebook = read_notebook(&storage, location)?;
     }
-    let diagnosis = check::diagnose(&notebook, tree, history, config).map_err(tree_unreadable)?;
-    let diagnostics = check::required_version(config, &update::version())
+    let diagnosis = check::diagnose(&notebook, tree, history, &config).map_err(tree_unreadable)?;
+    let diagnostics = check::required_version(&config, &update::version())
         .into_iter()
         .chain(diagnosis.messages)
         .filter_map(|message| {
-            check::level(&message, config).map(|level| Diagnostic { message, level })
+            check::level(&message, &config).map(|level| Diagnostic { message, level })
         })
         .collect();
+    // The global notebook stands in no repository, so its files are read
+    // from the notebook's own storage.
     let source = |file: &str| {
         tree.read(file)
             .ok()
             .and_then(|bytes| String::from_utf8(bytes).ok())
+            .or_else(|| {
+                let inside = file.strip_prefix(&location.name)?.strip_prefix('/')?;
+                storage.read(inside).ok()
+            })
     };
     let mut report = Report {
         diagnostics,

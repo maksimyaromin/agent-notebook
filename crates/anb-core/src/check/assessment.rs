@@ -2,12 +2,13 @@
 //! the algorithm that finds bound lines again, and what history adds to a
 //! binding that fails.
 
+use super::repair::binding_text;
 use crate::binding::{
-    BadBinding, Binding, BindingError, Checksum, Item, LineValues, Lines, Pattern,
+    BadBinding, Binding, BindingError, Checksum, Item, LineValues, Lines, Pattern, plain_path,
 };
 use crate::history::{Commit, History, Removal, Rename};
 use crate::message::{Changes, Location, Renamed};
-use crate::notebook::{Notebook, RecordFile};
+use crate::notebook::{Notebook, Place, RecordFile, is_local_path};
 use crate::record::{Position, Type};
 use crate::tree::{Kind, Tree, TreeError, is_text};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -90,7 +91,9 @@ struct ModifiedBinding {
 }
 
 /// Every item of `paths` of `files` outside the archive, tasks aside: a
-/// task has no paths, which the check of its fields reports.
+/// task has no paths, which the check of its fields reports. An item of a
+/// committed record under `local/` is left out: the notebook reports it as
+/// a local reference, which is all that is wrong with it.
 ///
 /// Work that several bindings share is done once: each bound file is read
 /// once, the repository's files are listed once, and each question to
@@ -117,6 +120,11 @@ pub(super) fn assess<'a>(
     let mut unsettled = Unsettled::default();
     for file in files {
         for (index, (item, at)) in file.record.paths().iter().enumerate() {
+            if file.place == Place::Shared
+                && is_local_path(notebook.directory(), &binding_text(item))
+            {
+                continue;
+            }
             let finding = assessment.finding(file, item, assessed.len(), &mut unsettled)?;
             assessed.push(Assessed {
                 file,
@@ -264,14 +272,12 @@ impl<T: Tree, H: History> Assessment<'_, T, H> {
                 lost_lines
                     .iter()
                     .filter(|lines| !lines.file_exists)
-                    .map(|lines| lines.path.as_str()),
+                    .map(|lines| lines.path.clone()),
             )
-            .map(str::to_owned)
             .collect();
         let directories = unmatched
             .iter()
-            .filter_map(|pattern| directory(pattern.pattern.as_str()))
-            .map(str::to_owned);
+            .filter_map(|pattern| directory(pattern.pattern.as_str()));
         self.ask(directories.chain(followed.iter().cloned()));
         let trails = self.trails(&followed);
         for pattern in unmatched {
@@ -339,15 +345,17 @@ impl<T: Tree, H: History> Assessment<'_, T, H> {
 
     fn matches(&mut self, pattern: &Pattern) -> Result<bool, TreeError> {
         let plain = plain_path(pattern.as_str());
-        Ok(plain.is_some_and(|path| self.tree.kind(path) == Kind::File)
-            || self.files()?.iter().any(|file| pattern.matches(file)))
+        Ok(
+            plain.is_some_and(|path| self.tree.kind(&path) == Kind::File)
+                || self.files()?.iter().any(|file| pattern.matches(file)),
+        )
     }
 
     /// The status of a pattern that matches no file.
     fn unmatched(&self, pattern: &Pattern, trails: &HashMap<String, Trail>) -> Status {
         let text = pattern.as_str();
         if let Some(path) = plain_path(text) {
-            return match trails.get(path) {
+            return match trails.get(&path) {
                 Some(Trail::Renamed(renamed)) => Status::Moved {
                     places: vec![Location {
                         path: renamed.to.clone(),
@@ -367,7 +375,8 @@ impl<T: Tree, H: History> Assessment<'_, T, H> {
                 },
             };
         }
-        if let Some(renamed) = directory(text).and_then(|directory| self.moved_directory(directory))
+        if let Some(renamed) =
+            directory(text).and_then(|directory| self.moved_directory(&directory))
         {
             return Status::Moved {
                 places: vec![Location {
@@ -637,13 +646,7 @@ enum Trail {
     Removed(Option<Commit>),
 }
 
-/// The path a pattern names when it is a plain path, with no glob syntax.
-fn plain_path(pattern: &str) -> Option<&str> {
-    let path = pattern.strip_prefix('/').unwrap_or(pattern);
-    (!path.contains(['*', '?', '[', '{', '\\'])).then_some(path)
-}
-
 /// The directory a pattern names when it is `<directory>/**`.
-fn directory(pattern: &str) -> Option<&str> {
+fn directory(pattern: &str) -> Option<String> {
     pattern.strip_suffix("/**").and_then(plain_path)
 }

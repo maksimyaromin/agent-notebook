@@ -489,7 +489,7 @@ fn drawn(report: &Report, diagnostic: &Diagnostic) -> String {
             ),
             None => Origin::path(span.file.as_str())
                 .line(span.line)
-                .char_column(span.column.saturating_sub(1))
+                .char_column(span.column)
                 .into(),
         });
     }
@@ -637,7 +637,8 @@ fn place(message: &Message) -> Place {
         | Message::Moved { at: span, .. }
         | Message::Modified { at: span, .. }
         | Message::Deleted { at: span, .. }
-        | Message::SharedBranch { at: span, .. } => at(span),
+        | Message::SharedBranch { at: span, .. }
+        | Message::LocalReference { at: span, .. } => at(span),
         Message::SupersededTwice { at: span, also, .. } => Place {
             spans: std::iter::once(span).chain(also).cloned().collect(),
             file: None,
@@ -645,7 +646,6 @@ fn place(message: &Message) -> Place {
         },
         Message::NoFrontmatter { file: path, .. }
         | Message::BadName { file: path }
-        | Message::LocalReference { file: path, .. }
         | Message::MissingField { file: path, .. }
         | Message::Superseded { file: path, .. }
         | Message::Unreadable { path, .. }

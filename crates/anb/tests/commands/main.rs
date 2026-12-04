@@ -8,6 +8,7 @@ mod bind;
 mod close;
 mod context;
 mod current_task;
+mod global;
 mod help;
 mod hook;
 mod list;

@@ -561,6 +561,72 @@ mod on_a_terminal {
     }
 
     #[test]
+    fn update_refuses_an_install_it_cannot_place_before_it_asks() {
+        let repository = requiring("999.0.0");
+        let mut terminal = Terminal::start(
+            repository.root(),
+            COLUMNS,
+            &[env!("CARGO_BIN_EXE_anb"), "update"],
+            &[],
+        );
+        assert_eq!(terminal.exit_code(), 2);
+        let screen = terminal.screen();
+        assert!(
+            screen
+                .starts_with("error[unknown-install]: anb cannot tell how this anb was installed"),
+            "{screen}"
+        );
+        assert!(!screen.contains("Install now"), "{screen}");
+    }
+
+    /// The warning a command that only reads opens with, with the version
+    /// of this run.
+    fn read_by_an_older_anb() -> String {
+        format!(
+            "warning[version-too-old]: this notebook requires anb 999.0.0 or newer; this is anb {}",
+            env!("CARGO_PKG_VERSION")
+        )
+    }
+
+    #[test]
+    fn show_list_and_context_open_with_the_warning_that_this_anb_only_reads() {
+        for args in [&["show", "note.cart-total"][..], &["list"], &["context"]] {
+            let repository = requiring("999.0.0");
+            repository.record(
+                ".agent-notebook/notes/note.cart-total.md",
+                "The cart total includes tax",
+                "2026-12-01",
+                "",
+                "",
+            );
+            let argv: Vec<&str> = std::iter::once(env!("CARGO_BIN_EXE_anb"))
+                .chain(args.iter().copied())
+                .collect();
+            let mut terminal = Terminal::start(repository.root(), COLUMNS, &argv, &[]);
+            assert_eq!(terminal.exit_code(), 0, "{args:?}");
+            let screen = terminal.screen();
+            assert!(
+                screen.starts_with(&read_by_an_older_anb()),
+                "{args:?}: {screen}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_command_that_only_reads_with_json_prints_no_warning() {
+        let repository = requiring("999.0.0");
+        let mut terminal = Terminal::start(
+            repository.root(),
+            COLUMNS,
+            &[env!("CARGO_BIN_EXE_anb"), "list", "--json"],
+            &[],
+        );
+        assert_eq!(terminal.exit_code(), 0);
+        let screen = terminal.screen();
+        assert!(!screen.contains("version-too-old"), "{screen}");
+    }
+
+    #[test]
     fn a_refused_write_with_json_asks_nothing() {
         let machine = Machine::npm(0);
         let repository = requiring("999.0.0");

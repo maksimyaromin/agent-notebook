@@ -33,6 +33,29 @@ fn with_global_in_a_project_without_a_notebook_reads_the_global_notebook() {
     );
 }
 
+#[test]
+fn with_global_keeps_the_refusal_of_a_project_notebook_of_format_1() {
+    let home = Repository::new();
+    let project = home.root().join("project");
+    std::fs::create_dir_all(project.join(".agent-notebook")).unwrap();
+    std::fs::write(project.join(".agent-notebook/config.toml"), "format = 1\n").unwrap();
+    let initialized = std::process::Command::new("git")
+        .current_dir(&project)
+        .args(["init", "--quiet"])
+        .output()
+        .unwrap();
+    assert!(initialized.status.success());
+    let shown = home
+        .command(&["show", "note.cart-total", "--global"])
+        .current_dir(&project)
+        .output()
+        .unwrap();
+    assert_eq!(
+        refusal(&shown),
+        "error[older-format]: this notebook is format 1"
+    );
+}
+
 const OLD: &str = "src/catalog/price-list.service.ts";
 const NEW: &str = "src/pricing/price-catalog.service.ts";
 const RULE: &str = ".agent-notebook/rules/decision.price-change-leaves-placed-orders.md";

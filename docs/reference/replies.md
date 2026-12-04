@@ -21,7 +21,7 @@ error[no-frontmatter]: .agent-notebook/notes/note.git-version-floor.md does not 
 
 ```text
 error[bad-frontmatter]: the frontmatter is not a list of fields
---> .agent-notebook/notes/note.git-version-floor.md:2:7
+--> .agent-notebook/notes/note.git-version-floor.md:2:8
  = help: write the value in double quotes
 ```
 
@@ -55,7 +55,7 @@ error[missing-field]: the record has no created
 
 ```text
 error[bad-value]: created cannot be "yesterday"
---> .agent-notebook/notes/note.git-version-floor.md:4:9
+--> .agent-notebook/notes/note.git-version-floor.md:4:10
  = help: correct the value
 ```
 
@@ -63,7 +63,7 @@ error[bad-value]: created cannot be "yesterday"
 
 ```text
 error[misplaced-field]: a task has no paths field
---> .agent-notebook/tasks/task.check-asks-git-for-renames.md:6:0
+--> .agent-notebook/tasks/task.check-asks-git-for-renames.md:6:1
  = help: remove it
 ```
 
@@ -71,7 +71,7 @@ error[misplaced-field]: a task has no paths field
 
 ```text
 error[unknown-field]: `prority` is not a field
---> .agent-notebook/tasks/task.check-asks-git-for-renames.md:6:0
+--> .agent-notebook/tasks/task.check-asks-git-for-renames.md:6:1
  = help: a declared field has a similar name: `priority`
 ```
 
@@ -79,7 +79,7 @@ error[unknown-field]: `prority` is not a field
 
 ```text
 error[missing-record]: no record is named task.check-asks-git-for-moves
---> .agent-notebook/decisions/decision.git-answers-in-one-second.md:5:6
+--> .agent-notebook/decisions/decision.git-answers-in-one-second.md:5:7
  = help: correct the name, or remove the reference
 ```
 
@@ -87,7 +87,7 @@ error[missing-record]: no record is named task.check-asks-git-for-moves
 
 ```text
 warning[missing-mention]: the body mentions note.git-version-flor, and no record has that name
---> .agent-notebook/decisions/decision.git-answers-in-one-second.md:11:39
+--> .agent-notebook/decisions/decision.git-answers-in-one-second.md:11:40
  = help: correct the name, or put it in backticks if it is a quotation
 ```
 
@@ -95,7 +95,7 @@ warning[missing-mention]: the body mentions note.git-version-flor, and no record
 
 ```text
 warning[missing-link]: the linked path does not exist
---> .agent-notebook/notes/note.git-version-floor.md:6:4
+--> .agent-notebook/notes/note.git-version-floor.md:6:5
  = help: correct the path, or remove the link
 ```
 
@@ -103,7 +103,7 @@ warning[missing-link]: the linked path does not exist
 
 ```text
 error[local-reference]: a committed record refers to note.my-git-setup, which exists only under local/
---> .agent-notebook/decisions/decision.git-answers-in-one-second.md
+--> .agent-notebook/decisions/decision.git-answers-in-one-second.md:8:5
  = help: add the target to the shared notebook, or remove the reference
 ```
 
@@ -111,7 +111,7 @@ error[local-reference]: a committed record refers to note.my-git-setup, which ex
 
 ```text
 error[cycle]: supersedes forms a cycle
---> .agent-notebook/decisions/decision.git-answers-in-one-second.md:6:12
+--> .agent-notebook/decisions/decision.git-answers-in-one-second.md:6:13
  = note: decision.git-answers-in-one-second -> decision.git-answers-in-five-seconds -> decision.git-answers-in-one-second
  = help: remove one of these references
 ```
@@ -128,8 +128,8 @@ error[superseded]: the record is superseded by decision.git-answers-in-five-seco
 
 ```text
 error[superseded-twice]: decision.git-answers-in-one-second is superseded by two records
---> .agent-notebook/decisions/decision.git-answers-in-five-seconds.md:5:12
-::: .agent-notebook/decisions/decision.git-answers-in-ten-seconds.md:5:12
+--> .agent-notebook/decisions/decision.git-answers-in-five-seconds.md:5:13
+::: .agent-notebook/decisions/decision.git-answers-in-ten-seconds.md:5:13
  = help: decide between them, then write one decision that supersedes both, or archive one
 ```
 
@@ -137,13 +137,13 @@ error[superseded-twice]: decision.git-answers-in-one-second is superseded by two
 
 ```text
 error[bad-binding]: this is not a binding
---> .agent-notebook/decisions/decision.git-answers-in-one-second.md:7:4
+--> .agent-notebook/decisions/decision.git-answers-in-one-second.md:7:5
  = help: `anb bind` writes a binding
 ```
 
 ```text
 error[bad-binding]: the pattern ends in a slash
---> .agent-notebook/rules/decision.ship-only-paid-orders.md:5:4
+--> .agent-notebook/rules/decision.ship-only-paid-orders.md:5:5
  = help: `anb check --fix` rewrites it
 ```
 
@@ -151,7 +151,7 @@ error[bad-binding]: the pattern ends in a slash
 
 ```text
 error[rule-with-lines]: a rule is bound to lines
---> .agent-notebook/rules/decision.ship-only-paid-orders.md:5:4
+--> .agent-notebook/rules/decision.ship-only-paid-orders.md:5:5
  = help: bind the rule to the file, or write the statement as a decision
 ```
 
@@ -159,7 +159,7 @@ error[rule-with-lines]: a rule is bound to lines
 
 ```text
 error[no-checksum]: the binding has no checksum
---> .agent-notebook/decisions/decision.git-answers-in-one-second.md:7:4
+--> .agent-notebook/decisions/decision.git-answers-in-one-second.md:7:5
  = help: `anb check --fix` computes it and writes `path` and `checksum`
 ```
 
@@ -167,20 +167,20 @@ error[no-checksum]: the binding has no checksum
 
 ```text
 error[moved]: the bound file was renamed
---> .agent-notebook/decisions/decision.git-answers-in-one-second.md:8:10
+--> .agent-notebook/decisions/decision.git-answers-in-one-second.md:8:11
  = note: renamed in 12e9722 (Ada, 2026-12-08), 70% similar
  = help: `anb check --fix` rewrites the path; read the decision first if the rename changed what it covers
 ```
 
 ```text
 error[moved]: the bound lines are in another file
---> .agent-notebook/decisions/decision.git-answers-in-one-second.md:8:10
+--> .agent-notebook/decisions/decision.git-answers-in-one-second.md:8:11
  = help: `anb check --fix` rewrites the binding
 ```
 
 ```text
 error[moved]: the bound lines are in 4 files
---> .agent-notebook/decisions/decision.git-answers-in-one-second.md:8:10
+--> .agent-notebook/decisions/decision.git-answers-in-one-second.md:8:11
  = note: crates/anb/src/hook.rs#L40-L46
  = note: crates/anb/src/process.rs#L12-L18
  = note: crates/anb/src/state.rs#L88-L94
@@ -192,7 +192,7 @@ error[moved]: the bound lines are in 4 files
 
 ```text
 error[modified]: the bound lines have changed
---> .agent-notebook/decisions/decision.git-answers-in-one-second.md:8:10
+--> .agent-notebook/decisions/decision.git-answers-in-one-second.md:8:11
  = note: crates/anb/src/git.rs changed in 1 commit since the decision was written: 4be1a07 (Ada, 2026-12-09) raise the git deadline to five seconds
  = help: `git diff 3b12d9b HEAD -- crates/anb/src/git.rs` shows the change
  = help: if the decision still holds, run `anb bind decision.git-answers-in-one-second 'crates/anb/src/git.rs#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
@@ -200,7 +200,7 @@ error[modified]: the bound lines have changed
 
 ```text
 error[modified]: the bound lines have changed, and their file was renamed
---> .agent-notebook/decisions/decision.git-answers-in-one-second.md:8:10
+--> .agent-notebook/decisions/decision.git-answers-in-one-second.md:8:11
  = note: renamed in 12e9722
  = help: if the decision still holds, run `anb bind decision.git-answers-in-one-second 'crates/anb/src/process.rs#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
 ```
@@ -209,13 +209,13 @@ error[modified]: the bound lines have changed, and their file was renamed
 
 ```text
 error[deleted]: the bound file no longer exists
---> .agent-notebook/decisions/decision.git-answers-in-one-second.md:8:10
+--> .agent-notebook/decisions/decision.git-answers-in-one-second.md:8:11
  = help: bind the decision to the code that replaced the file, or archive the decision
 ```
 
 ```text
 error[deleted]: the pattern matches no file
---> .agent-notebook/rules/decision.ship-only-paid-orders.md:5:4
+--> .agent-notebook/rules/decision.ship-only-paid-orders.md:5:5
  = help: correct the pattern, or archive the rule
 ```
 
@@ -231,8 +231,8 @@ error[rules-over-limit]: the titles of the rules without paths total 2,310 chara
 ### shared-branch
 
 ```text
-warning[shared-branch]: task.check-asks-git-for-renames and task.check-asks-git-for-copies both name the branch feat/check-renames
---> .agent-notebook/tasks/task.check-asks-git-for-renames.md:5:8
+warning[shared-branch]: task.check-asks-git-for-copies names the branch feat/check-renames as well
+--> .agent-notebook/tasks/task.check-asks-git-for-renames.md:5:9
  = help: a session on this branch cannot tell which task is current; remove the branch from one
 ```
 
@@ -367,6 +367,8 @@ error[shadowed]: the anb on PATH is still anb 0.11.4
 
 ```text
 error[current-format]: this notebook is format 2 already
+ |
+ = help: `anb check` checks the notebook
 ```
 
 ### uncommitted-changes
@@ -457,7 +459,7 @@ error[not-managed]: the hooks in .claude/settings.json are not in the shape the 
 ### unclosed-block
 
 ```text
-error[unclosed-block]: AGENTS.md has the line <!-- agent-notebook:begin --> and no line <!-- agent-notebook:end --> after it
+error[unclosed-block]: AGENTS.md has the line <!-- agent-notebook:begin --> and no end line after it
  |
  = help: add the line <!-- agent-notebook:end --> where the block ends, or remove the line <!-- agent-notebook:begin -->, then run the command again
 ```

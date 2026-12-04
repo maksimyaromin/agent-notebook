@@ -2,7 +2,7 @@
 
 use super::assessment::{self, Assessed, Finding, Status, Verdict};
 use super::superseded_records;
-use crate::binding::{BadBinding, Binding, Checksum, Item, Pattern, checksum};
+use crate::binding::{BadBinding, Binding, Checksum, Item, Pattern, checksum, escape};
 use crate::history::History;
 use crate::message::Location;
 use crate::notebook::{Notebook, RecordFile};
@@ -226,10 +226,21 @@ fn relocated(verdict: &Verdict) -> Option<Binding> {
             _ => None,
         },
         (Binding::Pattern(_), Status::Moved { places, .. }) => match &places[..] {
-            [place] => Pattern::parse(&place.path).ok().map(Binding::Pattern),
+            [place] => Pattern::parse(&pattern_of(&place.path))
+                .ok()
+                .map(Binding::Pattern),
             _ => None,
         },
         _ => None,
+    }
+}
+
+/// The pattern of a renamed file, or of a renamed directory written
+/// `<directory>/**`, escaped so that it matches that path alone.
+fn pattern_of(path: &str) -> String {
+    match path.strip_suffix("/**") {
+        Some(directory) => format!("{}/**", escape(directory)),
+        None => escape(path),
     }
 }
 

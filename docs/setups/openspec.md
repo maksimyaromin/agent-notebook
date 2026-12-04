@@ -155,8 +155,8 @@ error[modified]: the bound lines have changed
 9 |     checksum: 1badfc0be145427f
   |               ^^^^^^^^^^^^^^^^ no lines in the repository have this checksum
   |
-  = note: src/cart.js changed in 1 commit since the decision was written: 02519e8 (Bob Carter, 2026-12-01) Lower free shipping to 40.00
-  = help: `git diff ae7fa05 HEAD -- src/cart.js` shows the change
+  = note: src/cart.js changed in 1 commit since the decision was written: 907d045 (Bob Carter, 2026-12-01) Lower free shipping to 40.00
+  = help: `git diff 743cd4d HEAD -- src/cart.js` shows the change
   = help: if the decision still holds, run `anb bind decision.shipping-is-its-own-function-in-cents-not-part-of-total 'src/cart.js#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
 
 error[modified]: the bound lines have changed
@@ -166,7 +166,7 @@ error[modified]: the bound lines have changed
 9 |     checksum: 1badfc0be145427f
   |               ^^^^^^^^^^^^^^^^ no lines in the repository have this checksum
   |
-  = help: `git diff ae7fa05 HEAD -- src/cart.js` shows the change
+  = help: `git diff 743cd4d HEAD -- src/cart.js` shows the change
   = help: if the decision still holds, run `anb bind decision.the-free-shipping-threshold-applies-to-the-cart-total-after 'src/cart.js#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
 
      Summary 3 records, 3 bindings: 2 errors, 0 warnings

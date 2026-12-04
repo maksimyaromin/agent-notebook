@@ -81,6 +81,7 @@ anb check [OPTIONS]
 | `--fix` | Apply every repair that needs no judgment, then report what is left |
 | `--output-format <OUTPUT_FORMAT>` | The encoding of the report: `full`, `concise`, `json`, `sarif`, `github`, `gitlab` |
 | `--output-file <PATH>` | Write the report to this file, and the concise report to standard output |
+| `--global` | Use the global notebook in the home directory |
 
 One reply:
 
@@ -153,6 +154,7 @@ anb bind [OPTIONS] <RECORD> [BINDING]...
 | `<BINDING>` | A path or a pattern, or lines as <path>#L<first>-L<last> |
 | `--replace <BINDING>` | The binding the first new binding replaces |
 | `--remove <BINDING>` | Remove this binding from the record |
+| `--global` | Use the global notebook in the home directory |
 
 One reply:
 
@@ -241,6 +243,7 @@ anb start [OPTIONS] <TASK>...
 | Option | Meaning |
 |---|---|
 | `<TASK>` | The task's name, or text whose every part begins a word of its name or title |
+| `--global` | Use the global notebook in the home directory |
 
 One reply:
 
@@ -265,6 +268,7 @@ anb log [OPTIONS] <TEXT>
 |---|---|
 | `<TEXT>` | The entry; it may have several lines |
 | `--task <NAME>` | The task whose log it goes to; the current task by default |
+| `--global` | Use the global notebook in the home directory |
 
 One reply:
 
@@ -288,6 +292,7 @@ anb close [OPTIONS] [TASK]
 | `--outcome <TEXT>` | How the task ended: done, dropped or replaced, and why |
 | `--with-records` | Move the records that name the task to the archive as well |
 | `--keep-records` | Keep the records that name the task in the working set |
+| `--global` | Use the global notebook in the home directory |
 
 One reply:
 
@@ -310,6 +315,7 @@ anb archive [OPTIONS] <NAME>...
 | Option | Meaning |
 |---|---|
 | `<NAME>` | The names of the records |
+| `--global` | Use the global notebook in the home directory |
 
 One reply:
 
@@ -330,6 +336,7 @@ anb restore [OPTIONS] <NAME>...
 | Option | Meaning |
 |---|---|
 | `<NAME>` | The names of the records |
+| `--global` | Use the global notebook in the home directory |
 
 One reply:
 
@@ -376,6 +383,7 @@ anb context [OPTIONS] [PATH]...
 |---|---|
 | `<PATH>` | Print the rules and decisions bound to these files instead |
 | `--prompt <TEXT>` | Print the records whose names and titles share words with this message instead |
+| `--global` | Use the global notebook in the home directory |
 
 One reply:
 
