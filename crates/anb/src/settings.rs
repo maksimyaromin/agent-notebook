@@ -1,23 +1,47 @@
 //! Reads a notebook's settings files as TOML and hands their tables to the
 //! Core, which layers them.
 
-use anb_core::config::{Config, Content, Table, Value};
+use crate::fs_storage::NOTEBOOK_DIR;
+use anb_core::config::{Config, Content, SettingsFile, Table, Value};
+use anb_core::tree::{Tree, TreeError};
 use anb_core::{Storage, StorageError};
 
 const TEAM_FILE: &str = "config.toml";
 const LOCAL_FILE: &str = "local/config.toml";
 
 /// The settings of the notebook behind `notebook`. An extended file is
-/// named by its path in the repository, so it is read through `repository`.
+/// named by its path in the repository, so it is read from `repository`.
 /// A file that cannot be read is reported in [`Config::problems`], never
 /// refused: a session start has to work with a broken settings file.
 #[must_use]
-pub fn load(notebook: &impl Storage, repository: &impl Storage) -> Config {
+pub fn load(notebook: &impl Storage, repository: &impl Tree) -> Config {
     Config::from_layers(
         read(notebook, TEAM_FILE),
         read(notebook, LOCAL_FILE),
-        |path| read(repository, path),
+        |path| match repository.read(path) {
+            Ok(bytes) => String::from_utf8(bytes).map_or(Content::Unreadable, |text| parse(&text)),
+            Err(TreeError::NotFound { .. }) => Content::Missing,
+            Err(TreeError::Io { .. }) => Content::Unreadable,
+        },
     )
+}
+
+/// The format the team's settings file names, when it names one as a
+/// whole number.
+#[must_use]
+pub fn format(notebook: &impl Storage) -> Option<i64> {
+    let table = notebook.read(TEAM_FILE).ok()?.parse::<toml::Table>().ok()?;
+    table.get("format")?.as_integer()
+}
+
+/// The path of a settings file from the repository root.
+#[must_use]
+pub fn path(file: &SettingsFile) -> String {
+    match file {
+        SettingsFile::Extended(path) => path.clone(),
+        SettingsFile::Team => format!("{NOTEBOOK_DIR}/{TEAM_FILE}"),
+        SettingsFile::Local => format!("{NOTEBOOK_DIR}/{LOCAL_FILE}"),
+    }
 }
 
 fn read(storage: &impl Storage, path: &str) -> Content {

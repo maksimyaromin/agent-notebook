@@ -7,13 +7,14 @@ use anb_core::config::{
     CloseRecords, Config, ConfigProblem, DeclaredField, RulesDelivery, SettingsFile,
 };
 use anb_core::message::Message;
+use anb_core::tree::MemoryTree;
 
 const ONE_LINE: &str = "format = 2\n";
 
 fn load_with(notebook: &[(&str, &str)], repository: &[(&str, &str)]) -> Config {
     settings::load(
         &MemoryStorage::from_files(notebook.iter().copied()),
-        &MemoryStorage::from_files(repository.iter().copied()),
+        &MemoryTree::from_files(repository.iter().copied()),
     )
 }
 

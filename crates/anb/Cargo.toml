@@ -8,6 +8,7 @@ default-run = "anb"
 
 [dependencies]
 anb-core.workspace = true
+annotate-snippets = "0.12.18"
 clap.workspace = true
 jiff.workspace = true
 sha2.workspace = true

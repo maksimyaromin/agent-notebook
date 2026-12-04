@@ -200,7 +200,8 @@ fn ignored_names() -> String {
 
 pub const NOTEBOOK_ENV: &str = "ANB_NOTEBOOK";
 
-const NOTEBOOK_DIR: &str = ".agent-notebook";
+/// The notebook's directory in the project.
+pub const NOTEBOOK_DIR: &str = ".agent-notebook";
 
 pub struct FsStorage {
     root: PathBuf,

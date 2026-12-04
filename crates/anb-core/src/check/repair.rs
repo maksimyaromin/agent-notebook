@@ -6,7 +6,7 @@ use crate::binding::{BadBinding, Binding, Checksum, Item, Pattern, checksum};
 use crate::history::History;
 use crate::message::Location;
 use crate::notebook::{Notebook, RecordFile};
-use crate::record::Name;
+use crate::record::{Name, Record};
 use crate::tree::{Tree, TreeError};
 use crate::{Storage, StorageError};
 
@@ -47,6 +47,85 @@ impl From<StorageError> for FixError {
     }
 }
 
+/// The repairs `fix` would make to one record, its text after them, and
+/// whether each repairs an error: line numbers that shifted are no error.
+struct Rewrite<'a> {
+    file: &'a RecordFile,
+    record: Record,
+    repairs: Vec<(Repair, bool)>,
+}
+
+/// Every repair `fix` makes, worked out without writing.
+struct Plan<'a> {
+    rewrites: Vec<Rewrite<'a>>,
+    archived: Vec<(&'a RecordFile, Name)>,
+}
+
+fn plan<'a>(
+    notebook: &'a Notebook,
+    tree: &impl Tree,
+    history: &impl History,
+) -> Result<Plan<'a>, TreeError> {
+    let archived = superseded_records(notebook);
+    let is_superseded = |file: &RecordFile| {
+        archived
+            .iter()
+            .any(|(replaced, _)| replaced.path == file.path)
+    };
+    let mut repairs: Vec<(&RecordFile, usize, Item, Repair, bool)> = Vec::new();
+    for assessed in assessment::assess(notebook, tree, history)? {
+        if is_superseded(assessed.file) {
+            continue;
+        }
+        if let Some((item, repair)) = repair(&assessed, tree)? {
+            let shifted = matches!(
+                &assessed.finding,
+                Finding::Status(verdict) if matches!(verdict.status, Status::Unchanged { .. })
+            );
+            repairs.push((assessed.file, assessed.index, item, repair, !shifted));
+        }
+    }
+    let mut rewrites = Vec::new();
+    for group in repairs.chunk_by(|a, b| a.0.path == b.0.path) {
+        let file = group[0].0;
+        let mut record = file.record.clone();
+        let applied = group
+            .iter()
+            .try_for_each(|(_, index, item, _, _)| record.set_item("paths", *index, item));
+        if applied.is_ok() {
+            rewrites.push(Rewrite {
+                file,
+                record,
+                repairs: group
+                    .iter()
+                    .map(|(_, _, _, repair, error)| (repair.clone(), *error))
+                    .collect(),
+            });
+        }
+    }
+    Ok(Plan { rewrites, archived })
+}
+
+/// How many errors of the check `fix` repairs, worked out without writing.
+///
+/// # Errors
+/// The first [`TreeError`] of a listing, or of a read other than a file
+/// that is missing.
+pub fn fixable(
+    notebook: &Notebook,
+    tree: &impl Tree,
+    history: &impl History,
+) -> Result<usize, TreeError> {
+    let plan = plan(notebook, tree, history)?;
+    let rewritten = plan
+        .rewrites
+        .iter()
+        .flat_map(|rewrite| &rewrite.repairs)
+        .filter(|(_, error)| *error)
+        .count();
+    Ok(rewritten + plan.archived.len())
+}
+
 /// Applies every repair that needs no judgment to the records in
 /// `storage`, the notebook's directory: a moved binding with one place,
 /// line numbers that shifted, a missing checksum, a slash at the end of a
@@ -62,38 +141,19 @@ pub fn fix(
     tree: &impl Tree,
     history: &impl History,
 ) -> Result<Vec<Change>, FixError> {
-    let superseded = superseded_records(notebook);
-    let is_superseded = |file: &RecordFile| {
-        superseded
-            .iter()
-            .any(|(replaced, _)| replaced.path == file.path)
-    };
-    let mut repairs: Vec<(&RecordFile, usize, Item, Repair)> = Vec::new();
-    for assessed in assessment::assess(notebook, tree, history)? {
-        if is_superseded(assessed.file) {
-            continue;
-        }
-        if let Some((item, repair)) = repair(&assessed, tree)? {
-            repairs.push((assessed.file, assessed.index, item, repair));
-        }
-    }
+    let plan = plan(notebook, tree, history)?;
     let mut changes = Vec::new();
-    for record in repairs.chunk_by(|a, b| a.0.path == b.0.path) {
-        let file = record[0].0;
-        let mut rewritten = file.record.clone();
-        let applied = record
-            .iter()
-            .try_for_each(|(_, index, item, _)| rewritten.set_item("paths", *index, item));
-        if applied.is_err() {
-            continue;
-        }
-        storage.write(storage_path(notebook, file), &rewritten.print())?;
-        changes.extend(record.iter().map(|(_, _, _, repair)| Change {
-            record: file.record.name().clone(),
-            repair: repair.clone(),
+    for rewrite in plan.rewrites {
+        storage.write(
+            storage_path(notebook, rewrite.file),
+            &rewrite.record.print(),
+        )?;
+        changes.extend(rewrite.repairs.into_iter().map(|(repair, _)| Change {
+            record: rewrite.file.record.name().clone(),
+            repair,
         }));
     }
-    for (file, by) in superseded {
+    for (file, by) in plan.archived {
         archive(storage, notebook, file)?;
         changes.push(Change {
             record: file.record.name().clone(),
@@ -177,7 +237,7 @@ fn relocated(verdict: &Verdict) -> Option<Binding> {
 
 /// What a binding names: the string of a pattern, the path with its lines
 /// of a mapping.
-fn binding_text(item: &Item) -> String {
+pub(super) fn binding_text(item: &Item) -> String {
     match item {
         Item::String(text) => text.clone(),
         Item::Mapping(entries) => entries

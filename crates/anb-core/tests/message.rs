@@ -88,3 +88,38 @@ fn a_settings_problem_serializes_to_its_code_its_file_and_its_problem() {
         })
     );
 }
+
+/// The sample of a moved binding as a program reads it.
+#[test]
+fn a_renamed_file_serializes_to_the_paths_and_the_commit_of_the_rename() {
+    let message = Message::Moved {
+        record: Name::parse("decision.price-change-leaves-placed-orders").unwrap(),
+        record_type: anb_core::record::Type::Rule,
+        at: Span {
+            file: ".agent-notebook/rules/decision.price-change-leaves-placed-orders.md".to_owned(),
+            line: 7,
+            column: 5,
+            length: 45,
+        },
+        from: "src/catalog/price-list.service.ts".to_owned(),
+        places: vec![anb_core::message::Location {
+            path: "src/pricing/price-catalog.service.ts".to_owned(),
+            lines: None,
+        }],
+        more: 0,
+        renamed: Some(anb_core::message::Renamed {
+            to: "src/pricing/price-catalog.service.ts".to_owned(),
+            commit: anb_core::history::Commit {
+                id: "5b1f3c8a2".to_owned(),
+                author: "Maksim Yaromin".to_owned(),
+                date: "2026-10-26".to_owned(),
+                subject: "move prices into pricing".to_owned(),
+            },
+            similarity: 70,
+        }),
+    };
+    assert_eq!(
+        serde_json::to_value(&message).unwrap(),
+        json!({"code":"moved","level":"error","record":"decision.price-change-leaves-placed-orders","file":".agent-notebook/rules/decision.price-change-leaves-placed-orders.md","line":7,"column":5,"from":"src/catalog/price-list.service.ts","to":["src/pricing/price-catalog.service.ts"],"by":{"commit":"5b1f3c8a2","author":"Maksim Yaromin","date":"2026-10-26"},"similarity":70})
+    );
+}

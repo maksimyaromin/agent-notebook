@@ -3,7 +3,11 @@
 //! logic lives in the Core; the shell owns what the Core must not touch —
 //! the filesystem, the identity it acts under, and the clock.
 
+pub mod catalog;
+pub mod cli;
 pub mod format1;
 pub mod fs_storage;
 pub mod git;
+pub mod report;
 pub mod settings;
+pub mod working_tree;

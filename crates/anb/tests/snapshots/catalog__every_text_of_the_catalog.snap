@@ -1,0 +1,440 @@
+---
+source: crates/anb/tests/catalog.rs
+expression: "format!(\"{}\\n{}\\n{}\\n{help}\\n\", rendered(&report, Format::Full),\nrendered(&report, Format::Concise), rendered(&clean, Format::Full),)"
+---
+       Fixed decision.price-change-leaves-placed-orders
+             src/catalog/price-list.service.ts -> src/pricing/price-catalog.service.ts
+       Fixed decision.git-answers-in-two-seconds
+             checksum: 0e574e0c0e6a14d3
+       Fixed decision.carrier-fallback-order
+             archived: superseded by decision.carriers-fall-back-by-price
+warning[bad-config]: delivery.rules cannot be "lists"
+--> .agent-notebook/config.toml
+ = note: expected one of list, native and off; list applies
+ = help: correct the setting
+
+warning[bad-config]: limits.rules cannot be "-1"
+--> .agent-notebook/config.toml
+ = note: expected a whole number of 0 or more
+ = help: correct the setting
+
+warning[bad-config]: limits.rulez is not a setting
+--> .agent-notebook/config.toml
+ = help: correct the setting
+
+warning[bad-config]: delivery.rules is set by the team and is ignored in local/config.toml
+--> .agent-notebook/local/config.toml
+ = help: set it in .agent-notebook/config.toml
+
+warning[bad-config]: format is ignored in an extended file
+--> .claude/skills/our-method/anb.toml
+ = help: set it in .agent-notebook/config.toml
+
+warning[bad-config]: .claude/skills/review/anb.toml declares priority differently from .claude/skills/our-method/anb.toml
+--> .claude/skills/review/anb.toml
+ = note: the declaration in .claude/skills/review/anb.toml applies
+ = help: declare the field the same way in both files, or once in .agent-notebook/config.toml
+
+warning[bad-config]: .claude/skills/our-method/anb.toml is not found
+--> .claude/skills/our-method/anb.toml
+ = note: extends in .agent-notebook/config.toml names it
+ = help: correct the path in extends, or add the file
+
+warning[bad-config]: .agent-notebook/config.toml is not valid TOML
+--> .agent-notebook/config.toml:3
+ = note: reading stopped at line 3; no setting of this file applies
+ = help: correct the file
+
+warning[bad-config]: .agent-notebook/local/config.toml cannot be read
+--> .agent-notebook/local/config.toml
+ = help: make the file readable, then run the command again
+
+error[newer-format]: this notebook is format 3; this anb writes format 2
+ |
+ = help: install a newer anb
+
+error[older-format]: this notebook is format 1
+ |
+ = help: `anb migrate --dry-run` shows what migration changes
+
+error[no-notebook]: no notebook here
+ |
+ = note: looked for .agent-notebook in /home/dev/project and above
+ = help: `anb setup` creates one
+
+error[unreadable]: .agent-notebook/notes/note.parcel-scale.md cannot be read
+--> .agent-notebook/notes/note.parcel-scale.md
+ = note: Permission denied (os error 13)
+ = help: make the file readable, then run the command again
+
+error[unwritable]: reports/gl-code-quality-report.json cannot be written
+--> reports/gl-code-quality-report.json
+ = note: No such file or directory (os error 2)
+ = help: name a file in a directory that exists and can be written
+
+error[no-frontmatter]: .agent-notebook/notes/note.parcel-scale.md does not begin with a frontmatter block
+--> .agent-notebook/notes/note.parcel-scale.md
+ = help: a record begins with a line of three hyphens, its fields, and a second line of three hyphens
+
+error[bad-frontmatter]: the frontmatter is not a list of fields
+ --> .agent-notebook/notes/note.parcel-scale.md:2:8
+  |
+2 | line 02 of the record, long enough to underline any part of it that a sample names
+  |        ^^^^^^^^^^^^^^^^^^^^ expected a value in double quotes
+  |
+  = help: write the value in double quotes
+
+error[bad-name]: .agent-notebook/notes/Usage Meter.md is not named <word>.<slug>.md
+--> .agent-notebook/notes/Usage Meter.md
+ = help: rename the file; a name is lowercase letters, digits and hyphens after one dot
+
+error[duplicate-name]: two records are named note.parcel-scale
+--> .agent-notebook/notes/note.parcel-scale.md
+ = note: .agent-notebook/notes/note.parcel-scale.md
+ = note: .agent-notebook/archive/notes/note.parcel-scale.md
+ = help: rename one; a name is unique across the working set, the archive and local
+
+error[local-reference]: a committed record refers to note.my-draft, which exists only under local/
+--> .agent-notebook/notes/note.parcel-scale.md
+ = help: add the target to the shared notebook, or remove the reference
+
+error[missing-field]: the record has no author
+--> .agent-notebook/notes/note.parcel-scale.md
+ = help: add the field; `anb add` writes it
+
+error[bad-value]: created cannot be "03.11.2026"
+ --> .agent-notebook/notes/note.parcel-scale.md:4:10
+  |
+4 | line 04 of the record, long enough to underline any part of it that a sample names
+  |          ^^^^^^^^^^ expected a date as YYYY-MM-DD
+  |
+  = help: correct the value
+
+error[bad-value]: priority cannot be "urgent"
+ --> .agent-notebook/tasks/task.abandoned-cart-loses-coupon.md:9:11
+  |
+9 | line 09 of the record, long enough to underline any part of it that a sample names
+  |           ^^^^^^ expected one of 1, 2 and 3
+  |
+  = help: use one of these values, or add this one to the values of [fields.priority] in .agent-notebook/config.toml
+
+error[unknown-field]: `priorty` is not a field
+ --> .agent-notebook/tasks/task.abandoned-cart-loses-coupon.md:9:1
+  |
+9 | line 09 of the record, long enough to underline any part of it that a sample names
+  | ^^^^^^^ neither built in nor declared in config.toml
+  |
+  = help: a declared field has a similar name: `priority`
+
+error[unknown-field]: `titel` is not a field
+ --> .agent-notebook/tasks/task.abandoned-cart-loses-coupon.md:3:1
+  |
+3 | line 03 of the record, long enough to underline any part of it that a sample names
+  | ^^^^^^ neither built in nor declared in config.toml
+  |
+  = help: a built-in field has a similar name: `title`
+
+error[unknown-field]: `estimate` is not a field
+  --> .agent-notebook/tasks/task.abandoned-cart-loses-coupon.md:10:1
+   |
+10 | line 10 of the record, long enough to underline any part of it that a sample names
+   | ^^^^^^^^ neither built in nor declared in config.toml
+   |
+   = help: declare it under [fields.estimate] in .agent-notebook/config.toml
+
+error[misplaced-field]: a note has no branch field
+ --> .agent-notebook/notes/note.parcel-scale.md:5:1
+  |
+5 | line 05 of the record, long enough to underline any part of it that a sample names
+  | ^^^^^^
+  |
+  = help: remove it
+
+error[misplaced-field]: a note has no priority field
+ --> .agent-notebook/notes/note.parcel-scale.md:5:1
+  |
+5 | line 05 of the record, long enough to underline any part of it that a sample names
+  | ^^^^^^^^
+  |
+  = note: priority is declared for task
+  = help: remove it, or declare it for this type in config.toml
+
+error[missing-record]: no record is named task.check-asks-git-for-renames
+ --> .agent-notebook/decisions/decision.git-answers-in-two-seconds.md:6:7
+  |
+6 | line 06 of the record, long enough to underline any part of it that a sample names
+  |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: correct the name, or remove the reference
+
+warning[missing-mention]: the body mentions note.parcel-ledger, and no record has that name
+ --> .agent-notebook/notes/note.parcel-scale.md:7:14
+  |
+7 | line 07 of the record, long enough to underline any part of it that a sample names
+  |              ^^^^^^^^^^^^^^^^^
+  |
+  = help: correct the name, or put it in backticks if it is a quotation
+
+warning[missing-link]: the linked path does not exist
+ --> .agent-notebook/notes/note.parcel-scale.md:6:5
+  |
+6 | line 06 of the record, long enough to underline any part of it that a sample names
+  |     ^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: correct the path, or remove the link
+
+error[cycle]: task forms a cycle
+ --> .agent-notebook/tasks/task.abandoned-cart-loses-coupon.md:5:7
+  |
+5 | line 05 of the record, long enough to underline any part of it that a sample names
+  |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: task.abandoned-cart-loses-coupon -> task.weigh-every-parcel -> task.abandoned-cart-loses-coupon
+  = help: remove one of these references
+
+error[superseded]: the record is superseded by decision.carriers-fall-back-by-price and is still in the working set
+--> .agent-notebook/decisions/decision.carrier-fallback-order.md
+ = help: `anb check --fix` archives it
+
+error[superseded-twice]: decision.carrier-fallback-order is superseded by two records
+ --> .agent-notebook/decisions/decision.carriers-fall-back-by-price.md:6:13
+  |
+6 | line 06 of the record, long enough to underline any part of it that a sample names
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+ ::: .agent-notebook/decisions/decision.carriers-fall-back-by-speed.md:6:13
+  |
+6 | line 06 of the record, long enough to underline any part of it that a sample names
+  |             ---------------------------- superseded here as well
+  |
+  = help: decide between them, then write one decision that supersedes both, or archive one
+
+error[bad-binding]: this is not a binding
+ --> .agent-notebook/notes/note.parcel-scale.md:7:5
+  |
+7 | line 07 of the record, long enough to underline any part of it that a sample names
+  |     ^^^^^^^^^^^^ expected a path or a pattern, or a mapping with `path` and `checksum`
+  |
+  = help: `anb bind` writes a binding
+
+error[bad-binding]: the pattern ends in a slash
+ --> .agent-notebook/notes/note.parcel-scale.md:7:5
+  |
+7 | line 07 of the record, long enough to underline any part of it that a sample names
+  |     ^^^^^^^^^^^^^^^ a directory is written src/shipping/**
+  |
+  = help: `anb check --fix` rewrites it
+
+error[bad-binding]: a URL is not a binding
+ --> .agent-notebook/notes/note.parcel-scale.md:7:5
+  |
+7 | line 07 of the record, long enough to underline any part of it that a sample names
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ a URL belongs in links
+  |
+  = help: move it to links
+
+error[rule-with-lines]: a rule is bound to lines
+ --> .agent-notebook/rules/decision.price-change-leaves-placed-orders.md:7:13
+  |
+7 | line 07 of the record, long enough to underline any part of it that a sample names
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ a rule's paths are patterns
+  |
+  = help: bind the rule to the file, or write the statement as a decision
+
+error[no-checksum]: the binding has no checksum
+ --> .agent-notebook/decisions/decision.git-answers-in-two-seconds.md:8:5
+  |
+8 | line 08 of the record, long enough to underline any part of it that a sample names
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ lines without a checksum
+  |
+  = help: `anb check --fix` computes it and writes `path` and `checksum`
+
+error[moved]: the bound file was renamed
+ --> .agent-notebook/rules/decision.price-change-leaves-placed-orders.md:7:5
+  |
+7 | line 07 of the record, long enough to underline any part of it that a sample names
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ now src/pricing/price-catalog.service.ts
+  |
+  = note: renamed in 5b1f3c8a2 (Maksim Yaromin, 2026-10-26), 70% similar
+  = help: `anb check --fix` rewrites the path; read the rule first if the rename changed what it covers
+
+error[moved]: the bound directory was renamed
+ --> .agent-notebook/notes/note.parcel-scale.md:7:5
+  |
+7 | line 07 of the record, long enough to underline any part of it that a sample names
+  |     ^^^^^^^^^^^^^^^^^^ now src/billing/usage/**
+  |
+  = note: renamed in 5b1f3c8a2 (Maksim Yaromin, 2026-10-26), 70% similar
+  = help: `anb check --fix` rewrites the path; read the note first if the rename changed what it covers
+
+error[moved]: the bound lines are in another file
+ --> .agent-notebook/decisions/decision.git-answers-in-two-seconds.md:8:11
+  |
+8 | line 08 of the record, long enough to underline any part of it that a sample names
+  |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ now crates/anb/src/process.rs#L1-L7
+  |
+  = help: `anb check --fix` rewrites the binding
+
+error[moved]: the bound lines are in 5 files
+ --> .agent-notebook/decisions/decision.git-answers-in-two-seconds.md:8:11
+  |
+8 | line 08 of the record, long enough to underline any part of it that a sample names
+  |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: crates/anb/src/hook.rs#L10-L16
+  = note: crates/anb/src/process.rs#L1-L7
+  = note: crates/anb/src/setup.rs#L40-L46
+  = note: and 2 more places
+  = help: `anb bind decision.git-answers-in-two-seconds '<file>#L<first>-L<last>' --replace crates/anb/src/git.rs#L29-L35` names the right one
+
+error[modified]: the bound lines have changed
+ --> .agent-notebook/decisions/decision.git-answers-in-two-seconds.md:9:15
+  |
+8 | line 08 of the record, long enough to underline any part of it that a sample names
+9 | line 09 of the record, long enough to underline any part of it that a sample names
+  |               ^^^^^^^^^^^^^^^^ no lines in the repository have this checksum
+  |
+  = note: crates/anb/src/git.rs changed in 1 commit since the decision was written: 4be1a07 (Maksim Yaromin, 2026-12-09) raise the git deadline to five seconds
+  = help: `git diff 9c41d2e HEAD -- crates/anb/src/git.rs` shows the change
+  = help: if the decision still holds, run `anb bind decision.git-answers-in-two-seconds 'crates/anb/src/git.rs#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
+
+error[modified]: the bound lines have changed, and their file was renamed
+ --> .agent-notebook/decisions/decision.git-answers-in-two-seconds.md:9:15
+  |
+8 | line 08 of the record, long enough to underline any part of it that a sample names
+9 | line 09 of the record, long enough to underline any part of it that a sample names
+  |               ^^^^^^^^^^^^^^^^ now in crates/anb/src/process.rs; no lines have this checksum
+  |
+  = note: renamed in 51c0e2a
+  = note: crates/anb/src/process.rs changed in 5 commits since the decision was written: 4be1a07 (Maksim Yaromin, 2026-12-09) raise the git deadline to five seconds; 51c0e2a (Maksim Yaromin, 2026-12-05) rename git.rs; 3f1aa20 (Bob Carter, 2026-12-04) poll every millisecond; and 2 more commits
+  = help: `git diff 9c41d2e HEAD -- crates/anb/src/process.rs` shows the change
+  = help: if the decision still holds, run `anb bind decision.git-answers-in-two-seconds 'crates/anb/src/process.rs#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
+
+error[modified]: the bound lines have changed
+ --> .agent-notebook/decisions/decision.git-answers-in-two-seconds.md:9:15
+  |
+8 | line 08 of the record, long enough to underline any part of it that a sample names
+9 | line 09 of the record, long enough to underline any part of it that a sample names
+  |               ^^^^^^^^^^^^^^^^ no lines in the repository have this checksum
+  |
+  = note: history is not available here, so the commit is not named
+  = help: if the decision still holds, run `anb bind decision.git-answers-in-two-seconds 'crates/anb/src/git.rs#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
+
+error[deleted]: the bound file no longer exists
+ --> .agent-notebook/notes/note.parcel-scale.md:7:5
+  |
+7 | line 07 of the record, long enough to underline any part of it that a sample names
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ deleted in 7d02c1e (Bob Carter, 2026-11-20)
+  |
+  = help: bind the note to the code that replaced the file, or archive the note
+
+error[deleted]: the bound file no longer exists
+ --> .agent-notebook/notes/note.parcel-scale.md:7:5
+  |
+7 | line 07 of the record, long enough to underline any part of it that a sample names
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: history is not available here, so the commit is not named
+  = help: bind the note to the code that replaced the file, or archive the note
+
+error[deleted]: the pattern matches no file
+ --> .agent-notebook/rules/decision.price-change-leaves-placed-orders.md:7:5
+  |
+7 | line 07 of the record, long enough to underline any part of it that a sample names
+  |     ^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: correct the pattern, or archive the rule
+
+error[rules-over-limit]: the titles of the rules without paths total 4,212 characters; the limit is 4,000
+--> .agent-notebook/rules/
+ = note: 68 rules have no paths, so every session lists all of them
+ = help: bind a rule to the paths it concerns, archive a rule that no longer applies, or raise limits.rules in .agent-notebook/config.toml
+
+error[rules-over-limit]: the titles of the rules without paths total 4,212 characters; the limit is 4,000
+--> .agent-notebook/rules/
+ = note: 1 rule has no paths, so every session lists it
+ = help: bind a rule to the paths it concerns, archive a rule that no longer applies, or raise limits.rules in .agent-notebook/config.toml
+
+warning[shared-branch]: task.abandoned-cart-loses-coupon and task.weigh-every-parcel both name the branch fix/abandoned-cart-coupon
+ --> .agent-notebook/tasks/task.abandoned-cart-loses-coupon.md:7:9
+  |
+7 | line 07 of the record, long enough to underline any part of it that a sample names
+  |         ^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: a session on this branch cannot tell which task is current; remove the branch from one
+
+     Summary 19,526 records, 1 binding: 39 errors, 12 warnings
+             6 errors can be fixed with `anb check --fix`
+
+       Fixed decision.price-change-leaves-placed-orders
+             src/catalog/price-list.service.ts -> src/pricing/price-catalog.service.ts
+       Fixed decision.git-answers-in-two-seconds
+             checksum: 0e574e0c0e6a14d3
+       Fixed decision.carrier-fallback-order
+             archived: superseded by decision.carriers-fall-back-by-price
+.agent-notebook/config.toml: warning[bad-config] delivery.rules cannot be "lists"
+.agent-notebook/config.toml: warning[bad-config] limits.rules cannot be "-1"
+.agent-notebook/config.toml: warning[bad-config] limits.rulez is not a setting
+.agent-notebook/local/config.toml: warning[bad-config] delivery.rules is set by the team and is ignored in local/config.toml
+.claude/skills/our-method/anb.toml: warning[bad-config] format is ignored in an extended file
+.claude/skills/review/anb.toml: warning[bad-config] .claude/skills/review/anb.toml declares priority differently from .claude/skills/our-method/anb.toml
+.claude/skills/our-method/anb.toml: warning[bad-config] .claude/skills/our-method/anb.toml is not found
+.agent-notebook/config.toml:3: warning[bad-config] .agent-notebook/config.toml is not valid TOML
+.agent-notebook/local/config.toml: warning[bad-config] .agent-notebook/local/config.toml cannot be read
+error[newer-format] this notebook is format 3; this anb writes format 2
+error[older-format] this notebook is format 1
+error[no-notebook] no notebook here
+.agent-notebook/notes/note.parcel-scale.md: error[unreadable] .agent-notebook/notes/note.parcel-scale.md cannot be read
+reports/gl-code-quality-report.json: error[unwritable] reports/gl-code-quality-report.json cannot be written
+.agent-notebook/notes/note.parcel-scale.md: error[no-frontmatter] .agent-notebook/notes/note.parcel-scale.md does not begin with a frontmatter block
+.agent-notebook/notes/note.parcel-scale.md:2:8: error[bad-frontmatter] the frontmatter is not a list of fields
+.agent-notebook/notes/Usage Meter.md: error[bad-name] .agent-notebook/notes/Usage Meter.md is not named <word>.<slug>.md
+.agent-notebook/notes/note.parcel-scale.md: error[duplicate-name] two records are named note.parcel-scale
+.agent-notebook/notes/note.parcel-scale.md: error[local-reference] a committed record refers to note.my-draft, which exists only under local/
+.agent-notebook/notes/note.parcel-scale.md: error[missing-field] the record has no author
+.agent-notebook/notes/note.parcel-scale.md:4:10: error[bad-value] created cannot be "03.11.2026"
+.agent-notebook/tasks/task.abandoned-cart-loses-coupon.md:9:11: error[bad-value] priority cannot be "urgent"
+.agent-notebook/tasks/task.abandoned-cart-loses-coupon.md:9:1: error[unknown-field] `priorty` is not a field
+.agent-notebook/tasks/task.abandoned-cart-loses-coupon.md:3:1: error[unknown-field] `titel` is not a field
+.agent-notebook/tasks/task.abandoned-cart-loses-coupon.md:10:1: error[unknown-field] `estimate` is not a field
+.agent-notebook/notes/note.parcel-scale.md:5:1: error[misplaced-field] a note has no branch field
+.agent-notebook/notes/note.parcel-scale.md:5:1: error[misplaced-field] a note has no priority field
+.agent-notebook/decisions/decision.git-answers-in-two-seconds.md:6:7: error[missing-record] no record is named task.check-asks-git-for-renames
+.agent-notebook/notes/note.parcel-scale.md:7:14: warning[missing-mention] the body mentions note.parcel-ledger, and no record has that name
+.agent-notebook/notes/note.parcel-scale.md:6:5: warning[missing-link] the linked path does not exist
+.agent-notebook/tasks/task.abandoned-cart-loses-coupon.md:5:7: error[cycle] task forms a cycle
+.agent-notebook/decisions/decision.carrier-fallback-order.md: error[superseded] the record is superseded by decision.carriers-fall-back-by-price and is still in the working set
+.agent-notebook/decisions/decision.carriers-fall-back-by-price.md:6:13: error[superseded-twice] decision.carrier-fallback-order is superseded by two records
+.agent-notebook/notes/note.parcel-scale.md:7:5: error[bad-binding] this is not a binding
+.agent-notebook/notes/note.parcel-scale.md:7:5: error[bad-binding] the pattern ends in a slash
+.agent-notebook/notes/note.parcel-scale.md:7:5: error[bad-binding] a URL is not a binding
+.agent-notebook/rules/decision.price-change-leaves-placed-orders.md:7:13: error[rule-with-lines] a rule is bound to lines
+.agent-notebook/decisions/decision.git-answers-in-two-seconds.md:8:5: error[no-checksum] the binding has no checksum
+.agent-notebook/rules/decision.price-change-leaves-placed-orders.md:7:5: error[moved] the bound file was renamed to src/pricing/price-catalog.service.ts
+.agent-notebook/notes/note.parcel-scale.md:7:5: error[moved] the bound directory was renamed to src/billing/usage/**
+.agent-notebook/decisions/decision.git-answers-in-two-seconds.md:8:11: error[moved] the bound lines are in crates/anb/src/process.rs#L1-L7
+.agent-notebook/decisions/decision.git-answers-in-two-seconds.md:8:11: error[moved] the bound lines are in 5 files
+.agent-notebook/decisions/decision.git-answers-in-two-seconds.md:9:15: error[modified] the bound lines have changed
+.agent-notebook/decisions/decision.git-answers-in-two-seconds.md:9:15: error[modified] the bound lines have changed, and their file was renamed
+.agent-notebook/decisions/decision.git-answers-in-two-seconds.md:9:15: error[modified] the bound lines have changed
+.agent-notebook/notes/note.parcel-scale.md:7:5: error[deleted] the bound file no longer exists
+.agent-notebook/notes/note.parcel-scale.md:7:5: error[deleted] the bound file no longer exists
+.agent-notebook/rules/decision.price-change-leaves-placed-orders.md:7:5: error[deleted] the pattern matches no file
+.agent-notebook/rules/: error[rules-over-limit] the titles of the rules without paths total 4,212 characters; the limit is 4,000
+.agent-notebook/rules/: error[rules-over-limit] the titles of the rules without paths total 4,212 characters; the limit is 4,000
+.agent-notebook/tasks/task.abandoned-cart-loses-coupon.md:7:9: warning[shared-branch] task.abandoned-cart-loses-coupon and task.weigh-every-parcel both name the branch fix/abandoned-cart-coupon
+     Summary 19,526 records, 1 binding: 39 errors, 12 warnings
+             6 errors can be fixed with `anb check --fix`
+
+warning[bad-config]: delivery.rules cannot be "lists"
+--> .agent-notebook/config.toml
+ = note: expected one of list, native and off; list applies
+ = help: correct the setting
+
+     Summary 1 record, 0 bindings: 0 errors, 1 warning
+
+agent-notebook: a project's working memory as typed records in plain files
+Check every record and binding of the notebook against the code
+Apply every repair that needs no judgment, then report what is left
+The encoding of the report
+Write the report to this file, and the concise report to standard output

@@ -8,7 +8,7 @@
 mod assessment;
 mod repair;
 
-pub use repair::{Change, FixError, Repair, fix};
+pub use repair::{Change, FixError, Repair, fix, fixable};
 
 use crate::config::Config;
 use crate::history::History;
@@ -524,6 +524,7 @@ impl assessment::Assessed<'_> {
                     record,
                     record_type,
                     at,
+                    from: repair::binding_text(&self.item),
                     places,
                     more,
                     renamed,

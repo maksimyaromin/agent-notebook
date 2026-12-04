@@ -1,0 +1,560 @@
+//! The catalog on one page: a sample of every message, reply and help text
+//! as the command line prints it. The snapshot is where the wording of the
+//! whole tool is reviewed.
+
+use anb::catalog;
+use anb::report::{self, Diagnostic, Format, Report};
+use anb_core::binding::{BadBinding, Lines};
+use anb_core::check::{Change, Repair};
+use anb_core::config::{self, ConfigProblem, SettingsFile, Value};
+use anb_core::history::Commit;
+use anb_core::message::{Changes, Form, Level, Location, Message, Renamed, Span};
+use anb_core::notebook::Reference;
+use anb_core::record::{Name, Type};
+use std::fmt::Write as _;
+
+const RULE: &str = ".agent-notebook/rules/decision.price-change-leaves-placed-orders.md";
+const DECISION: &str = ".agent-notebook/decisions/decision.git-answers-in-two-seconds.md";
+const NOTE: &str = ".agent-notebook/notes/note.parcel-scale.md";
+const TASK: &str = ".agent-notebook/tasks/task.abandoned-cart-loses-coupon.md";
+
+fn name(text: &str) -> Name {
+    Name::parse(text).unwrap()
+}
+
+fn span(file: &str, line: usize, column: usize, length: usize) -> Span {
+    Span {
+        file: file.to_owned(),
+        line,
+        column,
+        length,
+    }
+}
+
+fn commit(id: &str, author: &str, date: &str, subject: &str) -> Commit {
+    Commit {
+        id: id.to_owned(),
+        author: author.to_owned(),
+        date: date.to_owned(),
+        subject: subject.to_owned(),
+    }
+}
+
+fn renamed(to: &str) -> Renamed {
+    Renamed {
+        to: to.to_owned(),
+        commit: commit(
+            "5b1f3c8a2",
+            "Maksim Yaromin",
+            "2026-10-26",
+            "move prices into pricing",
+        ),
+        similarity: 70,
+    }
+}
+
+fn place(path: &str, first: usize, last: usize) -> Location {
+    Location {
+        path: path.to_owned(),
+        lines: Lines::new(first, last),
+    }
+}
+
+fn bad_config(file: SettingsFile, problem: ConfigProblem) -> Message {
+    Message::BadConfig {
+        file,
+        problem: Box::new(problem),
+    }
+}
+
+#[allow(clippy::too_many_lines)]
+fn messages() -> Vec<Message> {
+    let rule = name("decision.price-change-leaves-placed-orders");
+    let decision = name("decision.git-answers-in-two-seconds");
+    let note = name("note.parcel-scale");
+    let task = name("task.abandoned-cart-loses-coupon");
+    let deadline_raised = commit(
+        "4be1a07",
+        "Maksim Yaromin",
+        "2026-12-09",
+        "raise the git deadline to five seconds",
+    );
+    vec![
+        bad_config(
+            SettingsFile::Team,
+            ConfigProblem::BadValue {
+                key: "delivery.rules".to_owned(),
+                value: Value::String("lists".to_owned()),
+                form: config::Form::OneOf(&["list", "native", "off"]),
+                applies: Some(Value::String("list".to_owned())),
+            },
+        ),
+        bad_config(
+            SettingsFile::Team,
+            ConfigProblem::BadValue {
+                key: "limits.rules".to_owned(),
+                value: Value::Integer(-1),
+                form: config::Form::Count,
+                applies: None,
+            },
+        ),
+        bad_config(
+            SettingsFile::Team,
+            ConfigProblem::NotASetting {
+                key: "limits.rulez".to_owned(),
+            },
+        ),
+        bad_config(
+            SettingsFile::Local,
+            ConfigProblem::Ignored {
+                key: "delivery.rules".to_owned(),
+            },
+        ),
+        bad_config(
+            SettingsFile::Extended(".claude/skills/our-method/anb.toml".to_owned()),
+            ConfigProblem::Ignored {
+                key: "format".to_owned(),
+            },
+        ),
+        bad_config(
+            SettingsFile::Extended(".claude/skills/review/anb.toml".to_owned()),
+            ConfigProblem::Redeclared {
+                field: "priority".to_owned(),
+                first: ".claude/skills/our-method/anb.toml".to_owned(),
+            },
+        ),
+        bad_config(
+            SettingsFile::Extended(".claude/skills/our-method/anb.toml".to_owned()),
+            ConfigProblem::Missing,
+        ),
+        bad_config(SettingsFile::Team, ConfigProblem::Malformed { line: 3 }),
+        bad_config(SettingsFile::Local, ConfigProblem::Unreadable),
+        Message::NewerFormat { format: 3 },
+        Message::OlderFormat,
+        Message::NoNotebook {
+            directory: "/home/dev/project".to_owned(),
+        },
+        Message::Unreadable {
+            path: NOTE.to_owned(),
+            detail: "Permission denied (os error 13)".to_owned(),
+        },
+        Message::Unwritable {
+            path: "reports/gl-code-quality-report.json".to_owned(),
+            detail: "No such file or directory (os error 2)".to_owned(),
+        },
+        Message::NoFrontmatter {
+            record: note.clone(),
+            file: NOTE.to_owned(),
+        },
+        Message::BadFrontmatter {
+            record: note.clone(),
+            at: span(NOTE, 2, 8, 20),
+            form: Form::Quoted,
+        },
+        Message::BadName {
+            file: ".agent-notebook/notes/Usage Meter.md".to_owned(),
+        },
+        Message::DuplicateName {
+            name: note.clone(),
+            files: vec![
+                NOTE.to_owned(),
+                ".agent-notebook/archive/notes/note.parcel-scale.md".to_owned(),
+            ],
+        },
+        Message::LocalReference {
+            record: note.clone(),
+            file: NOTE.to_owned(),
+            target: "note.my-draft".to_owned(),
+        },
+        Message::MissingField {
+            record: note.clone(),
+            file: NOTE.to_owned(),
+            field: "author".to_owned(),
+        },
+        Message::BadValue {
+            record: note.clone(),
+            at: span(NOTE, 4, 10, 10),
+            field: "created".to_owned(),
+            value: "03.11.2026".to_owned(),
+            form: Form::Date,
+            values: Vec::new(),
+        },
+        Message::BadValue {
+            record: task.clone(),
+            at: span(TASK, 9, 11, 6),
+            field: "priority".to_owned(),
+            value: "urgent".to_owned(),
+            form: Form::OneOf,
+            values: vec!["1".to_owned(), "2".to_owned(), "3".to_owned()],
+        },
+        Message::UnknownField {
+            record: task.clone(),
+            at: span(TASK, 9, 1, 7),
+            field: "priorty".to_owned(),
+            near: Some("priority".to_owned()),
+        },
+        Message::UnknownField {
+            record: task.clone(),
+            at: span(TASK, 3, 1, 6),
+            field: "titel".to_owned(),
+            near: Some("title".to_owned()),
+        },
+        Message::UnknownField {
+            record: task.clone(),
+            at: span(TASK, 10, 1, 8),
+            field: "estimate".to_owned(),
+            near: None,
+        },
+        Message::MisplacedField {
+            record: note.clone(),
+            at: span(NOTE, 5, 1, 6),
+            field: "branch".to_owned(),
+            record_type: Type::Note,
+            declared_on: None,
+        },
+        Message::MisplacedField {
+            record: note.clone(),
+            at: span(NOTE, 5, 1, 8),
+            field: "priority".to_owned(),
+            record_type: Type::Note,
+            declared_on: Some(vec!["task".to_owned()]),
+        },
+        Message::MissingRecord {
+            record: decision.clone(),
+            at: span(DECISION, 6, 7, 30),
+            reference: Reference::Task,
+            target: name("task.check-asks-git-for-renames"),
+        },
+        Message::MissingMention {
+            record: note.clone(),
+            at: span(NOTE, 7, 14, 17),
+            target: name("note.parcel-ledger"),
+        },
+        Message::MissingLink {
+            record: note.clone(),
+            at: span(NOTE, 6, 5, 23),
+            target: "docs/order-model.md".to_owned(),
+        },
+        Message::Cycle {
+            record: task.clone(),
+            at: span(TASK, 5, 7, 29),
+            reference: Reference::Task,
+            names: vec![task.clone(), name("task.weigh-every-parcel"), task.clone()],
+        },
+        Message::Superseded {
+            record: name("decision.carrier-fallback-order"),
+            file: ".agent-notebook/decisions/decision.carrier-fallback-order.md".to_owned(),
+            by: name("decision.carriers-fall-back-by-price"),
+        },
+        Message::SupersededTwice {
+            record: name("decision.carriers-fall-back-by-price"),
+            at: span(
+                ".agent-notebook/decisions/decision.carriers-fall-back-by-price.md",
+                6,
+                13,
+                28,
+            ),
+            target: name("decision.carrier-fallback-order"),
+            also: vec![span(
+                ".agent-notebook/decisions/decision.carriers-fall-back-by-speed.md",
+                6,
+                13,
+                28,
+            )],
+        },
+        Message::BadBinding {
+            record: note.clone(),
+            at: span(NOTE, 7, 5, 12),
+            problem: BadBinding::NotABinding,
+        },
+        Message::BadBinding {
+            record: note.clone(),
+            at: span(NOTE, 7, 5, 15),
+            problem: BadBinding::TrailingSlash {
+                pattern: "src/shipping/**".to_owned(),
+            },
+        },
+        Message::BadBinding {
+            record: note.clone(),
+            at: span(NOTE, 7, 5, 30),
+            problem: BadBinding::Url,
+        },
+        Message::RuleWithLines {
+            record: rule.clone(),
+            at: span(RULE, 7, 13, 30),
+        },
+        Message::NoChecksum {
+            record: decision.clone(),
+            at: span(DECISION, 8, 5, 29),
+            path: "crates/anb/src/git.rs".to_owned(),
+            lines: Lines::new(29, 35).unwrap(),
+        },
+        Message::Moved {
+            record: rule.clone(),
+            record_type: Type::Rule,
+            at: span(RULE, 7, 5, 45),
+            from: "src/catalog/price-list.service.ts".to_owned(),
+            places: vec![place(
+                "src/pricing/price-catalog.service.ts",
+                0,
+                0,
+            )],
+            more: 0,
+            renamed: Some(renamed(
+                "src/pricing/price-catalog.service.ts",
+            )),
+        },
+        Message::Moved {
+            record: note.clone(),
+            record_type: Type::Note,
+            at: span(NOTE, 7, 5, 18),
+            from: "src/shipping/**".to_owned(),
+            places: vec![place("src/billing/usage/**", 0, 0)],
+            more: 0,
+            renamed: Some(renamed("src/billing/usage/**")),
+        },
+        Message::Moved {
+            record: decision.clone(),
+            record_type: Type::Decision,
+            at: span(DECISION, 8, 11, 29),
+            from: "crates/anb/src/git.rs#L29-L35".to_owned(),
+            places: vec![place("crates/anb/src/process.rs", 1, 7)],
+            more: 0,
+            renamed: None,
+        },
+        Message::Moved {
+            record: decision.clone(),
+            record_type: Type::Decision,
+            at: span(DECISION, 8, 11, 29),
+            from: "crates/anb/src/git.rs#L29-L35".to_owned(),
+            places: vec![
+                place("crates/anb/src/hook.rs", 10, 16),
+                place("crates/anb/src/process.rs", 1, 7),
+                place("crates/anb/src/setup.rs", 40, 46),
+            ],
+            more: 2,
+            renamed: None,
+        },
+        Message::Modified {
+            record: decision.clone(),
+            record_type: Type::Decision,
+            at: span(DECISION, 9, 15, 16),
+            path: "crates/anb/src/git.rs".to_owned(),
+            renamed: None,
+            changes: Some(Changes {
+                since: "9c41d2e".to_owned(),
+                commits: vec![deadline_raised.clone()],
+                count: 1,
+            }),
+        },
+        Message::Modified {
+            record: decision.clone(),
+            record_type: Type::Decision,
+            at: span(DECISION, 9, 15, 16),
+            path: "crates/anb/src/process.rs".to_owned(),
+            renamed: Some(Renamed {
+                to: "crates/anb/src/process.rs".to_owned(),
+                commit: commit("51c0e2a", "Maksim Yaromin", "2026-12-05", "rename git.rs"),
+                similarity: 64,
+            }),
+            changes: Some(Changes {
+                since: "9c41d2e".to_owned(),
+                commits: vec![
+                    deadline_raised.clone(),
+                    commit("51c0e2a", "Maksim Yaromin", "2026-12-05", "rename git.rs"),
+                    commit(
+                        "3f1aa20",
+                        "Bob Carter",
+                        "2026-12-04",
+                        "poll every millisecond",
+                    ),
+                ],
+                count: 5,
+            }),
+        },
+        Message::Modified {
+            record: decision.clone(),
+            record_type: Type::Decision,
+            at: span(DECISION, 9, 15, 16),
+            path: "crates/anb/src/git.rs".to_owned(),
+            renamed: None,
+            changes: None,
+        },
+        Message::Deleted {
+            record: note.clone(),
+            record_type: Type::Note,
+            at: span(NOTE, 7, 5, 45),
+            path: "src/currency/currency.constants.ts".to_owned(),
+            pattern: false,
+            removed_in: Some(commit(
+                "7d02c1e",
+                "Bob Carter",
+                "2026-11-20",
+                "drop the constants",
+            )),
+        },
+        Message::Deleted {
+            record: note.clone(),
+            record_type: Type::Note,
+            at: span(NOTE, 7, 5, 45),
+            path: "src/currency/currency.constants.ts".to_owned(),
+            pattern: false,
+            removed_in: None,
+        },
+        Message::Deleted {
+            record: rule.clone(),
+            record_type: Type::Rule,
+            at: span(RULE, 7, 5, 21),
+            path: "src/currency/**".to_owned(),
+            pattern: true,
+            removed_in: None,
+        },
+        Message::RulesOverLimit {
+            directory: ".agent-notebook/rules/".to_owned(),
+            size: 4212,
+            limit: 4000,
+            rules: 68,
+        },
+        Message::RulesOverLimit {
+            directory: ".agent-notebook/rules/".to_owned(),
+            size: 4212,
+            limit: 4000,
+            rules: 1,
+        },
+        Message::SharedBranch {
+            record: task.clone(),
+            at: span(TASK, 7, 9, 22),
+            other: name("task.weigh-every-parcel"),
+            branch: "fix/abandoned-cart-coupon".to_owned(),
+        },
+    ]
+}
+
+/// Twelve record lines, each long enough for any span of the samples.
+fn record_lines() -> String {
+    let mut text = String::new();
+    for line in 1..=12 {
+        let _ = writeln!(
+            text,
+            "line {line:02} of the record, long enough to underline any part of it that a sample names"
+        );
+    }
+    text
+}
+
+fn rendered(report: &Report, format: Format) -> String {
+    let mut out = Vec::new();
+    report::write(report, format, &mut out).unwrap();
+    String::from_utf8(out).unwrap()
+}
+
+#[test]
+fn every_text_of_the_catalog() {
+    let diagnostics = messages()
+        .into_iter()
+        .map(|message| Diagnostic {
+            level: message.level(),
+            message,
+        })
+        .collect();
+    let changes = vec![
+        Change {
+            record: name("decision.price-change-leaves-placed-orders"),
+            repair: Repair::Rewritten {
+                old: "src/catalog/price-list.service.ts".to_owned(),
+                new: "src/pricing/price-catalog.service.ts".to_owned(),
+            },
+        },
+        Change {
+            record: name("decision.git-answers-in-two-seconds"),
+            repair: Repair::Checksum {
+                binding: "crates/anb/src/git.rs#L29-L35".to_owned(),
+                checksum: "0e574e0c0e6a14d3".parse().unwrap(),
+            },
+        },
+        Change {
+            record: name("decision.carrier-fallback-order"),
+            repair: Repair::Archived {
+                by: name("decision.carriers-fall-back-by-price"),
+            },
+        },
+    ];
+    let report = Report {
+        diagnostics,
+        changes,
+        records: 19_526,
+        bindings: 1,
+        fixable: 6,
+        history: false,
+        styled: false,
+        source: &|_| Some(record_lines()),
+    };
+    let clean = Report {
+        diagnostics: vec![Diagnostic {
+            message: messages().swap_remove(0),
+            level: Level::Warning,
+        }],
+        changes: Vec::new(),
+        records: 1,
+        bindings: 0,
+        fixable: 0,
+        history: true,
+        styled: false,
+        source: &|_| Some(record_lines()),
+    };
+    let help = [
+        catalog::ABOUT,
+        catalog::CHECK_ABOUT,
+        catalog::FIX_HELP,
+        catalog::OUTPUT_FORMAT_HELP,
+        catalog::OUTPUT_FILE_HELP,
+    ]
+    .join("\n");
+    insta::assert_snapshot!(format!(
+        "{}\n{}\n{}\n{help}\n",
+        rendered(&report, Format::Full),
+        rendered(&report, Format::Concise),
+        rendered(&clean, Format::Full),
+    ));
+}
+
+/// A list inside a message has three items and then a count of the rest.
+mod a_list_of_more_than_three {
+    use super::*;
+
+    #[test]
+    fn names_three_files_and_counts_the_rest() {
+        let files: Vec<String> = (1..=5)
+            .map(|copy| format!(".agent-notebook/notes/copy-{copy}/note.parcel-scale.md"))
+            .collect();
+        let text = catalog::text(&Message::DuplicateName {
+            name: name("note.parcel-scale"),
+            files,
+        });
+        assert_eq!(
+            text.notes,
+            [
+                ".agent-notebook/notes/copy-1/note.parcel-scale.md",
+                ".agent-notebook/notes/copy-2/note.parcel-scale.md",
+                ".agent-notebook/notes/copy-3/note.parcel-scale.md",
+                "and 2 more files",
+            ]
+        );
+    }
+
+    #[test]
+    fn names_three_values_and_counts_the_rest() {
+        let text = catalog::text(&Message::BadValue {
+            record: name("task.abandoned-cart-loses-coupon"),
+            at: span(TASK, 9, 11, 6),
+            field: "priority".to_owned(),
+            value: "urgent".to_owned(),
+            form: Form::OneOf,
+            values: ["1", "2", "3", "4", "5"].map(str::to_owned).to_vec(),
+        });
+        assert_eq!(
+            text.label.as_deref(),
+            Some("expected one of 1, 2, 3 and 2 more")
+        );
+    }
+}

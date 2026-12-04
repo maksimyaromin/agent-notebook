@@ -180,6 +180,7 @@ mod the_real_case {
                 record: name("decision.price-change-leaves-placed-orders"),
                 record_type: Type::Rule,
                 at: span(RULE, 7, 5, 45),
+                from: OLD.to_owned(),
                 places: vec![Location {
                     path: NEW.to_owned(),
                     lines: None,
@@ -287,6 +288,7 @@ mod a_binding_to_lines {
                 record: name("decision.git-answers-in-two-seconds"),
                 record_type: Type::Decision,
                 at: path_at(),
+                from: "crates/anb/src/git.rs#L29-L35".to_owned(),
                 places: vec![Location {
                     path: PROCESS.to_owned(),
                     lines: Some(lines(1, 7)),

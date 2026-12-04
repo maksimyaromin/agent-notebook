@@ -26,6 +26,23 @@ pub enum Message {
     NewerFormat {
         format: u32,
     },
+    /// The notebook is written in format 1.
+    OlderFormat,
+    /// No notebook is in `directory` or a directory above it.
+    NoNotebook {
+        directory: String,
+    },
+    /// A file the command needs cannot be read; `detail` is the operating
+    /// system's reason.
+    Unreadable {
+        path: String,
+        detail: String,
+    },
+    /// A file the command was asked to write cannot be written.
+    Unwritable {
+        path: String,
+        detail: String,
+    },
     BadFrontmatter {
         record: Name,
         #[serde(flatten)]
@@ -147,15 +164,16 @@ pub enum Message {
         path: String,
         lines: Lines,
     },
-    /// The bound text, or the bound file, is at another path. `places`
-    /// holds the first three places found, in path order, and `more`
-    /// counts the rest.
+    /// The bound text, or the bound file, is at another path. `from` is
+    /// the binding's path as the record writes it, `places` holds the
+    /// first three places found, in path order, and `more` counts the rest.
     Moved {
         record: Name,
         #[serde(rename = "type")]
         record_type: Type,
         #[serde(flatten)]
         at: Span,
+        from: String,
         places: Vec<Location>,
         more: usize,
         renamed: Option<Renamed>,
@@ -232,7 +250,34 @@ impl Serialize for Message {
         struct Fields<'a>(&'a Message);
         impl Serialize for Fields<'_> {
             fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-                Message::serialize(self.0, serializer)
+                match self.0 {
+                    Message::Moved {
+                        record,
+                        at,
+                        from,
+                        places,
+                        more,
+                        renamed,
+                        ..
+                    } => MovedFields {
+                        code: "moved",
+                        record,
+                        file: &at.file,
+                        line: at.line,
+                        column: at.column,
+                        from,
+                        to: places.iter().map(Location::path_with_lines).collect(),
+                        more: (*more > 0).then_some(*more),
+                        by: renamed.as_ref().map(|renamed| By {
+                            commit: &renamed.commit.id,
+                            author: &renamed.commit.author,
+                            date: &renamed.commit.date,
+                        }),
+                        similarity: renamed.as_ref().map(|renamed| renamed.similarity),
+                    }
+                    .serialize(serializer),
+                    message => Message::serialize(message, serializer),
+                }
             }
         }
         #[derive(Serialize)]
@@ -247,6 +292,33 @@ impl Serialize for Message {
         }
         .serialize(serializer)
     }
+}
+
+/// A moved binding as a program reads it: the path it names, the places
+/// it is found at, and the rename that took it there.
+#[derive(Serialize)]
+struct MovedFields<'a> {
+    code: &'static str,
+    record: &'a Name,
+    file: &'a str,
+    line: usize,
+    column: usize,
+    from: &'a str,
+    to: Vec<String>,
+    /// The places found beyond those in `to`, when there are any.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    more: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    by: Option<By<'a>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    similarity: Option<u32>,
+}
+
+#[derive(Serialize)]
+struct By<'a> {
+    commit: &'a str,
+    author: &'a str,
+    date: &'a str,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -291,6 +363,17 @@ pub enum Form {
 pub struct Location {
     pub path: String,
     pub lines: Option<Lines>,
+}
+
+impl Location {
+    /// The path, with the GitHub fragment of the lines when there are lines.
+    #[must_use]
+    pub fn path_with_lines(&self) -> String {
+        match self.lines {
+            Some(lines) => format!("{}{}", self.path, lines.fragment()),
+            None => self.path.clone(),
+        }
+    }
 }
 
 /// The rename that took a bound path to `to`.

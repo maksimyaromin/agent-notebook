@@ -1,11 +1,12 @@
 //! What the host asks git, and the deadline it asks under.
 //!
-//! Both answers are conveniences: an identity to sign a new record with,
-//! and whether a cited commit still exists. Neither is worth waiting on
-//! without end — a writer asks with the notebook locked, and the session
+//! Every answer is a convenience: an identity to sign a new record with,
+//! whether a cited commit still exists, the commits a check names. None is
+//! worth waiting on without end — a writer asks with the notebook locked, and the session
 //! hook asks under a contract to fail soft — so a git that does not answer
 //! in time is killed and has answered nothing.
 
+use anb_core::history::{Commit, History, Removal, Rename};
 use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -83,6 +84,99 @@ pub(crate) fn answered(command: &mut Command, query: String) -> Option<Vec<u8>> 
             }
         }
     }
+}
+
+/// The history of the repository at `root`: the production adapter of the
+/// History seam.
+#[derive(Debug, Clone)]
+pub struct GitHistory {
+    root: PathBuf,
+}
+
+/// A commit's abbreviated hash, author, date and subject, one field each.
+const COMMIT_FORMAT: &str = "--format=%h%x00%an%x00%ad%x00%s";
+
+impl GitHistory {
+    /// The history of the repository at `root`; `None` where there is none
+    /// to ask: no git, or a shallow clone, whose oldest commit stands in for
+    /// all that came before it.
+    #[must_use]
+    pub fn open(root: &Path) -> Option<Self> {
+        let history = GitHistory {
+            root: root.to_path_buf(),
+        };
+        let shallow = history.ask(&["rev-parse", "--is-shallow-repository"])?;
+        (shallow.trim() == "false").then_some(history)
+    }
+
+    fn ask(&self, args: &[&str]) -> Option<String> {
+        let bytes = answered(
+            Command::new("git").current_dir(&self.root).args(args),
+            String::new(),
+        )?;
+        String::from_utf8(bytes).ok()
+    }
+
+    fn commits(&self, args: &[&str]) -> Vec<Commit> {
+        let mut command = vec!["log", COMMIT_FORMAT, "--date=short"];
+        command.extend_from_slice(args);
+        self.ask(&command)
+            .map(|answer| answer.lines().filter_map(commit).collect())
+            .unwrap_or_default()
+    }
+}
+
+impl History for GitHistory {
+    fn last_commit(&self, path: &str) -> Option<Commit> {
+        self.commits(&["-1", "--", path]).into_iter().next()
+    }
+
+    fn commits_since(&self, path: &str, since: &str) -> Vec<Commit> {
+        self.commits(&[&format!("{since}..HEAD"), "--", path])
+    }
+
+    fn removal(&self, path: &str) -> Option<Removal> {
+        let last = self
+            .commits(&["--full-history", "-1", "--", path])
+            .into_iter()
+            .next()?;
+        let changes = self.ask(&["show", "-M", "--name-status", "-z", "--format=", &last.id])?;
+        let inside = format!("{path}/");
+        let mut gone = false;
+        let mut renames = Vec::new();
+        let mut fields = changes.split('\0').filter(|field| !field.is_empty());
+        while let Some(status) = fields.next() {
+            let (from, to) = match status.as_bytes().first() {
+                Some(b'R' | b'C') => (fields.next()?, fields.next()),
+                _ => (fields.next()?, None),
+            };
+            if status.starts_with(['D', 'R']) && (from == path || from.starts_with(&inside)) {
+                gone = true;
+            }
+            if let (Some(to), Some(similarity)) = (to, status.strip_prefix('R')) {
+                renames.push(Rename {
+                    from: from.to_owned(),
+                    to: to.to_owned(),
+                    similarity: similarity.parse().unwrap_or_default(),
+                });
+            }
+        }
+        gone.then_some(Removal {
+            commit: last,
+            renames,
+        })
+    }
+}
+
+/// A commit from one line of [`COMMIT_FORMAT`].
+fn commit(line: &str) -> Option<Commit> {
+    let mut fields = line.splitn(4, '\0');
+    Some(Commit {
+        id: fields.next()?.to_owned(),
+        author: fields.next()?.to_owned(),
+        date: fields.next()?.to_owned(),
+        subject: fields.next()?.to_owned(),
+    })
 }
 
 #[cfg(test)]
