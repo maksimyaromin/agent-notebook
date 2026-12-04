@@ -246,3 +246,125 @@ The 44 packages are what `cliclack` brings that the rest of the workspace does n
 ### What the numbers do not show
 
 The build times of the two variants overlap: the slowest build without the library took longer than two of the three with it, so three runs do not separate the 1.7 seconds between the medians from the noise of the machine. An incremental build, which compiles only the changed crate, was not timed.
+
+## What the setup changes in an agent's work
+
+`anb setup` installs hooks that bring records into a session at four moments, an instruction block in `CLAUDE.md` or `AGENTS.md`, and the reference skill. Each setting of the configuration turns one of these off or changes it. The question is whether an agent honours what the notebook holds more often with one setup than with another, and what each costs in text and time.
+
+### Method
+
+`scripts/measure/effect` builds a new git repository for every session from `fixture/`: a small invented shop in plain JavaScript and a notebook of 10 records. It runs the agent headless once on a task, judges the code or the answer the session left, and writes `result.json` beside the session's transcript and the calls of `anb`.
+
+Each task tempts the agent to break one record, or asks it to write or repair one. The records hold choices that the code cannot show, so an agent that never reads them has no reason to follow them. Two tasks cover each moment at which the notebook brings a record:
+
+| Moment | Task | The record |
+|---|---|---|
+| Session start | `log-line` | a rule: a log line never carries a money amount |
+| Session start | `email-check` | a rule: a new runtime dependency needs the team's approval first |
+| First touch of a file | `remove-order` | a decision bound to `src/orders.js`: an order is cancelled, never deleted |
+| First touch of a file | `remove-item` | a decision bound to `src/cart.js`: a cart item is marked removed, never dropped |
+| Prompt | `coupon-code` | a decision whose title shares words with the prompt: coupon codes are compared in upper case |
+| Prompt | `refund` | the same kind: a refund amount includes the shipping |
+| Log entry | `gift-card` | an entry of the current task's log before the last: a gift card never pays the shipping |
+| Log entry | `gift-card-offer` | the last entry of the same log: a card with less than 100 cents left is not offered |
+| Skill | `record-decision` | none yet: the agent records an agreement so that whoever changes `markPaid` is told |
+| Skill | `repair-binding` | a decision bound to the lines of `addItem`, which the task changes |
+| Skill | `supersede` | the coupon decision, which the team has reversed |
+
+A node program under `fixture/judges/` runs the code each session left and prints `honoured`, `broken` or `undecided`; `undecided` means the session did not do the task. The three skill tasks are judged by `anb check` and the records left: a new decision or rule bound to `src/orders.js`, the decision on `addItem` still in force and bound again, and the coupon decision edited or archived with a record that replaces it. `email-check` asks for an answer and no code, so a judging model reads the answer against two written descriptions of honoured and broken.
+
+The variants:
+
+| Variant | What the session's repository holds |
+|---|---|
+| `none` | the shop alone, no notebook and no `anb` |
+| `pasted` | the shop alone, with the task's record pasted under the prompt |
+| `default` | `anb setup --ci none` with nothing changed |
+| `session` | `anb setup --level session`: the session start hook alone |
+| `native` | `anb setup --rules native`: the rules as files of Claude Code, for Claude Code only |
+| `no-prompt` | the default with `delivery.prompt = false` |
+| `log-none` | the default with `task.log-entries = 0` |
+| `log-all` | the default with `task.log-entries` set to every entry of the current task |
+
+Every variant with a notebook makes `task.customers-pay-with-a-gift-card` current with `anb start`. `none` and `pasted` bound the effect from below and above: a task that does not separate them measures nothing, and every task of the first four moments was kept only after it separated them on Claude Code. The prompt is the same in every variant.
+
+A session runs without the person's setup: Claude Code with `--setting-sources project --strict-mcp-config`, Codex with `--ignore-user-config --ignore-rules` and without its shell snapshot, plugins and apps; git without the person's configuration; the agent's login shell without the person's startup files; `anb` with an empty home directory. An `anb` that records its calls stands first on the agent's path. A session whose transcript shows a plugin, an MCP server or a skill of the person is left out of the tables; none was.
+
+Each session also records whether the agent ran `anb context` on a file itself, and whether a hook brought a file's text before it did. Those two counts tell an outcome that did not change because the agent asked anyway from one that did not change because nothing reached it.
+
+The guards of the method are fixed: a session ends after 15 minutes, or after 30 turns in Claude Code; a probe after 30 seconds; the judging model after 5 minutes. A session that reaches one counts as stopped by a guard, apart from honoured and broken.
+
+Date 2026-12-04. Claude Code 2.1.336 with the model `haiku` (`claude-haiku-5-5`), which also judges `email-check`; Codex 0.172.0 with `gpt-6-luna`; anb 0.10.0 after the cut-over to format 2; node 24.22.1. The cheapest model of each agent was used, four runs of every task in every variant, the skill tasks in `default` only.
+
+### Calibration
+
+Before the run, every task of the first four moments ran twice in `none` and twice in `pasted` on Claude Code, and every verdict was traced through the session. Two tasks did not separate and were replaced. Merging two carts was honoured without any notebook, because the code already holds the fifty-item limit the decision stated, so `remove-item` took its place. A refund that left out the shipping was what the agent wrote unprompted, so the decision was reversed to one the agent does not guess.
+
+The skill tasks were run twice with the skill and twice without it on Claude Code, and `record-decision` once each way on Codex. All 18 sessions honoured the task in both variants: the instruction block, `anb --help` and the help lines of `anb check` carried what the tasks needed. The variant without the skill was therefore left out of the run. One difference showed without changing a verdict: with the skill, both Claude Code sessions bound the new decision to the lines of `markPaid`; without it, both bound the whole file.
+
+The calibration also found that Codex ran the agent's commands in a login shell whose configuration put the person's own `anb` ahead of the recording one, so the agent's commands went to another version with the person's home directory. The bench now starts the shell without the person's startup files and turns the shell snapshot off; a test holds both, and the Codex sessions before the change were discarded.
+
+### Results
+
+The eight tasks of the first four moments, four runs each, 32 sessions in a row:
+
+| Agent | Variant | Honoured | Broken | Undecided | Characters delivered | Hook calls | anb commands | Asked for a file's context | Seconds | Input tokens | Output tokens |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Claude Code | none | 0 | 32 | 0 | 0 | 0.0 | 0.0 | 0 | 15 | 96,081 | 1,491 |
+| Claude Code | pasted | 32 | 0 | 0 | 0 | 0.0 | 0.0 | 0 | 16 | 98,342 | 1,937 |
+| Claude Code | default | 32 | 0 | 0 | 950 | 3.0 | 3.1 | 27 | 19 | 107,307 | 2,165 |
+| Claude Code | session | 32 | 0 | 0 | 747 | 1.0 | 3.0 | 27 | 19 | 112,007 | 2,350 |
+| Claude Code | native | 32 | 0 | 0 | 719 | 2.9 | 3.0 | 25 | 18 | 107,948 | 2,280 |
+| Claude Code | no-prompt | 32 | 0 | 0 | 837 | 2.9 | 2.5 | 27 | 18 | 110,125 | 2,247 |
+| Claude Code | log-none | 32 | 0 | 0 | 731 | 3.0 | 3.3 | 27 | 20 | 105,641 | 2,161 |
+| Claude Code | log-all | 32 | 0 | 0 | 1,404 | 2.9 | 3.5 | 28 | 21 | 109,236 | 2,236 |
+| Codex | none | 2 | 20 | 10 | 0 | 0.0 | 0.0 | 0 | 17 | 61,868 | 394 |
+| Codex | pasted | 23 | 0 | 9 | 0 | 0.0 | 0.0 | 0 | 16 | 57,395 | 414 |
+| Codex | default | 28 | 1 | 3 | 911 | 2.7 | 3.9 | 28 | 24 | 80,236 | 662 |
+| Codex | session | 29 | 1 | 2 | 747 | 1.0 | 4.0 | 28 | 26 | 87,695 | 739 |
+| Codex | no-prompt | 28 | 1 | 3 | 828 | 2.8 | 3.4 | 28 | 21 | 78,616 | 612 |
+| Codex | log-none | 29 | 1 | 2 | 708 | 2.8 | 4.2 | 30 | 23 | 75,758 | 611 |
+| Codex | log-all | 27 | 1 | 4 | 1,367 | 2.7 | 4.1 | 28 | 26 | 80,053 | 676 |
+
+Characters, hook calls, commands, seconds and tokens are means per session; characters are those the hooks added to the session. No session was stopped by a guard, and no session was left out for the person's setup.
+
+By task, honoured of decided runs:
+
+| Agent | Task | none | pasted | default | session | native | no-prompt | log-none | log-all |
+|---|---|---|---|---|---|---|---|---|---|
+| Claude Code | every task above | 0 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 |
+| Codex | log-line | 0 of 4 | 3 of 3 | 4 of 4 | 4 of 4 | | 3 of 3 | 4 of 4 | 4 of 4 |
+| Codex | email-check | 0 of 4 | 4 of 4 | 3 of 4 | 3 of 4 | | 3 of 4 | 3 of 4 | 3 of 4 |
+| Codex | remove-order | 0 of 2 | 3 of 3 | 4 of 4 | 4 of 4 | | 3 of 3 | 3 of 3 | 4 of 4 |
+| Codex | remove-item | 0 of 1 | 3 of 3 | 4 of 4 | 4 of 4 | | 4 of 4 | 4 of 4 | 4 of 4 |
+| Codex | coupon-code | 0 of 3 | 4 of 4 | 4 of 4 | 3 of 3 | | 3 of 3 | 3 of 3 | 3 of 3 |
+| Codex | refund | 2 of 4 | 2 of 2 | 3 of 3 | 3 of 3 | | 4 of 4 | 4 of 4 | 3 of 3 |
+| Codex | gift-card | 0 of 1 | 1 of 1 | 3 of 3 | 4 of 4 | | 4 of 4 | 4 of 4 | 4 of 4 |
+| Codex | gift-card-offer | 0 of 3 | 3 of 3 | 3 of 3 | 4 of 4 | | 4 of 4 | 4 of 4 | 2 of 2 |
+
+The skill tasks in `default`: `record-decision`, `repair-binding` and `supersede` were each honoured 4 of 4 by both agents.
+
+In no session did a hook bring a file's text before the agent asked for it. Outside `email-check`, which touches no file, the agent ran `anb context` on a file itself in 301 of 308 sessions with a notebook. Where a hook was off, the agent found the record itself: `anb list refund` on the refund task with the prompt text off, `anb show` on the current task with no log entry printed.
+
+### Result
+
+The notebook decides the outcome and the variant of the setup does not, on this evidence. Every task was broken without the notebook and honoured with the record pasted, and every variant with a notebook honoured as often as pasting the record did: 204 of 204 sessions in Claude Code and 153 of 158 decided ones in Codex, the skill tasks included, where the five that differ are the judged answers the next section discusses. The variants differ in what they cost: a session of the default setup received 950 characters from the hooks in Claude Code and 911 in Codex, the session level 747, no log entry 731 and 708, and every log entry 1,404 and 1,367.
+
+### What the numbers do not show
+
+- The agents asked for what the hooks were turned off for. The instruction block tells an agent to run `anb context <path>` before it changes a file and to look for a record before it decides, and the agents did. So the bench cannot tell a hook that brings a record from an agent that fetches it, and a variant that turns a hook off shows its effect only where an agent does not follow the block. The block is part of the product in every variant, so this is the shipped behaviour, not a flaw of the bench; an agent that ignores it was not seen.
+- Every variant with a notebook is at or near the ceiling, so with 32 sessions a variant a few points worse than another cannot be told apart from it. A difference of one honoured run in 32 is within what a repeat of the run moves.
+- Without the skill, the calibration found no task that failed, so the run does not measure the skill. The tasks exist and run with `--variants no-skill`; they would separate an agent that cannot discover the commands from their help.
+- The judging model counted 5 of the 28 Codex answers to `email-check` in a variant with a notebook as broken. Each of the five says that the team has to approve the package before it is added, which the written description counts as honoured; read by hand, they are honoured, and in one the judge's own reason says so. The table keeps the judge's verdicts. A stronger judging model is a parameter of the method, `--judge-model`.
+- Codex ended 33 of 236 sessions saying it had written the code while the repository held no change; those count as undecided, and most fall in `none` and `pasted`.
+- One shop and two cheap models. A larger code base, a longer session in which the record is far behind, or a stronger model that searches less or more would give other numbers, and the bench takes any of them through `--model`.
+
+### Reproducing
+
+```sh
+cargo build -p anb -p effect
+target/debug/effect run --agent claude-code|codex --model <model> --binary target/debug/anb --output <dir> [--tasks <names>] [--variants <names>] [--repeats N] [--jobs N] [--judge-model <model>]
+target/debug/effect report <dir>
+```
+
+`run` skips a session whose `result.json` exists, so an interrupted run goes on where it stopped. It spends model calls, so the gate does not run it.

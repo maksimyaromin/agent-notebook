@@ -1,0 +1,17 @@
+[package]
+name = "effect"
+description = "What the default setup, and each variation of it, does to an agent's work on tasks that tempt it to break a record. Not shipped."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

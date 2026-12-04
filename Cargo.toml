@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/anb-core", "crates/anb", "scripts/measure/checksum-strictness", "scripts/measure/latency", "scripts/measure/prompt-rule", "scripts/measure/rule-limit"]
+members = ["crates/anb-core", "crates/anb", "scripts/measure/checksum-strictness", "scripts/measure/effect", "scripts/measure/latency", "scripts/measure/prompt-rule", "scripts/measure/rule-limit"]
 
 [workspace.package]
 version = "0.10.0"
