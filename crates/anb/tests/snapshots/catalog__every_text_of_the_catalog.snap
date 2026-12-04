@@ -100,6 +100,18 @@ error[unwritable]: reports/gl-code-quality-report.json cannot be written
  = note: No such file or directory (os error 2)
  = help: name a file in a directory that exists and can be written
 
+error[not-managed]: .claude/settings.json is not valid JSON
+ |
+ = help: add this by hand: {"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"anb hook --agent claude-code"}]}]}}
+
+error[not-managed]: the hooks in .claude/settings.json are not in the shape the harness documents
+ |
+ = help: add this by hand: {"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"anb hook --agent claude-code"}]}]}}
+
+error[not-managed]: .claude/rules/agent-notebook exists and anb did not write it
+ |
+ = help: add this by hand: .claude/rules/agent-notebook -> ../../.agent-notebook/rules; or move the file away and run the command again
+
 error[no-frontmatter]: .agent-notebook/notes/note.parcel-scale.md does not begin with a frontmatter block
 --> .agent-notebook/notes/note.parcel-scale.md
  = help: a record begins with a line of three hyphens, its fields, and a second line of three hyphens
@@ -584,7 +596,7 @@ error[duplicate-name]: a record named decision.prompts-are-in-english exists
  = note: ~/.agent-notebook/archive/decisions/decision.prompts-are-in-english.md
  = help: keep the record where it is
 
-     Summary 19,526 records, 1 binding: 85 errors, 12 warnings
+     Summary 19,526 records, 1 binding: 88 errors, 12 warnings
              6 errors can be fixed with `anb check --fix`
 
        Fixed decision.price-change-leaves-placed-orders
@@ -613,6 +625,9 @@ error[no-notebook] no notebook here
 error[no-notebook] no notebook here
 .agent-notebook/notes/note.parcel-scale.md: error[unreadable] .agent-notebook/notes/note.parcel-scale.md cannot be read
 reports/gl-code-quality-report.json: error[unwritable] reports/gl-code-quality-report.json cannot be written
+error[not-managed] .claude/settings.json is not valid JSON
+error[not-managed] the hooks in .claude/settings.json are not in the shape the harness documents
+error[not-managed] .claude/rules/agent-notebook exists and anb did not write it
 .agent-notebook/notes/note.parcel-scale.md: error[no-frontmatter] .agent-notebook/notes/note.parcel-scale.md does not begin with a frontmatter block
 .agent-notebook/notes/note.parcel-scale.md:2:8: error[bad-frontmatter] the frontmatter is not a list of fields
 .agent-notebook/notes/Usage Meter.md: error[bad-name] .agent-notebook/notes/Usage Meter.md is not named <word>.<slug>.md
@@ -690,7 +705,7 @@ error[project-reference] decision.prompts-are-in-english refers to 2 records of 
 error[project-reference] 1 record of this project refers to decision.prompts-are-in-english
 error[project-reference] 2 records of the global notebook refer to decision.prompts-are-in-english
 error[duplicate-name] a record named decision.prompts-are-in-english exists
-     Summary 19,526 records, 1 binding: 85 errors, 12 warnings
+     Summary 19,526 records, 1 binding: 88 errors, 12 warnings
              6 errors can be fixed with `anb check --fix`
 
 warning[bad-config]: delivery.rules cannot be "lists"
@@ -889,6 +904,8 @@ Move them to the global notebook in the home directory
 Print the text a session starts with, or what a file or a message brings to it
 Print the rules and decisions bound to these files instead
 Print the records whose names and titles share words with this message instead
+Read a hook event of an agent's harness on standard input and print what it brings to the session
+The agent whose harness runs the hook
 Rewrite a format 1 notebook in format 2
 Migrate the global notebook in the home directory, after a copy of it beside it
 Print every move and every field change, and write nothing
@@ -940,3 +957,75 @@ agent-notebook: 2 records match this message
   decision.git-answers-in-two-seconds: A git call that does not answer in two seconds is abandoned
   decision.git-answers-in-five-seconds: A git call that does not answer in two seconds is abandoned
 `anb show <name>` prints a record.
+
+agent-notebook: the current task is task.abandoned-cart-loses-coupon
+  Title: An abandoned cart loses its coupon
+  Assignee: Bob Carter
+  Next step (2 of 3): meter the aborted turn
+  Log entry (2026-11-11, Bob Carter/claude-code): Reproduced on main.
+  Last log entry (2026-11-12, Bob Carter/claude-code): The meter runs before the abort.
+    The fix is in review.
+  File: .agent-notebook/tasks/task.abandoned-cart-loses-coupon.md
+
+Rules of this repository (1). Each is a file in .agent-notebook/rules/ that gives its reason.
+  Never ship an order before its payment is captured
+
+Your rules (1), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
+  Never push without the owner's word
+
+Run `anb setup`: 1 link for rules is missing.
+
+Check: 2 errors. Run `anb check`.
+
+agent-notebook: the current task is task.abandoned-cart-loses-coupon
+  Title: An abandoned cart loses its coupon
+  Assignee: Bob Carter
+  Next step (2 of 3): meter the aborted turn
+  Log entry (2026-11-11, Bob Carter/claude-code): Reproduced on main.
+  Last log entry (2026-11-12, Bob Carter/claude-code): The meter runs before the abort.
+    The fix is in review.
+  File: .agent-notebook/tasks/task.abandoned-cart-loses-coupon.md
+
+Rules of this repository (1). Each is a file in .agent-notebook/rules/ that gives its reason.
+  Never ship an order before its payment is captured
+
+Your rules (1), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
+  Never push without the owner's word
+
+Run `anb setup`: 2 links for rules are missing.
+
+Check: 2 errors. Run `anb check`.
+
+agent-notebook: the current task is task.abandoned-cart-loses-coupon
+  Title: An abandoned cart loses its coupon
+  Assignee: Bob Carter
+  Next step (2 of 3): meter the aborted turn
+  Last log entry (2026-11-12, Bob Carter/claude-code): …
+  File: .agent-notebook/tasks/task.abandoned-cart-loses-coupon.md
+
+Rules of this repository (1). Each is a file in .agent-notebook/rules/ that gives its reason.
+  Never ship an order before its payment is captured
+1 more rule: `anb list rules`
+
+Check: 2 errors. Run `anb check`.
+
+agent-notebook: no current task
+
+Rules of this repository (8). Each is a file in .agent-notebook/rules/ that gives its reason.
+  Rule 1 of the repository, which states what it asks
+  Rule 2 of the repository, which states what it asks
+  Rule 3 of the repository, which states what it asks
+5 more rules: `anb list rules`
+
+Check: 1 error. Run `anb check`.
+
+agent-notebook: 1 decision is bound to crates/anb/src/git.rs
+  decision.git-answers-in-two-seconds: A git call that does not answer in two seconds is abandoned
+Read it before you change what it describes: .agent-notebook/decisions/decision.git-answers-in-two-seconds.md
+1 note is bound here: `anb list notes --path crates/anb/src/git.rs`
+
+agent-notebook: 4 records are bound to crates/anb/src/git.rs
+2 notes are bound here: `anb list notes --path crates/anb/src/git.rs`
+4 more records are bound here: `anb list --path crates/anb/src/git.rs`
+
+agent-notebook: the notebook could not be read. Run `anb check`.

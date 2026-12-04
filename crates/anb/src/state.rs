@@ -6,11 +6,16 @@ use crate::fs_storage::create_directory_tree;
 use anb_core::context::CurrentTask;
 use anb_core::notebook::Notebook;
 use anb_core::record::{Name, Type};
+use std::collections::BTreeSet;
 use std::fs::{self, File, OpenOptions, TryLockError};
-use std::io;
+use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 
 const STATE: &str = "local/state";
+
+/// How long the file of a session outlives its last change.
+const SESSION_KEPT: Duration = Duration::from_hours(7 * 24);
 
 /// The operating system's lock on the notebook, released when this value
 /// drops or the process exits, so no wait outlives a writer that crashed.
@@ -154,6 +159,87 @@ pub fn clear_current_task(directory: &Path, task: &str) -> io::Result<()> {
         }
     }
     Ok(())
+}
+
+/// The records `session` has received: the names on the lines of its
+/// file after the first, which names its current task.
+#[must_use]
+pub fn delivered(directory: &Path, session: &str) -> BTreeSet<Name> {
+    session_file(directory, session)
+        .and_then(|file| fs::read_to_string(file).ok())
+        .map(|text| {
+            text.lines()
+                .skip(1)
+                .filter_map(|line| Name::parse(line.trim()).ok())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Adds `names` to the records `session` has received. A file created
+/// here starts with an empty line: the session has no current task of its
+/// own.
+///
+/// # Errors
+/// The error of creating or appending to the session's file.
+pub fn remember_delivered(directory: &Path, session: &str, names: &[Name]) -> io::Result<()> {
+    let Some(file) = session_file(directory, session) else {
+        return Ok(());
+    };
+    if names.is_empty() {
+        return Ok(());
+    }
+    create_directory_tree(&directory.join(STATE).join("sessions"))?;
+    match OpenOptions::new().write(true).create_new(true).open(&file) {
+        Ok(mut created) => created.write_all(b"\n")?,
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+        Err(error) => return Err(error),
+    }
+    let mut lines = String::new();
+    for name in names {
+        lines.push_str(name.as_str());
+        lines.push('\n');
+    }
+    OpenOptions::new()
+        .append(true)
+        .open(file)?
+        .write_all(lines.as_bytes())
+}
+
+/// Forgets the records `session` has received, and keeps its current
+/// task.
+///
+/// # Errors
+/// The error of reading or writing the session's file.
+pub fn forget_delivered(directory: &Path, session: &str) -> io::Result<()> {
+    let Some(file) = session_file(directory, session) else {
+        return Ok(());
+    };
+    let text = match fs::read_to_string(&file) {
+        Ok(text) => text,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error),
+    };
+    let task = text.lines().next().unwrap_or_default();
+    fs::write(file, format!("{task}\n"))
+}
+
+/// Removes the files of sessions that have not changed for seven days. A
+/// file that cannot be read or removed is left.
+pub fn remove_old_sessions(directory: &Path) {
+    let Ok(sessions) = fs::read_dir(directory.join(STATE).join("sessions")) else {
+        return;
+    };
+    let now = SystemTime::now();
+    for session in sessions.flatten() {
+        let old = session
+            .metadata()
+            .and_then(|metadata| metadata.modified())
+            .is_ok_and(|modified| now.duration_since(modified).unwrap_or_default() > SESSION_KEPT);
+        if old {
+            let _ = fs::remove_file(session.path());
+        }
+    }
 }
 
 /// The file of the session `session`. An id that is not one plain file

@@ -78,6 +78,26 @@ pub enum Message {
         path: String,
         detail: String,
     },
+    /// `file`, the settings of an agent's harness, is not valid JSON, so
+    /// anb leaves it as it is; `entry` is what anb would have added.
+    #[serde(rename = "not-managed")]
+    NotJson {
+        file: String,
+        entry: String,
+    },
+    /// `file` exists where anb would write a file or a link of its own, and
+    /// anb did not write it; `entry` is what anb would have written.
+    NotManaged {
+        file: String,
+        entry: String,
+    },
+    /// The hooks in `file` are not in the shape the harness documents, so
+    /// anb leaves them as they are; `entry` is what anb would have added.
+    #[serde(rename = "not-managed")]
+    BadHooks {
+        file: String,
+        entry: String,
+    },
     BadFrontmatter {
         record: Name,
         #[serde(flatten)]

@@ -96,6 +96,11 @@ pub const MOVE_LOCAL_HELP: &str = "Move them under local/, on this machine only"
 pub const MOVE_GLOBAL_HELP: &str = "Move them to the global notebook in the home directory";
 pub const CONTEXT_ABOUT: &str =
     "Print the text a session starts with, or what a file or a message brings to it";
+pub const HOOK_ABOUT: &str = "Read a hook event of an agent's harness on standard input and print what it brings to the session";
+pub const HOOK_AGENT_HELP: &str = "The agent whose harness runs the hook";
+/// The one line a hook prints when the notebook cannot be read.
+pub const UNREADABLE_NOTEBOOK: &str =
+    "agent-notebook: the notebook could not be read. Run `anb check`.";
 pub const CONTEXT_PATHS_HELP: &str = "Print the rules and decisions bound to these files instead";
 pub const CONTEXT_PROMPT_HELP: &str =
     "Print the records whose names and titles share words with this message instead";
@@ -210,6 +215,17 @@ pub fn text(message: &Message) -> Text {
         Message::Unreadable { path, detail } => Text::new(format!("{path} cannot be read"))
             .note(detail.clone())
             .help("make the file readable, then run the command again"),
+        Message::NotJson { file, entry } => Text::new(format!("{file} is not valid JSON"))
+            .help(format!("add this by hand: {entry}")),
+        Message::NotManaged { file, entry } => {
+            Text::new(format!("{file} exists and anb did not write it")).help(format!(
+                "add this by hand: {entry}; or move the file away and run the command again"
+            ))
+        }
+        Message::BadHooks { file, entry } => Text::new(format!(
+            "the hooks in {file} are not in the shape the harness documents"
+        ))
+        .help(format!("add this by hand: {entry}")),
         Message::Unwritable { path, detail } => Text::new(format!("{path} cannot be written"))
             .note(detail.clone())
             .help("name a file in a directory that exists and can be written"),
@@ -1572,31 +1588,167 @@ fn value_words(value: &Value) -> String {
 /// parts. `directory` is the notebook's, from the repository root.
 #[must_use]
 pub fn session_start(session: &Session, directory: &str) -> Vec<String> {
-    let mut lines = current_task(&session.task);
-    if !session.rules.is_empty() {
-        lines.push(String::new());
-        lines.push(format!(
-            "Rules of this repository ({}). Each is a file in {directory}/rules/ that gives its reason.",
-            number(session.rules.len())
-        ));
-        lines.extend(session.rules.iter().map(|title| rule_line(title)));
+    SessionText::new(session, directory, 0).lines()
+}
+
+/// The session-start text a hook prints in at most `cap` characters, with
+/// the line that says how many links that hand rules to the harness are
+/// `missing_links`. Over the cap, the task's log gives way first, from
+/// its oldest entry to the end of its last, and then the rules from the
+/// last, counted in one line.
+#[must_use]
+pub fn hook_session_start(
+    session: &Session,
+    directory: &str,
+    missing_links: usize,
+    cap: usize,
+) -> Vec<String> {
+    let mut text = SessionText::new(session, directory, missing_links);
+    loop {
+        let lines = text.lines();
+        let over = printed_length(&lines).saturating_sub(cap);
+        if over == 0 || !(shorten_log(&mut text.session.task, over) || text.leave_out_rule()) {
+            return lines;
+        }
     }
-    if !session.personal.is_empty() {
-        lines.push(String::new());
-        lines.push(format!(
-            "Your rules ({}), from {directory}/local/rules/ and ~/{NOTEBOOK_DIR}/rules/.",
-            number(session.personal.len())
-        ));
-        lines.extend(session.personal.iter().map(|title| rule_line(title)));
+}
+
+/// The session-start text with the first `shown_rules` rules listed: the
+/// shared ones, then those under `local/rules/`, then the global
+/// notebook's.
+struct SessionText<'a> {
+    session: Session,
+    directory: &'a str,
+    missing_links: usize,
+    shown_rules: usize,
+}
+
+impl<'a> SessionText<'a> {
+    fn new(session: &Session, directory: &'a str, missing_links: usize) -> Self {
+        Self {
+            shown_rules: session.rules.len() + session.local.len() + session.global.len(),
+            session: session.clone(),
+            directory,
+            missing_links,
+        }
     }
-    if let Some(errors) = session.errors.filter(|errors| *errors > 0) {
-        lines.push(String::new());
-        lines.push(format!(
-            "Check: {}. Run `anb check`.",
-            count(errors, "error", "errors")
-        ));
+
+    fn leave_out_rule(&mut self) -> bool {
+        let Some(fewer) = self.shown_rules.checked_sub(1) else {
+            return false;
+        };
+        self.shown_rules = fewer;
+        true
     }
-    lines
+
+    fn lines(&self) -> Vec<String> {
+        let Self {
+            session,
+            directory,
+            missing_links,
+            shown_rules,
+        } = self;
+        let mut lines = current_task(&session.task);
+        let shared = &session.rules[..session.rules.len().min(*shown_rules)];
+        if !shared.is_empty() {
+            lines.push(String::new());
+            lines.push(format!(
+                "Rules of this repository ({}). Each is a file in {directory}/rules/ that gives its reason.",
+                number(session.rules.len())
+            ));
+            lines.extend(shared.iter().map(|title| rule_line(title)));
+        }
+        let personal: Vec<&String> = session
+            .local
+            .iter()
+            .chain(&session.global)
+            .take(shown_rules - shared.len())
+            .collect();
+        if !personal.is_empty() {
+            lines.push(String::new());
+            lines.push(format!(
+                "Your rules ({}), from {directory}/local/rules/ and ~/{NOTEBOOK_DIR}/rules/.",
+                number(session.local.len() + session.global.len())
+            ));
+            lines.extend(personal.iter().map(|title| rule_line(title)));
+        }
+        let rules = session.rules.len() + session.local.len() + session.global.len();
+        if *shown_rules < rules {
+            lines.push(format!(
+                "{} more {}: `anb list rules`",
+                number(rules - shown_rules),
+                if rules - shown_rules == 1 {
+                    "rule"
+                } else {
+                    "rules"
+                }
+            ));
+        }
+        if *missing_links > 0 {
+            lines.push(String::new());
+            lines.push(if *missing_links == 1 {
+                "Run `anb setup`: 1 link for rules is missing.".to_owned()
+            } else {
+                format!(
+                    "Run `anb setup`: {} links for rules are missing.",
+                    number(*missing_links)
+                )
+            });
+        }
+        if let Some(errors) = session.errors.filter(|errors| *errors > 0) {
+            lines.push(String::new());
+            lines.push(format!(
+                "Check: {}. Run `anb check`.",
+                count(errors, "error", "errors")
+            ));
+        }
+        lines
+    }
+}
+
+/// What closes a log entry cut short at a hook's cap.
+const CUT: &str = "…";
+
+/// Shortens the log of `task` by at least `over` characters, where it
+/// can: drops its oldest entry while it has more than one, else cuts the
+/// end of the last and marks the cut.
+fn shorten_log(task: &mut SessionTask, over: usize) -> bool {
+    let SessionTask::One(task) = task else {
+        return false;
+    };
+    if task.log.len() > 1 {
+        task.log.remove(0);
+        return true;
+    }
+    let Some(entry) = task.log.last_mut() else {
+        return false;
+    };
+    let kept = length(&entry.text).saturating_sub(over + length(CUT));
+    let mut cut = String::new();
+    for character in entry.text.chars() {
+        if length(&cut) + character.len_utf16() > kept {
+            break;
+        }
+        cut.push(character);
+    }
+    cut.push_str(CUT);
+    if cut == entry.text {
+        return false;
+    }
+    entry.text = cut;
+    true
+}
+
+/// The characters of `text` as a harness counts them against its cap: in
+/// UTF-16 code units, which are never fewer than the characters by any
+/// other count.
+fn length(text: &str) -> usize {
+    text.encode_utf16().count()
+}
+
+/// The characters of `lines` printed one under another.
+fn printed_length(lines: &[String]) -> usize {
+    lines.iter().map(|line| length(line)).sum::<usize>() + lines.len().saturating_sub(1)
 }
 
 /// The line of one rule. Its size, a line end included, is what
@@ -1679,6 +1831,33 @@ const TYPE_COLUMN: usize = 10;
 /// Nothing when nothing is bound.
 #[must_use]
 pub fn first_touch(touch: &Touch) -> Vec<String> {
+    touch_lines(touch, true, touch.records.len())
+}
+
+/// What a hook prints: its lines, and how many of the records it could
+/// name they name, the first of them.
+pub struct Fitted {
+    pub lines: Vec<String>,
+    pub shown: usize,
+}
+
+/// The first-touch text a hook prints in at most `cap` characters: the
+/// records that fit, and one line that counts the rest. Each record stands
+/// with its type when `typed`; a hook that hands rules to the harness some
+/// other way prints decisions alone and leaves the type off.
+#[must_use]
+pub fn hook_first_touch(touch: &Touch, typed: bool, cap: usize) -> Fitted {
+    let mut shown = touch.records.len();
+    loop {
+        let lines = touch_lines(touch, typed, shown);
+        if shown == 0 || printed_length(&lines) <= cap {
+            return Fitted { lines, shown };
+        }
+        shown -= 1;
+    }
+}
+
+fn touch_lines(touch: &Touch, typed: bool, shown: usize) -> Vec<String> {
     let path = &touch.path;
     let notes = (touch.notes > 0).then(|| {
         let bound = if touch.notes == 1 {
@@ -1703,13 +1882,18 @@ pub fn first_touch(touch: &Touch) -> Vec<String> {
             number(records.len())
         )],
     };
-    for record in &touch.records {
-        lines.push(format!(
-            "  {:<TYPE_COLUMN$}{}: {}",
-            record.record_type.word(),
-            record.name,
-            record.title
-        ));
+    let records = &touch.records[..shown];
+    for record in records {
+        lines.push(if typed {
+            format!(
+                "  {:<TYPE_COLUMN$}{}: {}",
+                record.record_type.word(),
+                record.name,
+                record.title
+            )
+        } else {
+            format!("  {}: {}", record.name, record.title)
+        });
         match record.status {
             context::BindingStatus::Unchanged => {}
             context::BindingStatus::Modified => lines.push(format!(
@@ -1725,19 +1909,30 @@ pub fn first_touch(touch: &Touch) -> Vec<String> {
             ),
         }
     }
-    let files: Vec<&str> = touch
-        .records
-        .iter()
-        .map(|record| record.file.as_str())
-        .collect();
-    lines.push(match &files[..] {
-        [file] => format!("Read it before you change what it describes: {file}"),
-        files => format!(
+    let files: Vec<&str> = records.iter().map(|record| record.file.as_str()).collect();
+    match &files[..] {
+        [] => {}
+        [file] => lines.push(format!(
+            "Read it before you change what it describes: {file}"
+        )),
+        files => lines.push(format!(
             "Read them before you change what they describe: {}",
             files.join(", ")
-        ),
-    });
+        )),
+    }
     lines.extend(notes);
+    let left_out = touch.records.len() - shown;
+    if left_out > 0 {
+        lines.push(format!(
+            "{} more {} bound here: `anb list --path {path}`",
+            number(left_out),
+            if left_out == 1 {
+                "record is"
+            } else {
+                "records are"
+            }
+        ));
+    }
     lines
 }
 
@@ -1761,6 +1956,20 @@ pub fn prompt(records: &[Titled]) -> Vec<String> {
     );
     lines.push("`anb show <name>` prints a record.".to_owned());
     lines
+}
+
+/// The prompt text a hook prints in at most `cap` characters: the first
+/// records that fit.
+#[must_use]
+pub fn hook_prompt(records: &[Titled], cap: usize) -> Fitted {
+    let mut shown = records.len();
+    loop {
+        let lines = prompt(&records[..shown]);
+        if shown == 0 || printed_length(&lines) <= cap {
+            return Fitted { lines, shown };
+        }
+        shown -= 1;
+    }
 }
 
 /// Up to three items, then a count of the rest; `total` counts them all.

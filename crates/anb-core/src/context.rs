@@ -35,9 +35,10 @@ pub struct Session {
     pub task: SessionTask,
     /// The titles of the shared rules that name no path.
     pub rules: Vec<String>,
-    /// The titles of this machine's rules that name no path: those under
-    /// `local/rules/`, then those of the global notebook.
-    pub personal: Vec<String>,
+    /// The titles of the rules under `local/rules/` that name no path.
+    pub local: Vec<String>,
+    /// The titles of the global notebook's rules that name no path.
+    pub global: Vec<String>,
     /// The errors the check finds; `None` when `check.at-session-start`
     /// is off.
     pub errors: Option<usize>,
@@ -86,14 +87,13 @@ pub fn session(
     };
     let (shared, local): (Vec<&RecordFile>, Vec<&RecordFile>) =
         rules_without_paths(notebook).partition(|file| file.place == Place::Shared);
-    let mut personal = titles(local);
-    personal.extend(titles(
-        global.map_or_else(Vec::new, |global| rules_without_paths(global).collect()),
-    ));
     Ok(Session {
         task: session_task(notebook, current, person, config),
         rules: titles(shared),
-        personal,
+        local: titles(local),
+        global: titles(
+            global.map_or_else(Vec::new, |global| rules_without_paths(global).collect()),
+        ),
         errors: errors(notebook, tree, config)?,
     })
 }

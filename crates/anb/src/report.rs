@@ -631,6 +631,9 @@ fn place(message: &Message) -> Place {
         | Message::CopyExists { .. }
         | Message::NoNotebook { .. }
         | Message::NoNotebookAt { .. }
+        | Message::NotJson { .. }
+        | Message::NotManaged { .. }
+        | Message::BadHooks { .. }
         | Message::NoAuthor
         | Message::NoRecord { .. }
         | Message::NameTaken { .. }

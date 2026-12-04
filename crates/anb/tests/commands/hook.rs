@@ -1,0 +1,719 @@
+//! `anb hook --agent claude-code`: what each hook event of a Claude Code
+//! session brings, read from the event on standard input and printed in
+//! the reply Claude Code reads.
+
+use super::*;
+use serde_json::{Value, json};
+use std::io::Write as _;
+use std::process::Stdio;
+
+/// Events written from the shapes Claude Code documents, each naming the
+/// working directory `/home/user/my-project`.
+const EVENTS: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/fixtures/harness/claude-code"
+);
+
+const DOCUMENTED_DIRECTORY: &str = "/home/user/my-project";
+
+/// The event of the fixture `name`, as it reaches a hook run in
+/// `repository`.
+fn event(repository: &Repository, name: &str) -> Value {
+    let text = fs::read_to_string(format!("{EVENTS}/{name}.json")).unwrap();
+    let mut event: Value = serde_json::from_str(&text).unwrap();
+    let root = repository.root().to_str().unwrap();
+    event["cwd"] = json!(root);
+    if let Some(path) = event
+        .pointer("/tool_input/file_path")
+        .and_then(Value::as_str)
+    {
+        let relative = path.strip_prefix(DOCUMENTED_DIRECTORY).unwrap();
+        event["tool_input"]["file_path"] = json!(format!("{root}{relative}"));
+    }
+    event
+}
+
+impl Repository {
+    /// Runs the hook on `event` and returns its output.
+    fn hook(&self, event: &Value) -> Output {
+        self.hook_at_home(event, self.root())
+    }
+
+    /// Runs the hook on `event` for a person whose home directory is
+    /// `home`.
+    fn hook_at_home(&self, event: &Value, home: &Path) -> Output {
+        let mut command = self.command(&["hook", "--agent", "claude-code"]);
+        command.env_remove("CLAUDE_ENV_FILE").env("HOME", home);
+        Self::fed(command, event)
+    }
+
+    fn fed(mut command: Command, event: &Value) -> Output {
+        let mut child = command
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("the binary runs");
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(event.to_string().as_bytes())
+            .unwrap();
+        child.wait_with_output().unwrap()
+    }
+}
+
+/// The text a reply adds to the session, after checking that the hook
+/// exited 0 and answered the event it was given; empty when it printed
+/// nothing.
+fn added(output: &Output, event: &Value) -> String {
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    if output.stdout.is_empty() {
+        return String::new();
+    }
+    let reply: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        reply["hookSpecificOutput"]["hookEventName"], event["hook_event_name"],
+        "{reply}"
+    );
+    let fields: Vec<&String> = reply["hookSpecificOutput"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .collect();
+    assert_eq!(
+        fields,
+        ["hookEventName", "additionalContext"],
+        "no decision: {reply}"
+    );
+    assert_eq!(reply.as_object().unwrap().len(), 1, "no decision: {reply}");
+    reply["hookSpecificOutput"]["additionalContext"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+/// A repository with two rules that name no path, and a decision bound to
+/// `src/index.ts`.
+fn with_rules() -> Repository {
+    let repository = Repository::new();
+    repository.record(
+        ".agent-notebook/rules/decision.ship-only-paid-orders.md",
+        "Never ship an order before it is paid",
+        "2026-12-01",
+        "",
+        "",
+    );
+    repository.record(
+        ".agent-notebook/rules/decision.one-test-file-per-module.md",
+        "Test a module in the one test file that carries its name",
+        "2026-12-01",
+        "",
+        "",
+    );
+    repository.record(
+        ".agent-notebook/decisions/decision.index-exports-one-module.md",
+        "The index exports one module",
+        "2026-12-02",
+        "paths:\n  - src/index.ts\n",
+        "",
+    );
+    repository.write("src/index.ts", "export * from './module';\n");
+    repository
+}
+
+const SESSION_START: &str = "agent-notebook: no current task
+
+Rules of this repository (2). Each is a file in .agent-notebook/rules/ that gives its reason.
+  Test a module in the one test file that carries its name
+  Never ship an order before it is paid";
+
+mod a_session_start {
+    use super::*;
+
+    #[test]
+    fn of_every_source_gives_the_session_text() {
+        let repository = with_rules();
+        for source in ["startup", "resume", "clear", "compact", "fork"] {
+            let event = event(&repository, &format!("session-start-{source}"));
+            assert_eq!(
+                added(&repository.hook(&event), &event),
+                SESSION_START,
+                "{source}"
+            );
+        }
+    }
+
+    #[test]
+    fn names_the_task_the_session_of_the_event_started() {
+        let repository = with_rules();
+        for task in ["task.weigh-every-parcel", "task.weigh-cancelled-orders"] {
+            repository.record(
+                &format!(".agent-notebook/tasks/{task}.md"),
+                "Meter",
+                "2026-12-03",
+                "",
+                "",
+            );
+        }
+        let mut in_session = repository.command(&["start", "task.weigh-cancelled-orders"]);
+        assert!(
+            in_session
+                .env("ANB_SESSION", "abc123")
+                .output()
+                .unwrap()
+                .status
+                .success()
+        );
+        assert!(
+            repository
+                .anb(&["start", "task.weigh-every-parcel"])
+                .status
+                .success()
+        );
+        let event = event(&repository, "session-start-resume");
+        let text = added(&repository.hook(&event), &event);
+        assert!(
+            text.starts_with("agent-notebook: the current task is task.weigh-cancelled-orders\n"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn removes_the_files_of_sessions_older_than_seven_days() {
+        let repository = with_rules();
+        let day = std::time::Duration::from_hours(24);
+        for (session, age) in [("old-session", 8), ("recent-session", 6)] {
+            let path = format!(".agent-notebook/local/state/sessions/{session}");
+            repository.write(&path, "\n");
+            let file = fs::File::options()
+                .write(true)
+                .open(repository.root().join(path))
+                .unwrap();
+            file.set_modified(std::time::SystemTime::now() - day * age)
+                .unwrap();
+        }
+        repository.hook(&event(&repository, "session-start-startup"));
+        assert!(!repository.exists(".agent-notebook/local/state/sessions/old-session"));
+        assert!(repository.exists(".agent-notebook/local/state/sessions/recent-session"));
+    }
+
+    #[test]
+    fn exports_the_session_and_the_agent_to_the_later_commands_of_the_session() {
+        let repository = with_rules();
+        let environment = repository.root().join("claude-env");
+        fs::write(&environment, "export NODE_ENV=production\n").unwrap();
+        let mut command = repository.command(&["hook", "--agent", "claude-code"]);
+        command.env("CLAUDE_ENV_FILE", &environment);
+        let event = event(&repository, "session-start-startup");
+        assert_eq!(Repository::fed(command, &event).status.code(), Some(0));
+        assert_eq!(
+            fs::read_to_string(&environment).unwrap(),
+            "export NODE_ENV=production\nexport ANB_SESSION=abc123\nexport ANB_AGENT=claude-code\n"
+        );
+    }
+}
+
+mod every_event {
+    use super::*;
+
+    const EVENTS: [&str; 3] = [
+        "session-start-startup",
+        "pre-tool-use-read",
+        "user-prompt-submit",
+    ];
+
+    #[test]
+    fn prints_nothing_when_its_moment_is_switched_off_in_the_settings() {
+        for (setting, name) in [
+            ("session-start", "session-start-startup"),
+            ("first-touch", "pre-tool-use-read"),
+            ("prompt", "user-prompt-submit"),
+        ] {
+            let repository = with_rules();
+            repository.write(
+                ".agent-notebook/config.toml",
+                &format!("format = 2\n\n[delivery]\n{setting} = false\n"),
+            );
+            let mut event = event(&repository, name);
+            event["prompt"] = json!("does the index export one module?");
+            let output = repository.hook(&event);
+            assert_eq!(output.status.code(), Some(0), "{setting}");
+            assert_eq!(stdout(&output), "", "{setting}");
+        }
+    }
+
+    #[test]
+    fn prints_nothing_when_it_brings_nothing() {
+        let repository = with_rules();
+        let mut read = event(&repository, "pre-tool-use-read");
+        read["tool_input"]["file_path"] = json!(repository.root().join("README.md"));
+        let mut bash = event(&repository, "pre-tool-use-read");
+        bash["tool_name"] = json!("Bash");
+        bash["tool_input"] = json!({ "command": "cat src/index.ts" });
+        let mut prompt = event(&repository, "user-prompt-submit");
+        prompt["prompt"] = json!("what time is it?");
+        let elsewhere = TempDir::new().unwrap();
+        let mut no_notebook = event(&repository, "session-start-startup");
+        no_notebook["cwd"] = json!(elsewhere.path());
+        for event in [read, bash, prompt, no_notebook] {
+            let output = repository.hook(&event);
+            assert_eq!(output.status.code(), Some(0), "{event}");
+            assert_eq!(stdout(&output), "", "{event}");
+        }
+    }
+
+    #[test]
+    fn in_a_notebook_that_cannot_be_read_names_anb_check() {
+        let repository = with_rules();
+        fs::create_dir_all(repository.root().join(".agent-notebook/notes")).unwrap();
+        fs::write(
+            repository
+                .root()
+                .join(".agent-notebook/notes/note.broken.md"),
+            b"---\ntitle: \xff\n---\n",
+        )
+        .unwrap();
+        for name in EVENTS {
+            let event = event(&repository, name);
+            assert_eq!(
+                added(&repository.hook(&event), &event),
+                "agent-notebook: the notebook could not be read. Run `anb check`.",
+                "{name}"
+            );
+        }
+    }
+}
+
+mod a_prompt {
+    use super::*;
+
+    fn asking(repository: &Repository, prompt: &str) -> Value {
+        let mut event = event(repository, "user-prompt-submit");
+        event["prompt"] = json!(prompt);
+        event
+    }
+
+    #[test]
+    fn gives_the_records_whose_names_and_titles_it_shares_words_with_once_in_a_session() {
+        let repository = with_rules();
+        let event = asking(&repository, "does the index export one module?");
+        assert_eq!(
+            added(&repository.hook(&event), &event),
+            "agent-notebook: 1 record matches this message
+  decision.index-exports-one-module: The index exports one module
+`anb show <name>` prints a record."
+        );
+        assert_eq!(added(&repository.hook(&event), &event), "");
+    }
+
+    #[test]
+    fn leaves_out_a_record_the_first_touch_of_a_file_gave() {
+        let repository = with_rules();
+        repository.hook(&event(&repository, "pre-tool-use-edit"));
+        let event = asking(&repository, "does the index export one module?");
+        assert_eq!(added(&repository.hook(&event), &event), "");
+    }
+}
+
+const FIRST_TOUCH: &str = "agent-notebook: 1 decision is bound to src/index.ts
+  decision  decision.index-exports-one-module: The index exports one module
+Read it before you change what it describes: .agent-notebook/decisions/decision.index-exports-one-module.md";
+
+mod a_first_touch {
+    use super::*;
+
+    #[test]
+    fn by_read_edit_or_write_gives_the_records_bound_to_the_file_once_in_a_session() {
+        for tool in ["read", "edit", "write"] {
+            let repository = with_rules();
+            let event = event(&repository, &format!("pre-tool-use-{tool}"));
+            assert_eq!(
+                added(&repository.hook(&event), &event),
+                FIRST_TOUCH,
+                "{tool}"
+            );
+            assert_eq!(added(&repository.hook(&event), &event), "", "{tool}");
+        }
+    }
+
+    #[test]
+    fn is_given_again_after_the_session_is_cleared_or_compacted() {
+        for source in ["clear", "compact"] {
+            let repository = with_rules();
+            let touch = event(&repository, "pre-tool-use-read");
+            repository.hook(&touch);
+            repository.hook(&event(&repository, &format!("session-start-{source}")));
+            assert_eq!(
+                added(&repository.hook(&touch), &touch),
+                FIRST_TOUCH,
+                "{source}"
+            );
+        }
+    }
+
+    #[test]
+    fn is_not_given_again_after_the_session_is_resumed() {
+        let repository = with_rules();
+        let touch = event(&repository, "pre-tool-use-read");
+        repository.hook(&touch);
+        repository.hook(&event(&repository, "session-start-resume"));
+        assert_eq!(added(&repository.hook(&touch), &touch), "");
+    }
+}
+
+/// Rules of the three kinds, each behind its own link in Claude Code: the
+/// shared ones, the personal ones of this project, and those of the global
+/// notebook in `home/`.
+#[cfg(unix)]
+mod rules {
+    use super::*;
+    use std::os::unix::fs::symlink;
+
+    fn with_three_kinds_of_rules() -> Repository {
+        let repository = with_rules();
+        repository.record(
+            ".agent-notebook/rules/decision.index-is-generated.md",
+            "The index is generated",
+            "2026-12-02",
+            "paths:\n  - src/index.ts\n",
+            "",
+        );
+        repository.record(
+            ".agent-notebook/local/rules/decision.answer-in-russian.md",
+            "Answer the owner in Russian",
+            "2026-12-02",
+            "",
+            "",
+        );
+        repository.write("home/.agent-notebook/config.toml", "format = 2\n");
+        repository.record(
+            "home/.agent-notebook/rules/decision.never-push.md",
+            "Never push without the owner's word",
+            "2026-12-02",
+            "",
+            "",
+        );
+        repository
+    }
+
+    fn rules_delivered(repository: &Repository, setting: &str) {
+        repository.write(
+            ".agent-notebook/config.toml",
+            &format!("format = 2\n\n[delivery]\nrules = \"{setting}\"\n"),
+        );
+    }
+
+    fn link_shared(repository: &Repository) {
+        fs::create_dir_all(repository.root().join(".claude/rules")).unwrap();
+        symlink(
+            "../../.agent-notebook/rules",
+            repository.root().join(".claude/rules/agent-notebook"),
+        )
+        .unwrap();
+    }
+
+    fn link_local(repository: &Repository) {
+        fs::create_dir_all(repository.root().join(".claude/rules")).unwrap();
+        symlink(
+            "../../.agent-notebook/local/rules",
+            repository.root().join(".claude/rules/agent-notebook-local"),
+        )
+        .unwrap();
+    }
+
+    fn link_global(repository: &Repository) {
+        let home = repository.root().join("home");
+        fs::create_dir_all(home.join(".claude/rules")).unwrap();
+        symlink(
+            home.join(".agent-notebook/rules"),
+            home.join(".claude/rules/agent-notebook"),
+        )
+        .unwrap();
+    }
+
+    fn session_text(repository: &Repository) -> String {
+        let event = event(repository, "session-start-startup");
+        added(
+            &repository.hook_at_home(&event, &repository.root().join("home")),
+            &event,
+        )
+    }
+
+    const SHARED: &str = "Rules of this repository (2). Each is a file in .agent-notebook/rules/ that gives its reason.
+  Test a module in the one test file that carries its name
+  Never ship an order before it is paid";
+
+    #[test]
+    fn are_listed_by_default_whoever_they_belong_to() {
+        let repository = with_three_kinds_of_rules();
+        assert_eq!(
+            session_text(&repository),
+            format!(
+                "agent-notebook: no current task\n\n{SHARED}
+
+Your rules (2), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
+  Answer the owner in Russian
+  Never push without the owner's word"
+            )
+        );
+    }
+
+    #[test]
+    fn are_left_out_when_the_settings_switch_them_off() {
+        let repository = with_three_kinds_of_rules();
+        rules_delivered(&repository, "off");
+        assert_eq!(session_text(&repository), "agent-notebook: no current task");
+        let event = event(&repository, "pre-tool-use-read");
+        assert_eq!(
+            added(&repository.hook(&event), &event),
+            "agent-notebook: 1 decision is bound to src/index.ts
+  decision.index-exports-one-module: The index exports one module
+Read it before you change what it describes: .agent-notebook/decisions/decision.index-exports-one-module.md"
+        );
+    }
+
+    #[test]
+    fn bound_to_a_path_are_left_out_of_what_a_prompt_brings_when_the_settings_switch_them_off() {
+        let repository = with_three_kinds_of_rules();
+        let mut event = event(&repository, "user-prompt-submit");
+        event["prompt"] = json!("is the index generated?");
+        let listed = added(&repository.hook(&event), &event);
+        assert!(listed.contains("decision.index-is-generated"), "{listed}");
+        let repository = with_three_kinds_of_rules();
+        rules_delivered(&repository, "off");
+        assert!(!added(&repository.hook(&event), &event).contains("decision.index-is-generated"));
+    }
+
+    #[test]
+    fn behind_every_link_claude_code_loads_are_left_out() {
+        let repository = with_three_kinds_of_rules();
+        rules_delivered(&repository, "native");
+        link_shared(&repository);
+        link_local(&repository);
+        link_global(&repository);
+        assert_eq!(session_text(&repository), "agent-notebook: no current task");
+    }
+
+    #[test]
+    fn behind_the_shared_link_alone_leave_the_personal_ones_listed_and_name_the_missing_links() {
+        let repository = with_three_kinds_of_rules();
+        rules_delivered(&repository, "native");
+        link_shared(&repository);
+        assert_eq!(
+            session_text(&repository),
+            "agent-notebook: no current task
+
+Your rules (2), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
+  Answer the owner in Russian
+  Never push without the owner's word
+
+Run `anb setup`: 2 links for rules are missing."
+        );
+    }
+
+    #[test]
+    fn behind_the_local_link_alone_leave_the_others_listed() {
+        let repository = with_three_kinds_of_rules();
+        rules_delivered(&repository, "native");
+        link_local(&repository);
+        assert_eq!(
+            session_text(&repository),
+            format!(
+                "agent-notebook: no current task\n\n{SHARED}
+
+Your rules (1), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
+  Never push without the owner's word
+
+Run `anb setup`: 2 links for rules are missing."
+            )
+        );
+    }
+
+    #[test]
+    fn behind_the_global_link_alone_leave_the_others_listed() {
+        let repository = with_three_kinds_of_rules();
+        rules_delivered(&repository, "native");
+        link_global(&repository);
+        link_shared(&repository);
+        assert_eq!(
+            session_text(&repository),
+            "agent-notebook: no current task
+
+Your rules (1), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
+  Answer the owner in Russian
+
+Run `anb setup`: 1 link for rules is missing."
+        );
+    }
+
+    #[test]
+    fn behind_a_link_are_left_out_when_the_settings_list_rules() {
+        let repository = with_three_kinds_of_rules();
+        link_local(&repository);
+        link_global(&repository);
+        assert_eq!(
+            session_text(&repository),
+            format!("agent-notebook: no current task\n\n{SHARED}")
+        );
+    }
+
+    #[test]
+    fn bound_to_a_touched_file_are_left_out_behind_the_shared_link_and_the_decisions_stand_alone() {
+        let repository = with_three_kinds_of_rules();
+        rules_delivered(&repository, "native");
+        link_shared(&repository);
+        link_local(&repository);
+        let event = event(&repository, "pre-tool-use-write");
+        assert_eq!(
+            added(&repository.hook(&event), &event),
+            "agent-notebook: 1 decision is bound to src/index.ts
+  decision.index-exports-one-module: The index exports one module
+Read it before you change what it describes: .agent-notebook/decisions/decision.index-exports-one-module.md"
+        );
+    }
+
+    #[test]
+    fn bound_to_a_touched_file_arrive_with_their_type_when_the_hook_lists_rules() {
+        let repository = with_three_kinds_of_rules();
+        let event = event(&repository, "pre-tool-use-write");
+        assert_eq!(
+            added(&repository.hook(&event), &event),
+            "agent-notebook: 2 records are bound to src/index.ts
+  rule      decision.index-is-generated: The index is generated
+  decision  decision.index-exports-one-module: The index exports one module
+Read them before you change what they describe: .agent-notebook/rules/decision.index-is-generated.md, .agent-notebook/decisions/decision.index-exports-one-module.md"
+        );
+    }
+}
+
+/// Claude Code's cap on one hook text, in characters.
+const CAP: usize = 10_000;
+
+/// `text`'s length as Claude Code counts it, in UTF-16 code units.
+fn length(text: &str) -> usize {
+    text.encode_utf16().count()
+}
+
+mod a_text_over_the_cap {
+    use super::*;
+
+    #[test]
+    fn gives_way_in_the_task_s_log_from_the_oldest_entry_and_keeps_every_rule() {
+        let repository = with_rules();
+        repository.write(
+            ".agent-notebook/config.toml",
+            "format = 2\n\n[task]\nlog-entries = 3\n",
+        );
+        let entry = |word: &str, times: usize| format!("{word} ").repeat(times);
+        repository.record(
+            ".agent-notebook/tasks/task.long-log.md",
+            "A task with a long log",
+            "2026-12-01",
+            "",
+            &format!(
+                "- 2026-12-01 Maksim Yaromin: {}\n- 2026-12-02 Maksim Yaromin: {}\n- 2026-12-03 Maksim Yaromin: {}\n",
+                entry("first", 800),
+                entry("second", 800),
+                entry("third", 2000)
+            ),
+        );
+        assert!(repository.anb(&["start", "task.long-log"]).status.success());
+        let event = event(&repository, "session-start-startup");
+        let text = added(&repository.hook(&event), &event);
+        assert!(length(&text) <= CAP, "{}", length(&text));
+        assert!(
+            !text.contains("first") && !text.contains("  Log entry"),
+            "{text}"
+        );
+        let last = text
+            .lines()
+            .find(|line| {
+                line.starts_with("  Last log entry (2026-12-03, Maksim Yaromin): third third")
+            })
+            .expect(&text);
+        assert!(last.ends_with('…'), "{last}");
+        assert!(
+            text.contains("\n  File: .agent-notebook/tasks/task.long-log.md\n"),
+            "{text}"
+        );
+        assert!(
+            text.ends_with(SESSION_START.split_once("\n\n").unwrap().1),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn of_rules_lists_the_rules_up_to_the_cap_and_counts_the_rest() {
+        let repository = Repository::new();
+        let title = "A rule whose title states it in sixty characters, near enough";
+        for rule in 0..200 {
+            repository.record(
+                &format!(".agent-notebook/rules/decision.rule-{rule:03}.md"),
+                title,
+                "2026-12-01",
+                "",
+                "",
+            );
+        }
+        let event = event(&repository, "session-start-startup");
+        let text = added(&repository.hook(&event), &event);
+        assert!(length(&text) <= CAP, "{}", length(&text));
+        let shown = text
+            .lines()
+            .filter(|line| line == &format!("  {title}"))
+            .count();
+        assert!(shown > 100, "{shown}");
+        assert!(
+            text.ends_with(&format!(
+                "\n{} more rules: `anb list rules`\n\nCheck: 1 error. Run `anb check`.",
+                200 - shown
+            )),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn of_a_first_touch_names_the_records_up_to_the_cap_and_leaves_the_rest_to_the_next_touch() {
+        let repository = with_rules();
+        let title = "A decision on the index whose title runs long ".repeat(10);
+        for decision in 0..40 {
+            repository.record(
+                &format!(".agent-notebook/decisions/decision.index-{decision:02}.md"),
+                &title,
+                "2026-12-01",
+                "paths:\n  - src/index.ts\n",
+                "",
+            );
+        }
+        let event = event(&repository, "pre-tool-use-read");
+        let first = added(&repository.hook(&event), &event);
+        assert!(length(&first) <= CAP, "{}", length(&first));
+        assert!(
+            first.starts_with("agent-notebook: 41 records are bound to src/index.ts\n"),
+            "{first}"
+        );
+        let named = |text: &str| {
+            text.lines()
+                .filter(|line| line.starts_with("  decision  "))
+                .count()
+        };
+        let shown = named(&first);
+        assert!(
+            first.ends_with(&format!(
+                "\n{} more records are bound here: `anb list --path src/index.ts`",
+                41 - shown
+            )),
+            "{first}"
+        );
+        let second = added(&repository.hook(&event), &event);
+        assert!(
+            second.starts_with(&format!(
+                "agent-notebook: {} records are bound to src/index.ts\n",
+                41 - shown
+            )),
+            "{second}"
+        );
+    }
+}

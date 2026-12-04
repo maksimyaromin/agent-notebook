@@ -1,0 +1,1 @@
+These events are written from the input shapes on Claude Code's hooks page, https://code.claude.com/docs/en/hooks, read on 2026-12-04: the common input fields, and the fields each of `SessionStart`, `UserPromptSubmit` and `PreToolUse` adds for the `Read`, `Edit` and `Write` tools. Events recorded from a real Claude Code session replace them.

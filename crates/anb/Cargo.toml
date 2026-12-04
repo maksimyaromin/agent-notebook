@@ -17,6 +17,7 @@ serde_json.workspace = true
 reddb-io-toon = "=0.29.8"
 shlex = "2.0.1"
 toml = { version = "1.2.3", default-features = false, features = ["std", "parse", "serde"] }
+jsonc-parser = { version = "0.34.0", features = ["cst"] }
 
 [dev-dependencies]
 insta.workspace = true

@@ -185,7 +185,8 @@ Rules of this repository (11). Each is a file in .agent-notebook/rules/ that giv
         let session = Session {
             task: SessionTask::None,
             rules: RULES.iter().map(|(_, title)| (*title).to_owned()).collect(),
-            personal: Vec::new(),
+            local: Vec::new(),
+            global: Vec::new(),
             errors: None,
         };
         let lines = catalog::session_start(&session, DIRECTORY);
@@ -217,7 +218,8 @@ Rules of this repository (11). Each is a file in .agent-notebook/rules/ that giv
         let session = Session {
             task: SessionTask::None,
             rules: Vec::new(),
-            personal: vec!["Never push without the owner's word".to_owned()],
+            local: Vec::new(),
+            global: vec!["Never push without the owner's word".to_owned()],
             errors: None,
         };
         assert_eq!(

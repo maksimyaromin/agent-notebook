@@ -132,10 +132,8 @@ mod the_session_start {
         )]);
         let started = started(&notebook, Some(&global));
         assert_eq!(started.rules, ["A shared rule"]);
-        assert_eq!(
-            started.personal,
-            ["A rule of mine", "A rule of mine in every project"]
-        );
+        assert_eq!(started.local, ["A rule of mine"]);
+        assert_eq!(started.global, ["A rule of mine in every project"]);
     }
 
     #[test]

@@ -6,6 +6,7 @@ use crate::fs_storage::{
     FsStorage, NOTEBOOK_DIR, NOTEBOOK_ENV, personal_root, project_anchor, user_root,
 };
 use crate::git::{self, GitHistory};
+use crate::harness::{ClaudeCode, Directories, Event, Harness, Moment, RuleLinks};
 use crate::report::{
     self, BindingStatus, Diagnostic, Format, Link, Referral, Report, View, WorkingFile,
 };
@@ -14,9 +15,9 @@ use crate::state;
 use crate::working_tree::WorkingTree;
 use anb_core::StorageError;
 use anb_core::check;
-use anb_core::config::CloseRecords;
+use anb_core::config::{CloseRecords, RulesDelivery};
 use anb_core::config::{Config, FORMAT};
-use anb_core::context::{self, CurrentTask};
+use anb_core::context::{self, CurrentTask, Session};
 use anb_core::history::{History, NoHistory};
 use anb_core::message::Message;
 use anb_core::migrate;
@@ -24,7 +25,7 @@ use anb_core::notebook::{Notebook, Place, Query, RecordFile, Reference};
 use anb_core::record::{Entry, Name, Type};
 use anb_core::tree::{MemoryTree, Tree, TreeError};
 use anb_core::write::{self, AuthorSource, Destination, Draft, Opened, Reply, WorkingFiles};
-use clap::{Args, Parser, Subcommand};
+use clap::{Args, Parser, Subcommand, ValueEnum};
 use std::collections::BTreeSet;
 use std::io::{self, ErrorKind, IsTerminal, Read as _, Write};
 use std::path::{Component, Path, PathBuf};
@@ -67,6 +68,8 @@ enum Command {
     Move(MoveArgs),
     #[command(about = catalog::CONTEXT_ABOUT)]
     Context(ContextArgs),
+    #[command(about = catalog::HOOK_ABOUT)]
+    Hook(HookArgs),
     #[command(about = catalog::MIGRATE_ABOUT)]
     Migrate(MigrateArgs),
 }
@@ -217,6 +220,26 @@ struct ContextArgs {
 }
 
 #[derive(Debug, Args)]
+struct HookArgs {
+    #[arg(long, value_enum, help = catalog::HOOK_AGENT_HELP)]
+    agent: Agent,
+}
+
+/// The harnesses `anb hook` reads events from.
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum Agent {
+    ClaudeCode,
+}
+
+impl Agent {
+    fn harness(self) -> Box<dyn Harness> {
+        match self {
+            Agent::ClaudeCode => Box::new(ClaudeCode),
+        }
+    }
+}
+
+#[derive(Debug, Args)]
 struct MigrateArgs {
     #[arg(long, help = catalog::MIGRATE_GLOBAL_HELP)]
     global: bool,
@@ -322,6 +345,7 @@ pub fn main() -> ExitCode {
         Command::Archive(args) => run_archive_or_restore(start, &args, json, write::archive),
         Command::Restore(args) => run_archive_or_restore(start, &args, json, write::restore),
         Command::Context(args) => run_context(start, &args, json),
+        Command::Hook(args) => Ok(run_hook(start, &args)),
     };
     match outcome {
         Ok(exit) => exit,
@@ -530,13 +554,13 @@ fn body(args: &AddArgs) -> Result<String, Refusal> {
 }
 
 fn current_task(location: &Location, notebook: &Notebook) -> CurrentTask {
+    current_task_of(location, notebook, session().as_deref())
+}
+
+/// The current task as `session` finds it.
+fn current_task_of(location: &Location, notebook: &Notebook, session: Option<&str>) -> CurrentTask {
     let branch = git::branch(&location.root);
-    state::current_task(
-        &location.directory,
-        notebook,
-        session().as_deref(),
-        branch.as_deref(),
-    )
+    state::current_task(&location.directory, notebook, session, branch.as_deref())
 }
 
 /// The session the harness reported to this command, in `ANB_SESSION`.
@@ -1160,6 +1184,228 @@ fn run_context(start: &Origin, args: &ContextArgs, json: bool) -> Result<ExitCod
         report::context(&text, &touches, json, &mut stdout)
     };
     finish(written.and_then(|()| stdout.flush()))
+}
+
+/// `anb hook`: the text the event on standard input brings, in the reply
+/// its harness reads. It prints nothing when there is nothing to deliver
+/// and always exits 0, so a hook never stops the session it runs in.
+fn run_hook(start: &Origin, args: &HookArgs) -> ExitCode {
+    let harness = args.agent.harness();
+    let mut input = Vec::new();
+    if io::stdin().read_to_end(&mut input).is_err() {
+        return ExitCode::SUCCESS;
+    }
+    let Some(event) = harness.event(&input) else {
+        return ExitCode::SUCCESS;
+    };
+    if let (Moment::SessionStart { .. }, Some(session)) = (&event.moment, &event.session) {
+        harness.export_session(session);
+    }
+    let origin = Origin {
+        directory: event
+            .directory
+            .clone()
+            .unwrap_or_else(|| start.directory.clone()),
+        notebook: start.notebook.clone(),
+    };
+    let text = hook_text(&origin, harness.as_ref(), &event);
+    if !text.is_empty() {
+        let _ = writeln!(io::stdout(), "{}", harness.reply(&event.moment, &text));
+    }
+    ExitCode::SUCCESS
+}
+
+/// What `event` brings to the session, empty when it brings nothing.
+fn hook_text(origin: &Origin, harness: &dyn Harness, event: &Event) -> String {
+    let Ok(location) = locate(origin, false) else {
+        return String::new();
+    };
+    let tree = WorkingTree::open(location.root.clone());
+    let Ok((storage, config)) = open(&location, &tree) else {
+        return String::new();
+    };
+    let session = event.session.as_deref();
+    if let Moment::SessionStart { fresh } = event.moment {
+        if let (true, Some(session)) = (fresh, session) {
+            let _ = state::forget_delivered(&location.directory, session);
+        }
+        state::remove_old_sessions(&location.directory);
+    }
+    let delivery = &config.delivery;
+    let switched_on = match event.moment {
+        Moment::SessionStart { .. } => delivery.session_start,
+        Moment::Touch { .. } => delivery.first_touch,
+        Moment::Prompt { .. } => delivery.prompt,
+    };
+    if !switched_on {
+        return String::new();
+    }
+    let Ok(notebook) = read_notebook(&storage, &location) else {
+        return catalog::UNREADABLE_NOTEBOOK.to_owned();
+    };
+    let hook = Hook {
+        origin,
+        location: &location,
+        harness,
+        config: &config,
+        notebook: &notebook,
+        tree: &tree,
+        session,
+    };
+    let lines = match &event.moment {
+        Moment::SessionStart { .. } => hook.session_start(),
+        Moment::Touch { path } => hook.first_touch(path),
+        Moment::Prompt { prompt } => Ok(hook.prompt(prompt)),
+    };
+    match lines {
+        Ok(lines) => lines.join("\n"),
+        Err(ReadFailed) => catalog::UNREADABLE_NOTEBOOK.to_owned(),
+    }
+}
+
+/// A notebook, or a file the check reads, that a hook could not read.
+struct ReadFailed;
+
+/// A hook run on one event of `session`, in the project at `location`.
+struct Hook<'a> {
+    origin: &'a Origin,
+    location: &'a Location,
+    harness: &'a dyn Harness,
+    config: &'a Config,
+    notebook: &'a Notebook,
+    tree: &'a WorkingTree,
+    session: Option<&'a str>,
+}
+
+impl Hook<'_> {
+    /// The session-start text, with the rules this hook lists.
+    fn session_start(&self) -> Result<Vec<String>, ReadFailed> {
+        let global = global_notebook(self.origin, self.location).map_err(|_| ReadFailed)?;
+        let current = current_task_of(self.location, self.notebook, self.session);
+        let person = author().ok().map(|(person, _)| person);
+        let facts = context::session(
+            self.notebook,
+            global.as_ref(),
+            self.tree,
+            &current,
+            person.as_deref(),
+            self.config,
+        )
+        .map_err(|_| ReadFailed)?;
+        let listed = self.listed_rules();
+        let kept = |listed: bool, titles: Vec<String>| if listed { titles } else { Vec::new() };
+        let facts = Session {
+            rules: kept(listed.shared, facts.rules),
+            local: kept(listed.local, facts.local),
+            global: kept(listed.global, facts.global),
+            ..facts
+        };
+        Ok(catalog::hook_session_start(
+            &facts,
+            &self.location.name,
+            listed.missing_links,
+            self.harness.cap(),
+        ))
+    }
+
+    /// The first-touch text of the file at `path`: the records bound to
+    /// it that this session has not received, the rules this hook lists
+    /// among them.
+    fn first_touch(&self, path: &Path) -> Result<Vec<String>, ReadFailed> {
+        let Ok(path) = repository_path(&self.location.root, &self.origin.directory, path) else {
+            return Ok(Vec::new());
+        };
+        let mut touch = context::touch(self.notebook, self.tree, &path, &self.delivered())
+            .map_err(|_| ReadFailed)?;
+        let listed = self.listed_rules();
+        touch.records.retain(|record| {
+            record.record_type != Type::Rule
+                || match self.notebook.find(&record.name).map(|file| file.place) {
+                    Some(Place::Shared) => listed.shared,
+                    Some(Place::Local) => listed.local,
+                    _ => false,
+                }
+        });
+        let fitted =
+            catalog::hook_first_touch(&touch, listed.shared || listed.local, self.harness.cap());
+        self.remember(
+            touch.records[..fitted.shown]
+                .iter()
+                .map(|record| &record.name),
+        );
+        Ok(fitted.lines)
+    }
+
+    /// What `prompt` brings: the records it names that this session has
+    /// not received, without rules when the settings switch them off.
+    fn prompt(&self, prompt: &str) -> Vec<String> {
+        let mut records = context::prompt(self.notebook, prompt, &self.delivered(), self.config);
+        if self.config.delivery.rules == RulesDelivery::Off {
+            records.retain(|record| {
+                self.notebook
+                    .find(&record.name)
+                    .is_some_and(|file| file.record_type != Type::Rule)
+            });
+        }
+        let fitted = catalog::hook_prompt(&records, self.harness.cap());
+        self.remember(records[..fitted.shown].iter().map(|record| &record.name));
+        fitted.lines
+    }
+
+    /// The records this session has received.
+    fn delivered(&self) -> BTreeSet<Name> {
+        self.session
+            .map(|session| state::delivered(&self.location.directory, session))
+            .unwrap_or_default()
+    }
+
+    /// Adds `names` to the records this session has received. A session
+    /// whose file cannot be written receives them again at the next event.
+    fn remember<'n>(&self, names: impl Iterator<Item = &'n Name>) {
+        if let Some(session) = self.session {
+            let names: Vec<Name> = names.cloned().collect();
+            let _ = state::remember_delivered(&self.location.directory, session, &names);
+        }
+    }
+
+    /// The kinds of rules this hook lists itself: none when the settings
+    /// switch rules off, else each kind no link hands to the harness.
+    fn listed_rules(&self) -> Listed {
+        let home = std::env::var_os("HOME")
+            .filter(|home| !home.is_empty())
+            .map(PathBuf::from);
+        let links = self.harness.rule_links(&Directories {
+            repository: &self.location.root,
+            notebook: &self.location.directory,
+            home: home.as_deref(),
+        });
+        let rules = self.config.delivery.rules;
+        let off = rules == RulesDelivery::Off;
+        let linked = links.unwrap_or(RuleLinks {
+            shared: false,
+            local: false,
+            global: false,
+        });
+        Listed {
+            shared: !off && !linked.shared,
+            local: !off && !linked.local,
+            global: !off && !linked.global,
+            missing_links: match (rules, links) {
+                (RulesDelivery::Native, Some(links)) => links.missing(),
+                _ => 0,
+            },
+        }
+    }
+}
+
+/// The kinds of rules a hook lists, and how many links that should hand
+/// the others to the harness are not there.
+#[derive(Clone, Copy)]
+struct Listed {
+    shared: bool,
+    local: bool,
+    global: bool,
+    missing_links: usize,
 }
 
 /// The global notebook, when it exists, is not the project's own and is

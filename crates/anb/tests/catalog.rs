@@ -172,6 +172,18 @@ fn messages() -> Vec<Message> {
             path: "reports/gl-code-quality-report.json".to_owned(),
             detail: "No such file or directory (os error 2)".to_owned(),
         },
+        Message::NotJson {
+            file: ".claude/settings.json".to_owned(),
+            entry: r#"{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"anb hook --agent claude-code"}]}]}}"#.to_owned(),
+        },
+        Message::BadHooks {
+            file: ".claude/settings.json".to_owned(),
+            entry: r#"{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"anb hook --agent claude-code"}]}]}}"#.to_owned(),
+        },
+        Message::NotManaged {
+            file: ".claude/rules/agent-notebook".to_owned(),
+            entry: ".claude/rules/agent-notebook -> ../../.agent-notebook/rules".to_owned(),
+        },
         Message::NoFrontmatter {
             record: note.clone(),
             file: NOTE.to_owned(),
@@ -1095,6 +1107,8 @@ fn helps() -> String {
         catalog::CONTEXT_ABOUT,
         catalog::CONTEXT_PATHS_HELP,
         catalog::CONTEXT_PROMPT_HELP,
+        catalog::HOOK_ABOUT,
+        catalog::HOOK_AGENT_HELP,
         catalog::MIGRATE_ABOUT,
         catalog::MIGRATE_GLOBAL_HELP,
         catalog::DRY_RUN_HELP,
@@ -1130,10 +1144,20 @@ fn session_texts() -> String {
             ),
         ],
     };
+    let many_rules = Session {
+        task: SessionTask::None,
+        rules: (1..=8)
+            .map(|rule| format!("Rule {rule} of the repository, which states what it asks"))
+            .collect(),
+        local: Vec::new(),
+        global: Vec::new(),
+        errors: Some(1),
+    };
     let started = Session {
         task: SessionTask::One(Box::new(task)),
         rules: vec!["Never ship an order before its payment is captured".to_owned()],
-        personal: vec!["Never push without the owner's word".to_owned()],
+        local: Vec::new(),
+        global: vec!["Never push without the owner's word".to_owned()],
         errors: Some(2),
     };
     let several = Session {
@@ -1146,7 +1170,8 @@ fn session_texts() -> String {
             ],
         },
         rules: Vec::new(),
-        personal: Vec::new(),
+        local: Vec::new(),
+        global: Vec::new(),
         errors: Some(1),
     };
     let bound =
@@ -1217,6 +1242,13 @@ fn session_texts() -> String {
             matched("decision.git-answers-in-two-seconds"),
             matched("decision.git-answers-in-five-seconds"),
         ]),
+        catalog::hook_session_start(&started, ".agent-notebook", 1, 10_000),
+        catalog::hook_session_start(&started, ".agent-notebook", 2, 10_000),
+        catalog::hook_session_start(&started, ".agent-notebook", 0, 600),
+        catalog::hook_session_start(&many_rules, ".agent-notebook", 0, 400),
+        catalog::hook_first_touch(&one, false, 10_000).lines,
+        catalog::hook_first_touch(&touched, true, 400).lines,
+        vec![catalog::UNREADABLE_NOTEBOOK.to_owned()],
     ]
     .iter()
     .map(|lines| lines.join("\n"))
