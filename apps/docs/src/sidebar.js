@@ -34,6 +34,7 @@ export const sidebar = [
       { slug: 'reference/status' },
       { slug: 'reference/replies' },
       { slug: 'reference/refusals' },
+      { slug: 'reference/measurements' },
     ],
   },
   {
