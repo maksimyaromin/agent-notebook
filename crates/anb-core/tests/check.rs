@@ -35,7 +35,7 @@ fn record(extra: &str, body: &str) -> String {
 }
 
 fn titled(title: &str, extra: &str, body: &str) -> String {
-    format!("---\ntitle: {title}\nauthor: Maksim Yaromin\ncreated: 2026-12-04\n{extra}---\n{body}")
+    format!("---\ntitle: {title}\nauthor: Alice Baker\ncreated: 2026-12-04\n{extra}---\n{body}")
 }
 
 /// A record whose `paths` holds `item` on line 6, from column 5.
@@ -135,22 +135,22 @@ fn with_priority() -> Config {
 mod the_real_case {
     use super::*;
 
-    const RULE: &str = "rules/decision.price-change-leaves-placed-orders.md";
-    const OLD: &str = "src/catalog/price-list.service.ts";
-    const NEW: &str = "src/pricing/price-catalog.service.ts";
+    const RULE: &str = "rules/decision.order-delete-leaves-paid-invoices.md";
+    const OLD: &str = "src/orders/src/lib/orders-api.service.ts";
+    const NEW: &str = "src/shop/orders/src/lib/orders-management.service.ts";
 
     fn rule() -> String {
         format!(
-            "---\ntitle: Deleting a memory leaves its chat digests\nauthor: Maksim Yaromin\nagent: claude-code\ncreated: 2026-11-02\npaths:\n  - {OLD}\n---\nA memory's chat digests stay when the memory is deleted.\n"
+            "---\ntitle: Deleting an order leaves its paid invoices\nauthor: Alice Baker\nagent: claude-code\ncreated: 2026-11-02\npaths:\n  - {OLD}\n---\nAn order's paid invoices stay when the order is deleted.\n"
         )
     }
 
     fn renamed() -> Commit {
         commit(
             "5b1f3c8a2",
-            "Maksim Yaromin",
+            "Alice Baker",
             "2026-10-26",
-            "move memory into the ai library",
+            "move orders into the shop library",
         )
     }
 
@@ -172,14 +172,14 @@ mod the_real_case {
     fn a_rule_bound_to_a_file_that_git_renamed_has_moved_to_the_new_path() {
         let found = check_with(
             &[(RULE, rule())],
-            &tree(&[(NEW, b"export class MemoryManagementService {}\n")]),
+            &tree(&[(NEW, b"export class OrdersManagementService {}\n")]),
             &history(),
             &Config::default(),
         );
         assert_eq!(
             found,
             [Message::Moved {
-                record: name("decision.price-change-leaves-placed-orders"),
+                record: name("decision.order-delete-leaves-paid-invoices"),
                 record_type: Type::Rule,
                 at: span(RULE, 7, 5, 45),
                 from: OLD.to_owned(),
@@ -201,7 +201,7 @@ mod the_real_case {
     fn without_history_the_renamed_file_is_a_failing_binding_with_no_commit() {
         let found = diagnostics(
             &[(RULE, rule())],
-            &tree(&[(NEW, b"export class MemoryManagementService {}\n")]),
+            &tree(&[(NEW, b"export class OrdersManagementService {}\n")]),
         );
         assert!(matches!(
             &found[..],
@@ -213,12 +213,12 @@ mod the_real_case {
     fn fix_rewrites_the_renamed_path_and_nothing_else() {
         let mut storage = MemoryStorage::from_files([(RULE, rule())]);
         let notebook = Notebook::load(&storage, DIRECTORY).unwrap();
-        let code = tree(&[(NEW, b"export class MemoryManagementService {}\n")]);
+        let code = tree(&[(NEW, b"export class OrdersManagementService {}\n")]);
         let changes = fix(&mut storage, &notebook, &code, &history()).unwrap();
         assert_eq!(
             changes,
             [Change {
-                record: name("decision.price-change-leaves-placed-orders"),
+                record: name("decision.order-delete-leaves-paid-invoices"),
                 repair: Repair::Rewritten {
                     old: OLD.to_owned(),
                     new: NEW.to_owned(),
@@ -254,7 +254,7 @@ mod a_binding_to_lines {
     fn written() -> Commit {
         commit(
             "9c41d2e",
-            "Maksim Yaromin",
+            "Alice Baker",
             "2026-12-03",
             "record the git deadline",
         )
@@ -263,7 +263,7 @@ mod a_binding_to_lines {
     fn raised() -> Commit {
         commit(
             "4be1a07",
-            "Maksim Yaromin",
+            "Alice Baker",
             "2026-12-09",
             "raise the git deadline to five seconds",
         )
@@ -358,7 +358,7 @@ mod a_binding_to_lines {
     #[test]
     fn changed_lines_of_a_renamed_file_are_modified_under_the_new_path() {
         let new = "crates/anb/src/git/process.rs";
-        let moved_in = commit("51c0e2a", "Maksim Yaromin", "2026-12-05", "split git.rs");
+        let moved_in = commit("51c0e2a", "Alice Baker", "2026-12-05", "split git.rs");
         let history = ScriptedHistory::new().with_removal(
             GIT_RS,
             Removal {
@@ -418,7 +418,7 @@ mod a_binding_to_lines {
             .map(|n| {
                 commit(
                     &format!("000000{n}"),
-                    "Maksim Yaromin",
+                    "Alice Baker",
                     "2026-12-0{n}",
                     "change",
                 )
@@ -442,7 +442,7 @@ mod a_binding_to_lines {
 
     #[test]
     fn a_chain_of_renames_that_ends_at_a_missing_path_is_deleted_with_no_commit() {
-        let renamed_in = commit("51c0e2a", "Maksim Yaromin", "2026-12-05", "rename git.rs");
+        let renamed_in = commit("51c0e2a", "Alice Baker", "2026-12-05", "rename git.rs");
         let history = ScriptedHistory::new().with_removal(
             GIT_RS,
             Removal {
@@ -520,7 +520,7 @@ mod a_binding_to_lines {
 mod a_binding_to_a_pattern {
     use super::*;
 
-    const NOTE: &str = "notes/note.parcel-scale.md";
+    const NOTE: &str = "notes/note.carts-total.md";
 
     fn no_file_at_all() -> MemoryTree {
         tree(&[("README.md", b"# The repository\n")])
@@ -536,7 +536,7 @@ mod a_binding_to_a_pattern {
     fn a_pattern_that_matches_a_file_is_unchanged() {
         let found = diagnostics(
             &[(NOTE, bound("\"src/**/*.guard.ts\""))],
-            &tree(&[("src/shipping/src/usage.guard.ts", b"guard\n")]),
+            &tree(&[("src/carts/src/carts.guard.ts", b"guard\n")]),
         );
         assert_eq!(found, []);
     }
@@ -544,26 +544,26 @@ mod a_binding_to_a_pattern {
     #[test]
     fn a_directory_whose_files_git_renamed_into_one_directory_has_moved_there() {
         let removal = Removal {
-            commit: commit("3f1aa20", "Bob Carter", "2026-11-12", "move usage"),
+            commit: commit("3f1aa20", "Bob Carter", "2026-11-12", "move carts"),
             renames: vec![
                 Rename {
-                    from: "src/shipping/a.ts".to_owned(),
-                    to: "src/billing/usage/a.ts".to_owned(),
+                    from: "src/carts/a.ts".to_owned(),
+                    to: "src/payment/carts/a.ts".to_owned(),
                     similarity: 100,
                 },
                 Rename {
-                    from: "src/shipping/b.ts".to_owned(),
-                    to: "src/billing/usage/b.ts".to_owned(),
+                    from: "src/carts/b.ts".to_owned(),
+                    to: "src/payment/carts/b.ts".to_owned(),
                     similarity: 96,
                 },
             ],
         };
-        let history = ScriptedHistory::new().with_removal("src/shipping", removal);
+        let history = ScriptedHistory::new().with_removal("src/carts", removal);
         let found = check_with(
-            &[(NOTE, bound("src/shipping/**"))],
+            &[(NOTE, bound("src/carts/**"))],
             &tree(&[
-                ("src/billing/usage/a.ts", b"a\n"),
-                ("src/billing/usage/b.ts", b"b\n"),
+                ("src/payment/carts/a.ts", b"a\n"),
+                ("src/payment/carts/b.ts", b"b\n"),
             ]),
             &history,
             &Config::default(),
@@ -574,7 +574,7 @@ mod a_binding_to_a_pattern {
         assert_eq!(
             places,
             &[Location {
-                path: "src/billing/usage/**".to_owned(),
+                path: "src/payment/carts/**".to_owned(),
                 lines: None,
             }]
         );
@@ -588,22 +588,22 @@ mod a_binding_to_a_pattern {
             similarity: 100,
         };
         let removal = Removal {
-            commit: commit("3f1aa20", "Bob Carter", "2026-11-12", "move usage"),
+            commit: commit("3f1aa20", "Bob Carter", "2026-11-12", "move carts"),
             renames: vec![
-                rename("src/shipping/a.ts", "src/billing/usage/a.ts"),
+                rename("src/carts/a.ts", "src/payment/carts/a.ts"),
                 rename("README.txt", "README.md"),
             ],
         };
-        let history = ScriptedHistory::new().with_removal("src/shipping", removal);
+        let history = ScriptedHistory::new().with_removal("src/carts", removal);
         let found = check_with(
-            &[(NOTE, bound("src/shipping/**"))],
-            &tree(&[("src/billing/usage/a.ts", b"a\n")]),
+            &[(NOTE, bound("src/carts/**"))],
+            &tree(&[("src/payment/carts/a.ts", b"a\n")]),
             &history,
             &Config::default(),
         );
         assert!(matches!(
             &found[..],
-            [Message::Moved { places, .. }] if places[0].path == "src/billing/usage/**"
+            [Message::Moved { places, .. }] if places[0].path == "src/payment/carts/**"
         ));
     }
 
@@ -616,7 +616,7 @@ mod a_binding_to_a_pattern {
         assert_eq!(
             found,
             [Message::Deleted {
-                record: name("note.parcel-scale"),
+                record: name("note.carts-total"),
                 record_type: Type::Note,
                 at: span(NOTE, 6, 5, 24),
                 path: "src/**/*.guard.ts".to_owned(),
@@ -628,13 +628,8 @@ mod a_binding_to_a_pattern {
 
     #[test]
     fn a_plain_path_git_deleted_is_deleted_in_that_commit() {
-        let path = "src/currency/currency.constants.ts";
-        let removed = commit(
-            "7d02c1e",
-            "Bob Carter",
-            "2026-11-20",
-            "drop the constants",
-        );
+        let path = "src/catalog/src/lib/catalog.constants.ts";
+        let removed = commit("7d02c1e", "Bob Carter", "2026-11-20", "drop the constants");
         let history = ScriptedHistory::new().with_removal(
             path,
             Removal {
@@ -657,7 +652,7 @@ mod a_binding_to_a_pattern {
     #[test]
     fn renames_are_followed_to_the_path_that_exists() {
         let rename = |from: &str, to: &str, id: &str| Removal {
-            commit: commit(id, "Maksim Yaromin", "2026-11-01", "rename"),
+            commit: commit(id, "Alice Baker", "2026-11-01", "rename"),
             renames: vec![Rename {
                 from: from.to_owned(),
                 to: to.to_owned(),
@@ -682,7 +677,7 @@ mod a_binding_to_a_pattern {
     #[test]
     fn renames_that_return_to_a_path_already_asked_about_end_as_deleted() {
         let rename = |from: &str, to: &str| Removal {
-            commit: commit("1111111", "Maksim Yaromin", "2026-11-01", "rename"),
+            commit: commit("1111111", "Alice Baker", "2026-11-01", "rename"),
             renames: vec![Rename {
                 from: from.to_owned(),
                 to: to.to_owned(),
@@ -746,14 +741,14 @@ mod the_shape_of_records {
 
     #[test]
     fn a_record_without_a_title_misses_a_field() {
-        let text = "---\nauthor: Maksim Yaromin\ncreated: 2026-12-04\n---\n".to_owned();
+        let text = "---\nauthor: Alice Baker\ncreated: 2026-12-04\n---\n".to_owned();
         let found = diagnostics(&[("notes/note.strategy.md", text)], &tree(&[]));
         assert!(matches!(&found[..], [Message::MissingField { field, .. }] if field == "title"));
     }
 
     #[test]
     fn a_date_in_another_form_is_a_bad_value() {
-        let text = "---\ntitle: A record\nauthor: Maksim Yaromin\ncreated: 03.11.2026\n---\n";
+        let text = "---\ntitle: A record\nauthor: Alice Baker\ncreated: 03.11.2026\n---\n";
         let found = diagnostics(&[("notes/note.strategy.md", text.to_owned())], &tree(&[]));
         assert!(matches!(
             &found[..],
@@ -766,7 +761,7 @@ mod the_shape_of_records {
 
     #[test]
     fn a_declared_field_with_a_value_it_does_not_declare_is_a_bad_value() {
-        let task = "tasks/task.abandoned-cart-loses-coupon.md";
+        let task = "tasks/task.failed-payment-loses-carts.md";
         let found = check_with(
             &[(task, record("priority: 7\n", ""))],
             &tree(&[]),
@@ -776,7 +771,7 @@ mod the_shape_of_records {
         assert_eq!(
             found,
             [Message::BadValue {
-                record: name("task.abandoned-cart-loses-coupon"),
+                record: name("task.failed-payment-loses-carts"),
                 at: span(task, 5, 11, 1),
                 field: "priority".to_owned(),
                 value: "7".to_owned(),
@@ -789,12 +784,12 @@ mod the_shape_of_records {
 
     #[test]
     fn paths_on_a_task_is_a_misplaced_field() {
-        let task = "tasks/task.abandoned-cart-loses-coupon.md";
+        let task = "tasks/task.failed-payment-loses-carts.md";
         let found = diagnostics(&[(task, bound(GIT_RS))], &tree(&[(GIT_RS, GIT_RS_TEXT)]));
         assert_eq!(
             found,
             [Message::MisplacedField {
-                record: name("task.abandoned-cart-loses-coupon"),
+                record: name("task.failed-payment-loses-carts"),
                 at: span(task, 5, 1, 5),
                 field: "paths".to_owned(),
                 record_type: Type::Task,
@@ -805,7 +800,7 @@ mod the_shape_of_records {
 
     #[test]
     fn a_declared_field_on_a_type_it_is_not_declared_for_is_misplaced() {
-        let note = "notes/note.parcel-scale.md";
+        let note = "notes/note.carts-total.md";
         let found = check_with(
             &[(note, record("priority: 2\n", ""))],
             &tree(&[]),
@@ -820,7 +815,7 @@ mod the_shape_of_records {
 
     #[test]
     fn a_mistyped_field_is_unknown_and_names_the_declared_field_near_it() {
-        let task = "tasks/task.abandoned-cart-loses-coupon.md";
+        let task = "tasks/task.failed-payment-loses-carts.md";
         let found = check_with(
             &[(task, record("priorty: 1\n", ""))],
             &tree(&[]),
@@ -830,7 +825,7 @@ mod the_shape_of_records {
         assert_eq!(
             found,
             [Message::UnknownField {
-                record: name("task.abandoned-cart-loses-coupon"),
+                record: name("task.failed-payment-loses-carts"),
                 at: span(task, 5, 1, 7),
                 field: "priorty".to_owned(),
                 near: Some("priority".to_owned()),
@@ -842,7 +837,7 @@ mod the_shape_of_records {
     #[test]
     fn a_field_far_from_every_name_is_unknown_with_nothing_near() {
         let found = diagnostics(
-            &[("notes/note.parcel-scale.md", record("colour: blue\n", ""))],
+            &[("notes/note.carts-total.md", record("colour: blue\n", ""))],
             &tree(&[]),
         );
         assert!(matches!(
@@ -855,7 +850,7 @@ mod the_shape_of_records {
 mod references {
     use super::*;
 
-    const NOTE: &str = "notes/note.parcel-scale.md";
+    const NOTE: &str = "notes/note.carts-total.md";
 
     #[test]
     fn a_task_field_that_names_no_record_is_a_missing_record() {
@@ -863,7 +858,7 @@ mod references {
         assert_eq!(
             found,
             [Message::MissingRecord {
-                record: name("note.parcel-scale"),
+                record: name("note.carts-total"),
                 at: span(NOTE, 5, 7, 9),
                 reference: Reference::Task,
                 target: name("task.gone"),
@@ -892,7 +887,7 @@ mod references {
         assert_eq!(
             found,
             [Message::MissingMention {
-                record: name("note.parcel-scale"),
+                record: name("note.carts-total"),
                 at: span(NOTE, 6, 12, 13),
                 target: name("decision.gone"),
             }]
@@ -911,7 +906,7 @@ mod references {
         assert_eq!(
             found,
             [Message::MissingLink {
-                record: name("note.parcel-scale"),
+                record: name("note.carts-total"),
                 at: span(NOTE, 6, 5, 12),
                 target: "docs/gone.md".to_owned(),
             }]
@@ -983,16 +978,16 @@ mod references {
 
     #[test]
     fn two_records_that_supersede_one_archived_record_are_superseded_twice() {
-        let target = "decision.carrier-fallback-order";
-        let by_price = "decisions/decision.carriers-fall-back-by-price.md";
-        let by_latency = "decisions/decision.carriers-fall-back-by-speed.md";
+        let target = "decision.shipping-fallback-order";
+        let by_price = "decisions/decision.shipping-falls-back-by-price.md";
+        let by_latency = "decisions/decision.shipping-falls-back-by-latency.md";
         let supersedes = format!("supersedes: {target}\n");
         let found = diagnostics(
             &[
                 (by_price, record(&supersedes, "")),
                 (by_latency, record(&supersedes, "")),
                 (
-                    "archive/decisions/decision.carrier-fallback-order.md",
+                    "archive/decisions/decision.shipping-fallback-order.md",
                     record("", ""),
                 ),
             ],
@@ -1001,7 +996,7 @@ mod references {
         assert_eq!(
             found,
             [Message::SupersededTwice {
-                record: name("decision.carriers-fall-back-by-speed"),
+                record: name("decision.shipping-falls-back-by-latency"),
                 at: span(by_latency, 5, 13, target.len()),
                 target: name(target),
                 also: vec![span(by_price, 5, 13, target.len())],
@@ -1013,21 +1008,21 @@ mod references {
 mod the_items_of_paths {
     use super::*;
 
-    const NOTE: &str = "notes/note.parcel-scale.md";
+    const NOTE: &str = "notes/note.carts-total.md";
 
     #[test]
     fn a_pattern_that_ends_in_a_slash_is_a_bad_binding() {
         let found = diagnostics(
-            &[(NOTE, bound("src/shipping/"))],
-            &tree(&[("src/shipping/a.ts", b"a\n")]),
+            &[(NOTE, bound("src/carts/"))],
+            &tree(&[("src/carts/a.ts", b"a\n")]),
         );
         assert_eq!(
             found,
             [Message::BadBinding {
-                record: name("note.parcel-scale"),
+                record: name("note.carts-total"),
                 at: span(NOTE, 6, 5, 15),
                 problem: BadBinding::TrailingSlash {
-                    pattern: "src/shipping/**".to_owned(),
+                    pattern: "src/carts/**".to_owned(),
                 },
             }]
         );
@@ -1055,7 +1050,7 @@ mod the_items_of_paths {
         assert_eq!(
             found,
             [Message::NoChecksum {
-                record: name("note.parcel-scale"),
+                record: name("note.carts-total"),
                 at: span(NOTE, 6, 5, 29),
                 path: GIT_RS.to_owned(),
                 lines: lines(29, 35),
@@ -1067,20 +1062,20 @@ mod the_items_of_paths {
 mod the_notebook_as_a_whole {
     use super::*;
 
-    /// The eleven rules without paths of webshop-ai, whose title lines
-    /// total 647 characters.
+    /// Eleven rules without paths, whose title lines total 650 characters:
+    /// each line is two spaces, the title and a line end.
     const TITLES: [&str; 11] = [
-        "A cart expires after a day without a visit",
-        "A coupon applies once per order, whatever the cart holds",
-        "A price is stored in cents",
-        "A refund goes back to the card that paid",
-        "The carrier is chosen by the parcel's weight, and the cheapest one wins a tie",
-        "A new service is one module that owns its tables",
-        "Every sale gets its end date when it is announced",
-        "Do not send a marketing email without the customer's consent",
-        "No stock is held for a cart that is not paid",
-        "Test a module in the one test file that carries its name",
-        "Never ship an order before its payment is captured",
+        "An order total is computed once, at checkout, and stored as paid",
+        "A refund names the payment it returns, never the order alone",
+        "A price is kept in whole cents",
+        "A cart migration never drops a line item",
+        "The shop shows prices in the currency of the buyer, and stored prices stay in euros",
+        "A new payment provider is one adapter behind the gateway",
+        "Every discount code gets an end date before it is published to buyers",
+        "Do not change the tax tables without the accountant's sign-off",
+        "A coupon applies to one cart only",
+        "Every endpoint of the cart answers within two hundred ms",
+        "Do not deploy the shop on a Friday afternoon or a public holiday",
     ];
 
     fn rules(titles: &[&str]) -> Vec<(String, String)> {
@@ -1111,12 +1106,12 @@ mod the_notebook_as_a_whole {
     #[test]
     fn title_lines_of_the_rules_without_paths_over_the_limit_are_reported() {
         assert_eq!(
-            found(&rules(&TITLES), &with_limit(646)),
+            found(&rules(&TITLES), &with_limit(649)),
             [Message::RulesOverLimit {
                 directory: format!("{DIRECTORY}/rules/"),
                 settings: format!("{DIRECTORY}/config.toml"),
-                size: 647,
-                limit: 646,
+                size: 650,
+                limit: 649,
                 rules: 11,
             }]
         );
@@ -1124,7 +1119,7 @@ mod the_notebook_as_a_whole {
 
     #[test]
     fn title_lines_that_reach_the_limit_exactly_pass() {
-        assert_eq!(found(&rules(&TITLES), &with_limit(647)), []);
+        assert_eq!(found(&rules(&TITLES), &with_limit(650)), []);
     }
 
     #[test]
@@ -1142,7 +1137,7 @@ mod the_notebook_as_a_whole {
             &files,
             &tree(&[("README.md", b"# The repository\n")]),
             &NoHistory,
-            &with_limit(647),
+            &with_limit(650),
         );
         assert_eq!(found, []);
     }
@@ -1179,7 +1174,7 @@ mod the_notebook_as_a_whole {
             found,
             [Message::SharedBranch {
                 record: name("task.a"),
-                at: span("tasks/task.a.md", 5, 9, 23),
+                at: span("tasks/task.a.md", 5, 9, 21),
                 other: name("task.b"),
                 branch: "fix/low-stock-warning".to_owned(),
             }]
@@ -1218,7 +1213,7 @@ mod levels {
 
     fn missing_link() -> Vec<(&'static str, String)> {
         vec![(
-            "notes/note.parcel-scale.md",
+            "notes/note.carts-total.md",
             record("links:\n  - docs/gone.md\n", ""),
         )]
     }
@@ -1260,7 +1255,7 @@ mod levels {
     fn an_error_code_in_check_allow_is_a_bad_setting_and_the_error_stays() {
         let settings = config(&[("check.allow", strings(&["deleted"]))]);
         let found = check_with(
-            &[("notes/note.parcel-scale.md", bound("libs/gone.ts"))],
+            &[("notes/note.carts-total.md", bound("libs/gone.ts"))],
             &tree(&[]),
             &NoHistory,
             &settings,
@@ -1275,7 +1270,7 @@ mod levels {
 mod repairs {
     use super::*;
 
-    const NOTE: &str = "notes/note.parcel-scale.md";
+    const NOTE: &str = "notes/note.carts-total.md";
 
     fn fixed(files: &[(&str, String)], code: &MemoryTree) -> (Vec<Change>, MemoryStorage) {
         let mut storage = MemoryStorage::from_files(files.iter().cloned());
@@ -1288,20 +1283,20 @@ mod repairs {
     fn fix_rewrites_a_slash_at_the_end_and_moved_lines_and_leaves_failing_bindings_alone() {
         let before = record(
             &format!(
-                "tags: usage\npaths:\n  - src/shipping/\n  - {}\n  - libs/gone.ts\n  - {}\n",
+                "tags: carts\npaths:\n  - src/carts/\n  - {}\n  - libs/gone.ts\n  - {}\n",
                 lines_item(&format!("{GIT_RS}#L29-L35"), DEADLINE),
                 lines_item("crates/anb/src/hook.rs#L1-L7", "1d88b55b8ed39a82"),
             ),
-            "The meter counts usage.\n",
+            "The total counts carts.\n",
         );
         let code = tree(&[
-            ("src/shipping/a.ts", b"a\n"),
+            ("src/carts/a.ts", b"a\n"),
             ("crates/anb/src/process.rs", INDENTED),
             ("crates/anb/src/hook.rs", FIVE_SECONDS),
         ]);
         let (changes, storage) = fixed(&[(NOTE, before.clone())], &code);
         let after = before
-            .replace("src/shipping/\n", "src/shipping/**\n")
+            .replace("src/carts/\n", "src/carts/**\n")
             .replace(
                 "crates/anb/src/git.rs#L29-L35",
                 "crates/anb/src/process.rs#L1-L7",
@@ -1311,14 +1306,14 @@ mod repairs {
             changes,
             [
                 Change {
-                    record: name("note.parcel-scale"),
+                    record: name("note.carts-total"),
                     repair: Repair::Rewritten {
-                        old: "src/shipping/".to_owned(),
-                        new: "src/shipping/**".to_owned(),
+                        old: "src/carts/".to_owned(),
+                        new: "src/carts/**".to_owned(),
                     },
                 },
                 Change {
-                    record: name("note.parcel-scale"),
+                    record: name("note.carts-total"),
                     repair: Repair::Rewritten {
                         old: "crates/anb/src/git.rs#L29-L35".to_owned(),
                         new: "crates/anb/src/process.rs#L1-L7".to_owned(),
@@ -1471,12 +1466,246 @@ mod repairs {
 
     #[test]
     fn a_repair_leaves_every_other_item_byte_for_byte() {
-        let before = record("paths:\n- \"libs/other/**\"\n- src/shipping/\n", "");
-        let code = tree(&[("libs/other/a.ts", b"a\n"), ("src/shipping/a.ts", b"a\n")]);
+        let before = record("paths:\n- \"libs/other/**\"\n- src/carts/\n", "");
+        let code = tree(&[("libs/other/a.ts", b"a\n"), ("src/carts/a.ts", b"a\n")]);
         let (_, storage) = fixed(&[(NOTE, before.clone())], &code);
         assert_eq!(
             storage.read(NOTE).unwrap(),
-            before.replace("src/shipping/\n", "src/shipping/**\n")
+            before.replace("src/carts/\n", "src/carts/**\n")
         );
+    }
+}
+
+mod one_run {
+    use super::*;
+    use anb_core::check::diagnose;
+    use anb_core::tree::{Kind, Tree, TreeError};
+    use std::cell::RefCell;
+    use std::collections::BTreeMap;
+
+    /// The questions put to the adapters it wraps, by the name of the
+    /// method asked.
+    #[derive(Default)]
+    struct Asked(RefCell<BTreeMap<&'static str, usize>>);
+
+    impl Asked {
+        fn note(&self, question: &'static str) {
+            *self.0.borrow_mut().entry(question).or_default() += 1;
+        }
+
+        fn count(&self, question: &'static str) -> usize {
+            self.0.borrow().get(question).copied().unwrap_or_default()
+        }
+    }
+
+    struct CountingHistory {
+        history: ScriptedHistory,
+        asked: Asked,
+    }
+
+    impl History for CountingHistory {
+        fn last_commits(&self, paths: &[String]) -> BTreeMap<String, Commit> {
+            self.asked.note("last_commits");
+            self.history.last_commits(paths)
+        }
+
+        fn commits_since(&self, since: &str, paths: &[String]) -> BTreeMap<String, Vec<Commit>> {
+            self.asked.note("commits_since");
+            self.history.commits_since(since, paths)
+        }
+
+        fn removals(&self, paths: &[String]) -> BTreeMap<String, Removal> {
+            self.asked.note("removals");
+            self.history.removals(paths)
+        }
+    }
+
+    struct CountingTree {
+        tree: MemoryTree,
+        asked: Asked,
+    }
+
+    impl Tree for CountingTree {
+        fn files(&self) -> Result<Vec<String>, TreeError> {
+            self.asked.note("files");
+            self.tree.files()
+        }
+
+        fn read(&self, path: &str) -> Result<Vec<u8>, TreeError> {
+            if path == GIT_RS {
+                self.asked.note("read");
+            }
+            self.tree.read(path)
+        }
+
+        fn kind(&self, path: &str) -> Kind {
+            self.tree.kind(path)
+        }
+    }
+
+    fn written() -> Commit {
+        commit("9c41d2e", "Alice Baker", "2026-12-03", "record the notes")
+    }
+
+    /// Three notes, each bound to lines 29 to 35 of its own file, written by
+    /// one commit; every file holds the lines changed.
+    fn three_changed_files() -> (Vec<(String, String)>, MemoryTree, ScriptedHistory) {
+        let mut records = Vec::new();
+        let mut files = Vec::new();
+        let mut history = ScriptedHistory::new();
+        for name in ["a", "b", "c"] {
+            let code = format!("crates/anb/src/{name}.rs");
+            let note = format!("notes/note.{name}.md");
+            records.push((
+                note.clone(),
+                bound(&lines_item(&format!("{code}#L29-L35"), DEADLINE)),
+            ));
+            history = history
+                .with_last_commit(&format!("{DIRECTORY}/{note}"), written())
+                .with_commits_since(&code, "9c41d2e", Vec::new());
+            files.push((code, FIVE_SECONDS.to_vec()));
+        }
+        (records, MemoryTree::from_files(files), history)
+    }
+
+    fn borrowed(records: &[(String, String)]) -> Vec<(&str, String)> {
+        records
+            .iter()
+            .map(|(path, text)| (path.as_str(), text.clone()))
+            .collect()
+    }
+
+    #[test]
+    fn changed_lines_in_records_of_one_commit_ask_each_history_question_once() {
+        let (records, code, history) = three_changed_files();
+        let history = CountingHistory {
+            history,
+            asked: Asked::default(),
+        };
+        check_with(&borrowed(&records), &code, &history, &Config::default());
+        assert_eq!(
+            (
+                history.asked.count("last_commits"),
+                history.asked.count("commits_since")
+            ),
+            (1, 1)
+        );
+    }
+
+    #[test]
+    fn the_diagnostics_and_the_count_of_repairs_ask_history_once() {
+        let (records, code, history) = three_changed_files();
+        let history = CountingHistory {
+            history,
+            asked: Asked::default(),
+        };
+        diagnose(
+            &load(&borrowed(&records)),
+            &code,
+            &history,
+            &Config::default(),
+        )
+        .expect("the tree answers");
+        assert_eq!(
+            (
+                history.asked.count("last_commits"),
+                history.asked.count("commits_since")
+            ),
+            (1, 1)
+        );
+    }
+
+    #[test]
+    fn the_diagnostics_and_the_count_of_repairs_list_the_files_once() {
+        let (records, code, history) = three_changed_files();
+        let tree = CountingTree {
+            tree: code,
+            asked: Asked::default(),
+        };
+        diagnose(
+            &load(&borrowed(&records)),
+            &tree,
+            &history,
+            &Config::default(),
+        )
+        .expect("the tree answers");
+        assert_eq!(tree.asked.count("files"), 1);
+    }
+
+    #[test]
+    fn missing_files_of_several_bindings_ask_for_their_removals_at_once() {
+        let records = [
+            (
+                "notes/note.a.md",
+                bound(&lines_item("crates/anb/src/a.rs#L29-L35", DEADLINE)),
+            ),
+            ("notes/note.b.md", bound("crates/anb/src/b.rs")),
+        ];
+        let history = CountingHistory {
+            history: ScriptedHistory::new(),
+            asked: Asked::default(),
+        };
+        check_with(&records, &tree(&[]), &history, &Config::default());
+        assert_eq!(history.asked.count("removals"), 1);
+    }
+
+    #[test]
+    fn records_written_by_two_commits_ask_for_the_commits_since_each_once() {
+        let (records, code, history) = three_changed_files();
+        let later = commit("4be1a07", "Alice Baker", "2026-12-09", "rewrite note c");
+        let history = CountingHistory {
+            history: history
+                .with_last_commit(&format!("{DIRECTORY}/notes/note.c.md"), later)
+                .with_commits_since("crates/anb/src/c.rs", "4be1a07", Vec::new()),
+            asked: Asked::default(),
+        };
+        check_with(&borrowed(&records), &code, &history, &Config::default());
+        assert_eq!(history.asked.count("commits_since"), 2);
+    }
+
+    #[test]
+    fn a_rename_of_a_renamed_file_asks_history_once_for_each_step() {
+        let first = "crates/anb/src/a.rs";
+        let second = "crates/anb/src/b.rs";
+        let renamed = |from: &str, to: &str| Removal {
+            commit: commit("51c0e2a", "Alice Baker", "2026-12-05", "rename"),
+            renames: vec![Rename {
+                from: from.to_owned(),
+                to: to.to_owned(),
+                similarity: 90,
+            }],
+        };
+        let records = [
+            ("notes/note.a.md", bound(first)),
+            ("notes/note.d.md", bound("crates/anb/src/d.rs")),
+        ];
+        let history = CountingHistory {
+            history: ScriptedHistory::new()
+                .with_removal(first, renamed(first, second))
+                .with_removal(second, renamed(second, "crates/anb/src/c.rs")),
+            asked: Asked::default(),
+        };
+        check_with(&records, &tree(&[]), &history, &Config::default());
+        assert_eq!(history.asked.count("removals"), 3);
+    }
+
+    #[test]
+    fn a_file_bound_by_several_changed_ranges_is_read_once() {
+        let records = [
+            (
+                "notes/note.a.md",
+                bound(&lines_item(&format!("{GIT_RS}#L29-L35"), DEADLINE)),
+            ),
+            (
+                "notes/note.b.md",
+                bound(&lines_item(&format!("{GIT_RS}#L28-L34"), DEADLINE)),
+            ),
+        ];
+        let tree = CountingTree {
+            tree: tree(&[(GIT_RS, FIVE_SECONDS)]),
+            asked: Asked::default(),
+        };
+        check(&load(&records), &tree, &NoHistory, &Config::default()).expect("the tree answers");
+        assert_eq!(tree.asked.count("read"), 1);
     }
 }

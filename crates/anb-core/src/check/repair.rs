@@ -63,8 +63,8 @@ struct Plan<'a> {
 
 fn plan<'a>(
     notebook: &'a Notebook,
+    assessed: &[Assessed<'a>],
     tree: &impl Tree,
-    history: &impl History,
 ) -> Result<Plan<'a>, TreeError> {
     let archived = superseded_records(notebook);
     let is_superseded = |file: &RecordFile| {
@@ -73,11 +73,11 @@ fn plan<'a>(
             .any(|(replaced, _)| replaced.path == file.path)
     };
     let mut repairs: Vec<(&RecordFile, usize, Item, Repair, bool)> = Vec::new();
-    for assessed in assessment::assess(notebook, notebook.records().iter(), tree, history)? {
+    for assessed in assessed {
         if is_superseded(assessed.file) {
             continue;
         }
-        if let Some((item, repair)) = repair(&assessed, tree)? {
+        if let Some((item, repair)) = repair(assessed, tree)? {
             let shifted = matches!(
                 &assessed.finding,
                 Finding::Status(verdict) if matches!(verdict.status, Status::Unchanged { .. })
@@ -106,17 +106,14 @@ fn plan<'a>(
     Ok(Plan { rewrites, archived })
 }
 
-/// How many errors of the check `fix` repairs, worked out without writing.
-///
-/// # Errors
-/// The first [`TreeError`] of a listing, or of a read other than a file
-/// that is missing.
-pub fn fixable(
-    notebook: &Notebook,
+/// How many errors of the check `fix` repairs, worked out from `assessed`
+/// without writing.
+pub(super) fn fixable<'a>(
+    notebook: &'a Notebook,
+    assessed: &[Assessed<'a>],
     tree: &impl Tree,
-    history: &impl History,
 ) -> Result<usize, TreeError> {
-    let plan = plan(notebook, tree, history)?;
+    let plan = plan(notebook, assessed, tree)?;
     let rewritten = plan
         .rewrites
         .iter()
@@ -141,7 +138,8 @@ pub fn fix(
     tree: &impl Tree,
     history: &impl History,
 ) -> Result<Vec<Change>, FixError> {
-    let plan = plan(notebook, tree, history)?;
+    let assessed = assessment::assess(notebook, notebook.records().iter(), tree, history)?;
+    let plan = plan(notebook, &assessed, tree)?;
     let mut changes = Vec::new();
     for rewrite in plan.rewrites {
         storage.write(

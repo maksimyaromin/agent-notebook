@@ -91,40 +91,92 @@ pub fn locate<S: BuildHasher>(
     length: usize,
     wanted: &HashSet<Checksum, S>,
 ) -> Vec<(Lines, Checksum)> {
-    let lines: Vec<Line> = split(text).into_iter().map(Line::read).collect();
-    if length == 0 || lines.len() < length {
-        return Vec::new();
-    }
-    let values = values(&lines);
-    let base = base();
-    let top = power(base, length - 1);
-    let mut fingerprint = values[..length]
-        .iter()
-        .fold(0, |sum, value| add(multiply(sum, base), value.following));
-    let mut found = Vec::new();
-    for start in 0..=lines.len() - length {
-        let end = start + length - 1;
-        if start > 0 {
-            let dropped = multiply(values[start - 1].following, top);
-            fingerprint = add(
-                multiply(subtract(fingerprint, dropped), base),
-                values[end].following,
-            );
-        }
-        if lines[start].is_blank() || lines[end].is_blank() {
-            continue;
-        }
-        let correction = subtract(values[start].first, values[start].following);
-        let window = Checksum(add(fingerprint, multiply(correction, top)));
-        if wanted.contains(&window) {
-            let lines = Lines {
-                first: start + 1,
-                last: end + 1,
-            };
-            found.push((lines, window));
+    LineValues::of(text).locate(length, wanted)
+}
+
+/// The values of every line of a file. Each costs a SHA-256 digest, so a
+/// file whose ranges are checked, or searched at several lengths, is worth
+/// reading into these once.
+pub struct LineValues {
+    values: Vec<Value>,
+    blank: Vec<bool>,
+}
+
+impl LineValues {
+    #[must_use]
+    pub fn of(text: &[u8]) -> Self {
+        let lines: Vec<Line> = split(text).into_iter().map(Line::read).collect();
+        Self {
+            values: values(&lines),
+            blank: lines.iter().map(Line::is_blank).collect(),
         }
     }
-    found
+
+    /// The checksum of `lines`, the same as [`checksum`] gives.
+    ///
+    /// # Errors
+    /// The errors of [`checksum`].
+    pub fn checksum(&self, lines: Lines) -> Result<Checksum, ChecksumError> {
+        let (start, end) = (lines.first() - 1, lines.last() - 1);
+        if end >= self.values.len() {
+            return Err(ChecksumError::BeyondEnd {
+                lines_in_file: self.values.len(),
+            });
+        }
+        if self.blank[start] || self.blank[end] {
+            return Err(ChecksumError::BlankEdge);
+        }
+        let base = base();
+        let fingerprint = self.values[start + 1..=end]
+            .iter()
+            .fold(self.values[start].first, |sum, value| {
+                add(multiply(sum, base), value.following)
+            });
+        Ok(Checksum(fingerprint))
+    }
+
+    /// Every window of `length` lines whose checksum is one of `wanted`, in
+    /// the order of their first lines, as [`locate`] finds them.
+    #[must_use]
+    pub fn locate<S: BuildHasher>(
+        &self,
+        length: usize,
+        wanted: &HashSet<Checksum, S>,
+    ) -> Vec<(Lines, Checksum)> {
+        let values = &self.values;
+        if length == 0 || values.len() < length {
+            return Vec::new();
+        }
+        let base = base();
+        let top = power(base, length - 1);
+        let mut fingerprint = values[..length]
+            .iter()
+            .fold(0, |sum, value| add(multiply(sum, base), value.following));
+        let mut found = Vec::new();
+        for start in 0..=values.len() - length {
+            let end = start + length - 1;
+            if start > 0 {
+                let dropped = multiply(values[start - 1].following, top);
+                fingerprint = add(
+                    multiply(subtract(fingerprint, dropped), base),
+                    values[end].following,
+                );
+            }
+            if self.blank[start] || self.blank[end] {
+                continue;
+            }
+            let correction = subtract(values[start].first, values[start].following);
+            let window = Checksum(add(fingerprint, multiply(correction, top)));
+            if wanted.contains(&window) {
+                let lines = Lines {
+                    first: start + 1,
+                    last: end + 1,
+                };
+                found.push((lines, window));
+            }
+        }
+        found
+    }
 }
 
 /// The value of a line inside a window that starts above it, and its value

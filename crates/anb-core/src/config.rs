@@ -143,11 +143,17 @@ pub struct Delivery {
     pub prompt: bool,
 }
 
+/// The default of `limits.rules`, in characters: the smaller of one percent
+/// of the smallest default context window among the supported harnesses
+/// (10,832 to 12,696 characters, by an offline count of tokens in real rule
+/// lists) and the 10,000 characters Claude Code documents for the text of
+/// one hook, past which a session-start text is cut short.
+pub const RULES_LIMIT: u32 = 10_000;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Limits {
-    /// Characters allowed in the titles of the rules without paths. `None`
-    /// until a file sets it: the format has no measured default yet.
-    pub rules: Option<u32>,
+    /// Characters allowed in the title lines of the rules without paths.
+    pub rules: u32,
     pub prompt: u32,
 }
 
@@ -196,7 +202,7 @@ impl Default for Config {
                 prompt: true,
             },
             limits: Limits {
-                rules: None,
+                rules: RULES_LIMIT,
                 prompt: 3,
             },
             task: TaskSettings {
@@ -330,8 +336,8 @@ const SETTINGS: &[Setting] = &[
         key: "limits.rules",
         form: Form::Count,
         local: false,
-        set: |config, value| assign(count(value).map(Some), &mut config.limits.rules),
-        current: |config| config.limits.rules.map(integer),
+        set: |config, value| assign(count(value), &mut config.limits.rules),
+        current: |config| Some(integer(config.limits.rules)),
     },
     Setting {
         key: "limits.prompt",

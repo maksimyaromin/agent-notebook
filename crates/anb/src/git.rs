@@ -7,6 +7,7 @@
 //! in time is killed and has answered nothing.
 
 use anb_core::history::{Commit, History, Removal, Rename};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -27,9 +28,10 @@ pub fn common_dir(project: &Path) -> Option<PathBuf> {
     Some(PathBuf::from(path.trim()))
 }
 
-/// Long enough for any answer git reads off a local disk, short enough that
-/// a wedged one is a pause and not a hang.
-pub(crate) const DEADLINE: Duration = Duration::from_secs(2);
+/// How long a git call may take before it is killed: 1 second, the slowest
+/// call measured on a notebook of 4,330 records (97 milliseconds, the last
+/// commits of 420 files asked at once) rounded up to the next whole second.
+pub(crate) const DEADLINE: Duration = Duration::from_secs(1);
 
 /// How often the deadline is checked. Short enough to cost a fast answer
 /// almost nothing, long enough not to spin.
@@ -159,8 +161,10 @@ pub struct GitHistory {
     root: PathBuf,
 }
 
-/// A commit's abbreviated hash, author, date and subject, one field each.
-const COMMIT_FORMAT: &str = "--format=%h%x00%an%x00%ad%x00%s";
+/// A commit's abbreviated hash, author, date and subject, one field each,
+/// after a byte that no path or subject holds, which starts each commit in
+/// a log that lists the commits' files.
+const COMMIT_FORMAT: &str = "--format=%x01%h%x00%an%x00%ad%x00%s";
 
 impl GitHistory {
     /// The history of the repository at `root`; `None` where there is none
@@ -171,74 +175,191 @@ impl GitHistory {
         let history = GitHistory {
             root: root.to_path_buf(),
         };
-        let shallow = history.ask(&["rev-parse", "--is-shallow-repository"])?;
+        let shallow = history.ask(&["rev-parse", "--is-shallow-repository"], String::new())?;
         (shallow.trim() == "false").then_some(history)
     }
 
-    fn ask(&self, args: &[&str]) -> Option<String> {
+    fn ask(&self, args: &[&str], query: String) -> Option<String> {
         let bytes = answered(
             Command::new("git").current_dir(&self.root).args(args),
-            String::new(),
+            query,
         )?;
         String::from_utf8(bytes).ok()
     }
 
-    fn commits(&self, args: &[&str]) -> Vec<Commit> {
-        let mut command = vec!["log", COMMIT_FORMAT, "--date=short"];
+    /// The commits of `git log <args>` limited to `paths`, newest first,
+    /// each with the paths it changed: those of `paths` or below them. A
+    /// merge counts as changing a path only where it differs from every
+    /// parent, which is when `git log` limited to that one path shows it.
+    /// The paths go to git on standard input, so their number is not bound
+    /// by the length of a command line.
+    fn touched(&self, args: &[&str], paths: &[String]) -> Vec<(Commit, Vec<String>)> {
+        if paths.is_empty() {
+            return Vec::new();
+        }
+        let mut command = vec![
+            "log",
+            COMMIT_FORMAT,
+            "--date=short",
+            "-c",
+            "--name-only",
+            "-z",
+            "--stdin",
+        ];
         command.extend_from_slice(args);
-        self.ask(&command)
-            .map(|answer| answer.lines().filter_map(commit).collect())
-            .unwrap_or_default()
+        let mut query = String::from("--\n");
+        for path in paths {
+            query.push_str(path);
+            query.push('\n');
+        }
+        let wanted: HashSet<&str> = paths.iter().map(String::as_str).collect();
+        let Some(answer) = self.ask(&command, query) else {
+            return Vec::new();
+        };
+        answer
+            .split('\u{1}')
+            .filter_map(|entry| {
+                let mut fields = entry.split('\0');
+                let commit = commit(&mut fields)?;
+                let mut changed: Vec<String> = Vec::new();
+                for name in fields.map(|name| name.trim_start_matches('\n')) {
+                    for path in owners(name, &wanted) {
+                        if !changed.iter().any(|known| known == path) {
+                            changed.push(path.to_owned());
+                        }
+                    }
+                }
+                Some((commit, changed))
+            })
+            .collect()
     }
+
+    /// The changes of each of `commits`, with renames detected, as
+    /// `git show -M --name-status` prints them: a status and one path, or a
+    /// status and two paths for a rename or a copy.
+    fn shown(&self, commits: &BTreeSet<String>) -> HashMap<String, Vec<NameStatus>> {
+        if commits.is_empty() {
+            return HashMap::new();
+        }
+        let mut command = vec!["show", "-M", "--name-status", "-z", "--format=%x01%h"];
+        command.extend(commits.iter().map(String::as_str));
+        let Some(answer) = self.ask(&command, String::new()) else {
+            return HashMap::new();
+        };
+        let mut shown = HashMap::new();
+        for entry in answer.split('\u{1}').filter(|entry| !entry.is_empty()) {
+            let mut fields = entry
+                .split('\0')
+                .map(|field| field.trim_matches('\n'))
+                .filter(|field| !field.is_empty());
+            let Some(id) = fields.next() else {
+                continue;
+            };
+            let mut changes = Vec::new();
+            while let Some(status) = fields.next() {
+                let Some(from) = fields.next() else {
+                    break;
+                };
+                let to = if status.starts_with(['R', 'C']) {
+                    fields.next()
+                } else {
+                    None
+                };
+                changes.push(NameStatus {
+                    status: status.to_owned(),
+                    from: from.to_owned(),
+                    to: to.map(str::to_owned),
+                });
+            }
+            shown.insert(id.to_owned(), changes);
+        }
+        shown
+    }
+}
+
+/// One line of `git show --name-status`.
+struct NameStatus {
+    status: String,
+    from: String,
+    to: Option<String>,
 }
 
 impl History for GitHistory {
-    fn last_commit(&self, path: &str) -> Option<Commit> {
-        self.commits(&["-1", "--", path]).into_iter().next()
-    }
-
-    fn commits_since(&self, path: &str, since: &str) -> Vec<Commit> {
-        self.commits(&[&format!("{since}..HEAD"), "--", path])
-    }
-
-    fn removal(&self, path: &str) -> Option<Removal> {
-        let last = self
-            .commits(&["--full-history", "-1", "--", path])
-            .into_iter()
-            .next()?;
-        let changes = self.ask(&["show", "-M", "--name-status", "-z", "--format=", &last.id])?;
-        let inside = format!("{path}/");
-        let mut gone = false;
-        let mut renames = Vec::new();
-        let mut fields = changes.split('\0').filter(|field| !field.is_empty());
-        while let Some(status) = fields.next() {
-            let (from, to) = match status.as_bytes().first() {
-                Some(b'R' | b'C') => (fields.next()?, fields.next()),
-                _ => (fields.next()?, None),
-            };
-            if status.starts_with(['D', 'R']) && (from == path || from.starts_with(&inside)) {
-                gone = true;
-            }
-            if let (Some(to), Some(similarity)) = (to, status.strip_prefix('R')) {
-                renames.push(Rename {
-                    from: from.to_owned(),
-                    to: to.to_owned(),
-                    similarity: similarity.parse().unwrap_or_default(),
-                });
+    fn last_commits(&self, paths: &[String]) -> BTreeMap<String, Commit> {
+        let mut found = BTreeMap::new();
+        for (commit, changed) in self.touched(&["HEAD"], paths) {
+            for path in changed {
+                found.entry(path).or_insert_with(|| commit.clone());
             }
         }
-        gone.then_some(Removal {
-            commit: last,
-            renames,
-        })
+        found
+    }
+
+    fn commits_since(&self, since: &str, paths: &[String]) -> BTreeMap<String, Vec<Commit>> {
+        let mut found: BTreeMap<String, Vec<Commit>> = BTreeMap::new();
+        for (commit, changed) in self.touched(&[&format!("{since}..HEAD")], paths) {
+            for path in changed {
+                found.entry(path).or_default().push(commit.clone());
+            }
+        }
+        found
+    }
+
+    fn removals(&self, paths: &[String]) -> BTreeMap<String, Removal> {
+        let mut last: BTreeMap<String, Commit> = BTreeMap::new();
+        for (commit, changed) in self.touched(&["--full-history", "HEAD"], paths) {
+            for path in changed {
+                last.entry(path).or_insert_with(|| commit.clone());
+            }
+        }
+        let shown = self.shown(&last.values().map(|commit| commit.id.clone()).collect());
+        last.into_iter()
+            .filter_map(|(path, commit)| {
+                let changes = shown.get(&commit.id)?;
+                let removal = removal(&path, commit, changes)?;
+                Some((path, removal))
+            })
+            .collect()
     }
 }
 
-/// A commit from one line of [`COMMIT_FORMAT`].
-fn commit(line: &str) -> Option<Commit> {
-    let mut fields = line.splitn(4, '\0');
+/// The removal of `path` in `commit`, whose changes are `changes`: every
+/// rename the commit made, when it deleted or renamed `path` or a file
+/// below it; `None` when it did neither.
+fn removal(path: &str, commit: Commit, changes: &[NameStatus]) -> Option<Removal> {
+    let inside = format!("{path}/");
+    let gone = changes.iter().any(|change| {
+        change.status.starts_with(['D', 'R'])
+            && (change.from == path || change.from.starts_with(&inside))
+    });
+    let renames = changes
+        .iter()
+        .filter_map(|change| {
+            let similarity = change.status.strip_prefix('R')?;
+            Some(Rename {
+                from: change.from.clone(),
+                to: change.to.clone()?,
+                similarity: similarity.parse().unwrap_or_default(),
+            })
+        })
+        .collect();
+    gone.then_some(Removal { commit, renames })
+}
+
+/// The paths of `wanted` that `name`, a file a commit changed, is or lies
+/// below.
+fn owners<'a>(name: &'a str, wanted: &HashSet<&str>) -> impl Iterator<Item = &'a str> {
+    let ancestors = name
+        .match_indices('/')
+        .map(|(slash, _)| &name[..slash])
+        .chain(std::iter::once(name));
+    ancestors.filter(|path| wanted.contains(path))
+}
+
+/// A commit from the first four fields of an entry of [`COMMIT_FORMAT`].
+fn commit<'a>(fields: &mut impl Iterator<Item = &'a str>) -> Option<Commit> {
     Some(Commit {
-        id: fields.next()?.to_owned(),
+        id: fields.next().filter(|id| !id.is_empty())?.to_owned(),
         author: fields.next()?.to_owned(),
         date: fields.next()?.to_owned(),
         subject: fields.next()?.to_owned(),
@@ -264,6 +385,17 @@ mod tests {
     fn a_command_that_is_not_there_answers_nothing() {
         assert_eq!(
             answered(&mut Command::new("anb-no-such-program"), String::new()),
+            None
+        );
+    }
+
+    #[test]
+    fn a_command_that_answers_after_one_second_answers_nothing() {
+        assert_eq!(
+            answered(
+                Command::new("sh").args(["-c", "sleep 1.5; echo late"]),
+                String::new()
+            ),
             None
         );
     }

@@ -1,5 +1,6 @@
 //! One timed run of an operation, and the runs of it.
 
+use std::io::Write as _;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -19,15 +20,45 @@ pub fn run_command(
     home: &Path,
     expected: i32,
 ) -> Result<Duration, String> {
+    run_with_input(program, args, &[], dir, home, expected)
+}
+
+/// [`run_command`] with `input` on the program's standard input, written
+/// whole before the program's end is awaited. The variables through which
+/// an agent's session reaches the program are removed, so that a hook run
+/// from inside a session writes nothing into it.
+///
+/// # Errors
+/// Those of [`run_command`].
+pub fn run_with_input(
+    program: &Path,
+    args: &[&str],
+    input: &[u8],
+    dir: &Path,
+    home: &Path,
+    expected: i32,
+) -> Result<Duration, String> {
     let started = Instant::now();
-    let status = Command::new(program)
+    let mut child = Command::new(program)
         .args(args)
         .current_dir(dir)
         .env("HOME", home)
-        .stdin(Stdio::null())
+        .env_remove("CLAUDE_ENV_FILE")
+        .env_remove("ANB_SESSION")
+        .env_remove("ANB_AGENT")
+        .env_remove("ANB_NOTEBOOK")
+        .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
-        .status()
+        .spawn()
+        .map_err(|error| format!("{}: {error}", program.display()))?;
+    if let Some(mut stdin) = child.stdin.take() {
+        // A program that ends without reading its input closes the pipe;
+        // its exit code still decides the run.
+        let _ = stdin.write_all(input);
+    }
+    let status = child
+        .wait()
         .map_err(|error| format!("{}: {error}", program.display()))?;
     let elapsed = started.elapsed();
     if status.code() == Some(expected) {
@@ -82,6 +113,21 @@ mod tests {
         let home = tempfile::tempdir().unwrap();
         let script = format!("test \"$HOME\" = {}", home.path().display());
         run_command(Path::new("sh"), &["-c", &script], &here, home.path(), 0).unwrap();
+    }
+
+    #[test]
+    fn the_command_reads_the_input_it_is_given() {
+        let here = std::env::current_dir().unwrap();
+        let script = "test \"$(cat)\" = '{\"hook_event_name\":\"SessionStart\"}'";
+        run_with_input(
+            Path::new("sh"),
+            &["-c", script],
+            br#"{"hook_event_name":"SessionStart"}"#,
+            &here,
+            &here,
+            0,
+        )
+        .unwrap();
     }
 
     #[test]

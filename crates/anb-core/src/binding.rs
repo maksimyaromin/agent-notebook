@@ -3,7 +3,7 @@
 mod checksum;
 mod pattern;
 
-pub use checksum::{Checksum, ChecksumError, NotAChecksum, checksum, locate};
+pub use checksum::{Checksum, ChecksumError, LineValues, NotAChecksum, checksum, locate};
 pub use pattern::Pattern;
 
 use serde::Serialize;

@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use anb_core::binding::{Checksum, Lines, checksum, locate};
+use anb_core::binding::{Checksum, LineValues, Lines, checksum, locate};
 use proptest::prelude::*;
 
 /// A line as written: its indentation and its text, empty on a blank line.
@@ -138,5 +138,19 @@ proptest! {
             .collect();
         let wanted: HashSet<Checksum> = windows.iter().map(|(_, found)| *found).collect();
         prop_assert_eq!(locate(&text, length, &wanted), windows);
+    }
+
+    #[test]
+    fn the_line_values_of_a_file_give_every_range_the_checksum_of_its_text(
+        lines in prop::collection::vec(line("[ \t]{0,4}"), 1..20),
+    ) {
+        let text = file(&lines, "\n");
+        let values = LineValues::of(&text);
+        for first in 1..=lines.len() + 1 {
+            for last in first..=lines.len() + 1 {
+                let range = Lines::new(first, last).unwrap();
+                prop_assert_eq!(values.checksum(range), checksum(&text, range));
+            }
+        }
     }
 }

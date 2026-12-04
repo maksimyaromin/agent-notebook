@@ -80,7 +80,7 @@ The check, the three forms of `anb context` and the three questions the check pu
 
 ### Method
 
-`scripts/measure/latency` times the release binary and the git queries. A command is timed from the start of its process to its end, with its output thrown away and an empty home directory, so that the machine's own settings and notebooks do not enter the timing. The three forms of `anb context` are the session start, the first touch of a file that a record binds, and a prompt that names a record. The three git queries are the last commit of a path, the commits since a commit and the removal of a path that git once had, each asked through the library the check uses. The failing check runs in a copy of the repository in which every bound range of lines is broken, half by inserting a line above it and half by changing its first line, and in which one record cannot be read.
+`scripts/measure/latency` times the release binary and the git queries. A command is timed from the start of its process to its end, with its output thrown away and an empty home directory, so that the machine's own settings and notebooks do not enter the timing. The three forms of `anb context` are the session start, the first touch of a file that a record binds, and a prompt that names a record. `anb hook --agent claude-code` is timed on the same three moments, each given the event Claude Code sends, as recorded for the tests of its adapter, in a copy of the repository into which the hook writes its session state; each run is a new session, so each delivers what the first event of a session delivers. The three git queries are the last commit of a path, the commits since a commit and the removal of a path that git once had, each asked through the library the check uses. The check asks the first two about all the paths that need them in one question, and on the synthetic notebook they are timed as the failing check asks them, for its 420 bound files; the rows of the two real notebooks were timed before that change, for one path. The failing check runs in a copy of the repository in which every bound range of lines is broken, half by inserting a line above it and half by changing its first line, and in which one record cannot be read.
 
 Each operation runs 50 times in a row. Fifty runs give halves of 25, enough to read a median from each, and a 95th percentile that is the third slowest run and not the slowest. The program prints the median of each half beside the whole: where the halves differ much, the machine was changing during the runs and the table says so. The three git queries are timed in the process of the program, through the library the check uses, so their times leave out the start of an `anb` process.
 
@@ -124,29 +124,45 @@ This repository, 240 records:
 | git, commits since a commit | 15.9 | 18.7 | 19.1 |
 | git, removal of a path | 58.5 | 94.3 | 101.5 |
 
-A synthetic notebook, 4,330 records, 420 files of bound code broken for the failing check:
+A synthetic notebook, 4,330 records, 420 files of bound code broken for the failing check. The first row of the failing check is the run before the change described below; every other row is a run of the same program on the same notebook after it.
 
 | Operation | Median | 95th | Max |
 |---|---|---|---|
-| check, clean | 327.4 | 588.1 | 621.4 |
-| check, failing | 15,246.8 | 24,675.3 | 28,205.8 |
-| context, session start | 317.4 | 394.2 | 791.3 |
-| context, first touch of a file | 296.8 | 417.2 | 452.8 |
-| context, prompt | 383.1 | 622.7 | 814.9 |
-| git, last commit of a path | 26.3 | 39.0 | 78.3 |
-| git, commits since a commit | 24.0 | 35.4 | 49.3 |
-| git, removal of a path | 37.4 | 44.7 | 48.3 |
+| check, clean | 246.3 | 453.4 | 766.5 |
+| check, failing, before the change | 15,246.8 | 24,675.3 | 28,205.8 |
+| check, failing | 365.1 | 392.8 | 452.4 |
+| context, session start | 251.6 | 260.0 | 271.7 |
+| context, first touch of a file | 202.6 | 214.8 | 227.1 |
+| context, prompt | 205.4 | 249.5 | 264.7 |
+| hook, session start | 251.0 | 273.0 | 277.2 |
+| hook, first touch of a file | 205.3 | 332.7 | 365.0 |
+| hook, prompt | 205.4 | 474.3 | 636.8 |
+| git, last commits of the 420 bound files | 72.9 | 79.9 | 80.7 |
+| git, commits since a commit, of the 420 bound files | 33.2 | 36.0 | 40.3 |
+| git, removal of a path | 28.8 | 34.0 | 36.7 |
 
-Ten times the records cost the clean check about one and a half times as much on the monorepo's notebook, and the context forms two to nine times. The failing check grows with the number of broken bindings and not with the number of records. Of the 420 broken ranges about half only moved and half fail, and the check took 15 seconds, about 36 milliseconds for each, which is near the cost of the three git queries of one binding. The measurement does not separate the moved from the failing, so git as the cause is likely and not shown. No single git call took more than 78 milliseconds.
+The clean check took 327 milliseconds at the median in the run before the change and 246 in the run after it, and its two halves differ by 39 milliseconds in the run after it. The change does not touch a clean check, so the difference is the machine's from one run to the next, and the rows of the context forms are read with the same margin. A hook costs what the form of `anb context` it runs costs, within that margin.
+
+### Why the failing check took 15 seconds
+
+The failing check grew with the number of broken bindings and not with the number of records. To find the cause, a build of the check was timed with timers around each git subprocess and around each stage of the assessment of the bindings: the check of the bound lines in place, the search of the other files for lines that moved, and the questions to git about the lines found nowhere. One failing check on the synthetic notebook took 16.1 seconds. The build with the timers spent it as follows:
+
+| Stage | Seconds | Share |
+|---|---|---|
+| git subprocesses: 840 `git log`, two `git ls-files`, two `git rev-parse` | 15.99 | 99% |
+| reading the bound files and checking their lines in place, twice | 0.06 | under 1% |
+| searching every other file for moved lines, twice | 0.21 | 1% |
+
+Of the 420 broken ranges, the 210 with a line inserted above them were found again in their file. The 210 with their first line changed were found nowhere, and for each of them the check asked git two questions, the commit that last wrote its record and the commits that changed its file since, at about 19 milliseconds a question. The command line also counts the errors `--fix` repairs, and that count assessed every binding a second time, so 210 bindings cost 840 subprocesses.
+
+Since the change, one run of the check assesses the bindings once, for its diagnostics and for the count of repairs together. It reads each bound file once and computes the values of its lines once, for the check in place and for the search at every length. It asks git each of the three questions once for all the bindings that need it: one `git log` for the commits that last wrote the records, one for the commits since each distinct commit among those, and one `git log` with one `git show` for each step of the renames of missing paths. On the synthetic notebook all records were written by one commit, so the failing check asks git two questions instead of 840. The diagnostics are the same, byte for byte, as before the change on this notebook and on a copy of it in which bound files were renamed, renamed twice, deleted, and moved as a directory.
 
 ### The deadlines
 
-The rule is that a deadline is the slowest run measured on the largest notebook, rounded up to the next whole second, the unit the harnesses write their own timeouts in.
+Two deadlines are set from these numbers.
 
-- `anb hook` runs the forms of `anb context`. The slowest of them on the synthetic notebook took 815 milliseconds, which gives 1 second.
-- A git call. The slowest took 78 milliseconds, which gives 1 second.
-
-The margin of the first is 185 milliseconds, thin for a machine under load. The deadline of a git call is 2 seconds in the code and stays so until the proposal is confirmed.
+- A git call is killed after 1 second. The slowest git call measured on the synthetic notebook, over three runs of the program after the change, took 97 milliseconds, the last commits of 420 files in one question, and 1 second is that rounded up to the next whole second, the unit the harnesses write their own timeouts in.
+- `anb hook` gives up after 2 seconds: it prints nothing, returns no permission decision and exits 0, so the session goes on without the text. The deadline is 2.4 times the slowest run, 815 milliseconds, that a form of `anb context` took on the synthetic notebook in the run before the change above. Timed directly, the hook's slowest run there took 637 milliseconds, at a prompt; its medians are 251 milliseconds at the session start and 205 at the first touch of a file and at a prompt.
 
 ### The 1.8 seconds of the search
 
@@ -156,11 +172,13 @@ The specification gives 1.8 seconds for one pass of the search for moved lines o
 
 - One machine, one disk and one git. The first run of each operation may meet a cold cache, and the slowest run is kept in the table for that reason.
 - The synthetic notebook has a tenth of the code of the monorepo, so its failing check understates the search of files and overstates nothing else.
-- No index of names and no subdirectories of the archive were built. At 4,330 records the clean check takes a third of a second, and nothing here shows a need for either.
+- No index of names and no subdirectories of the archive were built. At 4,330 records the clean check takes under a third of a second, and nothing here shows a need for either.
+- On the synthetic notebook a prompt matches no record: each title holds one word that is rare in the notebook, and the prompt rule wants two. The time of the prompt is that of reading the notebook and scoring every record, which a prompt that matches pays as well.
+- The failing check of the synthetic notebook asks git about records that one commit wrote. In a notebook written over many commits, the check asks for the commits since each distinct commit among them, one question each.
 
 ### Why migrating takes seconds
 
-The numbers of this section and of the search above were timed by hand with a shell and a small stand-alone script, not by a committed program.
+The numbers of this section, of the search above and of the stages of the failing check were timed by hand with a shell and a small stand-alone script, not by a committed program.
 
 Migrating the monorepo's notebook (437 files) took 4.4 to 6.3 seconds over three runs, of which the plan took 0.08 to 0.26 seconds. The rest is writing: each file is written to a temporary file, synced, renamed, and its directory synced, and on macOS `File::sync_all` flushes to the disk itself. 437 such writes took 5.6 seconds in a stand-alone test with a full flush and 0.55 seconds with a plain `fsync`.
 
@@ -197,10 +215,10 @@ At those ratios one percent of 272,000 tokens is between 10,832 and 12,696 chara
 
 ### Result
 
-The measurement does not set the default. Three things are missing, and `limits.rules` stays unset, so the check holds the lines to the 10,000 characters of a Claude Code hook.
+The default of `limits.rules` is 10,000 characters, the smaller of two numbers. One percent of the smallest default context window named above is between 10,832 and 12,696 characters by the offline count. Claude Code documents 10,000 characters for the text of one hook, and a session-start text longer than that is cut short. A team's `config.toml` can raise or lower the limit.
+
+Three things the count above could not settle. A real count that put one percent of the smallest window below 10,000 characters would make that number the default.
 
 - Anthropic's counter runs only over the network (`POST /v1/messages/count_tokens`), and nothing was sent. The text to count is the output of `rule-limit --text`, with the model `claude-opus-5-5`.
 - The tokenizer of the GPT-6 models is in no counter that runs offline: the tiktoken crate has no entry for them, so `o200k_base` above is an assumption about them.
 - Pi names no default model, so the smallest one cannot be named.
-
-If the ratio of the real counters is near the ones above, one percent of the smallest window named is about 11,000 characters, above the 10,000 of the hook, and the hook's cap would be the bound that binds.

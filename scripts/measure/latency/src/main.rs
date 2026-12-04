@@ -5,11 +5,13 @@
 //! [REPOSITORY]...`
 //!
 //! A repository is measured where it stands, except that the failing check
-//! runs in a copy under the scratch directory, with its bindings broken.
+//! runs in a copy under the scratch directory, with its bindings broken, and
+//! the hook in another copy there, into which it writes its session state.
 //! A synthetic notebook is generated under the scratch directory. The home
 //! directory the commands see is an empty one there.
 
 mod distribution;
+mod hook;
 mod operations;
 mod report;
 #[cfg(test)]
@@ -82,6 +84,9 @@ fn run(run: &Run) -> Result<(), String> {
         let _ = fs::remove_dir_all(&failing);
         target::copy(clean, &failing)?;
         let broken = target::break_bindings(&failing)?;
+        let hooked = run.scratch.join(format!("hook-{index}")).join("hooked");
+        let _ = fs::remove_dir_all(&hooked);
+        target::copy(clean, &hooked)?;
         let probe = Probe::read(clean)?;
         println!(
             "### {name}\n\n{} records, {broken} files of bound code broken for the failing check, {} runs of each operation.\n",
@@ -91,6 +96,7 @@ fn run(run: &Run) -> Result<(), String> {
             binary: &run.binary,
             clean,
             failing: &failing,
+            hooked: &hooked,
             probe: &probe,
             home: &home,
             runs: run.runs,

@@ -2,8 +2,9 @@
 //! and the three questions the check puts to git.
 
 use crate::distribution::Distribution;
+use crate::hook;
 use crate::target::Probe;
-use crate::timing::{repeat, run_command, time};
+use crate::timing::{repeat, run_command, run_with_input, time};
 use anb::git::GitHistory;
 use anb_core::history::History;
 use std::path::Path;
@@ -12,6 +13,8 @@ pub struct Setup<'a> {
     pub binary: &'a Path,
     pub clean: &'a Path,
     pub failing: &'a Path,
+    /// A copy of `clean` that `anb hook` may write its session state into.
+    pub hooked: &'a Path,
     pub probe: &'a Probe,
     pub home: &'a Path,
     pub runs: usize,
@@ -43,19 +46,52 @@ pub fn measure(setup: &Setup) -> Result<Vec<(String, Distribution)>, String> {
             0,
         )?,
     ];
+    let hooked = setup.hooked;
+    let mut session = 0;
+    let mut hook = |name: &str, recorded: &str| {
+        let timings = repeat(setup.runs, || {
+            // A new session each run, so every run delivers what a first
+            // event of a session delivers.
+            session += 1;
+            let input = hook::event(
+                recorded,
+                hooked,
+                &format!("latency-{session}"),
+                &probe.bound,
+                &probe.title,
+            )?;
+            run_with_input(
+                setup.binary,
+                &["hook", "--agent", "claude-code"],
+                input.as_bytes(),
+                hooked,
+                setup.home,
+                0,
+            )
+        })?;
+        Ok::<_, String>((name.to_owned(), shape(&timings)?))
+    };
+    rows.push(hook("hook, session start", hook::SESSION_START)?);
+    rows.push(hook("hook, first touch of a file", hook::FIRST_TOUCH)?);
+    rows.push(hook("hook, prompt", hook::PROMPT)?);
     let history = GitHistory::open(clean).ok_or("the repository has no usable history")?;
     let git = |name: &str, ask: &dyn Fn() -> usize| {
         let timings = repeat(setup.runs, || Ok(time(ask)))?;
         Ok::<_, String>((name.to_owned(), shape(&timings)?))
     };
-    rows.push(git("git, last commit of a path", &|| {
-        usize::from(history.last_commit(&probe.bound).is_some())
+    rows.push(git("git, last commits of the bound files", &|| {
+        history.last_commits(&probe.bound_files).len()
     })?);
-    rows.push(git("git, commits since a commit", &|| {
-        history.commits_since(&probe.bound, &probe.since).len()
-    })?);
+    rows.push(git(
+        "git, commits since a commit of the bound files",
+        &|| {
+            history
+                .commits_since(&probe.since, &probe.bound_files)
+                .len()
+        },
+    )?);
     rows.push(git("git, removal of a path", &|| {
-        usize::from(history.removal(&probe.deleted).is_some())
+        history.removals(std::slice::from_ref(&probe.deleted)).len()
     })?);
     Ok(rows)
 }
@@ -89,13 +125,16 @@ mod tests {
         let scratch = tempfile::tempdir().unwrap();
         let clean = scratch.path().join("clean");
         let failing = scratch.path().join("failing");
+        let hooked = scratch.path().join("hooked");
         synthetic::generate(&clean, 100).unwrap();
         target::copy(&clean, &failing).unwrap();
+        target::copy(&clean, &hooked).unwrap();
         let probe = Probe::read(&clean).unwrap();
         let rows = measure(&Setup {
             binary: &stand_in(scratch.path()),
             clean: &clean,
             failing: &failing,
+            hooked: &hooked,
             probe: &probe,
             home: scratch.path(),
             runs: 3,
@@ -110,8 +149,11 @@ mod tests {
                 "context, session start",
                 "context, first touch of a file",
                 "context, prompt",
-                "git, last commit of a path",
-                "git, commits since a commit",
+                "hook, session start",
+                "hook, first touch of a file",
+                "hook, prompt",
+                "git, last commits of the bound files",
+                "git, commits since a commit of the bound files",
                 "git, removal of a path",
             ]
         );

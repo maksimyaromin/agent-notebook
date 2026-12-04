@@ -471,6 +471,7 @@ version = "0.10.0"
 dependencies = [
  "anb",
  "anb-core",
+ "serde_json",
  "tempfile",
 ]
 

@@ -31,6 +31,7 @@ use std::collections::BTreeSet;
 use std::io::{self, ErrorKind, IsTerminal, Read as _, Write};
 use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
+use std::time::Duration;
 
 #[derive(Debug, Parser)]
 #[command(name = "anb", version, about = catalog::ABOUT)]
@@ -1236,7 +1237,8 @@ fn run_context(start: &Origin, args: &ContextArgs, json: bool) -> Result<ExitCod
 /// its harness reads. It prints nothing when there is nothing to deliver
 /// and always exits 0, so a hook never stops the session it runs in.
 fn run_hook(start: &Origin, args: &HookArgs) -> ExitCode {
-    let harness = args.agent.harness();
+    let agent = args.agent;
+    let harness = agent.harness();
     let mut input = Vec::new();
     if io::stdin().read_to_end(&mut input).is_err() {
         return ExitCode::SUCCESS;
@@ -1254,11 +1256,47 @@ fn run_hook(start: &Origin, args: &HookArgs) -> ExitCode {
             .unwrap_or_else(|| start.directory.clone()),
         notebook: start.notebook.clone(),
     };
-    let text = hook_text(&origin, harness.as_ref(), &event);
-    if !text.is_empty() {
-        let _ = write!(io::stdout(), "{}", harness.reply(&event.moment, &text));
-    }
+    let moment = event.moment.clone();
+    let printed = reply_within(harness.as_ref(), &moment, HOOK_DEADLINE, move || {
+        hook_text(&origin, agent.harness().as_ref(), &event)
+    });
+    let _ = write!(io::stdout(), "{printed}");
     ExitCode::SUCCESS
+}
+
+/// How long `anb hook` works on an event before it prints nothing and
+/// exits 0, leaving the session to go on without the text: 2 seconds, 2.4
+/// times the slowest run, 815 milliseconds, that a form of `anb context`
+/// took on a notebook of 4,330 records.
+const HOOK_DEADLINE: Duration = Duration::from_secs(2);
+
+/// What `anb hook` prints at `moment`: the reply of `harness` around the
+/// text `work` gives within `deadline`; nothing when the text is empty or
+/// not ready by then.
+fn reply_within(
+    harness: &dyn Hooks,
+    moment: &Moment,
+    deadline: Duration,
+    work: impl FnOnce() -> String + Send + 'static,
+) -> String {
+    match within(deadline, work) {
+        Some(text) if !text.is_empty() => harness.reply(moment, &text),
+        _ => String::new(),
+    }
+}
+
+/// What `work` returns within `deadline`; `None` when it has not finished
+/// by then. Unfinished work runs on in its own thread until the process
+/// exits, so a caller that gives up must end the process soon after.
+fn within<T: Send + 'static>(
+    deadline: Duration,
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Option<T> {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = sender.send(work());
+    });
+    receiver.recv_timeout(deadline).ok()
 }
 
 /// What `event` brings to the session, empty when it brings nothing.
@@ -1710,8 +1748,9 @@ fn checked(
         })?;
         notebook = read_notebook(storage, location)?;
     }
-    let diagnostics = check::check(&notebook, tree, history, config)
-        .map_err(tree_unreadable)?
+    let diagnosis = check::diagnose(&notebook, tree, history, config).map_err(tree_unreadable)?;
+    let diagnostics = diagnosis
+        .messages
         .into_iter()
         .filter_map(|message| {
             check::level(&message, config).map(|level| Diagnostic { message, level })
@@ -1730,7 +1769,7 @@ fn checked(
             .filter(|file| file.record_type != Type::Task)
             .map(|file| file.record.paths().len())
             .sum(),
-        fixable: check::fixable(&notebook, tree, history).map_err(tree_unreadable)?,
+        fixable: diagnosis.fixable,
         history: asked,
         styled: false,
         source: &source,
@@ -1817,4 +1856,41 @@ fn tree_unreadable(error: TreeError) -> Box<Message> {
         TreeError::Io { path, detail } => (path, detail),
     };
     Box::new(Message::Unreadable { path, detail })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::mpsc;
+
+    fn prompt() -> Moment {
+        Moment::Prompt {
+            prompt: "Write a function".to_owned(),
+        }
+    }
+
+    #[test]
+    fn a_hook_whose_text_is_not_ready_by_the_deadline_prints_nothing() {
+        let (release, released) = mpsc::channel::<()>();
+        let printed = reply_within(
+            Agent::ClaudeCode.harness().as_ref(),
+            &prompt(),
+            Duration::ZERO,
+            move || {
+                let _ = released.recv();
+                "agent-notebook: a late text".to_owned()
+            },
+        );
+        drop(release);
+        assert_eq!(printed, "");
+    }
+
+    #[test]
+    fn a_hook_whose_text_is_ready_in_time_prints_the_reply_of_its_harness() {
+        let harness = Agent::ClaudeCode.harness();
+        let printed = reply_within(harness.as_ref(), &prompt(), HOOK_DEADLINE, || {
+            "agent-notebook: a text".to_owned()
+        });
+        assert_eq!(printed, harness.reply(&prompt(), "agent-notebook: a text"));
+    }
 }

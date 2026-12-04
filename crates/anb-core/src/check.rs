@@ -8,7 +8,7 @@
 mod assessment;
 mod repair;
 
-pub use repair::{Change, FixError, Repair, fix, fixable};
+pub use repair::{Change, FixError, Repair, fix};
 
 use crate::config::Config;
 use crate::context;
@@ -21,11 +21,6 @@ use crate::tree::{Kind, Tree, TreeError};
 use assessment::{Finding, Status};
 use serde::Serialize;
 use std::collections::BTreeMap;
-
-/// The cap Claude Code puts on the text of a hook. Until `limits.rules` has
-/// a measured default, the title lines of the rules without paths are held
-/// to it, since a session-start text that passes it is cut short.
-const HOOK_TEXT_CAP: usize = 10_000;
 
 /// A diagnostic lists this many places, then counts the rest.
 const PLACES_SHOWN: usize = 3;
@@ -103,6 +98,44 @@ pub fn check(
     history: &impl History,
     config: &Config,
 ) -> Result<Vec<Message>, TreeError> {
+    let assessed = assessment::assess(notebook, live(notebook), tree, history)?;
+    Ok(messages(notebook, tree, config, assessed))
+}
+
+/// The diagnostics of [`check`], and how many of their errors [`fix`]
+/// repairs.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Diagnosis {
+    pub messages: Vec<Message>,
+    pub fixable: usize,
+}
+
+/// What [`check`] returns, with the count of the errors [`fix`] repairs,
+/// from one assessment of the bindings.
+///
+/// # Errors
+/// The first [`TreeError`] of a listing, or of a read other than a file
+/// that is missing.
+pub fn diagnose(
+    notebook: &Notebook,
+    tree: &impl Tree,
+    history: &impl History,
+    config: &Config,
+) -> Result<Diagnosis, TreeError> {
+    let assessed = assessment::assess(notebook, live(notebook), tree, history)?;
+    let fixable = repair::fixable(notebook, &assessed, tree)?;
+    Ok(Diagnosis {
+        messages: messages(notebook, tree, config, assessed),
+        fixable,
+    })
+}
+
+fn messages(
+    notebook: &Notebook,
+    tree: &impl Tree,
+    config: &Config,
+    assessed: Vec<assessment::Assessed>,
+) -> Vec<Message> {
     let mut messages = config.problems.clone();
     messages.extend(notebook.messages().iter().cloned());
     let settings = notebook.settings_file();
@@ -110,7 +143,7 @@ pub fn check(
         messages.extend(fields(file, config, &settings));
         messages.extend(references(notebook, tree, file));
     }
-    for assessed in assessment::assess(notebook, live(notebook), tree, history)? {
+    for assessed in assessed {
         messages.extend(assessed.message());
     }
     messages.extend(cycles(notebook));
@@ -118,7 +151,7 @@ pub fn check(
     messages.extend(rules_over_limit(notebook, config));
     messages.extend(shared_branches(notebook));
     messages.retain(|message| level(message, config).is_some());
-    Ok(messages)
+    messages
 }
 
 /// The diagnostic of each item of the `paths` of `file`, in their order;
@@ -436,10 +469,7 @@ fn rules_over_limit(notebook: &Notebook, config: &Config) -> Option<Message> {
         .map(|file| file.record.title())
         .collect();
     let size = context::rule_lines_size(titles.iter().copied());
-    let limit = config
-        .limits
-        .rules
-        .map_or(HOOK_TEXT_CAP, |limit| limit as usize);
+    let limit = config.limits.rules as usize;
     (size > limit).then(|| Message::RulesOverLimit {
         directory: format!("{}/rules/", notebook.directory()),
         settings: notebook.settings_file(),

@@ -67,9 +67,10 @@ mod a_notebook_created_today {
     }
 
     #[test]
-    fn has_no_rule_limit_until_one_is_set() {
-        assert_eq!(load(ONE_LINE).limits.rules, None);
-        assert_eq!(load("[limits]\nrules = 4000\n").limits.rules, Some(4000));
+    fn holds_the_rules_to_ten_thousand_characters_until_a_file_sets_another_limit() {
+        assert_eq!(load(ONE_LINE).limits.rules, 10_000);
+        assert_eq!(load("[limits]\nrules = 4000\n").limits.rules, 4000);
+        assert_eq!(load("[limits]\nrules = 20000\n").limits.rules, 20_000);
     }
 
     #[test]

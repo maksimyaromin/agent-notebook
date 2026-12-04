@@ -16,6 +16,9 @@ pub struct Probe {
     /// A file a record binds, or else the first file git lists: the file
     /// for the first-touch text.
     pub bound: String,
+    /// Every file a record binds by lines, or else `bound`: the paths the
+    /// check asks git about when every binding fails.
+    pub bound_files: Vec<String>,
     /// A title, for the prompt text.
     pub title: String,
     /// A file that git once had and no longer has: the costly case of the
@@ -32,6 +35,10 @@ impl Probe {
     pub fn read(root: &Path) -> Result<Self, String> {
         let notebook = load(root)?;
         let bound = bound_file(root, &notebook)?;
+        let mut bound_files: Vec<String> = ranges(&notebook).into_keys().collect();
+        if bound_files.is_empty() {
+            bound_files.push(bound.clone());
+        }
         let title = notebook
             .records()
             .iter()
@@ -53,6 +60,7 @@ impl Probe {
         };
         Ok(Self {
             bound,
+            bound_files,
             title,
             deleted,
             since: since.lines().next().unwrap_or_default().to_owned(),

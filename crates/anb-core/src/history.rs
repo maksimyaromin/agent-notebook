@@ -35,18 +35,22 @@ pub struct Removal {
     pub renames: Vec<Rename>,
 }
 
-/// Three questions to git. An adapter answers `None`, or nothing, where its
-/// history does not reach: no git, a shallow clone, a path git never saw.
+/// Three questions to git, each about many paths at once, so that a check
+/// asks each question once and not once for every binding. An answer leaves
+/// out a path where the adapter's history does not reach: no git, a shallow
+/// clone, a path git never saw.
 pub trait History {
-    /// The commit that last wrote `path`.
-    fn last_commit(&self, path: &str) -> Option<Commit>;
+    /// The commit that last wrote each of `paths`.
+    fn last_commits(&self, paths: &[String]) -> BTreeMap<String, Commit>;
 
-    /// The commits that changed `path` after the commit `since`, newest
-    /// first.
-    fn commits_since(&self, path: &str, since: &str) -> Vec<Commit>;
+    /// The commits that changed each of `paths` after the commit `since`,
+    /// newest first. A path no commit changed since has an empty list or
+    /// none.
+    fn commits_since(&self, since: &str, paths: &[String]) -> BTreeMap<String, Vec<Commit>>;
 
-    /// The commit that removed `path`, a file or a directory that is missing.
-    fn removal(&self, path: &str) -> Option<Removal>;
+    /// The commit that removed each of `paths`, files or directories that
+    /// are missing.
+    fn removals(&self, paths: &[String]) -> BTreeMap<String, Removal>;
 }
 
 /// The adapter for a repository without history. It runs in production too,
@@ -55,16 +59,16 @@ pub trait History {
 pub struct NoHistory;
 
 impl History for NoHistory {
-    fn last_commit(&self, _path: &str) -> Option<Commit> {
-        None
+    fn last_commits(&self, _paths: &[String]) -> BTreeMap<String, Commit> {
+        BTreeMap::new()
     }
 
-    fn commits_since(&self, _path: &str, _since: &str) -> Vec<Commit> {
-        Vec::new()
+    fn commits_since(&self, _since: &str, _paths: &[String]) -> BTreeMap<String, Vec<Commit>> {
+        BTreeMap::new()
     }
 
-    fn removal(&self, _path: &str) -> Option<Removal> {
-        None
+    fn removals(&self, _paths: &[String]) -> BTreeMap<String, Removal> {
+        BTreeMap::new()
     }
 }
 
@@ -103,18 +107,26 @@ impl ScriptedHistory {
 }
 
 impl History for ScriptedHistory {
-    fn last_commit(&self, path: &str) -> Option<Commit> {
-        self.last_commits.get(path).cloned()
+    fn last_commits(&self, paths: &[String]) -> BTreeMap<String, Commit> {
+        answers(paths, |path| self.last_commits.get(path).cloned())
     }
 
-    fn commits_since(&self, path: &str, since: &str) -> Vec<Commit> {
-        self.commits
-            .get(&(path.to_owned(), since.to_owned()))
-            .cloned()
-            .unwrap_or_default()
+    fn commits_since(&self, since: &str, paths: &[String]) -> BTreeMap<String, Vec<Commit>> {
+        answers(paths, |path| {
+            self.commits
+                .get(&(path.to_owned(), since.to_owned()))
+                .cloned()
+        })
     }
 
-    fn removal(&self, path: &str) -> Option<Removal> {
-        self.removals.get(path).cloned()
+    fn removals(&self, paths: &[String]) -> BTreeMap<String, Removal> {
+        answers(paths, |path| self.removals.get(path).cloned())
     }
+}
+
+fn answers<T>(paths: &[String], answer: impl Fn(&str) -> Option<T>) -> BTreeMap<String, T> {
+    paths
+        .iter()
+        .filter_map(|path| Some((path.clone(), answer(path)?)))
+        .collect()
 }
