@@ -104,6 +104,12 @@ pub enum Message {
         file: String,
         entry: String,
     },
+    /// `file` has the line that opens anb's instruction block and no line
+    /// that closes it, so anb cannot tell its block from the rest of the
+    /// file and leaves the file as it is.
+    UnclosedBlock {
+        file: String,
+    },
     BadFrontmatter {
         record: Name,
         #[serde(flatten)]

@@ -6,7 +6,7 @@ use crate::fs_storage::{
     FsStorage, NOTEBOOK_DIR, NOTEBOOK_ENV, personal_root, project_anchor, user_root,
 };
 use crate::git::{self, GitHistory};
-use crate::harness::{ClaudeCode, Directories, Event, Harness, Moment, Pi, RuleLinks};
+use crate::harness::{ClaudeCode, Codex, Directories, Event, Hooks, Moment, Pi, RuleLinks};
 use crate::report::{
     self, BindingStatus, Diagnostic, Format, Link, Referral, Report, View, WorkingFile,
 };
@@ -232,13 +232,15 @@ struct HookArgs {
 #[derive(Debug, Clone, Copy, ValueEnum)]
 enum Agent {
     ClaudeCode,
+    Codex,
     Pi,
 }
 
 impl Agent {
-    fn harness(self) -> Box<dyn Harness> {
+    fn harness(self) -> Box<dyn Hooks> {
         match self {
             Agent::ClaudeCode => Box::new(ClaudeCode),
+            Agent::Codex => Box::new(Codex),
             Agent::Pi => Box::new(Pi),
         }
     }
@@ -1260,7 +1262,7 @@ fn run_hook(start: &Origin, args: &HookArgs) -> ExitCode {
 }
 
 /// What `event` brings to the session, empty when it brings nothing.
-fn hook_text(origin: &Origin, harness: &dyn Harness, event: &Event) -> String {
+fn hook_text(origin: &Origin, harness: &dyn Hooks, event: &Event) -> String {
     let Ok(location) = locate(origin, false) else {
         return String::new();
     };
@@ -1298,7 +1300,7 @@ fn hook_text(origin: &Origin, harness: &dyn Harness, event: &Event) -> String {
     };
     let lines = match &event.moment {
         Moment::SessionStart { .. } => hook.session_start(),
-        Moment::Touch { path } => hook.first_touch(path),
+        Moment::Touch { paths } => hook.first_touch(paths),
         Moment::Prompt { prompt } => Ok(hook.prompt(prompt)),
     };
     match lines {
@@ -1314,7 +1316,7 @@ struct ReadFailed;
 struct Hook<'a> {
     origin: &'a Origin,
     location: &'a Location,
-    harness: &'a dyn Harness,
+    harness: &'a dyn Hooks,
     config: &'a Config,
     notebook: &'a Notebook,
     tree: &'a WorkingTree,
@@ -1352,32 +1354,51 @@ impl Hook<'_> {
         ))
     }
 
-    /// The first-touch text of the file at `path`: the records bound to
-    /// it that this session has not received, the rules this hook lists
-    /// among them.
-    fn first_touch(&self, path: &Path) -> Result<Vec<String>, ReadFailed> {
-        let Ok(path) = repository_path(&self.location.root, &self.origin.directory, path) else {
-            return Ok(Vec::new());
-        };
-        let mut touch = context::touch(self.notebook, self.tree, &path, &self.delivered())
-            .map_err(|_| ReadFailed)?;
+    /// The first-touch text of the files at `paths`: for each, the
+    /// records bound to it that this session has not received, the rules
+    /// this hook lists among them. A record bound to several of the files
+    /// stands under the first, and the texts share the harness's cap.
+    fn first_touch(&self, paths: &[PathBuf]) -> Result<Vec<String>, ReadFailed> {
         let listed = self.listed_rules();
-        touch.records.retain(|record| {
-            record.record_type != Type::Rule
-                || match self.notebook.find(&record.name).map(|file| file.place) {
-                    Some(Place::Shared) => listed.shared,
-                    Some(Place::Local) => listed.local,
-                    _ => false,
-                }
-        });
-        let fitted =
-            catalog::hook_first_touch(&touch, listed.shared || listed.local, self.harness.cap());
-        self.remember(
-            touch.records[..fitted.shown]
+        let mut delivered = self.delivered();
+        let mut lines: Vec<String> = Vec::new();
+        for path in paths {
+            let Ok(path) = repository_path(&self.location.root, &self.origin.directory, path)
+            else {
+                continue;
+            };
+            let mut touch = context::touch(self.notebook, self.tree, &path, &delivered)
+                .map_err(|_| ReadFailed)?;
+            touch.records.retain(|record| {
+                record.record_type != Type::Rule
+                    || match self.notebook.find(&record.name).map(|file| file.place) {
+                        Some(Place::Shared) => listed.shared,
+                        Some(Place::Local) => listed.local,
+                        _ => false,
+                    }
+            });
+            let taken = if lines.is_empty() {
+                0
+            } else {
+                catalog::printed_length(&lines) + "\n\n".len()
+            };
+            let room = self.harness.cap().saturating_sub(taken);
+            let fitted = catalog::hook_first_touch(&touch, listed.shared || listed.local, room);
+            let shown: Vec<Name> = touch.records[..fitted.shown]
                 .iter()
-                .map(|record| &record.name),
-        );
-        Ok(fitted.lines)
+                .map(|record| record.name.clone())
+                .collect();
+            self.remember(shown.iter());
+            delivered.extend(shown);
+            if fitted.lines.is_empty() || catalog::printed_length(&fitted.lines) > room {
+                continue;
+            }
+            if !lines.is_empty() {
+                lines.push(String::new());
+            }
+            lines.extend(fitted.lines);
+        }
+        Ok(lines)
     }
 
     /// What `prompt` brings: the records it names that this session has

@@ -116,6 +116,10 @@ error[not-managed]: .claude/rules/agent-notebook exists and anb did not write it
  |
  = help: add this by hand: .claude/rules/agent-notebook -> ../../.agent-notebook/rules; or move the file away and run the command again
 
+error[unclosed-block]: AGENTS.md has the line <!-- agent-notebook:begin --> and no line <!-- agent-notebook:end --> after it
+ |
+ = help: add the line <!-- agent-notebook:end --> where the block ends, or remove the line <!-- agent-notebook:begin -->, then run the command again
+
 error[no-frontmatter]: .agent-notebook/notes/note.parcel-scale.md does not begin with a frontmatter block
 --> .agent-notebook/notes/note.parcel-scale.md
  = help: a record begins with a line of three hyphens, its fields, and a second line of three hyphens
@@ -600,7 +604,7 @@ error[duplicate-name]: a record named decision.prompts-are-in-english exists
  = note: ~/.agent-notebook/archive/decisions/decision.prompts-are-in-english.md
  = help: keep the record where it is
 
-     Summary 19,526 records, 1 binding: 89 errors, 12 warnings
+     Summary 19,526 records, 1 binding: 90 errors, 12 warnings
              6 errors can be fixed with `anb check --fix`
 
        Fixed decision.price-change-leaves-placed-orders
@@ -633,6 +637,7 @@ error[not-managed] .claude/settings.json is not valid JSON
 error[not-managed] the hooks in .claude/settings.json are not in the shape the harness documents
 error[skill-differs] .claude/skills/anb/SKILL.md differs from what anb skill writes
 error[not-managed] .claude/rules/agent-notebook exists and anb did not write it
+error[unclosed-block] AGENTS.md has the line <!-- agent-notebook:begin --> and no line <!-- agent-notebook:end --> after it
 .agent-notebook/notes/note.parcel-scale.md: error[no-frontmatter] .agent-notebook/notes/note.parcel-scale.md does not begin with a frontmatter block
 .agent-notebook/notes/note.parcel-scale.md:2:8: error[bad-frontmatter] the frontmatter is not a list of fields
 .agent-notebook/notes/Usage Meter.md: error[bad-name] .agent-notebook/notes/Usage Meter.md is not named <word>.<slug>.md
@@ -710,7 +715,7 @@ error[project-reference] decision.prompts-are-in-english refers to 2 records of 
 error[project-reference] 1 record of this project refers to decision.prompts-are-in-english
 error[project-reference] 2 records of the global notebook refer to decision.prompts-are-in-english
 error[duplicate-name] a record named decision.prompts-are-in-english exists
-     Summary 19,526 records, 1 binding: 89 errors, 12 warnings
+     Summary 19,526 records, 1 binding: 90 errors, 12 warnings
              6 errors can be fixed with `anb check --fix`
 
 warning[bad-config]: delivery.rules cannot be "lists"
@@ -1063,6 +1068,15 @@ agent-notebook: 4 records are bound to crates/anb/src/git.rs
 4 more records are bound here: `anb list --path crates/anb/src/git.rs`
 
 agent-notebook: the notebook could not be read. Run `anb check`.
+
+This repository keeps what the team knows in `.agent-notebook/`, one Markdown file per record: `rules/`, `decisions/`, `notes/` and `tasks/`. `archive/` holds records that have ended.
+Before you decide how something should work, look for a record: `anb list <text>` searches names and titles, and the files are plain Markdown.
+If no line beginning `agent-notebook:` was printed when this session started, run `anb context` now, and run `anb context <path>` before you change a file.
+`anb --help` lists the commands.
+
+This repository keeps what the team knows in `.agent-notebook/`, one Markdown file per record: `rules/`, `decisions/`, `notes/` and `tasks/`. `archive/` holds records that have ended.
+Before you decide how something should work, look for a record: `anb list <text>` searches names and titles, and the files are plain Markdown.
+`anb --help` lists the commands.
 
 ---
 name: anb

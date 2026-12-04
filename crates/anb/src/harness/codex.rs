@@ -1,0 +1,138 @@
+//! Codex: hook entries in `.codex/hooks.json`, events as its hooks page
+//! documents them, the reply in `hookSpecificOutput.additionalContext`
+//! and the instruction block in `AGENTS.md`.
+
+use super::agents_md::AGENTS_MD;
+use super::hook_file::HookFile;
+use super::{Edits, Event, Harness, Hooks, Moment, block};
+use anb_core::config::Delivery;
+use anb_core::message::Message;
+use serde::Deserialize;
+use serde_json::json;
+use std::path::{Path, PathBuf};
+
+pub struct Codex;
+
+/// Where Codex reads a trusted project's hooks, from the repository root.
+const HOOKS_JSON: &str = ".codex/hooks.json";
+
+/// Codex reads files through shell commands, which name no file in a form
+/// a hook can rely on, so the first touch of a file is the patch that
+/// changes it.
+const HOOKS: HookFile = HookFile {
+    file: HOOKS_JSON,
+    command: "anb hook --agent codex",
+    touch: "apply_patch",
+};
+
+/// The lines of an `apply_patch` patch that name a file: one that is
+/// added, changed, deleted, or the new path of a moved one.
+const FILE_LINES: [&str; 4] = [
+    "*** Add File: ",
+    "*** Update File: ",
+    "*** Delete File: ",
+    "*** Move to: ",
+];
+
+/// The fields of a hook event that `anb hook` reads.
+#[derive(Deserialize)]
+struct HookInput {
+    hook_event_name: String,
+    session_id: Option<String>,
+    cwd: Option<PathBuf>,
+    source: Option<String>,
+    prompt: Option<String>,
+    tool_name: Option<String>,
+    tool_input: Option<ToolInput>,
+}
+
+#[derive(Deserialize)]
+struct ToolInput {
+    /// The patch, for `apply_patch`.
+    command: Option<String>,
+}
+
+impl Harness for Codex {
+    fn install(&self, repository: &Path, delivery: &Delivery) -> Result<Edits, Box<Message>> {
+        Ok(vec![
+            (HOOKS_JSON.into(), HOOKS.install(repository, delivery)?),
+            (
+                AGENTS_MD.into(),
+                block::write(repository, AGENTS_MD, delivery)?,
+            ),
+        ])
+    }
+
+    fn remove(&self, repository: &Path) -> Result<Edits, Box<Message>> {
+        Ok(vec![
+            (HOOKS_JSON.into(), HOOKS.remove(repository)?),
+            (AGENTS_MD.into(), block::remove(repository, AGENTS_MD)?),
+        ])
+    }
+}
+
+impl Hooks for Codex {
+    /// Codex's hooks page caps a hook text at roughly 2,500 tokens and
+    /// replaces a longer one with a preview and a file path. Codex counts a
+    /// text's tokens as its UTF-8 bytes divided by four, and no character
+    /// takes more than four bytes, so 2,500 characters always fit.
+    fn cap(&self) -> usize {
+        2_500
+    }
+
+    fn event(&self, input: &[u8]) -> Option<Event> {
+        let input: HookInput = serde_json::from_slice(input).ok()?;
+        let moment = match input.hook_event_name.as_str() {
+            "SessionStart" => Moment::SessionStart {
+                fresh: matches!(
+                    input.source.as_deref(),
+                    Some("startup" | "clear" | "compact")
+                ),
+            },
+            "UserPromptSubmit" => Moment::Prompt {
+                prompt: input.prompt?,
+            },
+            "PreToolUse" if input.tool_name.as_deref() == Some("apply_patch") => Moment::Touch {
+                paths: patched(&input.tool_input?.command?),
+            },
+            _ => return None,
+        };
+        Some(Event {
+            moment,
+            session: input.session_id,
+            directory: input.cwd,
+        })
+    }
+
+    fn reply(&self, moment: &Moment, text: &str) -> String {
+        let event = match moment {
+            Moment::SessionStart { .. } => "SessionStart",
+            Moment::Touch { .. } => "PreToolUse",
+            Moment::Prompt { .. } => "UserPromptSubmit",
+        };
+        let reply = json!({
+            "hookSpecificOutput": { "hookEventName": event, "additionalContext": text }
+        });
+        format!("{reply}\n")
+    }
+
+    /// Codex's hooks page documents no way for a hook to set a variable
+    /// for the commands of the session.
+    fn export_session(&self, _session: &str) {}
+}
+
+/// The files `patch` names, each once, in the order it names them.
+/// Codex's parser accepts space around the marker that opens such a line.
+fn patched(patch: &str) -> Vec<PathBuf> {
+    let mut paths: Vec<PathBuf> = Vec::new();
+    for line in patch.lines().map(str::trim) {
+        let named = FILE_LINES
+            .iter()
+            .find_map(|marker| line.strip_prefix(marker))
+            .map(PathBuf::from);
+        if let Some(path) = named.filter(|path| !paths.contains(path)) {
+            paths.push(path);
+        }
+    }
+    paths
+}

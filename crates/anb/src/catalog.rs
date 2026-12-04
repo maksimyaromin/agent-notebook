@@ -6,6 +6,7 @@
 //! lays the words out.
 
 use crate::fs_storage::NOTEBOOK_DIR;
+use crate::harness::block::{BEGIN, END};
 use crate::report::{BindingStatus, View};
 use crate::settings;
 use anb_core::binding::BadBinding;
@@ -117,6 +118,7 @@ pub const SKILL_CHECK_HELP: &str =
 /// The one line a hook prints when the notebook cannot be read.
 pub const UNREADABLE_NOTEBOOK: &str =
     "agent-notebook: the notebook could not be read. Run `anb check`.";
+
 pub const CONTEXT_PATHS_HELP: &str = "Print the rules and decisions bound to these files instead";
 pub const CONTEXT_PROMPT_HELP: &str =
     "Print the records whose names and titles share words with this message instead";
@@ -246,6 +248,12 @@ pub fn text(message: &Message) -> Text {
             "the hooks in {file} are not in the shape the harness documents"
         ))
         .help(format!("add this by hand: {entry}")),
+        Message::UnclosedBlock { file } => Text::new(format!(
+            "{file} has the line {BEGIN} and no line {END} after it"
+        ))
+        .help(format!(
+            "add the line {END} where the block ends, or remove the line {BEGIN}, then run the command again"
+        )),
         Message::Unwritable { path, detail } => Text::new(format!("{path} cannot be written"))
             .note(detail.clone())
             .help("name a file in a directory that exists and can be written"),
@@ -1875,7 +1883,8 @@ fn length(text: &str) -> usize {
 }
 
 /// The characters of `lines` printed one under another.
-fn printed_length(lines: &[String]) -> usize {
+#[must_use]
+pub fn printed_length(lines: &[String]) -> usize {
     lines.iter().map(|line| length(line)).sum::<usize>() + lines.len().saturating_sub(1)
 }
 
@@ -1953,6 +1962,23 @@ fn tasks_count(count: usize) -> String {
 /// The type column of a first touch fits its longest word, decision, and
 /// two spaces.
 const TYPE_COLUMN: usize = 10;
+
+/// The lines of the instruction block, which an agent reads among its
+/// instructions in every session. The line on `anb context` stands when
+/// `session_start` is on, since it serves an agent whose session start
+/// runs no hook.
+#[must_use]
+pub fn instruction_block(session_start: bool) -> Vec<String> {
+    let mut lines = vec![
+        "This repository keeps what the team knows in `.agent-notebook/`, one Markdown file per record: `rules/`, `decisions/`, `notes/` and `tasks/`. `archive/` holds records that have ended.".to_owned(),
+        "Before you decide how something should work, look for a record: `anb list <text>` searches names and titles, and the files are plain Markdown.".to_owned(),
+    ];
+    if session_start {
+        lines.push("If no line beginning `agent-notebook:` was printed when this session started, run `anb context` now, and run `anb context <path>` before you change a file.".to_owned());
+    }
+    lines.push("`anb --help` lists the commands.".to_owned());
+    lines
+}
 
 /// The first-touch text of a file: the rules and decisions bound to it,
 /// each with what has become of its binding, and the count of its notes.

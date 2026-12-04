@@ -1,0 +1,14 @@
+{
+  "session_id": "019a7f3e-5c2b-7d41-9e8a-3f6b2c1d4e5a",
+  "transcript_path": "/home/user/.codex/sessions/2026/12/04/rollout-2026-12-04T10-15-00-019a7f3e-5c2b-7d41-9e8a-3f6b2c1d4e5a.jsonl",
+  "cwd": "/home/user/my-project",
+  "turn_id": "019a7f3e-6a10-7b22-8c31-0d9e8f7a6b5c",
+  "hook_event_name": "PreToolUse",
+  "model": "gpt-5.5",
+  "permission_mode": "default",
+  "tool_name": "apply_patch",
+  "tool_use_id": "call_8Hq2Lw0nV3kTzP6rXy1sUe4b",
+  "tool_input": {
+    "command": "*** Begin Patch\n*** Add File: src/greeting.ts\n+export const greeting = 'hello';\n*** Update File: src/index.ts\n@@\n export * from './module';\n+export * from './greeting';\n*** Update File: src/module.ts\n*** Move to: src/modules/main.ts\n@@\n-export const answer = 41;\n+export const answer = 42;\n*** Delete File: src/legacy.ts\n*** End Patch\n"
+  }
+}

@@ -2,17 +2,16 @@
 //! hooks page documents them, and the reply in
 //! `hookSpecificOutput.additionalContext`.
 
-use super::{Directories, Edit, Event, Harness, Moment, RuleLinks};
+use super::agents_md::AGENTS_MD;
+use super::hook_file::HookFile;
+use super::{Directories, Edit, Edits, Event, Harness, Hooks, Moment, RuleLinks, block};
 use crate::fs_storage::NOTEBOOK_DIR;
 use anb_core::config::Delivery;
 use anb_core::message::Message;
-use jsonc_parser::ParseOptions;
-use jsonc_parser::cst::{CstInputValue, CstNode, CstRootNode};
 use serde::Deserialize;
-use serde_json::Value;
 use serde_json::json;
 use std::fs::{self, OpenOptions};
-use std::io::{ErrorKind, Write as _};
+use std::io::Write as _;
 use std::path::{Component, Path, PathBuf};
 
 pub struct ClaudeCode;
@@ -20,12 +19,15 @@ pub struct ClaudeCode;
 /// Where Claude Code reads a project's hooks, from the repository root.
 const SETTINGS: &str = ".claude/settings.json";
 
-/// The command of anb's hook entries in Claude Code.
-const COMMAND: &str = "anb hook --agent claude-code";
+/// Where Claude Code reads a project's instructions, from the repository
+/// root, in the order this adapter looks for them.
+const CLAUDE_MD: [&str; 2] = ["CLAUDE.md", ".claude/CLAUDE.md"];
 
-/// What the command of every hook entry anb writes begins with; an entry
-/// whose command begins so is anb's, whoever wrote it.
-const OWN_COMMAND: &str = "anb hook";
+const HOOKS: HookFile = HookFile {
+    file: SETTINGS,
+    command: "anb hook --agent claude-code",
+    touch: "Read|Edit|Write",
+};
 
 /// The name of two links: in the project's `.claude/rules/`, the one to
 /// the notebook's `rules/`; in the home directory's, the one to the
@@ -56,130 +58,22 @@ struct ToolInput {
 }
 
 impl Harness for ClaudeCode {
-    /// Edits the settings file as text, so that its other hooks, its keys
-    /// and their order and its layout stay as they were.
-    fn install(&self, repository: &Path, delivery: &Delivery) -> Result<Edit, Box<Message>> {
-        let wanted = wanted(delivery);
-        let path = repository.join(SETTINGS);
-        let Some(text) = read_settings(&path)? else {
-            if wanted.is_empty() {
-                return Ok(Edit::Unchanged);
-            }
-            fs::create_dir_all(repository.join(".claude")).map_err(|error| unwritable(&error))?;
-            fs::write(&path, created(&wanted)).map_err(|error| unwritable(&error))?;
-            return Ok(Edit::Wrote);
-        };
-        let refused = |not_json: bool| {
-            let file = SETTINGS.to_owned();
-            let entry = entries(&wanted).to_string();
-            Box::new(if not_json {
-                Message::NotJson { file, entry }
-            } else {
-                Message::BadHooks { file, entry }
-            })
-        };
-        let value: Value = serde_json::from_str(&text).map_err(|_| refused(true))?;
-        let mut present = own_entries(&value).ok_or_else(|| refused(false))?;
-        let mut expected: Vec<(String, Option<String>, String)> = wanted
-            .iter()
-            .map(|(event, matcher)| {
-                (
-                    (*event).to_owned(),
-                    matcher.map(str::to_owned),
-                    COMMAND.to_owned(),
-                )
-            })
-            .collect();
-        present.sort();
-        expected.sort();
-        if present == expected {
-            return Ok(Edit::Unchanged);
+    fn install(&self, repository: &Path, delivery: &Delivery) -> Result<Edits, Box<Message>> {
+        let mut edits = vec![(SETTINGS.into(), HOOKS.install(repository, delivery)?)];
+        let instructions = instructions(repository);
+        if let Some(importing) = instructions.importing {
+            edits.push((importing.into(), Edit::Unchanged));
         }
-        let root =
-            CstRootNode::parse(&text, &ParseOptions::default()).map_err(|_| refused(true))?;
-        remove_own(&root);
-        let hooks = root
-            .object_value_or_set()
-            .object_value_or_create("hooks")
-            .ok_or_else(|| refused(false))?;
-        for (event, matcher) in &wanted {
-            let groups = hooks
-                .array_value_or_create(event)
-                .ok_or_else(|| refused(false))?;
-            groups.append(group(*matcher));
-        }
-        fs::write(&path, root.to_string()).map_err(|error| unwritable(&error))?;
-        Ok(Edit::Wrote)
+        let file = instructions.block;
+        edits.push((file.into(), block::write(repository, file, delivery)?));
+        Ok(edits)
     }
 
-    fn remove(&self, repository: &Path) -> Result<Edit, Box<Message>> {
-        let path = repository.join(SETTINGS);
-        let Some(text) = read_settings(&path)? else {
-            return Ok(Edit::Unchanged);
-        };
-        let Ok(root) = CstRootNode::parse(&text, &ParseOptions::default()) else {
-            return Ok(Edit::Unchanged);
-        };
-        if !remove_own(&root) {
-            return Ok(Edit::Unchanged);
-        }
-        let emptied = root
-            .object_value()
-            .is_some_and(|settings| settings.properties().is_empty());
-        let text = if emptied {
-            "{}\n".to_owned()
-        } else {
-            root.to_string()
-        };
-        fs::write(&path, text).map_err(|error| unwritable(&error))?;
-        Ok(Edit::Removed)
-    }
-
-    /// Claude Code replaces a longer hook text with a file path and a
-    /// preview of its first 2,000 characters, and does not ask the model to
-    /// read the file.
-    fn cap(&self) -> usize {
-        10_000
-    }
-
-    fn event(&self, input: &[u8]) -> Option<Event> {
-        let input: HookInput = serde_json::from_slice(input).ok()?;
-        let moment = match input.hook_event_name.as_str() {
-            "SessionStart" => Moment::SessionStart {
-                fresh: matches!(
-                    input.source.as_deref(),
-                    Some("startup" | "clear" | "compact")
-                ),
-            },
-            "UserPromptSubmit" => Moment::Prompt {
-                prompt: input.prompt?,
-            },
-            "PreToolUse"
-                if matches!(input.tool_name.as_deref(), Some("Read" | "Edit" | "Write")) =>
-            {
-                Moment::Touch {
-                    path: input.tool_input?.file_path?,
-                }
-            }
-            _ => return None,
-        };
-        Some(Event {
-            moment,
-            session: input.session_id,
-            directory: input.cwd,
-        })
-    }
-
-    fn reply(&self, moment: &Moment, text: &str) -> String {
-        let event = match moment {
-            Moment::SessionStart { .. } => "SessionStart",
-            Moment::Touch { .. } => "PreToolUse",
-            Moment::Prompt { .. } => "UserPromptSubmit",
-        };
-        let reply = json!({
-            "hookSpecificOutput": { "hookEventName": event, "additionalContext": text }
-        });
-        format!("{reply}\n")
+    fn remove(&self, repository: &Path) -> Result<Edits, Box<Message>> {
+        let mut edits = vec![(SETTINGS.into(), HOOKS.remove(repository)?)];
+        let file = instructions(repository).block;
+        edits.push((file.into(), block::remove(repository, file)?));
+        Ok(edits)
     }
 
     /// Claude Code loads the rule files under `.claude/rules/` of the
@@ -266,6 +160,55 @@ impl Harness for ClaudeCode {
         }
         Ok(written)
     }
+}
+
+impl Hooks for ClaudeCode {
+    /// Claude Code replaces a longer hook text with a file path and a
+    /// preview of its first 2,000 characters, and does not ask the model to
+    /// read the file.
+    fn cap(&self) -> usize {
+        10_000
+    }
+
+    fn event(&self, input: &[u8]) -> Option<Event> {
+        let input: HookInput = serde_json::from_slice(input).ok()?;
+        let moment = match input.hook_event_name.as_str() {
+            "SessionStart" => Moment::SessionStart {
+                fresh: matches!(
+                    input.source.as_deref(),
+                    Some("startup" | "clear" | "compact")
+                ),
+            },
+            "UserPromptSubmit" => Moment::Prompt {
+                prompt: input.prompt?,
+            },
+            "PreToolUse"
+                if matches!(input.tool_name.as_deref(), Some("Read" | "Edit" | "Write")) =>
+            {
+                Moment::Touch {
+                    paths: vec![input.tool_input?.file_path?],
+                }
+            }
+            _ => return None,
+        };
+        Some(Event {
+            moment,
+            session: input.session_id,
+            directory: input.cwd,
+        })
+    }
+
+    fn reply(&self, moment: &Moment, text: &str) -> String {
+        let event = match moment {
+            Moment::SessionStart { .. } => "SessionStart",
+            Moment::Touch { .. } => "PreToolUse",
+            Moment::Prompt { .. } => "UserPromptSubmit",
+        };
+        let reply = json!({
+            "hookSpecificOutput": { "hookEventName": event, "additionalContext": text }
+        });
+        format!("{reply}\n")
+    }
 
     /// Appends the exports to the file `CLAUDE_ENV_FILE` names, which
     /// Claude Code gives a session-start hook and runs before each shell
@@ -306,6 +249,84 @@ impl Harness for ClaudeCode {
     }
 }
 
+/// The files of a project's instructions that the block concerns.
+struct Instructions {
+    /// The file the block goes into.
+    block: &'static str,
+    /// A `CLAUDE.md` that hands `AGENTS.md` to Claude Code, by an import
+    /// or by being a link to it, and stays as it is.
+    importing: Option<&'static str>,
+}
+
+/// Where the block goes: the project's `CLAUDE.md`, or `AGENTS.md` where
+/// Claude Code reads that instead. Claude Code reads `AGENTS.md` itself
+/// only when no `CLAUDE.md` exists, so a `CLAUDE.md` written beside it
+/// would hide the team's `AGENTS.md` from Claude Code.
+fn instructions(repository: &Path) -> Instructions {
+    let agents_md = repository.join(AGENTS_MD);
+    let found = CLAUDE_MD
+        .into_iter()
+        .find(|file| fs::symlink_metadata(repository.join(file)).is_ok());
+    match found {
+        Some(file) if imports_agents_md(&repository.join(file), &agents_md) => Instructions {
+            block: AGENTS_MD,
+            importing: Some(file),
+        },
+        Some(file) => Instructions {
+            block: file,
+            importing: None,
+        },
+        None if agents_md.exists() => Instructions {
+            block: AGENTS_MD,
+            importing: None,
+        },
+        None => Instructions {
+            block: CLAUDE_MD[0],
+            importing: None,
+        },
+    }
+}
+
+/// Whether the `CLAUDE.md` at `path` imports `agents_md` with an `@`
+/// path or is a link to it. Claude Code skips an import inside a code span or
+/// a fenced code block, and reads a path relative to the importing file.
+fn imports_agents_md(path: &Path, agents_md: &Path) -> bool {
+    if fs::read_link(path).is_ok() {
+        return matches!(
+            (path.canonicalize(), agents_md.canonicalize()),
+            (Ok(linked), Ok(agents_md)) if linked == agents_md
+        );
+    }
+    let Ok(text) = fs::read_to_string(path) else {
+        return false;
+    };
+    let directory = path.parent().unwrap_or(path);
+    let mut fenced = false;
+    for line in text.lines() {
+        let trimmed = line.trim_start();
+        if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
+            fenced = !fenced;
+            continue;
+        }
+        if fenced {
+            continue;
+        }
+        let outside_spans = line.split('`').step_by(2);
+        let imports = outside_spans.flat_map(|prose| {
+            prose
+                .split_whitespace()
+                .filter_map(|word| word.strip_prefix('@'))
+        });
+        if imports
+            .into_iter()
+            .any(|import| normalize(&directory.join(import)) == normalize(agents_md))
+        {
+            return true;
+        }
+    }
+    false
+}
+
 /// Whether `link` is a link to the directory `target`. A link whose
 /// target does not exist yet still counts, so that a directory created
 /// later is loaded through it.
@@ -336,176 +357,6 @@ fn normalize(path: &Path) -> PathBuf {
         }
     }
     normal
-}
-
-/// The text of the settings file at `path`; `None` when there is none.
-fn read_settings(path: &Path) -> Result<Option<String>, Box<Message>> {
-    match fs::read_to_string(path) {
-        Ok(text) => Ok(Some(text)),
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(Box::new(Message::Unreadable {
-            path: SETTINGS.to_owned(),
-            detail: error.to_string(),
-        })),
-    }
-}
-
-fn unwritable(error: &std::io::Error) -> Box<Message> {
-    Box::new(Message::Unwritable {
-        path: SETTINGS.to_owned(),
-        detail: error.to_string(),
-    })
-}
-
-/// The hook events of anb's entries, each with its matcher, for the
-/// moments `delivery` switches on.
-fn wanted(delivery: &Delivery) -> Vec<(&'static str, Option<&'static str>)> {
-    let on = [
-        delivery.session_start,
-        delivery.prompt,
-        delivery.first_touch,
-    ];
-    EVENTS
-        .into_iter()
-        .zip(on)
-        .filter_map(|(event, on)| on.then_some(event))
-        .collect()
-}
-
-/// The hook events anb's entries run on, each with its matcher, in the
-/// order a settings file anb creates lists them.
-const EVENTS: [(&str, Option<&str>); 3] = [
-    ("SessionStart", None),
-    ("UserPromptSubmit", None),
-    ("PreToolUse", Some("Read|Edit|Write")),
-];
-
-/// The settings file anb creates where there is none, holding the entries
-/// of `wanted`.
-fn created(wanted: &[(&str, Option<&str>)]) -> String {
-    let text = serde_json::to_string_pretty(&entries(wanted)).unwrap_or_default();
-    format!("{text}\n")
-}
-
-/// The `hooks` setting that holds exactly the entries of `wanted`.
-fn entries(wanted: &[(&str, Option<&str>)]) -> Value {
-    let mut hooks = serde_json::Map::new();
-    for (event, matcher) in wanted {
-        let handlers = json!([{ "type": "command", "command": COMMAND }]);
-        let group = match matcher {
-            Some(matcher) => json!({ "matcher": matcher, "hooks": handlers }),
-            None => json!({ "hooks": handlers }),
-        };
-        hooks.insert((*event).to_owned(), json!([group]));
-    }
-    json!({ "hooks": hooks })
-}
-
-/// One matcher group that runs anb's command.
-fn group(matcher: Option<&str>) -> CstInputValue {
-    let handlers = CstInputValue::Array(vec![CstInputValue::Object(vec![
-        (
-            "type".to_owned(),
-            CstInputValue::String("command".to_owned()),
-        ),
-        (
-            "command".to_owned(),
-            CstInputValue::String(COMMAND.to_owned()),
-        ),
-    ])]);
-    let mut group = Vec::new();
-    if let Some(matcher) = matcher {
-        group.push((
-            "matcher".to_owned(),
-            CstInputValue::String(matcher.to_owned()),
-        ));
-    }
-    group.push(("hooks".to_owned(), handlers));
-    CstInputValue::Object(group)
-}
-
-/// anb's entries in `settings`: the event, the matcher and the command of
-/// each; `None` when its hooks are not lists of matcher groups.
-fn own_entries(settings: &Value) -> Option<Vec<(String, Option<String>, String)>> {
-    let mut found = Vec::new();
-    let Some(hooks) = settings.as_object()?.get("hooks") else {
-        return Some(found);
-    };
-    for (event, groups) in hooks.as_object()? {
-        for group in groups.as_array()? {
-            let group = group.as_object()?;
-            let matcher = group
-                .get("matcher")
-                .and_then(Value::as_str)
-                .map(str::to_owned);
-            let Some(handlers) = group.get("hooks") else {
-                continue;
-            };
-            for handler in handlers.as_array()? {
-                let command = handler.as_object()?.get("command").and_then(Value::as_str);
-                if let Some(command) = command.filter(|command| command.starts_with(OWN_COMMAND)) {
-                    found.push((event.clone(), matcher.clone(), command.to_owned()));
-                }
-            }
-        }
-    }
-    Some(found)
-}
-
-/// Removes anb's entries from the settings in `root`, and each group, event
-/// and `hooks` setting their removal leaves empty. Whether there were any.
-fn remove_own(root: &CstRootNode) -> bool {
-    let Some(setting) = root
-        .object_value()
-        .and_then(|settings| settings.get("hooks"))
-    else {
-        return false;
-    };
-    let Some(hooks) = setting.object_value() else {
-        return false;
-    };
-    let mut removed = false;
-    for event in hooks.properties() {
-        let Some(groups) = event.array_value() else {
-            continue;
-        };
-        let mut emptied = false;
-        for group in groups.elements() {
-            let Some(handlers) = group
-                .as_object()
-                .and_then(|group| group.array_value("hooks"))
-            else {
-                continue;
-            };
-            let own: Vec<CstNode> = handlers.elements().into_iter().filter(is_own).collect();
-            if own.is_empty() {
-                continue;
-            }
-            removed = true;
-            own.into_iter().for_each(CstNode::remove);
-            if handlers.elements().is_empty() {
-                group.remove();
-                emptied = true;
-            }
-        }
-        if emptied && groups.elements().is_empty() {
-            event.remove();
-        }
-    }
-    if removed && hooks.properties().is_empty() {
-        setting.remove();
-    }
-    removed
-}
-
-fn is_own(handler: &CstNode) -> bool {
-    handler
-        .as_object()
-        .and_then(|handler| handler.get("command"))
-        .and_then(|command| command.value())
-        .and_then(|command| command.as_string_lit())
-        .and_then(|command| command.decoded_value().ok())
-        .is_some_and(|command| command.starts_with(OWN_COMMAND))
 }
 
 /// The path that leads from the directory `from` to `to`, both under one

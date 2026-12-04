@@ -4,7 +4,7 @@
 
 use crate::catalog;
 use crate::cli::Cli;
-use crate::harness::{ClaudeCode, Harness as _, Moment};
+use crate::harness::{ClaudeCode, Hooks as _, Moment};
 use crate::report::{self, BindingStatus, Diagnostic, Format, Report, View};
 use anb_core::MemoryStorage;
 use anb_core::binding::Checksum;

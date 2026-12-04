@@ -1,8 +1,8 @@
-//! The adapters' own parts in a repository: Claude Code's hook entries in
-//! `.claude/settings.json`, beside whatever else the file holds, and Pi's
-//! extension in `.pi/extensions/`.
+//! What each adapter installs in a repository: hook entries in the
+//! harness's settings, Pi's extension, and the instruction block in the
+//! file its agent reads, beside whatever else those files hold.
 
-use anb::harness::{ClaudeCode, Edit, Harness, Pi};
+use anb::harness::{AgentsMd, ClaudeCode, Codex, Edit, Edits, Harness, Pi};
 use anb_core::config::{Config, Delivery};
 use anb_core::message::Message;
 use serde_json::{Value, json};
@@ -46,6 +46,16 @@ fn full() -> Delivery {
     Config::default().delivery
 }
 
+/// What an installation or a removal did to `file`.
+fn edit_of(edits: Result<Edits, Box<Message>>, file: &str) -> Result<Edit, Box<Message>> {
+    edits.map(|edits| {
+        edits
+            .into_iter()
+            .find(|(path, _)| path == Path::new(file))
+            .map_or_else(|| panic!("{file} is not among the files"), |(_, edit)| edit)
+    })
+}
+
 /// The entry anb writes for one hook event, with the matcher it needs.
 fn entry(matcher: Option<&str>) -> Value {
     let hooks = json!([{ "type": "command", "command": "anb hook --agent claude-code" }]);
@@ -62,7 +72,7 @@ mod installed {
     fn into_a_repository_without_settings_writes_the_three_hook_entries() {
         let repository = TempDir::new().unwrap();
         assert_eq!(
-            ClaudeCode.install(repository.path(), &full()),
+            edit_of(ClaudeCode.install(repository.path(), &full()), SETTINGS),
             Ok(Edit::Wrote)
         );
         let written: Value = serde_json::from_str(&settings(repository.path())).unwrap();
@@ -120,7 +130,7 @@ mod installed {
         ClaudeCode.install(repository.path(), &full()).unwrap();
         let once = settings(repository.path());
         assert_eq!(
-            ClaudeCode.install(repository.path(), &full()),
+            edit_of(ClaudeCode.install(repository.path(), &full()), SETTINGS),
             Ok(Edit::Unchanged)
         );
         assert_eq!(settings(repository.path()), once);
@@ -130,7 +140,10 @@ mod installed {
     fn and_removed_leaves_every_byte_of_a_team_s_settings_as_it_was() {
         let repository = repository_with(TEAM_SETTINGS);
         ClaudeCode.install(repository.path(), &full()).unwrap();
-        assert_eq!(ClaudeCode.remove(repository.path()), Ok(Edit::Removed));
+        assert_eq!(
+            edit_of(ClaudeCode.remove(repository.path()), SETTINGS),
+            Ok(Edit::Removed)
+        );
         assert_eq!(settings(repository.path()), TEAM_SETTINGS);
     }
 
@@ -138,7 +151,10 @@ mod installed {
     fn and_removed_from_settings_it_created_leaves_an_empty_object() {
         let repository = TempDir::new().unwrap();
         ClaudeCode.install(repository.path(), &full()).unwrap();
-        assert_eq!(ClaudeCode.remove(repository.path()), Ok(Edit::Removed));
+        assert_eq!(
+            edit_of(ClaudeCode.remove(repository.path()), SETTINGS),
+            Ok(Edit::Removed)
+        );
         assert_eq!(settings(repository.path()), "{}\n");
     }
 
@@ -146,7 +162,10 @@ mod installed {
     fn and_removed_from_empty_settings_of_a_team_leaves_the_file_as_it_was() {
         let repository = repository_with("{}\n");
         ClaudeCode.install(repository.path(), &full()).unwrap();
-        assert_eq!(ClaudeCode.remove(repository.path()), Ok(Edit::Removed));
+        assert_eq!(
+            edit_of(ClaudeCode.remove(repository.path()), SETTINGS),
+            Ok(Edit::Removed)
+        );
         assert_eq!(settings(repository.path()), "{}\n");
     }
 
@@ -282,6 +301,335 @@ mod rule_links {
     }
 }
 
+/// The instruction block as an agent that reads AGENTS.md finds it.
+const BLOCK: &str = "<!-- agent-notebook:begin -->
+This repository keeps what the team knows in `.agent-notebook/`, one Markdown file per record: `rules/`, `decisions/`, `notes/` and `tasks/`. `archive/` holds records that have ended.
+Before you decide how something should work, look for a record: `anb list <text>` searches names and titles, and the files are plain Markdown.
+If no line beginning `agent-notebook:` was printed when this session started, run `anb context` now, and run `anb context <path>` before you change a file.
+`anb --help` lists the commands.
+<!-- agent-notebook:end -->
+";
+
+fn read(repository: &Path, file: &str) -> String {
+    fs::read_to_string(repository.join(file)).unwrap()
+}
+
+mod the_instruction_block {
+    use super::*;
+
+    #[test]
+    fn written_into_a_repository_without_agents_md_is_the_file() {
+        let repository = TempDir::new().unwrap();
+        assert_eq!(
+            AgentsMd.install(repository.path(), &full()),
+            Ok(vec![("AGENTS.md".into(), Edit::Wrote)])
+        );
+        assert_eq!(read(repository.path(), "AGENTS.md"), BLOCK);
+    }
+
+    #[test]
+    fn leaves_out_the_line_on_anb_context_when_nothing_is_delivered_at_session_start() {
+        let repository = TempDir::new().unwrap();
+        let without = Delivery {
+            session_start: false,
+            ..full()
+        };
+        AgentsMd.install(repository.path(), &without).unwrap();
+        let line = BLOCK.lines().nth(3).unwrap();
+        assert_eq!(
+            read(repository.path(), "AGENTS.md"),
+            BLOCK.replace(&format!("{line}\n"), "")
+        );
+    }
+
+    /// An AGENTS.md a team keeps by hand.
+    const TEAM_AGENTS_MD: &str = "# Agents\n\nRun `pnpm test` before you push.\n";
+
+    fn repository_with_agents_md(text: &str) -> TempDir {
+        let repository = TempDir::new().unwrap();
+        fs::write(repository.path().join("AGENTS.md"), text).unwrap();
+        repository
+    }
+
+    #[test]
+    fn written_into_a_team_s_file_follows_its_text_after_a_blank_line() {
+        let repository = repository_with_agents_md(TEAM_AGENTS_MD);
+        AgentsMd.install(repository.path(), &full()).unwrap();
+        assert_eq!(
+            read(repository.path(), "AGENTS.md"),
+            format!("{TEAM_AGENTS_MD}\n{BLOCK}")
+        );
+    }
+
+    #[test]
+    fn written_again_leaves_the_file_as_it_is() {
+        let repository = repository_with_agents_md(TEAM_AGENTS_MD);
+        AgentsMd.install(repository.path(), &full()).unwrap();
+        assert_eq!(
+            AgentsMd.install(repository.path(), &full()),
+            Ok(vec![("AGENTS.md".into(), Edit::Unchanged)])
+        );
+        assert_eq!(
+            read(repository.path(), "AGENTS.md"),
+            format!("{TEAM_AGENTS_MD}\n{BLOCK}")
+        );
+    }
+
+    #[test]
+    fn updated_changes_no_byte_outside_its_markers() {
+        let before = "# Agents\n\n";
+        let after = "\n## Releases\n\nTag from main only.";
+        let old = "<!-- agent-notebook:begin -->\nAn older text of the block.\n<!-- agent-notebook:end -->\n";
+        let repository = repository_with_agents_md(&format!("{before}{old}{after}"));
+        assert_eq!(
+            AgentsMd.install(repository.path(), &full()),
+            Ok(vec![("AGENTS.md".into(), Edit::Wrote)])
+        );
+        assert_eq!(
+            read(repository.path(), "AGENTS.md"),
+            format!("{before}{BLOCK}{after}")
+        );
+    }
+
+    #[test]
+    fn removed_leaves_every_byte_of_a_team_s_file_as_it_was() {
+        let repository = repository_with_agents_md(TEAM_AGENTS_MD);
+        AgentsMd.install(repository.path(), &full()).unwrap();
+        assert_eq!(
+            AgentsMd.remove(repository.path()),
+            Ok(vec![("AGENTS.md".into(), Edit::Removed)])
+        );
+        assert_eq!(read(repository.path(), "AGENTS.md"), TEAM_AGENTS_MD);
+    }
+
+    #[test]
+    fn removed_from_between_a_team_s_sections_leaves_both_sections_as_they_were() {
+        let before = "# Agents\n\n";
+        let after = "\n## Releases\n\nTag from main only.\n";
+        let repository = repository_with_agents_md(&format!("{before}{BLOCK}{after}"));
+        AgentsMd.remove(repository.path()).unwrap();
+        assert_eq!(
+            read(repository.path(), "AGENTS.md"),
+            format!("{before}{after}")
+        );
+    }
+
+    #[test]
+    fn removed_from_the_file_it_created_takes_the_file_away() {
+        let repository = TempDir::new().unwrap();
+        AgentsMd.install(repository.path(), &full()).unwrap();
+        assert_eq!(
+            AgentsMd.remove(repository.path()),
+            Ok(vec![("AGENTS.md".into(), Edit::Removed)])
+        );
+        assert!(!repository.path().join("AGENTS.md").exists());
+    }
+
+    #[test]
+    fn removed_from_a_file_without_it_leaves_the_file_as_it_is() {
+        let repository = repository_with_agents_md(TEAM_AGENTS_MD);
+        assert_eq!(
+            AgentsMd.remove(repository.path()),
+            Ok(vec![("AGENTS.md".into(), Edit::Unchanged)])
+        );
+        assert_eq!(read(repository.path(), "AGENTS.md"), TEAM_AGENTS_MD);
+    }
+
+    #[test]
+    fn opened_and_never_closed_is_refused_and_the_file_left_as_it_is() {
+        let unclosed = "# Agents\n\n<!-- agent-notebook:begin -->\nA block someone cut short.\n";
+        let repository = repository_with_agents_md(unclosed);
+        let refusal = AgentsMd.install(repository.path(), &full()).unwrap_err();
+        assert!(
+            matches!(*refusal, Message::UnclosedBlock { ref file } if file == "AGENTS.md"),
+            "{refusal:?}"
+        );
+        assert!(AgentsMd.remove(repository.path()).is_err());
+        assert_eq!(read(repository.path(), "AGENTS.md"), unclosed);
+    }
+}
+
+/// Claude Code reads `CLAUDE.md`; it reads `AGENTS.md` where no
+/// `CLAUDE.md` exists, and through a `CLAUDE.md` that imports it.
+mod claude_code_s_instruction_block {
+    use super::*;
+
+    const IMPORTING: &str = "# Claude\n\nSee @AGENTS.md for the project's instructions.\n";
+
+    fn repository_with(files: &[(&str, &str)]) -> TempDir {
+        let repository = TempDir::new().unwrap();
+        for (file, text) in files {
+            fs::write(repository.path().join(file), text).unwrap();
+        }
+        repository
+    }
+
+    #[test]
+    fn goes_into_a_new_claude_md_where_neither_file_exists() {
+        let repository = TempDir::new().unwrap();
+        assert_eq!(
+            edit_of(ClaudeCode.install(repository.path(), &full()), "CLAUDE.md"),
+            Ok(Edit::Wrote)
+        );
+        assert_eq!(read(repository.path(), "CLAUDE.md"), BLOCK);
+        assert!(!repository.path().join("AGENTS.md").exists());
+    }
+
+    #[test]
+    fn goes_into_agents_md_when_claude_md_imports_it_and_claude_md_is_unchanged() {
+        let repository = repository_with(&[("CLAUDE.md", IMPORTING), ("AGENTS.md", "# Agents\n")]);
+        let edits = ClaudeCode.install(repository.path(), &full());
+        assert_eq!(edit_of(edits.clone(), "CLAUDE.md"), Ok(Edit::Unchanged));
+        assert_eq!(edit_of(edits, "AGENTS.md"), Ok(Edit::Wrote));
+        assert_eq!(read(repository.path(), "CLAUDE.md"), IMPORTING);
+        assert_eq!(
+            read(repository.path(), "AGENTS.md"),
+            format!("# Agents\n\n{BLOCK}")
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn goes_into_agents_md_when_claude_md_is_a_link_to_it() {
+        let repository = repository_with(&[("AGENTS.md", "# Agents\n")]);
+        std::os::unix::fs::symlink("AGENTS.md", repository.path().join("CLAUDE.md")).unwrap();
+        let edits = ClaudeCode.install(repository.path(), &full());
+        assert_eq!(edit_of(edits.clone(), "CLAUDE.md"), Ok(Edit::Unchanged));
+        assert_eq!(edit_of(edits, "AGENTS.md"), Ok(Edit::Wrote));
+        assert_eq!(
+            read(repository.path(), "AGENTS.md"),
+            format!("# Agents\n\n{BLOCK}")
+        );
+    }
+
+    #[test]
+    fn goes_into_claude_md_when_it_only_quotes_the_import_in_code() {
+        let quoting = "# Claude\n\nWrite `@AGENTS.md` to import the file.\n";
+        let repository = repository_with(&[("CLAUDE.md", quoting), ("AGENTS.md", "# Agents\n")]);
+        let edits = ClaudeCode.install(repository.path(), &full());
+        assert_eq!(edit_of(edits.clone(), "CLAUDE.md"), Ok(Edit::Wrote));
+        assert_eq!(
+            read(repository.path(), "CLAUDE.md"),
+            format!("{quoting}\n{BLOCK}")
+        );
+        assert_eq!(read(repository.path(), "AGENTS.md"), "# Agents\n");
+    }
+
+    #[test]
+    fn goes_into_agents_md_where_no_claude_md_exists_and_creates_none() {
+        let repository = repository_with(&[("AGENTS.md", "# Agents\n")]);
+        let edits = ClaudeCode.install(repository.path(), &full()).unwrap();
+        assert_eq!(
+            edits,
+            vec![
+                (SETTINGS.into(), Edit::Wrote),
+                ("AGENTS.md".into(), Edit::Wrote)
+            ]
+        );
+        assert!(!repository.path().join("CLAUDE.md").exists());
+    }
+
+    #[test]
+    fn goes_into_the_claude_md_a_project_keeps_under_dot_claude() {
+        let repository = TempDir::new().unwrap();
+        fs::create_dir_all(repository.path().join(".claude")).unwrap();
+        fs::write(repository.path().join(".claude/CLAUDE.md"), "# Claude\n").unwrap();
+        fs::write(repository.path().join("AGENTS.md"), "# Agents\n").unwrap();
+        let edits = ClaudeCode.install(repository.path(), &full());
+        assert_eq!(edit_of(edits, ".claude/CLAUDE.md"), Ok(Edit::Wrote));
+        assert_eq!(
+            read(repository.path(), ".claude/CLAUDE.md"),
+            format!("# Claude\n\n{BLOCK}")
+        );
+        assert_eq!(read(repository.path(), "AGENTS.md"), "# Agents\n");
+    }
+
+    #[test]
+    fn goes_into_agents_md_when_the_claude_md_under_dot_claude_imports_it() {
+        let repository = TempDir::new().unwrap();
+        fs::create_dir_all(repository.path().join(".claude")).unwrap();
+        fs::write(
+            repository.path().join(".claude/CLAUDE.md"),
+            "@../AGENTS.md\n",
+        )
+        .unwrap();
+        fs::write(repository.path().join("AGENTS.md"), "# Agents\n").unwrap();
+        let edits = ClaudeCode.install(repository.path(), &full());
+        assert_eq!(
+            edit_of(edits.clone(), ".claude/CLAUDE.md"),
+            Ok(Edit::Unchanged)
+        );
+        assert_eq!(edit_of(edits, "AGENTS.md"), Ok(Edit::Wrote));
+    }
+
+    #[test]
+    fn is_removed_from_the_file_it_was_written_into() {
+        let repository = repository_with(&[("CLAUDE.md", IMPORTING), ("AGENTS.md", "# Agents\n")]);
+        ClaudeCode.install(repository.path(), &full()).unwrap();
+        let edits = ClaudeCode.remove(repository.path());
+        assert_eq!(edit_of(edits, "AGENTS.md"), Ok(Edit::Removed));
+        assert_eq!(read(repository.path(), "AGENTS.md"), "# Agents\n");
+        assert_eq!(read(repository.path(), "CLAUDE.md"), IMPORTING);
+    }
+}
+
+/// Codex reads hooks from `.codex/hooks.json` and its instructions from
+/// `AGENTS.md`.
+mod codex {
+    use super::*;
+
+    const HOOKS_JSON: &str = ".codex/hooks.json";
+
+    fn entry(matcher: Option<&str>) -> Value {
+        let hooks = json!([{ "type": "command", "command": "anb hook --agent codex" }]);
+        match matcher {
+            Some(matcher) => json!({ "matcher": matcher, "hooks": hooks }),
+            None => json!({ "hooks": hooks }),
+        }
+    }
+
+    #[test]
+    fn installed_into_a_repository_without_hooks_writes_the_three_entries_and_the_block() {
+        let repository = TempDir::new().unwrap();
+        assert_eq!(
+            Codex.install(repository.path(), &full()),
+            Ok(vec![
+                (HOOKS_JSON.into(), Edit::Wrote),
+                ("AGENTS.md".into(), Edit::Wrote)
+            ])
+        );
+        let written: Value = serde_json::from_str(&read(repository.path(), HOOKS_JSON)).unwrap();
+        assert_eq!(
+            written,
+            json!({ "hooks": {
+                "SessionStart": [entry(None)],
+                "UserPromptSubmit": [entry(None)],
+                "PreToolUse": [entry(Some("apply_patch"))],
+            } })
+        );
+        assert_eq!(read(repository.path(), "AGENTS.md"), BLOCK);
+    }
+
+    #[test]
+    fn removed_leaves_every_byte_of_a_team_s_hooks_and_agents_md_as_they_were() {
+        let team_hooks = "{\n  \"hooks\": {\n    \"Stop\": [\n      { \"hooks\": [ { \"type\": \"command\", \"command\": \"./scripts/notify.sh\" } ] }\n    ]\n  }\n}\n";
+        let repository = TempDir::new().unwrap();
+        fs::create_dir_all(repository.path().join(".codex")).unwrap();
+        fs::write(repository.path().join(HOOKS_JSON), team_hooks).unwrap();
+        fs::write(repository.path().join("AGENTS.md"), "# Agents\n").unwrap();
+        Codex.install(repository.path(), &full()).unwrap();
+        assert_eq!(
+            Codex.remove(repository.path()),
+            Ok(vec![
+                (HOOKS_JSON.into(), Edit::Removed),
+                ("AGENTS.md".into(), Edit::Removed)
+            ])
+        );
+        assert_eq!(read(repository.path(), HOOKS_JSON), team_hooks);
+        assert_eq!(read(repository.path(), "AGENTS.md"), "# Agents\n");
+    }
+}
+
 /// The extension anb writes for Pi: a file of its own, which nothing but
 /// anb edits.
 mod pi_extension {
@@ -313,7 +661,10 @@ mod pi_extension {
     #[test]
     fn installed_into_a_repository_writes_the_extension_byte_for_byte() {
         let repository = TempDir::new().unwrap();
-        assert_eq!(Pi.install(repository.path(), &full()), Ok(Edit::Wrote));
+        assert_eq!(
+            edit_of(Pi.install(repository.path(), &full()), EXTENSION),
+            Ok(Edit::Wrote)
+        );
         assert_eq!(extension(repository.path()).as_deref(), Some(TEXT));
         assert!(TEXT.starts_with("// managed-by: anb\n"));
     }
@@ -322,19 +673,25 @@ mod pi_extension {
     fn installed_again_leaves_the_file_as_it_is() {
         let repository = TempDir::new().unwrap();
         Pi.install(repository.path(), &full()).unwrap();
-        assert_eq!(Pi.install(repository.path(), &full()), Ok(Edit::Unchanged));
+        assert_eq!(
+            edit_of(Pi.install(repository.path(), &full()), EXTENSION),
+            Ok(Edit::Unchanged)
+        );
         assert_eq!(extension(repository.path()).as_deref(), Some(TEXT));
     }
 
     #[test]
     fn installed_over_an_earlier_extension_of_anb_replaces_it() {
         let repository = repository_with("// managed-by: anb\nexport default function (pi) {}\n");
-        assert_eq!(Pi.install(repository.path(), &full()), Ok(Edit::Wrote));
+        assert_eq!(
+            edit_of(Pi.install(repository.path(), &full()), EXTENSION),
+            Ok(Edit::Wrote)
+        );
         assert_eq!(extension(repository.path()).as_deref(), Some(TEXT));
     }
 
     #[test]
-    fn installed_with_every_moment_switched_off_writes_nothing() {
+    fn installed_with_every_moment_switched_off_writes_no_extension() {
         let repository = TempDir::new().unwrap();
         let silent = Delivery {
             session_start: false,
@@ -342,7 +699,10 @@ mod pi_extension {
             prompt: false,
             ..full()
         };
-        assert_eq!(Pi.install(repository.path(), &silent), Ok(Edit::Unchanged));
+        assert_eq!(
+            edit_of(Pi.install(repository.path(), &silent), EXTENSION),
+            Ok(Edit::Unchanged)
+        );
         assert_eq!(extension(repository.path()), None);
     }
 
@@ -361,17 +721,37 @@ mod pi_extension {
     }
 
     #[test]
+    fn installed_writes_the_instruction_block_into_agents_md_as_well() {
+        let repository = TempDir::new().unwrap();
+        assert_eq!(
+            edit_of(Pi.install(repository.path(), &full()), "AGENTS.md"),
+            Ok(Edit::Wrote)
+        );
+        assert_eq!(read(repository.path(), "AGENTS.md"), BLOCK);
+        assert_eq!(
+            edit_of(Pi.remove(repository.path()), "AGENTS.md"),
+            Ok(Edit::Removed)
+        );
+    }
+
+    #[test]
     fn removed_takes_the_extension_away() {
         let repository = TempDir::new().unwrap();
         Pi.install(repository.path(), &full()).unwrap();
-        assert_eq!(Pi.remove(repository.path()), Ok(Edit::Removed));
+        assert_eq!(
+            edit_of(Pi.remove(repository.path()), EXTENSION),
+            Ok(Edit::Removed)
+        );
         assert_eq!(extension(repository.path()), None);
     }
 
     #[test]
     fn removed_leaves_an_extension_anb_did_not_write() {
         let repository = repository_with(TEAM_EXTENSION);
-        assert_eq!(Pi.remove(repository.path()), Ok(Edit::Unchanged));
+        assert_eq!(
+            edit_of(Pi.remove(repository.path()), EXTENSION),
+            Ok(Edit::Unchanged)
+        );
         assert_eq!(
             extension(repository.path()).as_deref(),
             Some(TEAM_EXTENSION)

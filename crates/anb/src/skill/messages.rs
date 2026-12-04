@@ -425,6 +425,9 @@ fn refusals() -> Vec<Message> {
             file: ".claude/settings.json".to_owned(),
             entry: r#"{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"anb hook --agent claude-code"}]}]}}"#.to_owned(),
         },
+        Message::UnclosedBlock {
+            file: "AGENTS.md".to_owned(),
+        },
         Message::NoAuthor,
         Message::NoRecord {
             name: "decision.git-answers-in-two-secs".to_owned(),

@@ -188,6 +188,9 @@ fn messages() -> Vec<Message> {
             file: ".claude/rules/agent-notebook".to_owned(),
             entry: ".claude/rules/agent-notebook -> ../../.agent-notebook/rules".to_owned(),
         },
+        Message::UnclosedBlock {
+            file: "AGENTS.md".to_owned(),
+        },
         Message::NoFrontmatter {
             record: note.clone(),
             file: NOTE.to_owned(),
@@ -1290,6 +1293,8 @@ fn session_texts() -> String {
         catalog::hook_first_touch(&one, false, 10_000).lines,
         catalog::hook_first_touch(&touched, true, 400).lines,
         vec![catalog::UNREADABLE_NOTEBOOK.to_owned()],
+        catalog::instruction_block(true),
+        catalog::instruction_block(false),
     ]
     .iter()
     .map(|lines| lines.join("\n"))

@@ -1,8 +1,9 @@
 //! Pi: an extension anb writes and owns, `.pi/extensions/agent-notebook.ts`,
 //! that passes Pi's events to `anb hook --agent pi` and hands the text it
-//! prints back to Pi.
+//! prints back to Pi, and the instruction block in `AGENTS.md`.
 
-use super::{Directories, Edit, Event, Harness, Moment, RuleLinks};
+use super::agents_md::AGENTS_MD;
+use super::{Edit, Edits, Event, Harness, Hooks, Moment, block};
 use anb_core::config::Delivery;
 use anb_core::message::Message;
 use serde::Deserialize;
@@ -39,40 +40,59 @@ struct ToolInput {
 }
 
 impl Harness for Pi {
-    /// The extension passes every event on, and `anb hook` honours the
-    /// moments `delivery` switches off, so one text serves every setting
-    /// but the one that switches all of them off.
-    fn install(&self, repository: &Path, delivery: &Delivery) -> Result<Edit, Box<Message>> {
-        if !(delivery.session_start || delivery.first_touch || delivery.prompt) {
-            return self.remove(repository);
-        }
-        let path = repository.join(EXTENSION);
-        match read_extension(&path)? {
-            Some(text) if text == TEXT => return Ok(Edit::Unchanged),
-            Some(text) if !text.starts_with(MARK) => {
-                return Err(Box::new(Message::NotManaged {
-                    file: EXTENSION.to_owned(),
-                    entry: TEXT.to_owned(),
-                }));
-            }
-            _ => {}
-        }
-        fs::create_dir_all(path.parent().unwrap_or(&path)).map_err(|error| unwritable(&error))?;
-        fs::write(&path, TEXT).map_err(|error| unwritable(&error))?;
-        Ok(Edit::Wrote)
+    fn install(&self, repository: &Path, delivery: &Delivery) -> Result<Edits, Box<Message>> {
+        Ok(vec![
+            (EXTENSION.into(), install_extension(repository, delivery)?),
+            (
+                AGENTS_MD.into(),
+                block::write(repository, AGENTS_MD, delivery)?,
+            ),
+        ])
     }
 
-    fn remove(&self, repository: &Path) -> Result<Edit, Box<Message>> {
-        let path = repository.join(EXTENSION);
-        match read_extension(&path)? {
-            Some(text) if text.starts_with(MARK) => {
-                fs::remove_file(&path).map_err(|error| unwritable(&error))?;
-                Ok(Edit::Removed)
-            }
-            _ => Ok(Edit::Unchanged),
-        }
+    fn remove(&self, repository: &Path) -> Result<Edits, Box<Message>> {
+        Ok(vec![
+            (EXTENSION.into(), remove_extension(repository)?),
+            (AGENTS_MD.into(), block::remove(repository, AGENTS_MD)?),
+        ])
     }
+}
 
+/// The extension passes every event on, and `anb hook` honours the
+/// moments `delivery` switches off, so one text serves every setting but
+/// the one that switches all of them off.
+fn install_extension(repository: &Path, delivery: &Delivery) -> Result<Edit, Box<Message>> {
+    if !(delivery.session_start || delivery.first_touch || delivery.prompt) {
+        return remove_extension(repository);
+    }
+    let path = repository.join(EXTENSION);
+    match read_extension(&path)? {
+        Some(text) if text == TEXT => return Ok(Edit::Unchanged),
+        Some(text) if !text.starts_with(MARK) => {
+            return Err(Box::new(Message::NotManaged {
+                file: EXTENSION.to_owned(),
+                entry: TEXT.to_owned(),
+            }));
+        }
+        _ => {}
+    }
+    fs::create_dir_all(path.parent().unwrap_or(&path)).map_err(|error| unwritable(&error))?;
+    fs::write(&path, TEXT).map_err(|error| unwritable(&error))?;
+    Ok(Edit::Wrote)
+}
+
+fn remove_extension(repository: &Path) -> Result<Edit, Box<Message>> {
+    let path = repository.join(EXTENSION);
+    match read_extension(&path)? {
+        Some(text) if text.starts_with(MARK) => {
+            fs::remove_file(&path).map_err(|error| unwritable(&error))?;
+            Ok(Edit::Removed)
+        }
+        _ => Ok(Edit::Unchanged),
+    }
+}
+
+impl Hooks for Pi {
     /// Pi's extension page names no limit on the text an extension adds to
     /// a message or to a tool's result.
     fn cap(&self) -> usize {
@@ -92,7 +112,7 @@ impl Harness for Pi {
             },
             "tool" if matches!(input.tool.as_deref(), Some("read" | "edit" | "write")) => {
                 Moment::Touch {
-                    path: input.input?.path?,
+                    paths: vec![input.input?.path?],
                 }
             }
             _ => return None,
@@ -114,14 +134,6 @@ impl Harness for Pi {
     /// and `ANB_AGENT` in Pi's environment, which Pi passes on to the shell
     /// commands of the session.
     fn export_session(&self, _session: &str) {}
-
-    fn rule_links(&self, _directories: &Directories) -> Option<RuleLinks> {
-        None
-    }
-
-    fn link_rules(&self, _directories: &Directories) -> Result<Vec<PathBuf>, Box<Message>> {
-        Ok(Vec::new())
-    }
 }
 
 /// The text of the extension at `path`; `None` when there is none.

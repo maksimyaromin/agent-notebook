@@ -681,6 +681,7 @@ fn place(message: &Message) -> Place {
         | Message::NotManaged { .. }
         | Message::SkillDiffers { .. }
         | Message::BadHooks { .. }
+        | Message::UnclosedBlock { .. }
         | Message::NoAuthor
         | Message::NoRecord { .. }
         | Message::NameTaken { .. }
