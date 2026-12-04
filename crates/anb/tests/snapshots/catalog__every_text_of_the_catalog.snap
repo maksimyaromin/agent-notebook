@@ -796,25 +796,35 @@ warning: 2 steps are unchecked
      Copying ~/.agent-notebook to ~/.agent-notebook.format-1
              undo: replace ~/.agent-notebook with the copy
      Writing ~/.agent-notebook/config.toml
+     Summary 0 records to migrate to format 2
 warning: --dry-run: nothing was written
+   Migrating every record
+             id, type: dropped
+             state: dropped where the directory or the assignee says it
+             by: now author
+             link: now items of links
    Migrating decision.price-change-leaves-placed-orders
              from: .agent-notebook/decisions/decision.price-change-leaves-placed-orders.md
              to: .agent-notebook/rules/decision.price-change-leaves-placed-orders.md
-             id: dropped
-             type: dropped
-             state: dropped
              kind: dropped
-             by: now author
              link: now the binding src/memory/**
-             link: now a link to https://tracker.example.com/0/1/2
    Migrating question.who-pays-for-retries
              .agent-notebook/notes/question.who-pays-for-retries.md
              type: now the tag question
     Removing 2 files of 0.10
              .agent-notebook/.lock
              .agent-notebook/.sessions.tmp/0952.json
+    Removing 2 directories
+             .agent-notebook/.sessions.tmp
+             .agent-notebook/decisions
+     Writing .agent-notebook/config
+             format: 2
+     Writing .agent-notebook/.gitignore
+             local/
      Writing .agent-notebook/config.toml
              1 field declared: priority
+     Summary 2 records to migrate to format 2
+             working set: 0 tasks, 1 rule, 0 decisions, 1 note
 warning: --dry-run: nothing was written
     Blocking waiting for the notebook lock
 decision.price-change-leaves-placed-orders

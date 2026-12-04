@@ -14,7 +14,7 @@ use anb_core::config::{self, ConfigProblem, SettingsFile, Value};
 use anb_core::context::{self, Session, SessionTask, Touch};
 use anb_core::history::Commit;
 use anb_core::message::{Changes, Form, Location, Message, Referrer, Renamed, Titled};
-use anb_core::migrate::{FieldChange, Rewrite};
+use anb_core::migrate::{FieldChange, FileText, Rewrite};
 use anb_core::notebook::{Place, Reference};
 use anb_core::record::{BUILT_IN_FIELDS, Entry, Name, Type};
 use anb_core::write::{AuthorSource, GitChange, NextStep, Replaced, Reply, WorkingFiles, Written};
@@ -617,6 +617,8 @@ pub fn reply(reply: &Reply) -> Vec<Status> {
             settings,
             fields,
             removed,
+            directories,
+            files,
             dry_run,
         } => {
             let mut lines: Vec<Status> = copy
@@ -628,7 +630,14 @@ pub fn reply(reply: &Reply) -> Vec<Status> {
                 })
                 .collect();
             if *dry_run {
-                lines.extend(migration_plan(records, settings, fields, removed));
+                lines.extend(migration_plan(&Migration {
+                    records,
+                    settings,
+                    fields,
+                    removed,
+                    directories,
+                    files,
+                }));
             } else {
                 let next = if copy.is_some() {
                     format!("anb check --notebook {notebook}")
@@ -645,6 +654,31 @@ pub fn reply(reply: &Reply) -> Vec<Status> {
 /// The reply of a migration: the records by place and type, the
 /// settings it wrote, and `next`, the check to run.
 fn migrated(records: &[Rewrite], settings: &str, fields: &[String], next: String) -> Vec<Status> {
+    vec![
+        Status {
+            word: "Migrated",
+            subject: format!(
+                "{} to format {}",
+                count(records.len(), "record", "records"),
+                config::FORMAT
+            ),
+            facts: places(records),
+        },
+        Status {
+            word: "Wrote",
+            subject: settings.to_owned(),
+            facts: declared(fields),
+        },
+        Status {
+            word: "Next",
+            subject: next,
+            facts: Vec::new(),
+        },
+    ]
+}
+
+/// The count of `records` of each type in each place that holds one.
+fn places(records: &[Rewrite]) -> Vec<String> {
     let places = [
         (Place::Shared, "working set"),
         (Place::Archive, "archive"),
@@ -678,66 +712,127 @@ fn migrated(records: &[Rewrite], settings: &str, fields: &[String], next: String
             of(Type::Note, "note", "notes"),
         ));
     }
-    vec![
-        Status {
-            word: "Migrated",
-            subject: format!(
-                "{} to format {}",
-                count(records.len(), "record", "records"),
-                config::FORMAT
-            ),
-            facts,
-        },
-        Status {
-            word: "Wrote",
-            subject: settings.to_owned(),
-            facts: declared(fields),
-        },
-        Status {
-            word: "Next",
-            subject: next,
-            facts: Vec::new(),
-        },
-    ]
+    facts
 }
 
-/// What `anb migrate --dry-run` prints: every record with what becomes of
-/// its fields, the files removed and the settings written.
-fn migration_plan(
-    records: &[Rewrite],
-    settings: &str,
-    fields: &[String],
-    removed: &[String],
-) -> Vec<Status> {
-    let mut lines: Vec<Status> = records
-        .iter()
-        .map(|found| {
-            let mut facts = if found.from == found.to {
-                vec![found.to.clone()]
-            } else {
-                vec![format!("from: {}", found.from), format!("to: {}", found.to)]
-            };
-            facts.extend(found.changes.iter().map(field_change));
-            Status {
-                word: "Migrating",
-                subject: found.record.to_string(),
-                facts,
-            }
-        })
-        .collect();
-    if !removed.is_empty() {
+/// What `anb migrate --dry-run` reads from a planned migration.
+struct Migration<'a> {
+    records: &'a [Rewrite],
+    settings: &'a str,
+    fields: &'a [String],
+    removed: &'a [String],
+    directories: &'a [String],
+    files: &'a [FileText],
+}
+
+/// What `anb migrate --dry-run` prints: the changes made to every record
+/// once, then each record with its move and the changes of its own, the
+/// files and directories removed, the files written, and the totals the
+/// migration would reply with.
+fn migration_plan(migration: &Migration) -> Vec<Status> {
+    let mut lines: Vec<Status> = every_record(migration.records).into_iter().collect();
+    lines.extend(migration.records.iter().map(|found| {
+        let mut facts = if found.from == found.to {
+            vec![found.to.clone()]
+        } else {
+            vec![format!("from: {}", found.from), format!("to: {}", found.to)]
+        };
+        facts.extend(
+            found
+                .changes
+                .iter()
+                .filter(|change| !change.is_uniform())
+                .map(field_change),
+        );
+        Status {
+            word: "Migrating",
+            subject: found.record.to_string(),
+            facts,
+        }
+    }));
+    if !migration.removed.is_empty() {
         lines.push(Status {
             word: "Removing",
-            subject: count(removed.len(), "file of 0.10", "files of 0.10"),
-            facts: removed.to_vec(),
+            subject: count(migration.removed.len(), "file of 0.10", "files of 0.10"),
+            facts: migration.removed.to_vec(),
         });
     }
+    if !migration.directories.is_empty() {
+        lines.push(Status {
+            word: "Removing",
+            subject: count(migration.directories.len(), "directory", "directories"),
+            facts: migration.directories.to_vec(),
+        });
+    }
+    lines.extend(migration.files.iter().map(|file| Status {
+        word: "Writing",
+        subject: file.path.clone(),
+        facts: file.text.lines().map(str::to_owned).collect(),
+    }));
     lines.push(Status {
         word: "Writing",
-        subject: settings.to_owned(),
-        facts: declared(fields),
+        subject: migration.settings.to_owned(),
+        facts: declared(migration.fields),
+    });
+    lines.push(Status {
+        word: "Summary",
+        subject: format!(
+            "{} to migrate to format {}",
+            count(migration.records.len(), "record", "records"),
+            config::FORMAT
+        ),
+        facts: places(migration.records),
     });
     lines
+}
+
+/// The changes the mapping makes to every record that has the field, said
+/// once for the whole migration; none when no record has such a field.
+fn every_record(records: &[Rewrite]) -> Option<Status> {
+    let mut dropped: Vec<&str> = Vec::new();
+    let mut state = false;
+    let mut renamed: Vec<(&str, &str)> = Vec::new();
+    let mut linked: Vec<&str> = Vec::new();
+    let changes = records
+        .iter()
+        .flat_map(|found| &found.changes)
+        .filter(|change| change.is_uniform());
+    for change in changes {
+        match change {
+            FieldChange::Dropped { field, .. } if field == "state" => state = true,
+            FieldChange::Dropped { field, .. } => push_once(&mut dropped, field.as_str()),
+            FieldChange::Renamed { field, to } => {
+                push_once(&mut renamed, (field.as_str(), to.as_str()));
+            }
+            FieldChange::Linked { field, .. } => push_once(&mut linked, field.as_str()),
+            FieldChange::Tagged { .. } | FieldChange::Bound { .. } => {}
+        }
+    }
+    let mut facts = Vec::new();
+    if !dropped.is_empty() {
+        facts.push(format!("{}: dropped", dropped.join(", ")));
+    }
+    if state {
+        facts.push("state: dropped where the directory or the assignee says it".to_owned());
+    }
+    if !renamed.is_empty() {
+        let (fields, names): (Vec<&str>, Vec<&str>) = renamed.into_iter().unzip();
+        facts.push(format!("{}: now {}", fields.join(", "), names.join(", ")));
+    }
+    if !linked.is_empty() {
+        facts.push(format!("{}: now items of links", linked.join(", ")));
+    }
+    (!facts.is_empty()).then(|| Status {
+        word: "Migrating",
+        subject: "every record".to_owned(),
+        facts,
+    })
+}
+
+fn push_once<T: PartialEq>(items: &mut Vec<T>, item: T) {
+    if !items.contains(&item) {
+        items.push(item);
+    }
 }
 
 fn field_change(change: &FieldChange) -> String {

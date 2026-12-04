@@ -15,7 +15,7 @@ use crate::tree::{Kind, Tree};
 use crate::write::Reply;
 use crate::{Storage, StorageError};
 use serde::Serialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 /// The settings file of format 1, which keeps one line after a migration
@@ -46,6 +46,11 @@ pub struct Plan {
     pub fields: Vec<(String, DeclaredField)>,
     /// The files a 0.10 run left in the notebook.
     pub removed: Vec<String>,
+    /// The directories of the notebook that hold no file once the records
+    /// have moved and the files of 0.10 are removed.
+    pub directories: Vec<String>,
+    /// The same of the store of personal records.
+    pub personal_directories: Vec<String>,
     /// The text of each rewrite's file, in the order of `rewrites`.
     texts: Vec<String>,
     gitignore: String,
@@ -98,6 +103,31 @@ pub enum FieldChange {
     },
 }
 
+impl FieldChange {
+    /// Whether the mapping makes this change to the field in every record
+    /// that has it, whatever the value, so that the change says nothing
+    /// about the record. A `state` is dropped only where the directory or
+    /// an assignee says it, and kept otherwise.
+    #[must_use]
+    pub fn is_uniform(&self) -> bool {
+        match self {
+            Self::Dropped { field, .. } => {
+                ["id", "type", "state", "updated", "superseded-by"].contains(&field.as_str())
+            }
+            Self::Renamed { field, .. } => ["by", "via", "taken-by"].contains(&field.as_str()),
+            Self::Linked { field, .. } => ["link", "resolved-by"].contains(&field.as_str()),
+            Self::Tagged { .. } | Self::Bound { .. } => false,
+        }
+    }
+}
+
+/// A file other than a record that a migration writes, with its text.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct FileText {
+    pub path: String,
+    pub text: String,
+}
+
 /// Reads every format 1 record of `notebook` and of `personal`, the
 /// store of personal records 0.10 kept for the project, and what each
 /// becomes. A code link becomes a binding to every file under it when
@@ -118,15 +148,39 @@ pub fn plan(
     for (rewrite, text) in &rewritten {
         carry(&mut carried, text, rewrite.record_type);
     }
-    let (rewrites, texts) = rewritten.into_iter().unzip();
+    let (rewrites, texts): (Vec<Rewrite>, _) = rewritten.into_iter().unzip();
     carry_format_2(notebook, &mut carried)?;
     let fields = declarations(carried);
+    let removed = leavings(notebook)?;
+    let moved = rewrites
+        .iter()
+        .filter(|rewrite| !rewrite.place.is_local() && rewrite.from != rewrite.to)
+        .map(|rewrite| rewrite.from.as_str());
+    let written = rewrites.iter().map(|rewrite| rewrite.to.as_str());
+    let directories = directories_left_empty(
+        notebook,
+        moved.chain(removed.iter().map(String::as_str)),
+        written,
+    )?;
+    let personal_directories = match personal {
+        Some(personal) => directories_left_empty(
+            personal,
+            rewrites
+                .iter()
+                .filter(|rewrite| rewrite.place.is_local())
+                .map(|rewrite| rewrite.from.as_str()),
+            std::iter::empty(),
+        )?,
+        None => Vec::new(),
+    };
     Ok(Plan {
         rewrites,
         texts,
         settings: settings(&fields),
         fields,
-        removed: leavings(notebook)?,
+        removed,
+        directories,
+        personal_directories,
         gitignore: gitignore(notebook)?,
     })
 }
@@ -142,7 +196,7 @@ pub fn apply(
     mut personal: Option<&mut dyn Storage>,
     plan: &Plan,
 ) -> Result<(), StorageError> {
-    notebook.write(FORMAT_1_SETTINGS, &format!("format: {FORMAT}\n"))?;
+    notebook.write(FORMAT_1_SETTINGS, &format_1_settings())?;
     for (rewrite, text) in plan.rewrites.iter().zip(&plan.texts) {
         notebook.write(&rewrite.to, text)?;
         if rewrite.place.is_local() {
@@ -158,6 +212,10 @@ pub fn apply(
     }
     notebook.write(GITIGNORE, &plan.gitignore)?;
     notebook.write(SETTINGS, &plan.settings)
+}
+
+fn format_1_settings() -> String {
+    format!("format: {FORMAT}\n")
 }
 
 /// Whether a migration of the notebook began: the format 1 settings name
@@ -234,6 +292,26 @@ impl Plan {
                 .iter()
                 .map(|path| format!("{directory}/{path}"))
                 .collect(),
+            directories: self
+                .directories
+                .iter()
+                .map(|path| format!("{directory}/{path}"))
+                .chain(
+                    self.personal_directories
+                        .iter()
+                        .map(|path| format!("{personal}/{path}")),
+                )
+                .collect(),
+            files: vec![
+                FileText {
+                    path: format!("{directory}/{FORMAT_1_SETTINGS}"),
+                    text: format_1_settings(),
+                },
+                FileText {
+                    path: format!("{directory}/{GITIGNORE}"),
+                    text: self.gitignore.clone(),
+                },
+            ],
             dry_run,
         }
     }
@@ -650,6 +728,33 @@ fn leavings(notebook: &impl Storage) -> Result<Vec<String>, StorageError> {
         removed.extend(notebook.list(directory)?);
     }
     Ok(removed)
+}
+
+/// The directories of `storage` that hold no file once every file of
+/// `gone` is removed and every file of `written` is written, in the order
+/// of their paths.
+fn directories_left_empty<'a>(
+    storage: &(impl Storage + ?Sized),
+    gone: impl Iterator<Item = &'a str>,
+    written: impl Iterator<Item = &'a str>,
+) -> Result<Vec<String>, StorageError> {
+    let gone: BTreeSet<&str> = gone.collect();
+    let filled: BTreeSet<&str> = written
+        .filter_map(|path| path.rsplit_once('/'))
+        .map(|(directory, _)| directory)
+        .collect();
+    let mut directories = Vec::new();
+    for (directory, _) in gone.iter().filter_map(|path| path.rsplit_once('/')) {
+        if filled.contains(directory) || directories.iter().any(|known| known == directory) {
+            continue;
+        }
+        let files = storage.list(directory)?;
+        if files.iter().all(|file| gone.contains(file.as_str())) {
+            directories.push(directory.to_owned());
+        }
+    }
+    directories.sort();
+    Ok(directories)
 }
 
 /// `.gitignore` without the lines of 0.10, and with `local/`.

@@ -99,6 +99,11 @@ pub enum Reply {
         fields: Vec<String>,
         /// The files of 0.10 the migration removes.
         removed: Vec<String>,
+        /// The directories the migration leaves with no file, which it
+        /// removes.
+        directories: Vec<String>,
+        /// The files other than records and the settings that it writes.
+        files: Vec<crate::migrate::FileText>,
         dry_run: bool,
     },
 }

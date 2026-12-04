@@ -85,6 +85,30 @@ impl Report<'_> {
     }
 }
 
+/// The summary of a check as `--json` prints it.
+#[derive(Serialize)]
+struct Summary {
+    code: &'static str,
+    records: usize,
+    bindings: usize,
+    errors: usize,
+    warnings: usize,
+    fixable: usize,
+}
+
+impl Summary {
+    fn of(report: &Report) -> Self {
+        Summary {
+            code: "summary",
+            records: report.records,
+            bindings: report.bindings,
+            errors: report.errors(),
+            warnings: report.count(Level::Warning),
+            fixable: report.fixable,
+        }
+    }
+}
+
 /// Writes `report` to `out` in `format`.
 ///
 /// # Errors
@@ -97,7 +121,7 @@ pub fn write(report: &Report, format: Format, out: &mut impl Write) -> io::Resul
             for diagnostic in &report.diagnostics {
                 writeln!(out, "{}", typed(diagnostic))?;
             }
-            Ok(())
+            writeln!(out, "{}", json!(Summary::of(report)))
         }
         Format::Sarif => writeln!(out, "{:#}", sarif(report)),
         Format::Github => github(report, out),

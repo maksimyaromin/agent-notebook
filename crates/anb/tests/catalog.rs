@@ -12,7 +12,7 @@ use anb_core::config::{self, ConfigProblem, SettingsFile, Value};
 use anb_core::context::{self, BoundRecord, Session, SessionTask, Task, Touch};
 use anb_core::history::Commit;
 use anb_core::message::{Changes, Form, Level, Location, Message, Referrer, Renamed, Span, Titled};
-use anb_core::migrate::{FieldChange, Rewrite};
+use anb_core::migrate::{FieldChange, FileText, Rewrite};
 use anb_core::notebook::{Place, Reference};
 use anb_core::record::{Entry, Name, Type};
 use anb_core::write::{AuthorSource, GitChange, NextStep, Replaced, Reply, WorkingFiles, Written};
@@ -944,6 +944,8 @@ fn migrations() -> Vec<Reply> {
             .map(str::to_owned)
             .to_vec(),
         removed: vec![".agent-notebook/.lock".to_owned()],
+        directories: Vec::new(),
+        files: Vec::new(),
         dry_run: false,
     };
     let dropped = |field: &str, value: &str| FieldChange::Dropped {
@@ -957,6 +959,8 @@ fn migrations() -> Vec<Reply> {
         settings: "~/.agent-notebook/config.toml".to_owned(),
         fields: Vec::new(),
         removed: Vec::new(),
+        directories: Vec::new(),
+        files: Vec::new(),
         dry_run: false,
     };
     let global_planned = Reply::Migrated {
@@ -966,6 +970,8 @@ fn migrations() -> Vec<Reply> {
         settings: "~/.agent-notebook/config.toml".to_owned(),
         fields: Vec::new(),
         removed: Vec::new(),
+        directories: Vec::new(),
+        files: Vec::new(),
         dry_run: true,
     };
     let planned = Reply::Migrated {
@@ -1015,6 +1021,20 @@ fn migrations() -> Vec<Reply> {
         removed: vec![
             ".agent-notebook/.lock".to_owned(),
             ".agent-notebook/.sessions.tmp/0952.json".to_owned(),
+        ],
+        directories: vec![
+            ".agent-notebook/.sessions.tmp".to_owned(),
+            ".agent-notebook/decisions".to_owned(),
+        ],
+        files: vec![
+            FileText {
+                path: ".agent-notebook/config".to_owned(),
+                text: "format: 2\n".to_owned(),
+            },
+            FileText {
+                path: ".agent-notebook/.gitignore".to_owned(),
+                text: "local/\n".to_owned(),
+            },
         ],
         dry_run: true,
     };

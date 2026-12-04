@@ -254,23 +254,29 @@ fn field(text: &str) -> Result<(String, String), &'static str> {
         .ok_or(catalog::FIELD_FORM)
 }
 
-/// Whether this run is format 2's: `anb migrate`, which reads format 1,
-/// or a command on a notebook written in format 2 or later, the one
-/// `--notebook` names on the command line, else the project's.
+/// Whether this run is format 2's: `anb migrate` or `anb help migrate`,
+/// which read format 1, or a command on a notebook written in format 2 or
+/// later, the one `--notebook` names on the command line, else the
+/// project's.
 #[must_use]
 pub fn serves(start: &Path) -> bool {
     let mut args = std::env::args_os().skip(1);
     let mut named = None;
-    let mut command = None;
+    let mut words = Vec::new();
     while let Some(arg) = args.next() {
         if arg == "--notebook" {
             named = args.next().map(PathBuf::from);
         } else if let Some(path) = arg.to_str().and_then(|arg| arg.strip_prefix("--notebook=")) {
             named = Some(PathBuf::from(path));
-        } else if command.is_none() && !arg.to_string_lossy().starts_with('-') {
-            command = Some(arg);
+        } else if !arg.to_string_lossy().starts_with('-') {
+            words.push(arg);
         }
     }
+    let command = match words.as_slice() {
+        [help, command, ..] if help == "help" => Some(command),
+        [command, ..] => Some(command),
+        [] => None,
+    };
     if command.is_some_and(|command| command == "migrate") {
         return true;
     }
@@ -948,7 +954,7 @@ fn run_migrate(start: &Origin, args: &MigrateArgs, json: bool) -> Result<ExitCod
         .as_ref()
         .map(|store| store.display().to_string())
         .unwrap_or_default();
-    let mut personal = store.map(FsStorage::new);
+    let mut personal = store.clone().map(FsStorage::new);
     let copy = args.global.then(|| {
         (
             location
@@ -1002,13 +1008,37 @@ fn run_migrate(start: &Origin, args: &MigrateArgs, json: bool) -> Result<ExitCod
         &planned,
     )
     .map_err(|error| unwritable(&location.root, error))?;
-    for directory in migrate::FORMAT_1_DIRECTORIES {
-        let _ = std::fs::remove_dir(location.directory.join(directory));
-    }
+    remove_directories(&location.directory, store.as_deref(), &planned);
     print_replies(
         &[planned.reply(&location.name, &personal_name, copy_name, false)],
         json,
     )
+}
+
+/// Removes the directories `planned` leaves with no file in `notebook` and
+/// in `store`, the store of personal records, and the directories of
+/// 0.10's sessions and journals.
+fn remove_directories(notebook: &Path, store: Option<&Path>, planned: &migrate::Plan) {
+    // `remove_dir` removes only an empty directory, so a directory that
+    // gained a file after the plan was read keeps it.
+    let directories = planned
+        .directories
+        .iter()
+        .map(|directory| notebook.join(directory))
+        .chain(store.iter().flat_map(|store| {
+            planned
+                .personal_directories
+                .iter()
+                .map(|directory| store.join(directory))
+        }))
+        .chain(
+            migrate::FORMAT_1_DIRECTORIES
+                .iter()
+                .map(|directory| notebook.join(directory)),
+        );
+    for directory in directories {
+        let _ = std::fs::remove_dir(directory);
+    }
 }
 
 /// Refuses a migration that could not be undone: a copy of the global

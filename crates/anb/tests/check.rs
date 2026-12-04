@@ -416,17 +416,49 @@ mod the_formats_for_programs {
             .collect();
         assert_eq!(
             lines,
+            [
+                serde_json::json!({
+                    "code": "moved",
+                    "level": "error",
+                    "record": "decision.price-change-leaves-placed-orders",
+                    "file": RULE,
+                    "line": 7,
+                    "column": 5,
+                    "from": OLD,
+                    "to": [NEW],
+                    "by": {"commit": rename, "author": "Maksim Yaromin", "date": "2026-10-26"},
+                    "similarity": 70,
+                }),
+                serde_json::json!({
+                    "code": "summary",
+                    "records": 125,
+                    "bindings": 31,
+                    "errors": 1,
+                    "warnings": 0,
+                    "fixable": 1,
+                })
+            ]
+        );
+    }
+
+    #[test]
+    fn json_ends_with_the_summary_and_a_clean_notebook_prints_it_alone() {
+        let repository = Repository::new();
+        let checked = repository.anb(&["check", "--json"]);
+        assert_eq!(checked.status.code(), Some(0), "{checked:?}");
+        let lines: Vec<serde_json::Value> = stdout(&checked)
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        assert_eq!(
+            lines,
             [serde_json::json!({
-                "code": "moved",
-                "level": "error",
-                "record": "decision.price-change-leaves-placed-orders",
-                "file": RULE,
-                "line": 7,
-                "column": 5,
-                "from": OLD,
-                "to": [NEW],
-                "by": {"commit": rename, "author": "Maksim Yaromin", "date": "2026-10-26"},
-                "similarity": 70,
+                "code": "summary",
+                "records": 0,
+                "bindings": 0,
+                "errors": 0,
+                "warnings": 0,
+                "fixable": 0,
             })]
         );
     }
@@ -620,7 +652,7 @@ mod history {
         );
         let in_full = full.anb(&["check", "--output-format", "json"]);
         let in_shallow = anb_in(&shallow, &["check", "--output-format", "json"]);
-        assert_eq!(codes(&in_full), ["modified", "deleted"]);
+        assert_eq!(codes(&in_full), ["modified", "deleted", "summary"]);
         assert_eq!(codes(&in_shallow), codes(&in_full));
 
         let text = stdout(&anb_in(&shallow, &["check"]));

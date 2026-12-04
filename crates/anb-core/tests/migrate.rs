@@ -475,6 +475,34 @@ mod fields {
     }
 
     #[test]
+    fn a_code_link_on_an_archived_decision_becomes_a_binding_as_in_the_working_set() {
+        let tree = MemoryTree::from_files([("src/fences/open.rs", "fn open() {}\n")]);
+        let storage = migrated_in(
+            &tree,
+            &[(
+                "archive/decisions/decision.fences-twice.md",
+                format1(
+                    &[
+                        "id: decision.fences-twice",
+                        "type: decision",
+                        "state: superseded",
+                        "kind: shape",
+                        "title: Fences are parsed twice",
+                        "link: code src/fences",
+                        "link: code src/gone.rs",
+                        "created: 2026-08-01",
+                    ],
+                    "",
+                ),
+            )],
+        );
+        assert_eq!(
+            text(&storage, "archive/decisions/decision.fences-twice.md"),
+            "---\ntitle: Fences are parsed twice\ncreated: 2026-08-01\npaths:\n  - src/fences/**\n  - src/gone.rs\n---\n"
+        );
+    }
+
+    #[test]
     fn every_other_field_is_kept_under_its_name_and_declared_for_the_types_that_carry_it() {
         let storage = migrated(&[
             (
@@ -809,4 +837,73 @@ fn a_run_stopped_half_way_and_run_again_ends_in_the_notebook_of_a_whole_run() {
         stopped_at += 1;
     }
     assert!(stopped_at > 5, "{stopped_at}");
+}
+
+mod directories {
+    use super::*;
+
+    fn question(name: &str, state: &str) -> String {
+        format1(
+            &[
+                &format!("id: {name}"),
+                "type: question",
+                &format!("state: {state}"),
+                "title: Who pays?",
+                "created: 2026-10-01",
+            ],
+            "",
+        )
+    }
+
+    #[test]
+    fn the_plan_names_each_directory_its_records_all_leave() {
+        let storage = MemoryStorage::from_files([
+            (
+                "questions/question.who-pays.md",
+                question("question.who-pays", "open"),
+            ),
+            (
+                "archive/questions/question.who-paid.md",
+                question("question.who-paid", "closed"),
+            ),
+        ]);
+        let plan = migrate::plan(&storage, None, &MemoryTree::new()).unwrap();
+        assert_eq!(plan.directories, ["archive/questions", "questions"]);
+    }
+
+    #[test]
+    fn a_directory_a_record_moves_into_is_not_named() {
+        let retired = format1(
+            &[
+                "id: note.old-meter",
+                "type: note",
+                "state: retired",
+                "title: The old meter",
+                "created: 2026-10-01",
+            ],
+            "",
+        );
+        let storage = MemoryStorage::from_files([
+            ("notes/note.old-meter.md", retired),
+            (
+                "questions/question.who-pays.md",
+                question("question.who-pays", "open"),
+            ),
+        ]);
+        let plan = migrate::plan(&storage, None, &MemoryTree::new()).unwrap();
+        assert_eq!(plan.directories, ["questions"]);
+    }
+
+    #[test]
+    fn a_directory_that_still_holds_a_file_is_not_named() {
+        let storage = MemoryStorage::from_files([
+            (
+                "questions/question.who-pays.md",
+                question("question.who-pays", "open"),
+            ),
+            ("questions/README.md", "Questions wait here.\n".to_owned()),
+        ]);
+        let plan = migrate::plan(&storage, None, &MemoryTree::new()).unwrap();
+        assert_eq!(plan.directories, Vec::<String>::new());
+    }
 }

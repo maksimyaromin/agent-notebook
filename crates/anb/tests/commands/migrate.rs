@@ -38,6 +38,16 @@ created: 2026-11-18
 ---
 ";
 
+const OPEN_QUESTION: &str = "---
+id: question.who-pays
+type: question
+state: open
+title: Who pays?
+by: Maksim Yaromin
+created: 2026-11-19
+---
+";
+
 const RULE: &str = "---
 id: decision.fences-once
 type: decision
@@ -91,7 +101,7 @@ fn a_migrated_notebook_passes_the_check_once_its_bound_paths_exist() {
 }
 
 #[test]
-fn a_dry_run_prints_every_move_and_field_change_and_writes_nothing() {
+fn a_dry_run_says_every_move_and_field_change_and_writes_nothing() {
     let repository = format_1(&[("decisions/decision.fences-once.md", RULE)]);
     repository.write("src/fences/open.rs", "fn open() {}\n");
     repository.commit("Maksim Yaromin", "2026-11-19", "the fences");
@@ -99,22 +109,98 @@ fn a_dry_run_prints_every_move_and_field_change_and_writes_nothing() {
     assert_eq!(planned.status.code(), Some(0), "{planned:?}");
     assert_eq!(
         stdout(&planned),
-        "   Migrating decision.fences-once
+        "   Migrating every record
+             id, type: dropped
+             state: dropped where the directory or the assignee says it
+             by: now author
+   Migrating decision.fences-once
              from: .agent-notebook/decisions/decision.fences-once.md
              to: .agent-notebook/rules/decision.fences-once.md
-             id: dropped
-             type: dropped
-             state: dropped
              kind: dropped
-             by: now author
              link: now the binding src/fences/**
+    Removing 1 directory
+             .agent-notebook/decisions
+     Writing .agent-notebook/config
+             format: 2
+     Writing .agent-notebook/.gitignore
+             local/
      Writing .agent-notebook/config.toml
+     Summary 1 record to migrate to format 2
+             working set: 0 tasks, 1 rule, 0 decisions, 0 notes
 warning: --dry-run: nothing was written
 "
     );
     assert_eq!(
         repository.git(&["status", "--porcelain", "--untracked-files=all"]),
         ""
+    );
+}
+
+#[test]
+fn a_dry_run_names_on_a_record_only_what_differs_from_every_record_and_ends_with_the_totals() {
+    let repository = format_1(&[
+        ("tasks/task.parse-the-fences.md", OPEN_TASK),
+        ("tasks/task.lex-the-fences.md", CLOSED_TASK),
+        ("questions/question.who-pays.md", OPEN_QUESTION),
+    ]);
+    let planned = repository.anb(&["migrate", "--dry-run"]);
+    assert_eq!(planned.status.code(), Some(0), "{planned:?}");
+    assert_eq!(
+        stdout(&planned),
+        "   Migrating every record
+             id, type: dropped
+             state: dropped where the directory or the assignee says it
+             by: now author
+   Migrating task.lex-the-fences
+             from: .agent-notebook/tasks/task.lex-the-fences.md
+             to: .agent-notebook/archive/tasks/task.lex-the-fences.md
+   Migrating task.parse-the-fences
+             .agent-notebook/tasks/task.parse-the-fences.md
+   Migrating question.who-pays
+             from: .agent-notebook/questions/question.who-pays.md
+             to: .agent-notebook/notes/question.who-pays.md
+             type: now the tag question
+    Removing 1 directory
+             .agent-notebook/questions
+     Writing .agent-notebook/config
+             format: 2
+     Writing .agent-notebook/.gitignore
+             local/
+     Writing .agent-notebook/config.toml
+             1 field declared: priority
+     Summary 3 records to migrate to format 2
+             working set: 1 task, 0 rules, 0 decisions, 1 note
+             archive: 1 task, 0 rules, 0 decisions, 0 notes
+warning: --dry-run: nothing was written
+"
+    );
+}
+
+#[test]
+fn the_check_after_a_migration_passes_over_the_bindings_of_the_archive() {
+    let retired = "---
+id: decision.fences-twice
+type: decision
+state: retired
+kind: shape
+title: Fences are parsed twice
+by: Maksim Yaromin
+link: code src/gone.rs
+created: 2026-08-01
+---
+";
+    let repository = format_1(&[("decisions/decision.fences-twice.md", retired)]);
+    let migrated = repository.anb(&["migrate"]);
+    assert_eq!(migrated.status.code(), Some(0), "{migrated:?}");
+    assert!(
+        repository
+            .read(".agent-notebook/archive/decisions/decision.fences-twice.md")
+            .contains("paths:\n  - src/gone.rs\n")
+    );
+    let checked = repository.anb(&["check"]);
+    assert_eq!(
+        stdout(&checked),
+        "     Summary 0 records, 0 bindings: no errors\n"
     );
 }
 
@@ -230,6 +316,50 @@ fn personal_records_of_the_project_move_under_local() {
         ]),
         ""
     );
+}
+
+#[test]
+fn a_directory_the_migration_empties_is_removed() {
+    let repository = format_1(&[("questions/question.who-pays.md", OPEN_QUESTION)]);
+    let migrated = repository.anb(&["migrate"]);
+    assert_eq!(migrated.status.code(), Some(0), "{migrated:?}");
+    assert!(!repository.exists(".agent-notebook/questions"));
+}
+
+#[test]
+fn a_directory_that_still_holds_a_file_stays() {
+    let repository = format_1(&[
+        ("questions/question.who-pays.md", OPEN_QUESTION),
+        ("questions/README.md", "Questions wait here.\n"),
+    ]);
+    let migrated = repository.anb(&["migrate"]);
+    assert_eq!(migrated.status.code(), Some(0), "{migrated:?}");
+    assert_eq!(
+        repository.read(".agent-notebook/questions/README.md"),
+        "Questions wait here.\n"
+    );
+}
+
+#[test]
+fn a_directory_of_personal_records_the_migration_empties_is_removed() {
+    let repository = format_1(&[("tasks/task.parse-the-fences.md", OPEN_TASK)]);
+    let home = TempDir::new().unwrap();
+    let store =
+        anb::fs_storage::personal_root(repository.root(), &home.path().join(".agent-notebook"))
+            .unwrap();
+    fs::create_dir_all(store.join("notes")).unwrap();
+    fs::write(
+        store.join("notes/note.my-shortcuts.md"),
+        "---\nid: note.my-shortcuts\ntype: note\nstate: active\ntitle: My shortcuts\nby: Maksim Yaromin\ncreated: 2026-11-19\n---\n",
+    )
+    .unwrap();
+    let migrated = repository
+        .command(&["migrate"])
+        .env("HOME", home.path())
+        .output()
+        .unwrap();
+    assert_eq!(migrated.status.code(), Some(0), "{migrated:?}");
+    assert!(!store.join("notes").exists());
 }
 
 #[test]
