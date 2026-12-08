@@ -3,7 +3,7 @@ title: Measurements
 description: 'What was measured before a number or a default was fixed, and the facts about the harnesses that were recorded: the method, the date, the numbers and what each set.'
 ---
 
-This page records the measurements the design depends on and the facts about the agents' harnesses that their vendors' pages leave open. A number the book gives for the tool's effect, speed or size comes from here. Each measurement gives its question, its method and date, its numbers, what it set and what the numbers do not show. The programs live under `scripts/measure/` and run on any git repository.
+This page records the measurements the design depends on and the facts about the agents' harnesses that their vendors' pages leave open. A number the book gives for the tool's effect, speed or size comes from here. Each measurement gives its question, its method and date, its numbers, what it set and what the numbers do not show. The programs live under `scripts/measure/`.
 
 | Measurement | Date | What it set |
 |---|---|---|
@@ -13,6 +13,7 @@ This page records the measurements the design depends on and the facts about the
 | [How strict the checksum is](#how-strict-the-checksum-is) | 2026-12-04 | one form of the checksum |
 | [How long the check and the context take](#how-long-the-check-and-the-context-take) | 2026-12-04 | a git call is abandoned after 1 second, and `anb hook` gives up after 2 |
 | [What the wizard's library costs](#what-the-wizards-library-costs) | 2026-12-04 | nothing: the cost is reported |
+| [How each way of installing lays out its files](#how-each-way-of-installing-lays-out-its-files) | 2026-12-08 | nothing yet: the paths the binary reads to recognize its install |
 | [Facts about the harnesses](#facts-about-the-harnesses) | 2026-12-04 | what each adapter reads from an event and the cap it keeps |
 
 ## What the setup changes in an agent's work
@@ -485,6 +486,94 @@ Nothing. The cost is reported, and the wizard is drawn with `cliclack`.
 ### What the numbers do not show
 
 The build times of the two variants overlap: the slowest build without the library took longer than two of the three with it, so three runs do not separate the 1.7 seconds between the medians from the noise of the machine. An incremental build, which compiles only the changed crate, was not timed.
+
+## How each way of installing lays out its files
+
+`anb update` and the text a session receives depend on how the running anb was installed, and the binary can read only its own resolved path and the files beside it. The question is where each way of installing the published package `@supolka/agent-notebook` puts its files: the `anb` the shell finds, the launcher that runs, the native binary the launcher starts, and the files around that binary that tell one way from another.
+
+### Method
+
+`scripts/measure/install-layout.sh` installs the published package one way inside a new directory and runs `anb --version`. It records what the shell finds for `anb` and what that file is. It then runs `anb` on a notebook whose configuration files are named pipes, so that the native binary waits on the pipe while the script reads the binary's path from the process table, the chain of processes from the command down to it, and the names of the files in each directory from the binary's directory upwards. Given a newer version, it updates the same way and records again.
+
+Every command runs from `/` with an empty environment, with the home and temporary directories inside the given directory, and with a `PATH` that holds the manager, Node and the system directories only. Where a manager's default lies outside the home, the script sets it inside the directory: npm's global prefix, and Yarn 1's prefix, where it links its commands. Each manager keeps its default layout under that home. A Yarn project's `package.json` names Yarn in `packageManager` and the project holds a `yarn.lock`, because Yarn otherwise obeys the nearest `package.json` above the working directory. A run-once cache is read while `anb` waits, since `yarn dlx` deletes its directory when the command ends.
+
+Date 2026-12-08. The package was installed at 0.9.0 and updated to 0.10.0, the two newest published versions. macOS 26.6.2 on Apple silicon with Node 24.22.1 and npm 11.19.1. Linux in the official `node:24-trixie` image (Debian 13, glibc 2.41, Node 24.23.0, npm 11.21.3) on arm64, and npm global, npx and an npm project also on x64 under emulation. The managers: pnpm 12.26.0, 11.29.0 and 10.34.9, Yarn 1.22.22 and 4.19.0, bun 1.4.5, Volta 2.0.2, Deno 2.9.8, mise 2026.12.5 and Vite+ 1.9.0.
+
+### Results
+
+In the paths, `<home>` is the home directory, `<prefix>` npm's global prefix, `<project>` the project's directory and `<tmp>` the temporary directory. `<platform>` is `darwin-arm64`, `linux-arm64` or `linux-x64`, and `@supolka/agent-notebook-<platform>` is the platform package, whose binary is `bin/anb`. `<pnpm home>` is `<home>/Library/pnpm` on macOS and `<home>/.local/share/pnpm` on Linux, and `<pnpm cache>` is `<home>/Library/Caches/pnpm` and `<home>/.cache/pnpm`. `<hash>`, `<id>` and `<uid>` are names the manager makes, the last one the user's numeric id. Apart from these directories, every way laid out the same paths on macOS arm64 and Linux arm64, and the three ways run on Linux x64 differ from Linux arm64 in `<platform>` alone. `anb --version` printed the installed version in every row, before and after the update.
+
+The ways that install a global command:
+
+| Way | Install and update | `anb` the shell finds | The binary | Files beside it |
+|---|---|---|---|---|
+| npm 11 | `npm install --global @supolka/agent-notebook@<version>` | `<prefix>/bin/anb`, a link to `../lib/node_modules/@supolka/agent-notebook/bin/anb.js` | `<prefix>/lib/node_modules/@supolka/agent-notebook/node_modules/@supolka/agent-notebook-<platform>/bin/anb`, the same path after the update | `package.json` of `@supolka/agent-notebook` in the directory that holds the nested `node_modules`; no lockfile |
+| pnpm 12 and pnpm 11 | `pnpm add --global @supolka/agent-notebook@<version>` | `<pnpm home>/bin/anb`, a shell script that runs `<pnpm home>/global/v11/<hash>/node_modules/@supolka/agent-notebook/bin/anb.js` | `<pnpm home>/store/v11/links/@supolka/agent-notebook-<platform>/<version>/<hash>/node_modules/@supolka/agent-notebook-<platform>/bin/anb`, another path after the update | `index.db` in `store/v11/` |
+| pnpm 10 | `pnpm add --global @supolka/agent-notebook@<version>` | `<pnpm home>/anb`, a shell script | `<pnpm home>/global/5/.pnpm/@supolka+agent-notebook-<platform>@<version>/node_modules/@supolka/agent-notebook-<platform>/bin/anb`, another path after the update | `package.json` without a name that names `@supolka/agent-notebook`, `pnpm-lock.yaml` and `.pnpm` in `global/5/` |
+| Yarn 1 | `yarn global add @supolka/agent-notebook@<version>` | `<home>/.yarn/bin/anb`, a link to `../../.config/yarn/global/node_modules/.bin/anb` | `<home>/.config/yarn/global/node_modules/@supolka/agent-notebook-<platform>/bin/anb`, the same path after the update | `package.json` without a name that names `@supolka/agent-notebook` and `yarn.lock` in `global/`; `.yarn-integrity` in its `node_modules` |
+| bun | `bun add --global @supolka/agent-notebook@<version>` | `<home>/.bun/bin/anb`, a link to `../install/global/node_modules/@supolka/agent-notebook/bin/anb.js` | `<home>/.bun/install/global/node_modules/@supolka/agent-notebook-<platform>/bin/anb`, the same path after the update | `package.json` without a name that names `@supolka/agent-notebook` and `bun.lock` in `global/` |
+| Volta | `volta install @supolka/agent-notebook@<version>`, after `volta install node` | `<home>/.volta/bin/anb`, a link to Volta's `volta-shim` | `<home>/.volta/tools/image/packages/@supolka/agent-notebook/lib/node_modules/@supolka/agent-notebook/node_modules/@supolka/agent-notebook-<platform>/bin/anb`, the same path after the update | `package.json` of `@supolka/agent-notebook` as in npm's layout; `layout.v4` and `volta.lock` in `.volta/` |
+| Vite+ | `vp install --global @supolka/agent-notebook@<version>` | `<home>/.local/share/vite-plus/bin/anb`, a link to `<home>/.local/share/vite-plus/current/bin/vp` | `<home>/.local/share/vite-plus/packages/@supolka/agent-notebook/<id>/lib/node_modules/@supolka/agent-notebook/node_modules/@supolka/agent-notebook-<platform>/bin/anb`, another `<id>` after the update | `package.json` of `@supolka/agent-notebook` as in npm's layout; `<id>.lock` beside the install, `agent-notebook.json` in `packages/@supolka/`, `.vp-owned` in `vite-plus/` |
+| Deno | `deno install --global --allow-all --name anb npm:@supolka/agent-notebook@<version>`; the update adds `--force` | `<home>/.deno/bin/anb`, a shell script that runs `deno run --allow-all --config <home>/.deno/bin/.anb/deno.json npm:@supolka/agent-notebook@<version>` | `<home>/.deno/bin/.anb/node_modules/.deno/@supolka+agent-notebook-<platform>@<version>/node_modules/@supolka/agent-notebook-<platform>/bin/anb`, another path after the update | `deno.json`, `deno.lock` and a `package.json` without a name that names `@supolka/agent-notebook` in `.anb/` |
+| mise, `npm:` backend | `mise use --global "npm:@supolka/agent-notebook[allow_low_downloads=true]@<version>"` | `<home>/.local/share/mise/shims/anb`, a link to the `mise` binary | `<home>/.local/share/mise/installs/npm-supolka-agent-notebook/<version>/node_modules/.mise/@supolka+agent-notebook-<platform>@<version>/node_modules/@supolka/agent-notebook-<platform>/bin/anb`, another path after the update | `package.json` named `mise-npm-install` that names `@supolka/agent-notebook`, `aube-lock.yaml` and `aube-workspace.yaml` in `<version>/`; `.mise.backend.toml` in `npm-supolka-agent-notebook/`; the version is written in `<home>/.config/mise/config.toml` |
+
+After each update the shell found `anb` at the same path as before. Under Deno the launcher runs in Deno, not Node, and still starts the platform package's binary. mise installs the package with aube, a package manager it embeds, which refuses a package with few weekly downloads when no terminal is attached unless the tool's `allow_low_downloads` option is set.
+
+The run-once caches, which put no `anb` on `PATH`:
+
+| Way | Command | The binary | Files beside it |
+|---|---|---|---|
+| npx | `npx --yes @supolka/agent-notebook@<version>` | `<home>/.npm/_npx/<hash>/node_modules/@supolka/agent-notebook-<platform>/bin/anb`, another `<hash>` for each version | `package.json` without a name that names `@supolka/agent-notebook` and `package-lock.json` in `<hash>/` |
+| `pnpm dlx` (pnpm 12) | `pnpm dlx @supolka/agent-notebook@<version>` | `<pnpm cache>/dlx/<hash>/<id>/node_modules/.pnpm/@supolka+agent-notebook-<platform>@<version>/node_modules/@supolka/agent-notebook-<platform>/bin/anb` | `package.json` named `dlx`, version `0.0.0`, that names `@supolka/agent-notebook`, and `pnpm-lock.yaml` in `<id>/` |
+| `bunx` | `bunx --package @supolka/agent-notebook@<version> anb` | `<home>/.bun/install/cache/.bunx-<uid>/@supolka/agent-notebook@<version>/node_modules/@supolka/agent-notebook-<platform>/bin/anb` | `package.json` without a name that names `@supolka/agent-notebook` and `bun.lock` in `agent-notebook@<version>/` |
+| `yarn dlx` (Yarn 4) | `yarn dlx --package @supolka/agent-notebook@<version> anb` | `<tmp>/xfs-<hash>/dlx-<id>/.yarn/unplugged/@supolka-agent-notebook-<platform>-npm-<version>-<hash>/node_modules/@supolka/agent-notebook-<platform>/bin/anb`, deleted when the command ends | `package.json` without a name that names `@supolka/agent-notebook`, `yarn.lock`, `.pnp.cjs` and `.yarnrc.yml` in `dlx-<id>/` |
+
+A project dependency, added with `--dev` (`--save-dev` for npm and pnpm) and run as `<project>/node_modules/.bin/anb`, or `yarn run anb` for Yarn:
+
+| Way | The binary | Files beside it |
+|---|---|---|
+| npm | `<project>/node_modules/@supolka/agent-notebook-<platform>/bin/anb`, the same path after the update | `package.json` that names `@supolka/agent-notebook` and `package-lock.json` in `<project>/`; `.package-lock.json` in `node_modules/` |
+| pnpm 12 | `<project>/node_modules/.pnpm/@supolka+agent-notebook-<platform>@<version>/node_modules/@supolka/agent-notebook-<platform>/bin/anb`, another path after the update | `package.json` and `pnpm-lock.yaml` in `<project>/`; `.modules.yaml` in `node_modules/` |
+| Yarn 1 | `<project>/node_modules/@supolka/agent-notebook-<platform>/bin/anb`, the same path after the update | `package.json` and `yarn.lock` in `<project>/`; `.yarn-integrity` in `node_modules/` |
+| Yarn 4 | `<project>/.yarn/unplugged/@supolka-agent-notebook-<platform>-npm-<version>-<hash>/node_modules/@supolka/agent-notebook-<platform>/bin/anb`, another path after the update | `package.json`, `yarn.lock` and `.pnp.cjs` in `<project>/`, and no `node_modules` there; the launcher runs from Yarn's cache, `<home>/.yarn/berry/cache/` |
+| bun | `<project>/node_modules/@supolka/agent-notebook-<platform>/bin/anb`, the same path after the update | `package.json` and `bun.lock` in `<project>/` |
+
+Every update named the version, and every way held the new version on the next run.
+
+The ways whose binary path ends in the same directories can be told apart only by a directory or a file above them:
+
+- npm global, Volta and Vite+ nest the platform package inside `lib/node_modules/@supolka/agent-notebook/node_modules/`; Volta's path runs through `.volta/tools/image/packages/` and Vite+'s through `vite-plus/packages/`.
+- pnpm 11 and pnpm 12 lay out the same global directories, `store/v11` and `global/v11`.
+- An npm, Yarn 1 or bun project, npx, `bunx`, a Yarn 1 global and a bun global all end in `node_modules/@supolka/agent-notebook-<platform>/bin/anb`, and each holds a `package.json` that names `@supolka/agent-notebook` above it. The projects differ by their lockfile alone. A bun global and a bun project hold the same files and differ only in the path `.bun/install/global/`, and a Yarn 1 global and a Yarn 1 project only in `.config/yarn/global/`.
+- A pnpm project and `pnpm dlx` lay out the same `node_modules/.pnpm/`; `pnpm dlx` is under `<pnpm cache>/dlx/` and its `package.json` is named `dlx`.
+- A Yarn 4 project and `yarn dlx` lay out the same `.yarn/unplugged/`; `yarn dlx` is under `<tmp>/xfs-<hash>/dlx-<id>/` and its `package.json` has no name.
+
+On Debian 12 (`node:24-bookworm`, glibc 2.36, arm64) the binary of both versions did not start: "version `GLIBC_2.39' not found". The error named the binary's path, which was the same as on Debian 13 in every way; the files beside it were not recorded there.
+
+### What it set
+
+Nothing yet. The paths and files above are what the binary can read to recognize its own install.
+
+### What was not measured
+
+- Windows: no Windows machine was available for the run.
+- proto, Nix, asdf, and aube on its own. asdf installs a tool through a plugin of its own and the package ships none. proto, Nix and aube were left out of this run.
+- Linux x64 for every way other than npm global, npx and an npm project, and a Linux with musl.
+- A manager whose directory a setting moves elsewhere: pnpm's `PNPM_HOME`, Yarn's global folder, bun's `globalDir`, `VOLTA_HOME`, Deno's install root, mise's data directory. Each ran at its default under the home.
+- Yarn 4 with `nodeLinker: node-modules`, and any manager run through Corepack.
+- npm with its default global prefix, the Node installation itself; the prefix was set inside the directory.
+
+### Reproducing
+
+```sh
+scripts/measure/install-layout.sh npm|pnpm|yarn|bun|volta|deno|mise|vite-plus|npx|pnpm-dlx|bunx|yarn-dlx|npm-project|pnpm-project|yarn-project|bun-project <new directory> <version> [<newer version>]
+```
+
+The manager has to be on `PATH`, and the script measures the version it finds there. It prints its record as Markdown and keeps each command's output in `commands.log` in the directory. On Linux it runs in a container, for example with the managers' binaries in `<tools>`:
+
+```sh
+docker run --rm --user node -v "$PWD/scripts/measure:/measure:ro" -v <tools>:/tools:ro -e PATH=/tools:/usr/local/bin:/usr/bin:/bin node:24-trixie bash /measure/install-layout.sh pnpm /tmp/run 0.9.0 0.10.0
+```
 
 ## Facts about the harnesses
 

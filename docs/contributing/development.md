@@ -27,7 +27,7 @@ Record validity belongs in the Core; working conventions belong in skills. For e
 
 `crates/anb-core` implements the grammar, record model, operations, queries and validation. Its `Storage` trait exchanges strings and relative paths. The in-memory adapter lets tests exercise the same notebook operations as a filesystem host, without a temporary repository or a shell. The Core receives dates and identity from its caller.
 
-`scripts/measure/` holds programs that measure the design on real repositories. They are workspace members, are not shipped, and their results are on the [measurements](../reference/measurements.md) page.
+`scripts/measure/` holds programs that measure the design on real repositories, which are workspace members, and `install-layout.sh`, a shell script that records where each package manager installs the published package. Nothing there is shipped, and the results are on the [measurements](../reference/measurements.md) page.
 
 `crates/anb` supplies filesystem storage, command parsing, audience composition, session coordination, rendering, locks, Git queries and agent setup. Concurrency belongs here: the host protects a whole operation, including changes to several files. Per-file atomic writes alone would let a concurrent reader mistake an unfinished archive move for a duplicate record. Private session state is not committed and is not a distributed lock.
 
