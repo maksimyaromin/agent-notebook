@@ -195,6 +195,21 @@ fn messages() -> Vec<Message> {
             path: "/Users/bob/src/agent-notebook/target/release/anb".to_owned(),
             version: version("0.12.0"),
         },
+        unsupported_update(
+            "bunx",
+            "/home/alice/.bun/install/cache/.bunx-1000/@supolka/agent-notebook@0.10.0/node_modules/@supolka/agent-notebook-linux-arm64/bin/anb",
+            None,
+        ),
+        unsupported_update(
+            "pnpm",
+            "/home/alice/shop/node_modules/.pnpm/@supolka+agent-notebook-linux-arm64@0.10.0/node_modules/@supolka/agent-notebook-linux-arm64/bin/anb",
+            Some("/home/alice/shop/pnpm-lock.yaml"),
+        ),
+        unsupported_update(
+            "mise",
+            "/home/alice/.local/share/mise/installs/npm-supolka-agent-notebook/0.10.0/node_modules/.mise/@supolka+agent-notebook-linux-arm64@0.10.0/node_modules/@supolka/agent-notebook-linux-arm64/bin/anb",
+            None,
+        ),
         Message::UpdateFailed {
             command: pnpm_add("0.12.0"),
             exit_code: Some(1),
@@ -1693,6 +1708,83 @@ fn refused(message: &Message) -> String {
     let mut drawn = Vec::new();
     report::refusal(message, false, &mut drawn).unwrap();
     String::from_utf8(drawn).unwrap()
+}
+
+fn unsupported_update(method: &str, path: &str, lockfile: Option<&str>) -> Message {
+    Message::UnsupportedUpdate {
+        method: method.to_owned(),
+        path: path.to_owned(),
+        lockfile: lockfile.map(str::to_owned),
+        version: version("0.12.0"),
+    }
+}
+
+#[test]
+fn a_cached_install_is_run_again_at_the_version() {
+    assert_eq!(
+        refused(&unsupported_update(
+            "npx",
+            "/home/alice/.npm/_npx/3f9a1c/node_modules/@supolka/agent-notebook-linux-x64/bin/anb",
+            None
+        )),
+        "\
+error[unsupported-update]: anb update does not update cached installs
+ |
+ = note: this anb is /home/alice/.npm/_npx/3f9a1c/node_modules/@supolka/agent-notebook-linux-x64/bin/anb
+ = help: run `npx --yes @supolka/agent-notebook@0.12.0`
+"
+    );
+}
+
+#[test]
+fn each_cached_install_is_run_again_by_its_own_command() {
+    let help = |method| catalog::text(&unsupported_update(method, "/tmp/anb", None)).helps;
+    assert_eq!(
+        help("pnpm dlx"),
+        ["run `pnpm dlx @supolka/agent-notebook@0.12.0`"]
+    );
+    assert_eq!(
+        help("bunx"),
+        ["run `bunx --package @supolka/agent-notebook@0.12.0 anb`"]
+    );
+    assert_eq!(
+        help("yarn dlx"),
+        ["run `yarn dlx --package @supolka/agent-notebook@0.12.0 anb`"]
+    );
+}
+
+#[test]
+fn an_install_pinned_by_a_lockfile_points_at_the_lockfile() {
+    assert_eq!(
+        refused(&unsupported_update(
+            "npm",
+            "/home/alice/shop/node_modules/@supolka/agent-notebook-linux-x64/bin/anb",
+            Some("/home/alice/shop/package-lock.json")
+        )),
+        "\
+error[unsupported-update]: anb update does not update installs pinned by a lockfile
+--> /home/alice/shop/package-lock.json
+ = note: this anb is /home/alice/shop/node_modules/@supolka/agent-notebook-linux-x64/bin/anb
+ = help: install `@supolka/agent-notebook@0.12.0` with your package manager in /home/alice/shop
+"
+    );
+}
+
+#[test]
+fn a_mise_install_names_the_version_for_its_configuration() {
+    assert_eq!(
+        refused(&unsupported_update(
+            "mise",
+            "/home/alice/.local/share/mise/installs/npm-supolka-agent-notebook/0.10.0/node_modules/.mise/@supolka+agent-notebook-linux-arm64@0.10.0/node_modules/@supolka/agent-notebook-linux-arm64/bin/anb",
+            None
+        )),
+        "\
+error[unsupported-update]: anb update does not change mise configuration
+ |
+ = note: this anb is /home/alice/.local/share/mise/installs/npm-supolka-agent-notebook/0.10.0/node_modules/.mise/@supolka+agent-notebook-linux-arm64@0.10.0/node_modules/@supolka/agent-notebook-linux-arm64/bin/anb
+ = help: set the version of `@supolka/agent-notebook` to `0.12.0` in your mise configuration
+"
+    );
 }
 
 #[test]

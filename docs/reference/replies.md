@@ -343,6 +343,29 @@ error[unknown-install]: anb update does not recognize this install
  = help: install `@supolka/agent-notebook@0.12.0` with your package manager
 ```
 
+### unsupported-update
+
+```text
+error[unsupported-update]: anb update does not update cached installs
+ |
+ = note: this anb is /home/ada/.npm/_npx/3f9a1c/node_modules/@supolka/agent-notebook-linux-x64/bin/anb
+ = help: run `npx --yes @supolka/agent-notebook@0.12.0`
+```
+
+```text
+error[unsupported-update]: anb update does not update installs pinned by a lockfile
+--> /home/ada/shop/package-lock.json
+ = note: this anb is /home/ada/shop/node_modules/@supolka/agent-notebook-linux-x64/bin/anb
+ = help: install `@supolka/agent-notebook@0.12.0` with your package manager in /home/ada/shop
+```
+
+```text
+error[unsupported-update]: anb update does not change mise configuration
+ |
+ = note: this anb is /home/ada/.local/share/mise/installs/npm-supolka-agent-notebook/0.10.0/node_modules/.mise/@supolka+agent-notebook-linux-x64@0.10.0/node_modules/@supolka/agent-notebook-linux-x64/bin/anb
+ = help: set the version of `@supolka/agent-notebook` to `0.12.0` in your mise configuration
+```
+
 ### update-failed
 
 ```text

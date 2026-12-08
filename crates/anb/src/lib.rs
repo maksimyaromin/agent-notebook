@@ -8,6 +8,7 @@ pub mod cli;
 pub mod fs_storage;
 pub mod git;
 pub mod harness;
+pub mod install;
 pub mod prompter;
 pub mod report;
 pub mod settings;

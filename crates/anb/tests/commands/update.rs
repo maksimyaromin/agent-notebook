@@ -11,6 +11,7 @@ use std::path::PathBuf;
 enum Manager {
     Npm,
     Pnpm,
+    Npx,
 }
 
 impl Manager {
@@ -18,6 +19,7 @@ impl Manager {
         match self {
             Manager::Npm => "npm",
             Manager::Pnpm => "pnpm",
+            Manager::Npx => "npx",
         }
     }
 
@@ -30,15 +32,20 @@ impl Manager {
             Manager::Pnpm => {
                 "pnpm-home/store/v11/links/@supolka/agent-notebook-darwin-arm64/0.10.0/5f0c1d2e/node_modules/@supolka/agent-notebook-darwin-arm64/bin/anb"
             }
+            Manager::Npx => {
+                "npm-cache/_npx/3f9a1c/node_modules/@supolka/agent-notebook-darwin-arm64/bin/anb"
+            }
         }
     }
 
     /// Where it links the command `anb`, from the machine's root: the
-    /// global prefix's `bin` for npm, `PNPM_HOME` for pnpm.
+    /// global prefix's `bin` for npm, the `bin` of `PNPM_HOME` for pnpm
+    /// 11 and 12. npx links none, so its fake links nothing anb finds.
     fn bin(self) -> &'static str {
         match self {
             Manager::Npm => "prefix/bin",
-            Manager::Pnpm => "pnpm-home",
+            Manager::Pnpm => "pnpm-home/bin",
+            Manager::Npx => "npx-bin",
         }
     }
 }
@@ -252,6 +259,46 @@ mod with_yes {
                 format!("path: {}", machine.bin().join("anb").display()),
             ]
         );
+    }
+
+    #[test]
+    fn names_where_pnpm_linked_anb_when_path_finds_none() {
+        let machine = Machine::new(Manager::Pnpm, 0);
+        let path = std::env::join_paths([
+            machine.tools(),
+            PathBuf::from("/usr/bin"),
+            PathBuf::from("/bin"),
+        ])
+        .unwrap();
+        let output = machine.run(&requiring("999.0.0"), &path, &["update", "--yes"]);
+        assert_eq!(output.status.code(), Some(0), "{output:?}");
+        assert_eq!(
+            trimmed(&stdout(&output))[1..],
+            [
+                "Installed anb 999.0.0".to_owned(),
+                format!(
+                    "path: {}",
+                    machine.root().join("pnpm-home/bin/anb").display()
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn refuses_a_cached_install_and_runs_nothing() {
+        let machine = Machine::new(Manager::Npx, 0);
+        let output = machine.update(&requiring("999.0.0"), &[], &["update", "--yes"]);
+        assert_eq!(output.status.code(), Some(2), "{output:?}");
+        assert_eq!(
+            trimmed(&stderr(&output)),
+            [
+                "error[unsupported-update]: anb update does not update cached installs".to_owned(),
+                "|".to_owned(),
+                format!("= note: this anb is {}", machine.binary().display()),
+                "= help: run `npx --yes @supolka/agent-notebook@999.0.0`".to_owned(),
+            ]
+        );
+        assert!(machine.manager_run().is_empty());
     }
 
     #[test]

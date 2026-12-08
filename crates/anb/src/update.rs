@@ -4,19 +4,13 @@
 //! finds after it.
 
 use crate::catalog;
+use crate::install::{self, Install};
 use crate::prompter::{Choice, Prompter};
 use anb_core::message::Message;
 use anb_core::write::Reply;
 use semver::Version;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-
-/// The npm package that installs anb.
-const PACKAGE: &str = "@supolka/agent-notebook";
-
-/// The directory npm 11 installs the package into under a global prefix;
-/// the commands it links are in the prefix's `bin`.
-const NPM_GLOBAL: &str = "/lib/node_modules/@supolka/agent-notebook/node_modules/";
 
 /// The version of this anb.
 #[must_use]
@@ -38,107 +32,38 @@ pub struct Requirement {
     pub command: Option<Vec<String>>,
 }
 
-/// The method that installed an anb.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Install {
-    /// `npm install --global`.
-    NpmGlobal,
-    /// `pnpm add --global`.
-    PnpmGlobal,
-    /// A project's `node_modules`, the cache of `npx`, a build from
-    /// source, a copied binary: anb does not update what another tool or a
-    /// person put there.
-    Unknown,
-}
-
-impl Install {
-    /// The method that installed the binary at `binary`, a path with its
-    /// links resolved. The layouts are those npm 11 and pnpm 11 write on
-    /// macOS and Linux; a path on Windows is an unknown install until the
-    /// layouts there are measured.
-    #[must_use]
-    pub fn of(binary: &Path) -> Install {
-        let path = binary.to_string_lossy();
-        if path.contains(NPM_GLOBAL) {
-            return Install::NpmGlobal;
-        }
-        if pnpm_store(&path).is_some() {
-            return Install::PnpmGlobal;
-        }
-        Install::Unknown
-    }
-
-    /// The method that installed the running anb.
-    #[must_use]
-    pub fn running() -> Install {
-        binary().map_or(Install::Unknown, |binary| Install::of(&binary))
-    }
-
-    /// The command that installs `version` by this method; `None` for an
-    /// unknown one.
-    #[must_use]
-    pub fn command(self, version: &Version) -> Option<Vec<String>> {
-        let words: &[&str] = match self {
-            Install::NpmGlobal => &["npm", "install", "--global"],
-            Install::PnpmGlobal => &["pnpm", "add", "--global"],
-            Install::Unknown => return None,
-        };
-        let mut command: Vec<String> = words.iter().map(|word| (*word).to_owned()).collect();
-        command.push(package(version));
-        Some(command)
-    }
-}
-
-/// The npm package of anb at `version`, as a package manager installs it.
-#[must_use]
-pub fn package(version: &Version) -> String {
-    format!("{PACKAGE}@{version}")
-}
-
-/// Where `path` enters `/store/v<n>/links/`, where pnpm's global store
-/// keeps a package. The store is in `PNPM_HOME`, the directory where pnpm
-/// links the commands of a global package.
-fn pnpm_store(path: &str) -> Option<usize> {
-    path.match_indices("/store/v")
-        .find(|(start, marker)| {
-            let rest = &path[start + marker.len()..];
-            let digits = rest.chars().take_while(char::is_ascii_digit).count();
-            digits > 0 && rest[digits..].starts_with("/links/")
-        })
-        .map(|(start, _)| start)
-}
-
-/// The running anb's binary, with its links resolved.
-fn binary() -> Option<PathBuf> {
-    std::env::current_exe().and_then(std::fs::canonicalize).ok()
-}
-
-/// The directory where the package manager that installed `binary` links
-/// the command `anb`.
-fn linked_in(binary: &Path) -> Option<PathBuf> {
-    let path = binary.to_string_lossy();
-    if let Some(prefix) = path.find(NPM_GLOBAL) {
-        return Some(Path::new(&path[..prefix]).join("bin"));
-    }
-    pnpm_store(&path).map(|store| PathBuf::from(&path[..store]))
-}
-
 /// The command that installs `version` the way the running anb was
 /// installed.
 ///
 /// # Errors
-/// `unknown-install` where anb cannot tell how it was installed.
+/// `unsupported-update` where anb recognizes the install and runs
+/// nothing for it, and `unknown-install` where it does not recognize it.
 pub fn command(version: &Version) -> Result<Vec<String>, Box<Message>> {
-    let binary = binary();
-    binary
-        .as_deref()
-        .and_then(|binary| Install::of(binary).command(version))
-        .ok_or_else(|| {
-            Box::new(Message::UnknownInstall {
-                path: binary.unwrap_or_default().display().to_string(),
-                version: version.clone(),
-            })
-        })
+    let (binary, install) = install::running();
+    let path = binary.unwrap_or_default().display().to_string();
+    let unsupported = |method: &str, lockfile: Option<PathBuf>| Message::UnsupportedUpdate {
+        method: method.to_owned(),
+        path: path.clone(),
+        lockfile: lockfile.map(|lockfile| lockfile.display().to_string()),
+        version: version.clone(),
+    };
+    let refusal = match install {
+        Install::Global { method, .. } => return Ok(method.command(version)),
+        Install::RunOnce(command) => unsupported(command.name(), None),
+        Install::Configured(tool) => unsupported(tool.name(), None),
+        Install::Locked {
+            directory,
+            lockfile,
+        } => unsupported(
+            lockfile.manager(),
+            Some(directory.join(lockfile.file_name())),
+        ),
+        Install::Unrecognized => Message::UnknownInstall {
+            path,
+            version: version.clone(),
+        },
+    };
+    Err(Box::new(refusal))
 }
 
 /// Asks the person whether to install what `requirement` names. False when
@@ -200,7 +125,8 @@ pub fn run(command: &[String], version: &Version, stdout: Stdio) -> Result<Reply
     if !status.success() {
         return Err(failed(status.code(), None));
     }
-    let directory = binary().as_deref().and_then(linked_in).unwrap_or_default();
+    let (_, install) = install::running();
+    let directory = install.linked_in().unwrap_or(Path::new("")).to_path_buf();
     let Some(path) = first_on_path() else {
         return Ok(Reply::Installed {
             version: version.clone(),

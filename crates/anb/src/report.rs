@@ -656,6 +656,10 @@ fn place(message: &Message) -> Place {
             line: None,
         },
         Message::RulesOverLimit { directory, .. } => file(directory),
+        Message::UnsupportedUpdate {
+            lockfile: Some(lockfile),
+            ..
+        } => file(lockfile),
         Message::VersionTooOld {
             file: settings_file,
             line,
@@ -701,6 +705,7 @@ fn place(message: &Message) -> Place {
         | Message::NoLinks
         | Message::NoConsent
         | Message::UnknownInstall { .. }
+        | Message::UnsupportedUpdate { lockfile: None, .. }
         | Message::UpdateFailed { .. }
         | Message::Shadowed { .. }
         | Message::SetupDiffers { .. }

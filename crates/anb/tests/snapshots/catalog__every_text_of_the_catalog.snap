@@ -79,6 +79,21 @@ error[unknown-install]: anb update does not recognize this install
  = note: this anb is /Users/bob/src/agent-notebook/target/release/anb
  = help: install `@supolka/agent-notebook@0.12.0` with your package manager
 
+error[unsupported-update]: anb update does not update cached installs
+ |
+ = note: this anb is /home/alice/.bun/install/cache/.bunx-1000/@supolka/agent-notebook@0.10.0/node_modules/@supolka/agent-notebook-linux-arm64/bin/anb
+ = help: run `bunx --package @supolka/agent-notebook@0.12.0 anb`
+
+error[unsupported-update]: anb update does not update installs pinned by a lockfile
+--> /home/alice/shop/pnpm-lock.yaml
+ = note: this anb is /home/alice/shop/node_modules/.pnpm/@supolka+agent-notebook-linux-arm64@0.10.0/node_modules/@supolka/agent-notebook-linux-arm64/bin/anb
+ = help: install `@supolka/agent-notebook@0.12.0` with your package manager in /home/alice/shop
+
+error[unsupported-update]: anb update does not change mise configuration
+ |
+ = note: this anb is /home/alice/.local/share/mise/installs/npm-supolka-agent-notebook/0.10.0/node_modules/.mise/@supolka+agent-notebook-linux-arm64@0.10.0/node_modules/@supolka/agent-notebook-linux-arm64/bin/anb
+ = help: set the version of `@supolka/agent-notebook` to `0.12.0` in your mise configuration
+
 error[update-failed]: `pnpm add --global @supolka/agent-notebook@0.12.0` exited with code 1
 
 error[update-failed]: `pnpm add --global @supolka/agent-notebook@0.12.0` did not start
@@ -657,7 +672,7 @@ error[duplicate-name]: a record named decision.emails-are-in-english exists
  = note: ~/.agent-notebook/archive/decisions/decision.emails-are-in-english.md
  = help: keep the record where it is
 
-     Summary 19,526 records, 1 binding: 99 errors, 15 warnings
+     Summary 19,526 records, 1 binding: 102 errors, 15 warnings
              6 errors can be fixed with `anb check --fix`
 
        Fixed decision.order-delete-keeps-invoices
@@ -682,6 +697,9 @@ error[newer-format] this notebook is format 3; this anb writes format 2
 warning[version-too-old] this notebook requires anb 0.12.0 or newer; running anb 0.11.4
 error[no-consent] anb update requires `--yes` without a terminal or with `--json`
 error[unknown-install] anb update does not recognize this install
+error[unsupported-update] anb update does not update cached installs
+/home/alice/shop/pnpm-lock.yaml: error[unsupported-update] anb update does not update installs pinned by a lockfile
+error[unsupported-update] anb update does not change mise configuration
 error[update-failed] `pnpm add --global @supolka/agent-notebook@0.12.0` exited with code 1
 error[update-failed] `pnpm add --global @supolka/agent-notebook@0.12.0` did not start
 error[update-failed] `pnpm add --global @supolka/agent-notebook@0.12.0` was stopped before it exited
@@ -780,7 +798,7 @@ error[project-reference] decision.emails-are-in-english refers to 2 records of t
 error[project-reference] 1 record of this project refers to decision.emails-are-in-english
 error[project-reference] 2 records of the global notebook refer to decision.emails-are-in-english
 error[duplicate-name] a record named decision.emails-are-in-english exists
-     Summary 19,526 records, 1 binding: 99 errors, 15 warnings
+     Summary 19,526 records, 1 binding: 102 errors, 15 warnings
              6 errors can be fixed with `anb check --fix`
 
 warning[bad-config]: delivery.rules cannot be "lists"

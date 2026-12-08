@@ -7,10 +7,11 @@
 
 use crate::fs_storage::NOTEBOOK_DIR;
 use crate::harness::block::{BEGIN, END};
+use crate::install;
 use crate::report::{BindingStatus, View};
 use crate::settings;
 use crate::setup::{Agent, Forge, Found, Level, Plan};
-use crate::update::{self, Requirement};
+use crate::update::Requirement;
 use anb_core::binding::BadBinding;
 use anb_core::check::{Change, Repair};
 use anb_core::config::{self, ConfigProblem, RulesDelivery, SettingsFile, Value};
@@ -339,15 +340,13 @@ pub fn text(message: &Message) -> Text {
             Text::new("anb update requires `--yes` without a terminal or with `--json`")
                 .help("run it at a terminal to be asked, or add `--yes` with a person's consent")
         }
-        Message::UnknownInstall { path, version } => {
-            let text = Text::new("anb update does not recognize this install");
-            let text = if path.is_empty() {
-                text
-            } else {
-                text.note(format!("this anb is {path}"))
-            };
-            text.help(install_by_hand(version))
-        }
+        Message::UnknownInstall { path, version } => unknown_install(path, version),
+        Message::UnsupportedUpdate {
+            method,
+            path,
+            lockfile,
+            version,
+        } => unsupported_update(method, path, lockfile.as_deref(), version),
         Message::UpdateFailed {
             command,
             exit_code,
@@ -1799,6 +1798,51 @@ fn shell_words(words: &[String]) -> String {
     shlex::try_join(words.iter().map(String::as_str)).unwrap_or_else(|_| words.join(" "))
 }
 
+fn unknown_install(path: &str, version: &Version) -> Text {
+    let text = Text::new("anb update does not recognize this install");
+    let text = if path.is_empty() {
+        text
+    } else {
+        text.note(format!("this anb is {path}"))
+    };
+    text.help(install_by_hand(version))
+}
+
+/// The words of `unsupported-update`. `method` is a name of
+/// [`install::RunOnce::name`] or [`install::Configured::name`]; a name
+/// neither gives reads as an install anb does not recognize.
+fn unsupported_update(method: &str, path: &str, lockfile: Option<&str>, version: &Version) -> Text {
+    const CACHED: &str = "anb update does not update cached installs";
+    let package = install::package(version);
+    let (headline, help) = match (lockfile, method) {
+        (Some(lockfile), _) => (
+            "anb update does not update installs pinned by a lockfile",
+            format!(
+                "install `{package}` with your package manager in {}",
+                std::path::Path::new(lockfile)
+                    .parent()
+                    .unwrap_or(std::path::Path::new(""))
+                    .display()
+            ),
+        ),
+        (None, "npx") => (CACHED, format!("run `npx --yes {package}`")),
+        (None, "pnpm dlx") => (CACHED, format!("run `pnpm dlx {package}`")),
+        (None, "bunx") => (CACHED, format!("run `bunx --package {package} anb`")),
+        (None, "yarn dlx") => (CACHED, format!("run `yarn dlx --package {package} anb`")),
+        (None, "mise") => (
+            "anb update does not change mise configuration",
+            format!(
+                "set the version of `{}` to `{version}` in your mise configuration",
+                install::PACKAGE
+            ),
+        ),
+        (None, _) => return unknown_install(path, version),
+    };
+    Text::new(headline)
+        .note(format!("this anb is {path}"))
+        .help(help)
+}
+
 /// The headline of every message of a `min-version` the running anb does
 /// not meet.
 fn requires(required: &Version, version: &Version) -> String {
@@ -1810,7 +1854,7 @@ fn requires(required: &Version, version: &Version) -> String {
 fn install_by_hand(version: &Version) -> String {
     format!(
         "install `{}` with your package manager",
-        update::package(version)
+        install::package(version)
     )
 }
 
@@ -2359,7 +2403,7 @@ fn requirement_lines(requirement: &Requirement, directory: &str) -> Vec<String> 
         ),
         None => format!(
             "  Ask the user to install `{}` with their package manager.",
-            update::package(required)
+            install::package(required)
         ),
     };
     vec![
@@ -2385,7 +2429,7 @@ pub fn notice(requirement: &Requirement) -> String {
         Some(_) => format!("Run `anb update {required}`."),
         None => format!(
             "Install `{}` with your package manager.",
-            update::package(required)
+            install::package(required)
         ),
     };
     format!("agent-notebook: {}. {next}", requires(required, version))

@@ -5,7 +5,7 @@ Every diagnostic and refusal anb prints, drawn with example values. The `help` l
 ## Contents
 
 - Diagnostics: no-frontmatter, bad-frontmatter, bad-name, duplicate-name, missing-field, bad-value, misplaced-field, unknown-field, missing-record, missing-mention, missing-link, local-reference, cycle, superseded, superseded-twice, bad-binding, rule-with-lines, no-checksum, moved, modified, deleted, rules-over-limit, shared-branch, bad-config, version-too-old, skill-differs, setup-differs
-- Refusals: no-notebook, older-format, newer-format, version-too-old, no-consent, unknown-install, update-failed, shadowed, current-format, uncommitted-changes, no-repository, unfinished-migration, copy-exists, unreadable, unwritable, not-managed, unclosed-block, no-claude-code, no-links, no-author, no-record, duplicate-name, no-task, ambiguous-task, closed-task, archived, not-archived, local-reference, project-reference, not-a-task, no-outcome, no-paths, undeclared-field, bad-value, bad-name, no-path, no-match, outside, bad-range, ambiguous-lines, not-text, rule-with-lines, bad-binding, ambiguous-binding, no-binding
+- Refusals: no-notebook, older-format, newer-format, version-too-old, no-consent, unknown-install, unsupported-update, update-failed, shadowed, current-format, uncommitted-changes, no-repository, unfinished-migration, copy-exists, unreadable, unwritable, not-managed, unclosed-block, no-claude-code, no-links, no-author, no-record, duplicate-name, no-task, ambiguous-task, closed-task, archived, not-archived, local-reference, project-reference, not-a-task, no-outcome, no-paths, undeclared-field, bad-value, bad-name, no-path, no-match, outside, bad-range, ambiguous-lines, not-text, rule-with-lines, bad-binding, ambiguous-binding, no-binding
 
 ## Diagnostics
 
@@ -343,6 +343,29 @@ error[unknown-install]: anb update does not recognize this install
  |
  = note: this anb is /home/ada/src/agent-notebook/target/release/anb
  = help: install `@supolka/agent-notebook@0.12.0` with your package manager
+```
+
+### unsupported-update
+
+```text
+error[unsupported-update]: anb update does not update cached installs
+ |
+ = note: this anb is /home/ada/.npm/_npx/3f9a1c/node_modules/@supolka/agent-notebook-linux-x64/bin/anb
+ = help: run `npx --yes @supolka/agent-notebook@0.12.0`
+```
+
+```text
+error[unsupported-update]: anb update does not update installs pinned by a lockfile
+--> /home/ada/shop/package-lock.json
+ = note: this anb is /home/ada/shop/node_modules/@supolka/agent-notebook-linux-x64/bin/anb
+ = help: install `@supolka/agent-notebook@0.12.0` with your package manager in /home/ada/shop
+```
+
+```text
+error[unsupported-update]: anb update does not change mise configuration
+ |
+ = note: this anb is /home/ada/.local/share/mise/installs/npm-supolka-agent-notebook/0.10.0/node_modules/.mise/@supolka+agent-notebook-linux-x64@0.10.0/node_modules/@supolka/agent-notebook-linux-x64/bin/anb
+ = help: set the version of `@supolka/agent-notebook` to `0.12.0` in your mise configuration
 ```
 
 ### update-failed

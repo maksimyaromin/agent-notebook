@@ -15,7 +15,7 @@ use crate::settings;
 use crate::setup;
 use crate::skill::Skill;
 use crate::state;
-use crate::update::{self, Install, Requirement};
+use crate::update::{self, Requirement};
 use crate::wizard;
 use crate::working_tree::WorkingTree;
 use anb_core::check;
@@ -680,7 +680,7 @@ fn ensure_writable(config: &Config) -> Result<(), Refusal> {
                 required, command, ..
             } = refusal.as_mut()
             {
-                *command = Install::running().command(required);
+                *command = update::command(required).ok();
             }
             refusal
         })
@@ -691,7 +691,7 @@ fn requirement(config: &Config) -> Option<Requirement> {
     let version = update::version();
     let required = config.unmet_min_version(&version)?.version.clone();
     Some(Requirement {
-        command: Install::running().command(&required),
+        command: update::command(&required).ok(),
         required,
         version,
     })

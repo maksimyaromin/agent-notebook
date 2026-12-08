@@ -65,6 +65,16 @@ pub enum Message {
         path: String,
         version: Version,
     },
+    /// `anb update` recognizes how the anb at `path` was installed,
+    /// `method`, and has no command that installs `version` that way.
+    /// `lockfile` is the path of the lockfile that pins it, where one does.
+    /// The host names the methods, so the Core knows no package manager.
+    UnsupportedUpdate {
+        method: String,
+        path: String,
+        lockfile: Option<String>,
+        version: Version,
+    },
     /// `command`, the package manager's install, failed: it exited with
     /// `exit_code`, or with `None` it was stopped by a signal or did not start,
     /// for `detail`, the operating system's reason. `running` is the

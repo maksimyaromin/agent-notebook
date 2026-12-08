@@ -421,6 +421,25 @@ fn refusals() -> Vec<Message> {
             path: "/home/ada/src/agent-notebook/target/release/anb".to_owned(),
             version: version("0.12.0"),
         },
+        Message::UnsupportedUpdate {
+            method: "npx".to_owned(),
+            path: "/home/ada/.npm/_npx/3f9a1c/node_modules/@supolka/agent-notebook-linux-x64/bin/anb"
+                .to_owned(),
+            lockfile: None,
+            version: version("0.12.0"),
+        },
+        Message::UnsupportedUpdate {
+            method: "npm".to_owned(),
+            path: "/home/ada/shop/node_modules/@supolka/agent-notebook-linux-x64/bin/anb".to_owned(),
+            lockfile: Some("/home/ada/shop/package-lock.json".to_owned()),
+            version: version("0.12.0"),
+        },
+        Message::UnsupportedUpdate {
+            method: "mise".to_owned(),
+            path: "/home/ada/.local/share/mise/installs/npm-supolka-agent-notebook/0.10.0/node_modules/.mise/@supolka+agent-notebook-linux-x64@0.10.0/node_modules/@supolka/agent-notebook-linux-x64/bin/anb".to_owned(),
+            lockfile: None,
+            version: version("0.12.0"),
+        },
         Message::UpdateFailed {
             command: ["npm", "install", "--global", "@supolka/agent-notebook@0.12.0"]
                 .map(str::to_owned)
