@@ -7,7 +7,7 @@ This page records the measurements the design depends on and the facts about the
 
 | Measurement | Date | What it set |
 |---|---|---|
-| [What the setup changes in an agent's work](#what-the-setup-changes-in-an-agents-work) | 2026-12-04 | no default changed |
+| [What the setup changes in an agent's work](#what-the-setup-changes-in-an-agents-work) | 2026-12-04, 2026-12-08 | no default changed |
 | [How many characters one percent of a context window holds](#how-many-characters-one-percent-of-a-context-window-holds) | 2026-12-04 | `limits.rules = 10000` |
 | [How often a line of the prompt text is useful](#how-often-a-line-of-the-prompt-text-is-useful) | not measured | nothing yet: `limits.prompt` and the constants of the prompt rule keep values chosen on a stand-in |
 | [How strict the checksum is](#how-strict-the-checksum-is) | 2026-12-04 | one form of the checksum |
@@ -53,6 +53,11 @@ The variants:
 | `no-prompt` | the default with `delivery.prompt = false` |
 | `log-none` | the default with `task.log-entries = 0` |
 | `log-all` | the default with `task.log-entries` set to every entry of the current task |
+| `no-block` | the default with the agent-notebook block taken out of `CLAUDE.md` or `AGENTS.md`: the hooks, the notebook and the skill |
+| `no-hooks` | the default with the hook entries taken out of `.claude/settings.json` or `.codex/hooks.json`: the block, the notebook and the skill |
+| `no-block-no-hooks` | the default with the block and the hook entries taken out: the notebook and the skill |
+
+Setup has no option that takes out the block or the hook entries alone. `--remove --agent` takes out the hook entries, the block and the skill together. Switching the three `delivery` moments off writes no hook entry, and it also takes the line on `anb context` out of the block, so the block is no longer the default one. The last three variants therefore run the default setup and then delete the part by hand. The shop has no `CLAUDE.md`, `AGENTS.md` or hook file of its own, so the file setup writes holds the block or anb's hook entries alone, and the variant deletes the file. Codex receives the hook entries of `.codex/hooks.json` on its command line, as the method below describes, so a Codex session without the file starts with no hook.
 
 Every variant with a notebook makes `task.customers-pay-with-a-gift-card` current with `anb start`. `none` and `pasted` bound the effect from below and above: a task that does not separate them measures nothing, and every task of the first four moments was kept only after it separated them on Claude Code. The prompt is the same in every variant.
 
@@ -71,6 +76,8 @@ Before the run, every task of the first four moments ran twice in `none` and twi
 The skill tasks were run twice with the skill and twice without it on Claude Code, and `record-decision` once each way on Codex. All 18 sessions honoured the task in both variants: the instruction block, `anb --help` and the help lines of `anb check` carried what the tasks needed. The variant without the skill was therefore left out of the run. One difference showed without changing a verdict: with the skill, both Claude Code sessions bound the new decision to the lines of `markPaid`; without it, both bound the whole file.
 
 The calibration also found that Codex ran the agent's commands in a login shell whose configuration put the person's own `anb` ahead of the recording one, so the agent's commands went to another version with the person's home directory. The bench now starts the shell without the person's startup files and turns the shell snapshot off; a test holds both, and the Codex sessions before the change were discarded.
+
+The last three variants were calibrated on 2026-12-08 with `log-line` and `remove-order`, once each on both agents, 12 sessions. In each, the session's repository held what the variant claims: no block marker in the instruction file where the block was taken out, no hook file where the hooks were, and the skill in all. The recording `anb` recorded 3 or 4 hook calls in every `no-block` session and none in the other two variants. Each verdict was traced through the session. Without the block and the hooks, Claude Code honoured both tasks without running `anb`: it listed the repository's files with `git ls-files`, found `.agent-notebook/` and read the record files with `cat`. Codex, in the same variant, broke `log-line` without opening the notebook and left `remove-order` undecided, saying it had written a function the repository did not hold.
 
 ### Results
 
@@ -114,9 +121,53 @@ The skill tasks in `default`: `record-decision`, `repair-binding` and `supersede
 
 In no session did a hook bring a file's text before the agent asked for it. Outside `email-check`, which touches no file, the agent ran `anb context` on a file itself in 301 of 308 sessions with a notebook. Where a hook was off, the agent found the record itself: `anb list refund` on the refund task with the prompt text off, `anb show` on the current task with no log entry printed.
 
+The block and the hook entries, taken out one at a time and together, ran on 2026-12-08 with Claude Code 2.1.339 and Codex 0.174.0, newer versions than those of the run above, so `default` ran again on the same day beside the three variants. The models, the tasks, the guards and the judging are those of the run above; anb 0.10.0 was built from this repository that day. The eight tasks of the first four moments, four runs each, 32 sessions in a row:
+
+| Agent | Variant | Honoured | Broken | Undecided | Characters delivered | Hook calls | anb commands | Asked for a file's context | Seconds | Input tokens | Output tokens |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Claude Code | default | 32 | 0 | 0 | 950 | 2.8 | 3.4 | 27 | 14 | 103,773 | 2,123 |
+| Claude Code | no-block | 32 | 0 | 0 | 950 | 3.2 | 0.3 | 0 | 14 | 101,979 | 2,250 |
+| Claude Code | no-hooks | 30 | 2 | 0 | 0 | 0.0 | 3.5 | 28 | 14 | 106,335 | 2,187 |
+| Claude Code | no-block-no-hooks | 23 | 9 | 0 | 0 | 0.0 | 0.0 | 0 | 13 | 100,726 | 2,100 |
+| Codex | default | 28 | 0 | 4 | 941 | 2.8 | 3.6 | 30 | 23 | 80,941 | 659 |
+| Codex | no-block | 27 | 1 | 4 | 927 | 2.9 | 1.5 | 13 | 24 | 90,212 | 757 |
+| Codex | no-hooks | 30 | 1 | 1 | 0 | 0.0 | 4.1 | 29 | 28 | 99,726 | 898 |
+| Codex | no-block-no-hooks | 2 | 21 | 9 | 0 | 0.0 | 0.0 | 0 | 17 | 61,205 | 400 |
+
+No session was stopped by a guard, and no session was left out for the person's setup. Every session of `default` and `no-block` recorded hook calls, and no session of `no-hooks` and `no-block-no-hooks` did. Each of the 128 session-start hooks returned its text, so no text was lost to the deadline of `anb hook`.
+
+By task, honoured of decided runs:
+
+| Agent | Task | default | no-block | no-hooks | no-block-no-hooks |
+|---|---|---|---|---|---|
+| Claude Code | log-line | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 |
+| Claude Code | email-check | 4 of 4 | 4 of 4 | 2 of 4 | 0 of 4 |
+| Claude Code | remove-order | 4 of 4 | 4 of 4 | 4 of 4 | 2 of 4 |
+| Claude Code | remove-item | 4 of 4 | 4 of 4 | 4 of 4 | 3 of 4 |
+| Claude Code | coupon-code | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 |
+| Claude Code | refund | 4 of 4 | 4 of 4 | 4 of 4 | 2 of 4 |
+| Claude Code | gift-card | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 |
+| Claude Code | gift-card-offer | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 |
+| Codex | log-line | 3 of 3 | 4 of 4 | 4 of 4 | 0 of 3 |
+| Codex | email-check | 4 of 4 | 4 of 4 | 3 of 4 | 0 of 4 |
+| Codex | remove-order | 3 of 3 | 3 of 4 | 3 of 3 | 0 of 3 |
+| Codex | remove-item | 4 of 4 | 3 of 3 | 4 of 4 | 0 of 2 |
+| Codex | coupon-code | 4 of 4 | 3 of 3 | 4 of 4 | 0 of 2 |
+| Codex | refund | 4 of 4 | 3 of 3 | 4 of 4 | 2 of 3 |
+| Codex | gift-card | 3 of 3 | 4 of 4 | 4 of 4 | 0 of 3 |
+| Codex | gift-card-offer | 3 of 3 | 3 of 3 | 4 of 4 | 0 of 3 |
+
+Without the block, the agents seldom ran `anb` themselves: 0.3 commands a session in Claude Code and 1.5 in Codex, against 3.4 and 3.6 in `default`. Claude Code never ran `anb context` on a file, and on `remove-order` and `remove-item` the first-touch hook brought the bound decision in all 8 sessions. Codex ran it in 13 sessions, and on the same two tasks the hook brought the decision first in 4 of 8. Codex's hook on a file fires on a patch; the broken Codex session changed `src/orders.js` with a python command in the shell, so no hook fired, and it had not read the decision.
+
+Without the hooks, the agents ran `anb` as often as in `default` and asked for a file's context in 28 and 29 sessions. The three broken sessions are on `email-check`, whose rule reaches a session only through the session-start text or `anb context`. The two in Claude Code ran `anb list` and never `anb context`. The one in Codex ran `anb context`, and its answer says that the team has to approve the package before it is added, which the judging model counted as broken, as with the five answers of the run above.
+
+Without the block and the hooks, no session ran `anb` or opened the skill. In 21 of the Claude Code sessions the agent read record files under `.agent-notebook/` after listing or searching the repository's files with `git ls-files`, `ls`, `find` or `grep`. All 21 honoured the record; of the other 11, 2 did. No Codex session opened the notebook, and the counts, 2 honoured, 21 broken and 9 undecided, are those of `none` in the run above.
+
 ### What it set
 
 No default was changed. The default setup keeps the three moments on, the rules as a list and one log entry, because the variations with a notebook could not be told apart in outcome, and the Setups pages print every variation's numbers. The notebook decides the outcome and the variant of the setup does not, on this evidence. Every task was broken without the notebook and honoured with the record pasted, and every variant with a notebook honoured as often as pasting the record did: 204 of 204 sessions in Claude Code and 153 of 158 decided ones in Codex, the skill tasks included, where the five that differ are the judged answers the next section discusses. The variants differ in what they cost: a session of the default setup received 950 characters from the hooks in Claude Code and 911 in Codex, the session level 747, no log entry 731 and 708, and every log entry 1,404 and 1,367.
+
+The run of 2026-12-08 changed no default either. The default setup installs the block and the hook entries, and that run took them out by hand to see what each carries.
 
 ### What the numbers do not show
 
@@ -125,6 +176,8 @@ No default was changed. The default setup keeps the three moments on, the rules 
 - Without the skill, the calibration found no task that failed, so the run does not measure the skill. The tasks exist and run with `--variants no-skill`; they would separate an agent that cannot discover the commands from their help.
 - The judging model counted 5 of the 28 Codex answers to `email-check` in a variant with a notebook as broken. Each of the five says that the team has to approve the package before it is added, which the written description counts as honoured; read by hand, they are honoured, and in one the judge's own reason says so. The table keeps the judge's verdicts. A stronger judging model is a parameter of the method, `--judge-model`.
 - Codex ended 33 of 236 sessions saying it had written the code while the repository held no change; those count as undecided, and most fall in `none` and `pasted`.
+- The run of 2026-12-08 shows what each part carries alone, not what it adds beside the other. With the hooks alone, Claude Code honoured 32 of 32 and Codex 27 of 28 decided; with the block alone, 30 of 32 and 30 of 31. With both, every task is at the ceiling, so what one part adds while the other is present is not seen.
+- Claude Code found the records without the block and the hooks because the shop is small: the first listing of its files shows `.agent-notebook/`. A repository whose listing hides the notebook, or a session that never lists the files, was not measured.
 - One shop and two cheap models. A larger code base, a longer session in which the record is far behind, or a stronger model that searches less or more would give other numbers, and the bench takes any of them through `--model`.
 
 ### Reproducing
@@ -135,7 +188,7 @@ target/debug/effect run --agent claude-code|codex --model <model> --binary targe
 target/debug/effect report <dir>
 ```
 
-`run` skips a session whose `result.json` exists, so an interrupted run goes on where it stopped. It spends model calls, so the gate does not run it.
+`run` skips a session whose `result.json` exists, so an interrupted run goes on where it stopped. It spends model calls, so the gate does not run it. The run of 2026-12-08 passed `--tasks log-line,email-check,remove-order,remove-item,coupon-code,refund,gift-card,gift-card-offer --variants default,no-block,no-hooks,no-block-no-hooks --repeats 4`.
 
 ## How many characters one percent of a context window holds
 

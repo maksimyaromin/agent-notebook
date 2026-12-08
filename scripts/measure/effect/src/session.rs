@@ -278,8 +278,11 @@ printf '%s\n' "$GIT_CONFIG_GLOBAL" "$GIT_CONFIG_NOSYSTEM" "$ZDOTDIR" > ../enviro
 "#;
 
     /// The arguments and the git variables `agent` was started with for a
-    /// session of the default setup.
-    fn started_with(agent: Agent) -> (Vec<String>, Vec<String>, PathBuf, tempfile::TempDir) {
+    /// session of `variant`.
+    fn started_with(
+        agent: Agent,
+        variant: Variant,
+    ) -> (Vec<String>, Vec<String>, PathBuf, tempfile::TempDir) {
         let scratch = tempfile::tempdir().unwrap();
         let program = scratch.path().join("agent");
         fs::write(&program, RECORDER).unwrap();
@@ -297,7 +300,7 @@ printf '%s\n' "$GIT_CONFIG_GLOBAL" "$GIT_CONFIG_NOSYSTEM" "$ZDOTDIR" > ../enviro
         run(
             &bench,
             task::named("remove-order").unwrap(),
-            Variant::Default,
+            variant,
             1,
             &directory,
         )
@@ -325,7 +328,7 @@ printf '%s\n' "$GIT_CONFIG_GLOBAL" "$GIT_CONFIG_NOSYSTEM" "$ZDOTDIR" > ../enviro
 
     #[test]
     fn claude_code_starts_without_the_person_s_settings_and_mcp_servers() {
-        let (arguments, _, _, _scratch) = started_with(Agent::ClaudeCode);
+        let (arguments, _, _, _scratch) = started_with(Agent::ClaudeCode, Variant::Default);
         assert!(follows(&arguments, "--setting-sources", "project"));
         assert!(
             arguments
@@ -337,7 +340,7 @@ printf '%s\n' "$GIT_CONFIG_GLOBAL" "$GIT_CONFIG_NOSYSTEM" "$ZDOTDIR" > ../enviro
 
     #[test]
     fn codex_starts_without_the_person_s_configuration_and_rules() {
-        let (arguments, _, _, _scratch) = started_with(Agent::Codex);
+        let (arguments, _, _, _scratch) = started_with(Agent::Codex, Variant::Default);
         for flag in ["--ignore-user-config", "--ignore-rules", "--ephemeral"] {
             assert!(arguments.iter().any(|argument| argument == flag), "{flag}");
         }
@@ -345,7 +348,7 @@ printf '%s\n' "$GIT_CONFIG_GLOBAL" "$GIT_CONFIG_NOSYSTEM" "$ZDOTDIR" > ../enviro
 
     #[test]
     fn codex_receives_the_hooks_setup_wrote_on_its_command_line() {
-        let (arguments, _, _, _scratch) = started_with(Agent::Codex);
+        let (arguments, _, _, _scratch) = started_with(Agent::Codex, Variant::Default);
         let hooks = arguments
             .windows(2)
             .find(|pair| pair[0] == "--config" && pair[1].starts_with("hooks="))
@@ -357,8 +360,18 @@ printf '%s\n' "$GIT_CONFIG_GLOBAL" "$GIT_CONFIG_NOSYSTEM" "$ZDOTDIR" > ../enviro
     }
 
     #[test]
+    fn codex_without_the_hook_entries_receives_no_hooks_on_its_command_line() {
+        let (arguments, _, _, _scratch) = started_with(Agent::Codex, Variant::NoHooks);
+        assert!(
+            !arguments
+                .iter()
+                .any(|argument| argument.starts_with("hooks="))
+        );
+    }
+
+    #[test]
     fn codex_may_write_the_calls_of_anb_from_its_sandbox() {
-        let (arguments, _, directory, _scratch) = started_with(Agent::Codex);
+        let (arguments, _, directory, _scratch) = started_with(Agent::Codex, Variant::Default);
         assert!(follows(
             &arguments,
             "--add-dir",
@@ -368,7 +381,8 @@ printf '%s\n' "$GIT_CONFIG_GLOBAL" "$GIT_CONFIG_NOSYSTEM" "$ZDOTDIR" > ../enviro
 
     #[test]
     fn the_agent_runs_git_without_the_person_s_configuration() {
-        let (_, environment, directory, _scratch) = started_with(Agent::ClaudeCode);
+        let (_, environment, directory, _scratch) =
+            started_with(Agent::ClaudeCode, Variant::Default);
         assert_eq!(
             environment[..2],
             [
@@ -381,7 +395,7 @@ printf '%s\n' "$GIT_CONFIG_GLOBAL" "$GIT_CONFIG_NOSYSTEM" "$ZDOTDIR" > ../enviro
     #[test]
     fn the_agent_s_shell_reads_none_of_the_person_s_startup_files() {
         for agent in [Agent::ClaudeCode, Agent::Codex] {
-            let (_, environment, directory, _scratch) = started_with(agent);
+            let (_, environment, directory, _scratch) = started_with(agent, Variant::Default);
             assert_eq!(
                 environment[2],
                 directory.join("home").display().to_string(),
@@ -393,7 +407,7 @@ printf '%s\n' "$GIT_CONFIG_GLOBAL" "$GIT_CONFIG_NOSYSTEM" "$ZDOTDIR" > ../enviro
 
     #[test]
     fn codex_runs_commands_without_the_person_s_shell_snapshot_and_plugins() {
-        let (arguments, _, _, _scratch) = started_with(Agent::Codex);
+        let (arguments, _, _, _scratch) = started_with(Agent::Codex, Variant::Default);
         for feature in ["shell_snapshot", "plugins", "remote_plugin", "apps"] {
             assert!(follows(&arguments, "--disable", feature), "{feature}");
         }

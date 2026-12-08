@@ -50,7 +50,9 @@ rendered="reference/commands.md reference/replies.md"
 # skill it installs. The binary runs with an empty home directory, so no
 # personal notebook of the machine reaches a page. It dates a record or a
 # log entry by the clock, so the date of the run is printed as the
-# fixture's day.
+# fixture's day, and a git filter commits a record with the fixture's day
+# in place of the date of the run; without it, a hash a page shows would
+# change every day.
 day=2026-12-01
 transcript() {
   fixture=$(sed -n 's/^<!-- fixture: \(.*\) -->$/\1/p' "docs/$1" | head -n 1)
@@ -65,6 +67,8 @@ transcript() {
     git init --quiet --initial-branch=main
     git config user.name "Alice Baker"
     git config user.email alice@example.com
+    git config filter.day.clean "sed s/$(date +%Y-%m-%d)/$day/g"
+    echo '/.agent-notebook/** filter=day' > .git/info/attributes
     git add --all
     git commit --quiet --message "Start the shop"
     awk -v day="$day" '

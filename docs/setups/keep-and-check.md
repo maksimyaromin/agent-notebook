@@ -77,8 +77,8 @@ error[modified]: the bound lines have changed
 7 |     checksum: 08899d16d90d992e
   |               ^^^^^^^^^^^^^^^^ no lines in the repository have this checksum
   |
-  = note: src/cart.js changed in 1 commit since the decision was written: cfe41f1 (Bob Carter, 2026-12-01) Call the subtotal a sum
-  = help: `git diff 6a5a5a3 HEAD -- src/cart.js` shows the change
+  = note: src/cart.js changed in 1 commit since the decision was written: f5ffc03 (Bob Carter, 2026-12-01) Call the subtotal a sum
+  = help: `git diff 2080cbd HEAD -- src/cart.js` shows the change
   = help: if the decision still holds, run `anb bind decision.discounts-apply-to-the-cart-total 'src/cart.js#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
 
      Summary 1 record, 1 binding: 1 error, 0 warnings

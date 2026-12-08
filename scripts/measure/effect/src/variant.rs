@@ -28,9 +28,17 @@ pub enum Variant {
     AllLogEntries,
     /// The default setup without the reference skill.
     NoSkill,
+    /// The default setup with the agent-notebook block taken out of the
+    /// instruction file.
+    NoBlock,
+    /// The default setup with the hook entries taken out.
+    NoHooks,
+    /// The default setup with the block and the hook entries taken out:
+    /// the notebook and the skill alone.
+    NoBlockNoHooks,
 }
 
-pub const VARIANTS: [Variant; 9] = [
+pub const VARIANTS: [Variant; 12] = [
     Variant::NoNotebook,
     Variant::RecordPasted,
     Variant::Default,
@@ -40,6 +48,9 @@ pub const VARIANTS: [Variant; 9] = [
     Variant::NoLogEntries,
     Variant::AllLogEntries,
     Variant::NoSkill,
+    Variant::NoBlock,
+    Variant::NoHooks,
+    Variant::NoBlockNoHooks,
 ];
 
 impl Variant {
@@ -55,6 +66,9 @@ impl Variant {
             Variant::NoLogEntries => "log-none",
             Variant::AllLogEntries => "log-all",
             Variant::NoSkill => "no-skill",
+            Variant::NoBlock => "no-block",
+            Variant::NoHooks => "no-hooks",
+            Variant::NoBlockNoHooks => "no-block-no-hooks",
         }
     }
 
@@ -66,6 +80,16 @@ impl Variant {
     #[must_use]
     pub fn has_notebook(self) -> bool {
         !matches!(self, Variant::NoNotebook | Variant::RecordPasted)
+    }
+
+    #[must_use]
+    pub fn has_block(self) -> bool {
+        !matches!(self, Variant::NoBlock | Variant::NoBlockNoHooks)
+    }
+
+    #[must_use]
+    pub fn has_hooks(self) -> bool {
+        !matches!(self, Variant::NoHooks | Variant::NoBlockNoHooks)
     }
 }
 
@@ -183,8 +207,22 @@ fn install(case: &Case, repository: &Path, home: &Path) -> Result<(), String> {
         let skill = repository.join(case.agent.skill_directory());
         fs::remove_dir_all(&skill).map_err(|error| format!("{}: {error}", skill.display()))?;
     }
+    if !case.variant.has_block() {
+        remove(&repository.join(case.agent.instruction_file()))?;
+    }
+    if !case.variant.has_hooks() {
+        remove(&repository.join(case.agent.hook_file()))?;
+    }
     run(anb(case.anb, repository, home), ["start", CURRENT_TASK])?;
     Ok(())
+}
+
+/// Removes a file setup wrote. The fixture's repository has neither an
+/// instruction file nor a hook file, so the one setup wrote holds the
+/// block or anb's hook entries alone, and taking them out by hand leaves
+/// nothing of it.
+fn remove(file: &Path) -> Result<(), String> {
+    fs::remove_file(file).map_err(|error| format!("{}: {error}", file.display()))
 }
 
 /// The entries of a task's log: its list items that begin with a date.
@@ -499,6 +537,68 @@ mod tests {
         let (_scratch, launch) = launch(Agent::Codex, "remove-order", Variant::NoSkill);
         assert!(!launch.repository.join(".agents/skills/anb").exists());
         assert!(launch.repository.join(".codex/hooks.json").exists());
+    }
+
+    #[test]
+    fn without_the_block_claude_code_keeps_the_hooks_and_the_skill() {
+        let (_scratch, launch) = launch(Agent::ClaudeCode, "remove-order", Variant::NoBlock);
+        assert!(!launch.repository.join("CLAUDE.md").exists());
+        assert_eq!(hook_events(&launch).len(), 3);
+        assert!(launch.repository.join(".claude/skills/anb").exists());
+    }
+
+    #[test]
+    fn without_the_block_codex_keeps_the_hooks_and_the_skill() {
+        let (_scratch, launch) = launch(Agent::Codex, "remove-order", Variant::NoBlock);
+        assert!(!launch.repository.join("AGENTS.md").exists());
+        assert!(launch.repository.join(".codex/hooks.json").exists());
+        assert!(launch.repository.join(".agents/skills/anb").exists());
+    }
+
+    #[test]
+    fn without_the_hooks_claude_code_keeps_the_block_and_the_skill() {
+        let (_scratch, launch) = launch(Agent::ClaudeCode, "remove-order", Variant::NoHooks);
+        assert!(!launch.repository.join(".claude/settings.json").exists());
+        let instructions = fs::read_to_string(launch.repository.join("CLAUDE.md")).unwrap();
+        assert!(instructions.contains("run `anb context <path>` before you change a file"));
+        assert!(launch.repository.join(".claude/skills/anb").exists());
+    }
+
+    #[test]
+    fn without_the_hooks_codex_keeps_the_block_and_the_skill() {
+        let (_scratch, launch) = launch(Agent::Codex, "remove-order", Variant::NoHooks);
+        assert!(!launch.repository.join(".codex/hooks.json").exists());
+        let instructions = fs::read_to_string(launch.repository.join("AGENTS.md")).unwrap();
+        assert!(instructions.contains("run `anb context <path>` before you change a file"));
+        assert!(launch.repository.join(".agents/skills/anb").exists());
+    }
+
+    #[test]
+    fn without_the_block_and_the_hooks_the_agent_finds_the_notebook_and_the_skill_alone() {
+        for agent in [Agent::ClaudeCode, Agent::Codex] {
+            let (_scratch, launch) = launch(agent, "remove-order", Variant::NoBlockNoHooks);
+            let repository = &launch.repository;
+            assert!(
+                !repository.join(agent.instruction_file()).exists(),
+                "{}",
+                agent.name()
+            );
+            assert!(
+                !repository.join(agent.hook_file()).exists(),
+                "{}",
+                agent.name()
+            );
+            assert!(
+                repository.join(agent.skill_directory()).exists(),
+                "{}",
+                agent.name()
+            );
+            assert!(
+                repository.join(".agent-notebook/config.toml").exists(),
+                "{}",
+                agent.name()
+            );
+        }
     }
 
     #[test]
