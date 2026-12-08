@@ -7,7 +7,7 @@ The [Release workflow](https://github.com/maksimyaromin/agent-notebook/blob/main
 
 ## What ships
 
-The npm package `@supolka/agent-notebook` supplies a launcher that selects a native binary from an optional platform dependency. The packages cover macOS and Linux on x64 and arm64, and Windows on x64. npm downloads the packages during installation; no postinstall script fetches a binary.
+The npm package `@supolka/agent-notebook` supplies a launcher that selects a native binary from an optional platform dependency. The packages cover macOS and Linux on x64 and arm64, and Windows on x64. The Linux binaries are linked statically against musl, so they start on a glibc system and on a musl system alike. npm downloads the packages during installation; no postinstall script fetches a binary.
 
 [GitHub releases](https://github.com/maksimyaromin/agent-notebook/releases) provide the binaries directly, one archive per platform, with `SHA256SUMS`. These do not require Node.js. The package and source versions agree and move by [semantic versioning](https://semver.org/): patch for a compatible fix, minor for new behavior or a changed default, and major for incompatible changes once the stable interface is released. Before 1.0, the maintainer may release incompatible changes as a minor version; the release notes must describe how to upgrade. The major number never moves without the maintainer's approval.
 
@@ -35,7 +35,7 @@ After the pull request passes CI and merges, tag that commit and push the tag. T
 sh scripts/release/check-tag.sh v2026.09.12.0.9.0
 ```
 
-The workflow builds each platform, packages the release assets, checks version agreement and runs the npm launcher against the Linux binary. It publishes platform packages before the launcher so a newly installed launcher can resolve its dependencies.
+The workflow builds each platform and runs each Linux binary in a Debian 12 container and an Alpine container; the release stops unless `anb --version` prints the version being released in both. It then packages the release assets, checks version agreement and runs the npm launcher against the Linux binary. It publishes platform packages before the launcher so a newly installed launcher can resolve its dependencies.
 
 The repository variable `RELEASE_DRY_RUN` must equal `false` for npm publication. A manual workflow run also has a dry-run input, enabled by default. That input controls npm publication; the GitHub release job runs for tag refs independently of it. Published npm versions cannot be reused, so a tag that should publish packages needs an unpublished package version.
 

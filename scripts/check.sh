@@ -37,3 +37,4 @@ cargo run --quiet --locked -- check
 # Two docs pages are renderings of the binary as well.
 ./scripts/docs-reference.sh --check
 sh scripts/release/test-tags.sh
+sh scripts/release/test-linux-binary.sh
