@@ -13,9 +13,6 @@ use crate::record::{Position, Type};
 use crate::tree::{Kind, Tree, TreeError, is_text};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-/// A commit list names this many commits, then counts the rest.
-const COMMITS_SHOWN: usize = 3;
-
 /// One item of a record's `paths`, and what the check found.
 pub(super) struct Assessed<'a> {
     pub(super) file: &'a RecordFile,
@@ -591,11 +588,10 @@ impl<T: Tree, H: History> Assessment<'_, T, H> {
             let Some(since) = written.get(&record_file(binding)) else {
                 continue;
             };
-            let mut found = commits
+            let found = commits
                 .remove(&(since.id.as_str(), binding.path.clone()))
                 .unwrap_or_default();
             let count = found.len();
-            found.truncate(COMMITS_SHOWN);
             by_binding.insert(
                 binding.assessed,
                 Changes {

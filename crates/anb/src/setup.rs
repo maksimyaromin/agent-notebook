@@ -999,32 +999,36 @@ fn raise_min_version(document: &mut toml_edit::DocumentMut) -> Option<SetupFact>
 }
 
 /// Writes the starting point `level` into `document`: `session` switches
-/// the first touch and the prompt off, `full` removes both keys.
+/// the first touch off, `full` removes that key. Both remove the prompt's
+/// key, which is off by default.
 fn level_settings(document: &mut toml_edit::DocumentMut, level: Option<Level>) -> Vec<SetupFact> {
+    let Some(level) = level else {
+        return Vec::new();
+    };
+    let removed = |key: &str| SetupFact::SettingRemoved {
+        key: format!("{DELIVERY}.{key}"),
+    };
     let mut facts = Vec::new();
-    for key in [FIRST_TOUCH, PROMPT] {
-        match level {
-            Some(Level::Session) => {
-                set_delivery(document, key, toml_edit::value(false));
-                facts.push(SetupFact::Setting {
-                    key: format!("{DELIVERY}.{key}"),
-                    value: "false".to_owned(),
-                });
-            }
-            Some(Level::Full) if remove_setting(document, key) => {
-                facts.push(SetupFact::SettingRemoved {
-                    key: format!("{DELIVERY}.{key}"),
-                });
-            }
-            _ => {}
+    match level {
+        Level::Session => {
+            set_delivery(document, FIRST_TOUCH, toml_edit::value(false));
+            facts.push(SetupFact::Setting {
+                key: format!("{DELIVERY}.{FIRST_TOUCH}"),
+                value: "false".to_owned(),
+            });
         }
+        Level::Full if remove_setting(document, FIRST_TOUCH) => facts.push(removed(FIRST_TOUCH)),
+        Level::Full => {}
+    }
+    if remove_setting(document, PROMPT) {
+        facts.push(removed(PROMPT));
     }
     facts
 }
 
-/// The level the team's settings at `site` hold: `full` where neither the
-/// first touch nor the prompt is set, `session` where both are `false`,
-/// and `None` for any other mix, which no level writes.
+/// The level the team's settings at `site` hold while the prompt is unset
+/// or `false`: `full` where the first touch is unset, `session` where it
+/// is `false`. Any other mix is `None`, which no level writes.
 #[must_use]
 pub fn level(site: &Site) -> Option<Level> {
     let file = PathBuf::from(&site.name).join(SETTINGS);
@@ -1037,8 +1041,8 @@ pub fn level(site: &Site) -> Option<Level> {
             .map(toml_edit::Item::as_bool)
     };
     match (value(FIRST_TOUCH), value(PROMPT)) {
-        (None, None) => Some(Level::Full),
-        (Some(Some(false)), Some(Some(false))) => Some(Level::Session),
+        (None, None | Some(Some(false))) => Some(Level::Full),
+        (Some(Some(false)), None | Some(Some(false))) => Some(Level::Session),
         _ => None,
     }
 }

@@ -76,7 +76,7 @@ fn a_settings_problem_serializes_to_its_code_its_file_and_its_problem() {
         file: SettingsFile::Team,
         directory: ".agent-notebook".to_owned(),
         problem: Box::new(ConfigProblem::NotASetting {
-            key: "limits.rulez".to_owned(),
+            key: "prompt.max-record".to_owned(),
         }),
     };
     assert_eq!(
@@ -87,7 +87,7 @@ fn a_settings_problem_serializes_to_its_code_its_file_and_its_problem() {
             "file": "team",
             "directory": ".agent-notebook",
             "problem": "not-a-setting",
-            "key": "limits.rulez",
+            "key": "prompt.max-record",
         })
     );
 }

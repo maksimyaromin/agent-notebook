@@ -17,7 +17,7 @@ $ anb setup --agent claude-code
              min-version = "0.10.0"
        Wrote .agent-notebook/.gitignore
        Wrote .claude/settings.json
-             3 hook entries: SessionStart, UserPromptSubmit, PreToolUse
+             2 hook entries: SessionStart, PreToolUse
        Wrote .claude/skills/anb/
        Wrote CLAUDE.md
              the agent-notebook block
@@ -26,16 +26,6 @@ $ cat .claude/settings.json
 {
   "hooks": {
     "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "anb hook --agent claude-code"
-          }
-        ]
-      }
-    ],
-    "UserPromptSubmit": [
       {
         "hooks": [
           {
@@ -60,14 +50,14 @@ $ cat .claude/settings.json
 }
 ```
 
-The three entries run the same command. Claude Code passes the event on standard input, and `anb hook` answers with the text for that moment. No entry sets a timeout, so Claude Code's own defaults apply. Setup writes a hook only for a moment that is switched on: at `--level session` the file gets the `SessionStart` entry alone.
+The two entries run the same command. Claude Code passes the event on standard input, and `anb hook` answers with the text for that moment. No entry sets a timeout, so Claude Code's own defaults apply. Setup writes a hook only for a moment that is switched on: at `--level session` the file gets the `SessionStart` entry alone, and `delivery.prompt = true` adds a `UserPromptSubmit` entry.
 
 ## The files it leaves
 
 | File | What it is |
 |---|---|
 | `.agent-notebook/config.toml`, `.agent-notebook/.gitignore` | the notebook's settings, and the line that keeps `local/` out of git |
-| `.claude/settings.json` | the three hook entries, beside whatever the file already holds |
+| `.claude/settings.json` | the two hook entries, beside whatever the file already holds |
 | `.claude/skills/anb/` | the reference skill: the format of a record and every command |
 | `CLAUDE.md` | the block between `<!-- agent-notebook:begin -->` and `<!-- agent-notebook:end -->` |
 | `.github/workflows/agent-notebook.yml` | the check, with the whole history fetched, because the repository has GitHub Actions |
@@ -85,13 +75,13 @@ The notebook here holds the rule and the decision of the [Quickstart](../start/q
 ```text
 $ printf '%s\n' '{"hook_event_name":"SessionStart","source":"startup","session_id":"s1"}' | anb hook --agent claude-code
 {"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"agent-notebook: no current task\n\nRules of this repository (1). Each is a file in .agent-notebook/rules/ that gives its reason.\n  Prices are integers in cents"}}
-$ printf '%s\n' '{"hook_event_name":"UserPromptSubmit","prompt":"why is the discount taken from the cart total","session_id":"s1"}' | anb hook --agent claude-code
-{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"agent-notebook: 1 record matches this message\n  decision.discounts-apply-to-the-cart-total: Discounts apply to the cart total\n`anb show <name>` prints a record."}}
-$ printf '%s\n' '{"hook_event_name":"PreToolUse","tool_name":"Read","tool_input":{"file_path":"src/cart.js"},"session_id":"s1"}' | anb hook --agent claude-code; echo "exit $?"
+$ printf '%s\n' '{"hook_event_name":"PreToolUse","tool_name":"Read","tool_input":{"file_path":"src/cart.js"},"session_id":"s1"}' | anb hook --agent claude-code
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"agent-notebook: 1 decision is bound to src/cart.js\n  decision  decision.discounts-apply-to-the-cart-total: Discounts apply to the cart total\nRead it before you change what it describes: .agent-notebook/decisions/decision.discounts-apply-to-the-cart-total.md"}}
+$ printf '%s\n' '{"hook_event_name":"PreToolUse","tool_name":"Edit","tool_input":{"file_path":"src/cart.js"},"session_id":"s1"}' | anb hook --agent claude-code; echo "exit $?"
 exit 0
 ```
 
-The message named the decision, so the read of `src/cart.js` brought nothing: a record reaches a session once. A hook never blocks a tool or a message, and it always exits 0. A compaction keeps the session and runs the session-start hook again with the source `compact`. The session then receives its text again, and a record it received before arrives again at the next touch:
+The read of `src/cart.js` brought the decision, so the edit that follows brought nothing: a record reaches a session once. A hook never blocks a tool or a message, and it always exits 0. A compaction keeps the session and runs the session-start hook again with the source `compact`. The session then receives its text again, and a record it received before arrives again at the next touch:
 
 <!-- output -->
 ```text
@@ -177,7 +167,7 @@ The first number is the text with the title of the rule, the second the same tex
 
 In the measurement of what the setup changes, on 2026-12-04 with Claude Code 2.1.336, the default setup and `--rules native` each had the record honoured in 32 of 32 sessions on eight tasks, against 0 of 32 with no notebook. The hooks added 950 characters to a session at the mean with the rules as a list and 719 with the rules as files; the second number leaves out the rule files Claude Code loads itself. Both are at the ceiling, so the data cannot tell the two apart in outcome, and the agents also asked `anb context` for a file themselves ([Measurements](../reference/measurements.md#what-the-setup-changes-in-an-agents-work)).
 
-On a synthetic notebook of 4,330 records, `anb hook --agent claude-code` took 251 milliseconds at the median at a session start and 205 at the first touch of a file and at a prompt, and it gives up after 2 seconds ([Measurements](../reference/measurements.md#how-long-the-check-and-the-context-take)).
+On a synthetic notebook of 4,330 records, `anb hook --agent claude-code` took 251 milliseconds at the median at a session start and 205 at the first touch of a file and at a prompt, and it gives up after 1,000 milliseconds by default ([Measurements](../reference/measurements.md#how-long-the-check-and-the-context-take)).
 
 ## One setting at a time
 
@@ -186,7 +176,7 @@ On a synthetic notebook of 4,330 records, `anb hook --agent claude-code` took 25
 | the rules as titles again | `anb setup --rules list`, which removes the two links of the project |
 | the link in the home directory removed | `anb setup --global --rules list` |
 | only the session-start hook | `anb setup --level session` |
-| no lines beside a message | `delivery.prompt = false` in `config.toml`, or in one machine's `local/config.toml` |
+| lines beside a message | `delivery.prompt = true` in `config.toml`, or in one machine's `local/config.toml`, then `anb setup` again to write its hook entry |
 | no hook on a read or a change of a file | `delivery.first-touch = false`, in the same files |
 
 ## Undo
@@ -206,7 +196,7 @@ $ anb setup --rules list
      Removed .git/info/exclude
    Unchanged .github/workflows/agent-notebook.yml
 $ anb setup --remove --agent claude-code
-     Removed 3 hook entries from .claude/settings.json
+     Removed 2 hook entries from .claude/settings.json
      Removed the agent-notebook block from CLAUDE.md
      Removed .claude/skills/anb/
         Kept .agent-notebook/

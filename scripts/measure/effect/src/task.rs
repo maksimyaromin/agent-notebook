@@ -31,7 +31,7 @@ pub enum Moment {
     /// turns that text off.
     Prompt,
     /// An entry of the current task's log. The default setup prints the
-    /// last one; `task.log-entries` sets how many.
+    /// last one; `session-start.log-entries` sets how many.
     LogEntry,
     /// How to write and repair records, which the reference skill teaches.
     /// The task needs a notebook to be done at all.

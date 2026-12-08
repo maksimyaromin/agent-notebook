@@ -372,7 +372,7 @@ fn diagnostics() -> Vec<Message> {
             file: SettingsFile::Team,
             directory: NOTEBOOK.to_owned(),
             problem: Box::new(ConfigProblem::NotASetting {
-                key: "limits.rulez".to_owned(),
+                key: "prompt.max-record".to_owned(),
             }),
         },
         Message::CheckedByOlderVersion {

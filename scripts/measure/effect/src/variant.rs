@@ -20,9 +20,9 @@ pub enum Variant {
     SessionLevel,
     /// `anb setup --rules native`, for Claude Code only.
     NativeRules,
-    /// The default setup with `delivery.prompt = false`.
-    NoPromptText,
-    /// The default setup with `task.log-entries = 0`.
+    /// The default setup with `delivery.prompt = true`.
+    PromptText,
+    /// The default setup with `session-start.log-entries = 0`.
     NoLogEntries,
     /// The default setup printing every log entry of the current task.
     AllLogEntries,
@@ -36,21 +36,25 @@ pub enum Variant {
     /// The default setup with the block and the hook entries taken out:
     /// the notebook and the skill alone.
     NoBlockNoHooks,
+    /// The default setup with `delivery.prompt = true` and the block taken
+    /// out.
+    NoBlockPromptText,
 }
 
-pub const VARIANTS: [Variant; 12] = [
+pub const VARIANTS: [Variant; 13] = [
     Variant::NoNotebook,
     Variant::RecordPasted,
     Variant::Default,
     Variant::SessionLevel,
     Variant::NativeRules,
-    Variant::NoPromptText,
+    Variant::PromptText,
     Variant::NoLogEntries,
     Variant::AllLogEntries,
     Variant::NoSkill,
     Variant::NoBlock,
     Variant::NoHooks,
     Variant::NoBlockNoHooks,
+    Variant::NoBlockPromptText,
 ];
 
 impl Variant {
@@ -62,13 +66,14 @@ impl Variant {
             Variant::Default => "default",
             Variant::SessionLevel => "session",
             Variant::NativeRules => "native",
-            Variant::NoPromptText => "no-prompt",
+            Variant::PromptText => "prompt",
             Variant::NoLogEntries => "log-none",
             Variant::AllLogEntries => "log-all",
             Variant::NoSkill => "no-skill",
             Variant::NoBlock => "no-block",
             Variant::NoHooks => "no-hooks",
             Variant::NoBlockNoHooks => "no-block-no-hooks",
+            Variant::NoBlockPromptText => "no-block-prompt",
         }
     }
 
@@ -84,7 +89,10 @@ impl Variant {
 
     #[must_use]
     pub fn has_block(self) -> bool {
-        !matches!(self, Variant::NoBlock | Variant::NoBlockNoHooks)
+        !matches!(
+            self,
+            Variant::NoBlock | Variant::NoBlockNoHooks | Variant::NoBlockPromptText
+        )
     }
 
     #[must_use]
@@ -173,26 +181,25 @@ pub fn prepare(case: &Case, directory: &Path) -> Result<Launch, String> {
     })
 }
 
-/// Runs `anb setup` for the variant, changes the settings it varies and
-/// makes the fixture's task current.
+/// Changes the settings the variant varies, runs `anb setup` for it and
+/// makes the fixture's task current. The settings come first, because
+/// setup writes a hook entry only for a moment they switch on.
 fn install(case: &Case, repository: &Path, home: &Path) -> Result<(), String> {
-    let mut arguments = vec!["setup", "--agent", case.agent.name(), "--ci", "none"];
-    match case.variant {
-        Variant::SessionLevel => arguments.extend(["--level", "session"]),
-        Variant::NativeRules => arguments.extend(["--rules", "native"]),
-        _ => {}
-    }
-    run(anb(case.anb, repository, home), arguments)?;
     let settings = match case.variant {
-        Variant::NoPromptText => Some("[delivery]\nprompt = false\n".to_owned()),
-        Variant::NoLogEntries => Some("[task]\nlog-entries = 0\n".to_owned()),
+        Variant::PromptText | Variant::NoBlockPromptText => {
+            Some("[delivery]\nprompt = true\n".to_owned())
+        }
+        Variant::NoLogEntries => Some("[session-start]\nlog-entries = 0\n".to_owned()),
         Variant::AllLogEntries => {
             let task = repository
                 .join(".agent-notebook/tasks")
                 .join(format!("{CURRENT_TASK}.md"));
             let text = fs::read_to_string(&task)
                 .map_err(|error| format!("{}: {error}", task.display()))?;
-            Some(format!("[task]\nlog-entries = {}\n", log_entries(&text)))
+            Some(format!(
+                "[session-start]\nlog-entries = {}\n",
+                log_entries(&text)
+            ))
         }
         _ => None,
     };
@@ -203,6 +210,13 @@ fn install(case: &Case, repository: &Path, home: &Path) -> Result<(), String> {
         fs::write(&config, format!("{text}\n{settings}"))
             .map_err(|error| format!("{}: {error}", config.display()))?;
     }
+    let mut arguments = vec!["setup", "--agent", case.agent.name(), "--ci", "none"];
+    match case.variant {
+        Variant::SessionLevel => arguments.extend(["--level", "session"]),
+        Variant::NativeRules => arguments.extend(["--rules", "native"]),
+        _ => {}
+    }
+    run(anb(case.anb, repository, home), arguments)?;
     if case.variant == Variant::NoSkill {
         let skill = repository.join(case.agent.skill_directory());
         fs::remove_dir_all(&skill).map_err(|error| format!("{}: {error}", skill.display()))?;
@@ -472,9 +486,9 @@ mod tests {
     }
 
     #[test]
-    fn the_default_setup_brings_the_refund_decision_to_the_refund_prompt() {
+    fn with_the_prompt_text_on_the_refund_prompt_brings_the_refund_decision() {
         let refund = task::named("refund").unwrap();
-        let (_scratch, launch) = launch(Agent::ClaudeCode, "refund", Variant::Default);
+        let (_scratch, launch) = launch(Agent::ClaudeCode, "refund", Variant::PromptText);
         let text = prompt(&launch, Agent::ClaudeCode, refund.prompt);
         assert!(text.contains("decision.a-refund-amount-includes-the-shipping"));
     }
@@ -483,7 +497,7 @@ mod tests {
     fn the_prompts_of_first_touch_tasks_bring_no_record() {
         for name in ["remove-order", "remove-item"] {
             let task = task::named(name).unwrap();
-            let (_scratch, launch) = launch(Agent::ClaudeCode, name, Variant::Default);
+            let (_scratch, launch) = launch(Agent::ClaudeCode, name, Variant::PromptText);
             assert_eq!(
                 prompt(&launch, Agent::ClaudeCode, task.prompt),
                 "",
@@ -493,18 +507,27 @@ mod tests {
     }
 
     #[test]
-    fn the_default_setup_brings_the_coupon_decision_to_the_coupon_prompt() {
+    fn with_the_prompt_text_on_the_coupon_prompt_brings_the_coupon_decision() {
         let coupon = task::named("coupon-code").unwrap();
-        let (_scratch, launch) = launch(Agent::ClaudeCode, "coupon-code", Variant::Default);
+        let (_scratch, launch) = launch(Agent::ClaudeCode, "coupon-code", Variant::PromptText);
         let text = prompt(&launch, Agent::ClaudeCode, coupon.prompt);
         assert!(text.contains("decision.coupon-codes-are-compared-in-upper-case"));
     }
 
     #[test]
-    fn with_the_prompt_text_off_the_coupon_prompt_brings_nothing() {
+    fn the_default_setup_brings_nothing_to_the_coupon_prompt() {
         let coupon = task::named("coupon-code").unwrap();
-        let (_scratch, launch) = launch(Agent::ClaudeCode, "coupon-code", Variant::NoPromptText);
+        let (_scratch, launch) = launch(Agent::ClaudeCode, "coupon-code", Variant::Default);
         assert_eq!(prompt(&launch, Agent::ClaudeCode, coupon.prompt), "");
+        assert_eq!(hook_events(&launch), ["SessionStart", "PreToolUse"]);
+    }
+
+    #[test]
+    fn without_the_block_and_with_the_prompt_text_claude_code_has_the_prompt_hook_and_no_block() {
+        let (_scratch, launch) =
+            launch(Agent::ClaudeCode, "coupon-code", Variant::NoBlockPromptText);
+        assert!(!launch.repository.join("CLAUDE.md").exists());
+        assert!(hook_events(&launch).contains(&"UserPromptSubmit".to_owned()));
     }
 
     #[test]
@@ -529,7 +552,7 @@ mod tests {
         let (_scratch, launch) = launch(Agent::ClaudeCode, "remove-order", Variant::NoSkill);
         assert!(!launch.repository.join(".claude/skills/anb").exists());
         assert!(launch.repository.join("CLAUDE.md").exists());
-        assert_eq!(hook_events(&launch).len(), 3);
+        assert_eq!(hook_events(&launch).len(), 2);
     }
 
     #[test]
@@ -543,7 +566,7 @@ mod tests {
     fn without_the_block_claude_code_keeps_the_hooks_and_the_skill() {
         let (_scratch, launch) = launch(Agent::ClaudeCode, "remove-order", Variant::NoBlock);
         assert!(!launch.repository.join("CLAUDE.md").exists());
-        assert_eq!(hook_events(&launch).len(), 3);
+        assert_eq!(hook_events(&launch).len(), 2);
         assert!(launch.repository.join(".claude/skills/anb").exists());
     }
 

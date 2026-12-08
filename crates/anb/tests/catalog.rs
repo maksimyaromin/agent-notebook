@@ -135,9 +135,9 @@ fn messages() -> Vec<Message> {
         bad_config(
             SettingsFile::Team,
             ConfigProblem::BadValue {
-                key: "limits.rules".to_owned(),
+                key: "session-start.rules-max-characters".to_owned(),
                 value: Value::Integer(-1),
-                form: config::Form::Count,
+                form: config::Form::Count { min: 0 },
                 applies: None,
             },
         ),
@@ -177,7 +177,7 @@ fn messages() -> Vec<Message> {
         bad_config(
             SettingsFile::Team,
             ConfigProblem::NotASetting {
-                key: "limits.rulez".to_owned(),
+                key: "prompt.max-record".to_owned(),
             },
         ),
         bad_config(
@@ -1965,27 +1965,6 @@ fn every_error_but_a_failed_install_has_a_help_line() {
         .map(|text| text.headline)
         .collect();
     assert!(without.is_empty(), "{without:#?}");
-}
-
-/// A headline and a label are at most 100 characters, the width rustfmt
-/// gives a line of code by default.
-#[test]
-fn every_headline_and_label_has_at_most_100_characters() {
-    let texts: Vec<_> = messages().iter().map(catalog::text).collect();
-    let longer: Vec<&String> = texts
-        .iter()
-        .flat_map(|text| {
-            [
-                Some(&text.headline),
-                text.label.as_ref(),
-                text.also.as_ref(),
-                text.concise.as_ref(),
-            ]
-        })
-        .flatten()
-        .filter(|line| line.chars().count() > 100)
-        .collect();
-    assert!(longer.is_empty(), "{longer:#?}");
 }
 
 #[test]

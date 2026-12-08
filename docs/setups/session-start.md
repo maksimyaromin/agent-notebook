@@ -16,7 +16,6 @@ $ anb setup --level session
        Wrote .agent-notebook/config.toml
              min-version = "0.10.0"
              delivery.first-touch = false
-             delivery.prompt = false
        Wrote .agent-notebook/.gitignore
        Wrote .claude/settings.json
              1 hook entry: SessionStart
@@ -30,7 +29,6 @@ min-version = "0.10.0"
 
 [delivery]
 first-touch = false
-prompt = false
 $ cat .claude/settings.json
 {
   "hooks": {
@@ -48,11 +46,11 @@ $ cat .claude/settings.json
 }
 ```
 
-A level is a starting point that setup turns into settings: `config.toml` has no key called level, and after setup only the two settings exist.
+A level is a starting point that setup turns into settings: `config.toml` has no key called level, and after setup only the setting `delivery.first-touch = false` exists.
 
 ## The files it leaves
 
-The files of the default setup, described on [Setups](index.md), with two differences: `config.toml` switches off the first touch and the prompt, and `.claude/settings.json` has one hook entry where the default has three.
+The files of the default setup, described on [Setups](index.md), with two differences: `config.toml` switches off the first touch, and `.claude/settings.json` has one hook entry where the default has two.
 
 ## What a session sees
 
@@ -95,7 +93,7 @@ $ anb context | wc -c | tr -d ' '
 158
 ```
 
-On a synthetic notebook of 4,330 records, `anb hook` took 251 milliseconds at the median at a session start, and it gives up after 2 seconds ([Measurements](../reference/measurements.md#how-long-the-check-and-the-context-take)). At this level it runs once at each start, clear and compaction of a session.
+On a synthetic notebook of 4,330 records, `anb hook` took 251 milliseconds at the median at a session start, and it gives up after 1,000 milliseconds by default ([Measurements](../reference/measurements.md#how-long-the-check-and-the-context-take)). At this level it runs once at each start, clear and compaction of a session.
 
 In the measurement of what the setup changes, on 2026-12-04, `--level session` had the record honoured in 32 of 32 Claude Code 2.1.336 sessions on eight tasks, as the default setup did, and in 29 of 32 Codex 0.172.0 sessions, with 1 broken and 2 undecided, against 28, 1 and 3 for the default. A session received 747 characters from the hooks at the mean, against 950 in Claude Code and 911 in Codex with the default setup. The tasks that depend on a file or a message were honoured at this level because the agents ran `anb context` and `anb list` themselves, as the instruction block tells them, so the data cannot tell this level from the default in outcome ([Measurements](../reference/measurements.md#what-the-setup-changes-in-an-agents-work)).
 
@@ -105,8 +103,8 @@ In the measurement of what the setup changes, on 2026-12-04, `--level session` h
 |---|---|
 | the first touch of a file as well | `delivery.first-touch = true` in `config.toml`, then `anb setup` again to write its hook entry |
 | the message text as well | `delivery.prompt = true`, in the same way |
-| every text again | `anb setup --level full` |
-| more of the task's log when a session starts | `task.log-entries = 3` in `config.toml`, or in one machine's `local/config.toml` |
+| the session-start and first-touch texts of the default setup | `anb setup --level full` |
+| more of the task's log when a session starts | `session-start.log-entries = 3` in `config.toml`, or in one machine's `local/config.toml` |
 
 A setting that returns to its default is removed from `config.toml`:
 
@@ -116,10 +114,9 @@ $ anb setup --level full
        Found .claude/, .github/workflows/
        Wrote .agent-notebook/config.toml
              delivery.first-touch removed; its default applies
-             delivery.prompt removed; its default applies
    Unchanged .agent-notebook/.gitignore
        Wrote .claude/settings.json
-             3 hook entries: SessionStart, UserPromptSubmit, PreToolUse
+             2 hook entries: SessionStart, PreToolUse
    Unchanged .claude/skills/anb/
    Unchanged CLAUDE.md
    Unchanged .github/workflows/agent-notebook.yml
@@ -130,7 +127,7 @@ $ anb setup --level full
 <!-- output -->
 ```text
 $ anb setup --remove
-     Removed 3 hook entries from .claude/settings.json
+     Removed 2 hook entries from .claude/settings.json
      Removed the agent-notebook block from CLAUDE.md
      Removed .claude/skills/anb/
      Removed .github/workflows/agent-notebook.yml

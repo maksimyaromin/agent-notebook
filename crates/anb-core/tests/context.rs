@@ -164,7 +164,7 @@ mod the_session_start {
             &MemoryTree::new(),
             &CurrentTask::None,
             None,
-            &config(&[("check.at-session-start", Value::Boolean(false))]),
+            &config(&[("session-start.run-check", Value::Boolean(false))]),
         )
         .expect("the tree answers");
         assert_eq!(found.errors, None);
@@ -248,7 +248,7 @@ mod the_current_task {
     fn carries_as_many_entries_as_the_settings_ask_for_oldest_first() {
         let task = task(
             "Bob Carter",
-            &config(&[("task.log-entries", Value::Integer(2))]),
+            &config(&[("session-start.log-entries", Value::Integer(2))]),
         );
         let texts: Vec<&str> = task.log.iter().map(|entry| entry.text.as_str()).collect();
         assert_eq!(
@@ -618,12 +618,12 @@ mod the_prompt_rule {
     }
 
     #[test]
-    fn at_most_limits_prompt_records_are_returned() {
+    fn at_most_prompt_max_records_are_returned() {
         assert_eq!(
             matched(
                 &shop(),
                 "is the payment captured before or after packing, and does the parcel weight follow the standard box",
-                &config(&[("limits.prompt", Value::Integer(1))]),
+                &config(&[("prompt.max-records", Value::Integer(1))]),
             ),
             ["decision.shipping-follows-parcel-weight"]
         );
@@ -651,7 +651,7 @@ mod the_prompt_rule {
             &load(&shop()),
             "is the payment captured before or after packing, and does the parcel weight follow the standard box",
             &delivered,
-            &config(&[("limits.prompt", Value::Integer(1))]),
+            &config(&[("prompt.max-records", Value::Integer(1))]),
         )
         .into_iter()
         .map(|Titled { name, .. }| name.to_string())

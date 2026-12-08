@@ -328,6 +328,24 @@ mod a_binding_to_lines {
     }
 
     #[test]
+    fn lines_found_in_three_files_list_as_many_places_as_the_settings_allow() {
+        let copies = ["a.rs", "b.rs", "c.rs"];
+        let files: Vec<(&str, &[u8])> = copies.iter().map(|path| (*path, INDENTED)).collect();
+        let found = check_with(
+            &[(DECISION, decision())],
+            &tree(&files),
+            &NoHistory,
+            &config(&[("messages.max-items", Value::Integer(1))]),
+        );
+        let [Message::Moved { places, more, .. }] = &found[..] else {
+            panic!("the lines have moved: {found:?}");
+        };
+        let paths: Vec<&str> = places.iter().map(|place| place.path.as_str()).collect();
+        assert_eq!(paths, ["a.rs"]);
+        assert_eq!(*more, 2);
+    }
+
+    #[test]
     fn changed_lines_in_their_file_are_modified_with_the_commits_since_the_record() {
         let history = ScriptedHistory::new()
             .with_last_commit(&format!("{DIRECTORY}/{DECISION}"), written())
@@ -450,6 +468,34 @@ mod a_binding_to_lines {
             &found[..],
             [Message::Modified { changes: Some(Changes { commits: shown, count: 5, .. }), .. }]
                 if *shown == commits[..3]
+        ));
+    }
+
+    #[test]
+    fn a_list_of_commits_names_as_many_as_the_settings_allow_and_counts_them_all() {
+        let commits: Vec<Commit> = (1..=5)
+            .map(|n| {
+                commit(
+                    &format!("000000{n}"),
+                    "Alice Baker",
+                    "2026-12-0{n}",
+                    "change",
+                )
+            })
+            .collect();
+        let history = ScriptedHistory::new()
+            .with_last_commit(&format!("{DIRECTORY}/{DECISION}"), written())
+            .with_commits_since(GIT_RS, "9c41d2e", commits.clone());
+        let found = check_with(
+            &[(DECISION, decision())],
+            &tree(&[(GIT_RS, FIVE_SECONDS)]),
+            &history,
+            &config(&[("messages.max-items", Value::Integer(4))]),
+        );
+        assert!(matches!(
+            &found[..],
+            [Message::Modified { changes: Some(Changes { commits: shown, count: 5, .. }), .. }]
+                if *shown == commits[..4]
         ));
     }
 
@@ -1102,7 +1148,7 @@ mod the_notebook_as_a_whole {
     }
 
     fn with_limit(rules: i64) -> Config {
-        config(&[("limits.rules", Value::Integer(rules))])
+        config(&[("session-start.rules-max-characters", Value::Integer(rules))])
     }
 
     fn found(files: &[(String, String)], config: &Config) -> Vec<Message> {
@@ -1198,7 +1244,7 @@ mod the_notebook_as_a_whole {
             &[],
             &tree(&[]),
             &NoHistory,
-            &config(&[("limits.rulez", Value::Integer(1))]),
+            &config(&[("prompt.max-record", Value::Integer(1))]),
         );
         assert!(matches!(&found[..], [Message::BadConfig { .. }]));
     }

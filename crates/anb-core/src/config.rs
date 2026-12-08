@@ -102,10 +102,10 @@ pub enum ConfigProblem {
 #[serde(rename_all = "kebab-case")]
 pub enum Form {
     Boolean,
-    /// A whole number of 0 or more.
-    Count,
-    /// A whole number of 1 or more.
-    Format,
+    /// A whole number of `min` or more.
+    Count {
+        min: u32,
+    },
     OneOf(&'static [&'static str]),
     /// A list of paths inside the repository.
     Paths,
@@ -155,37 +155,73 @@ pub struct Delivery {
     pub session_start: bool,
     pub first_touch: bool,
     pub prompt: bool,
+    /// How long `anb hook` works on one event before it prints nothing.
+    pub deadline_ms: u32,
 }
 
-/// The default of `limits.rules`, in characters: the smaller of one percent
-/// of the smallest default context window among the supported harnesses
-/// (10,832 to 12,696 characters, by an offline count of tokens in real rule
-/// lists) and the 10,000 characters Claude Code documents for the text of
-/// one hook, past which a session-start text is cut short.
+/// The default of `delivery.deadline-ms`: the slowest runs measured on a
+/// notebook of 4,330 records, 637 milliseconds for `anb hook` and 815 for
+/// `anb context`, rounded up to a whole second, the unit Claude Code and
+/// Codex write hook timeouts in.
+pub const DEFAULT_DEADLINE_MS: u32 = 1000;
+
+/// The default of [`RULES_LIMIT_KEY`], in characters: the smaller of one
+/// percent of the smallest default context window among the supported
+/// harnesses (10,832 to 12,696 characters, by an offline count of tokens in
+/// real rule lists) and the 10,000 characters Claude Code documents for the
+/// text of one hook, past which a session-start text is cut short.
 pub const RULES_LIMIT: u32 = 10_000;
 
+/// The setting that limits the title lines of the rules without paths.
+pub const RULES_LIMIT_KEY: &str = "session-start.rules-max-characters";
+
+/// What the session-start text holds.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Limits {
+pub struct SessionStartSettings {
     /// Characters allowed in the title lines of the rules without paths.
-    pub rules: u32,
-    pub prompt: u32,
+    pub rules_max_characters: u32,
+    pub log_entries: u32,
+    pub run_check: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TaskSettings {
-    pub branch: bool,
-    pub log_entries: u32,
+pub struct PromptSettings {
+    pub max_records: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SessionSettings {
+    /// Days after its last change that a session's file is removed.
+    pub forget_after_days: u32,
+}
+
+/// How long the lists inside a diagnostic or a refusal are.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MessagesSettings {
+    /// Places or commits a diagnostic lists before it counts the rest.
+    pub max_items: u32,
+    /// Names nearest a missing one that a refusal offers.
+    pub max_nearest_names: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AddSettings {
+    pub slug_max_bytes: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StartSettings {
+    pub record_branch: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CloseSettings {
     pub records: CloseRecords,
-    pub outcome: bool,
+    pub require_outcome: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CheckSettings {
-    pub at_session_start: bool,
     pub allow: Vec<Warning>,
     pub deny: Vec<Warning>,
 }
@@ -206,8 +242,12 @@ pub struct Config {
     /// The team's settings file, from the repository root.
     pub team_file: String,
     pub delivery: Delivery,
-    pub limits: Limits,
-    pub task: TaskSettings,
+    pub session_start: SessionStartSettings,
+    pub prompt: PromptSettings,
+    pub session: SessionSettings,
+    pub messages: MessagesSettings,
+    pub add: AddSettings,
+    pub start: StartSettings,
     pub close: CloseSettings,
     pub check: CheckSettings,
     pub fields: BTreeMap<String, DeclaredField>,
@@ -229,22 +269,38 @@ impl Default for Config {
                 rules: RulesDelivery::List,
                 session_start: true,
                 first_touch: true,
-                prompt: true,
+                prompt: false,
+                deadline_ms: DEFAULT_DEADLINE_MS,
             },
-            limits: Limits {
-                rules: RULES_LIMIT,
-                prompt: 3,
-            },
-            task: TaskSettings {
-                branch: true,
+            session_start: SessionStartSettings {
+                rules_max_characters: RULES_LIMIT,
                 log_entries: 1,
+                run_check: true,
+            },
+            prompt: PromptSettings { max_records: 3 },
+            session: SessionSettings {
+                // The days Claude Code keeps a session's transcript so that
+                // the session can be resumed.
+                forget_after_days: 30,
+            },
+            messages: MessagesSettings {
+                max_items: 3,
+                max_nearest_names: 3,
+            },
+            add: AddSettings {
+                // A notebook of the older format cut its names at 64 bytes,
+                // so a title gives the name in a migrated notebook that it
+                // gave there.
+                slug_max_bytes: 64,
+            },
+            start: StartSettings {
+                record_branch: true,
             },
             close: CloseSettings {
                 records: CloseRecords::Keep,
-                outcome: true,
+                require_outcome: true,
             },
             check: CheckSettings {
-                at_session_start: true,
                 allow: Vec::new(),
                 deny: Vec::new(),
             },
@@ -332,7 +388,7 @@ impl Config {
     }
 }
 
-/// One key of section-and-name form, such as `limits.prompt`.
+/// One key of section-and-name form, such as `prompt.max-records`.
 struct Setting {
     key: &'static str,
     form: Form,
@@ -349,10 +405,10 @@ struct Setting {
 const SETTINGS: &[Setting] = &[
     Setting {
         key: FORMAT_KEY,
-        form: Form::Format,
+        form: Form::Count { min: 1 },
         local: false,
         global_only: false,
-        set: |config, value| assign(format(value), &mut config.format),
+        set: |config, value| assign(count(value, 1), &mut config.format),
         current: |config| Some(integer(config.format)),
     },
     Setting {
@@ -397,36 +453,89 @@ const SETTINGS: &[Setting] = &[
         current: |config| Some(Value::Boolean(config.delivery.prompt)),
     },
     Setting {
-        key: "limits.rules",
-        form: Form::Count,
-        local: false,
-        global_only: false,
-        set: |config, value| assign(count(value), &mut config.limits.rules),
-        current: |config| Some(integer(config.limits.rules)),
-    },
-    Setting {
-        key: "limits.prompt",
-        form: Form::Count,
+        key: "delivery.deadline-ms",
+        form: Form::Count { min: 1 },
         local: true,
         global_only: false,
-        set: |config, value| assign(count(value), &mut config.limits.prompt),
-        current: |config| Some(integer(config.limits.prompt)),
+        set: |config, value| assign(count(value, 1), &mut config.delivery.deadline_ms),
+        current: |config| Some(integer(config.delivery.deadline_ms)),
     },
     Setting {
-        key: "task.branch",
+        key: RULES_LIMIT_KEY,
+        form: Form::Count { min: 0 },
+        local: false,
+        global_only: false,
+        set: |config, value| {
+            assign(
+                count(value, 0),
+                &mut config.session_start.rules_max_characters,
+            )
+        },
+        current: |config| Some(integer(config.session_start.rules_max_characters)),
+    },
+    Setting {
+        key: "session-start.log-entries",
+        form: Form::Count { min: 0 },
+        local: true,
+        global_only: false,
+        set: |config, value| assign(count(value, 0), &mut config.session_start.log_entries),
+        current: |config| Some(integer(config.session_start.log_entries)),
+    },
+    Setting {
+        key: "session-start.run-check",
+        form: Form::Boolean,
+        local: true,
+        global_only: false,
+        set: |config, value| assign(boolean(value), &mut config.session_start.run_check),
+        current: |config| Some(Value::Boolean(config.session_start.run_check)),
+    },
+    Setting {
+        key: "prompt.max-records",
+        form: Form::Count { min: 0 },
+        local: true,
+        global_only: false,
+        set: |config, value| assign(count(value, 0), &mut config.prompt.max_records),
+        current: |config| Some(integer(config.prompt.max_records)),
+    },
+    Setting {
+        key: "session.forget-after-days",
+        form: Form::Count { min: 1 },
+        local: true,
+        global_only: false,
+        set: |config, value| assign(count(value, 1), &mut config.session.forget_after_days),
+        current: |config| Some(integer(config.session.forget_after_days)),
+    },
+    Setting {
+        key: "messages.max-items",
+        form: Form::Count { min: 1 },
+        local: true,
+        global_only: false,
+        set: |config, value| assign(count(value, 1), &mut config.messages.max_items),
+        current: |config| Some(integer(config.messages.max_items)),
+    },
+    Setting {
+        key: "messages.max-nearest-names",
+        form: Form::Count { min: 0 },
+        local: true,
+        global_only: false,
+        set: |config, value| assign(count(value, 0), &mut config.messages.max_nearest_names),
+        current: |config| Some(integer(config.messages.max_nearest_names)),
+    },
+    Setting {
+        key: "add.slug-max-bytes",
+        form: Form::Count { min: 1 },
+        local: false,
+        global_only: false,
+        set: |config, value| assign(count(value, 1), &mut config.add.slug_max_bytes),
+        current: |config| Some(integer(config.add.slug_max_bytes)),
+    },
+    Setting {
+        key: "start.record-branch",
         form: Form::Boolean,
         local: false,
         global_only: false,
-        set: |config, value| assign(boolean(value), &mut config.task.branch),
-        current: |config| Some(Value::Boolean(config.task.branch)),
-    },
-    Setting {
-        key: "task.log-entries",
-        form: Form::Count,
-        local: true,
-        global_only: false,
-        set: |config, value| assign(count(value), &mut config.task.log_entries),
-        current: |config| Some(integer(config.task.log_entries)),
+        set: |config, value| assign(boolean(value), &mut config.start.record_branch),
+        current: |config| Some(Value::Boolean(config.start.record_branch)),
     },
     Setting {
         key: "close.records",
@@ -445,20 +554,12 @@ const SETTINGS: &[Setting] = &[
         },
     },
     Setting {
-        key: "close.outcome",
+        key: "close.require-outcome",
         form: Form::Boolean,
         local: false,
         global_only: false,
-        set: |config, value| assign(boolean(value), &mut config.close.outcome),
-        current: |config| Some(Value::Boolean(config.close.outcome)),
-    },
-    Setting {
-        key: "check.at-session-start",
-        form: Form::Boolean,
-        local: true,
-        global_only: false,
-        set: |config, value| assign(boolean(value), &mut config.check.at_session_start),
-        current: |config| Some(Value::Boolean(config.check.at_session_start)),
+        set: |config, value| assign(boolean(value), &mut config.close.require_outcome),
+        current: |config| Some(Value::Boolean(config.close.require_outcome)),
     },
     Setting {
         key: "check.allow",
@@ -749,15 +850,11 @@ fn boolean(value: &Value) -> Option<bool> {
     }
 }
 
-fn count(value: &Value) -> Option<u32> {
+fn count(value: &Value, min: u32) -> Option<u32> {
     match value {
-        Value::Integer(number) => u32::try_from(*number).ok(),
+        Value::Integer(number) => u32::try_from(*number).ok().filter(|number| *number >= min),
         _ => None,
     }
-}
-
-fn format(value: &Value) -> Option<u32> {
-    count(value).filter(|number| *number >= 1)
 }
 
 fn word(value: &Value) -> Option<&str> {

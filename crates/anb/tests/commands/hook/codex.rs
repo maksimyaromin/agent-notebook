@@ -82,8 +82,17 @@ Rules of this repository (1). Each is a file in .agent-notebook/rules/ that give
 }
 
 #[test]
+fn a_prompt_gives_nothing_unless_the_settings_switch_the_lines_on() {
+    let repository = with_records();
+    let mut event = event(&repository, "user-prompt-submit");
+    event["prompt"] = json!("does the index export one module?");
+    assert_eq!(added(&repository, &event), "");
+}
+
+#[test]
 fn a_prompt_gives_the_records_it_shares_words_with() {
     let repository = with_records();
+    with_prompt_lines(&repository);
     let mut event = event(&repository, "user-prompt-submit");
     event["prompt"] = json!("does the index export one module?");
     assert_eq!(

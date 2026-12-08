@@ -90,11 +90,11 @@ $ printf '%s\n' '{"event":"session_start","source":"startup","session":"p1"}' | 
 {"text":"agent-notebook: no current task\n\nRules of this repository (1). Each is a file in .agent-notebook/rules/ that gives its reason.\n  Prices are integers in cents"}
 $ printf '%s\n' '{"event":"tool","tool":"read","input":{"path":"src/cart.js"},"session":"p1"}' | anb hook --agent pi
 {"text":"agent-notebook: 1 decision is bound to src/cart.js\n  decision  decision.discounts-apply-to-the-cart-total: Discounts apply to the cart total\nRead it before you change what it describes: .agent-notebook/decisions/decision.discounts-apply-to-the-cart-total.md"}
-$ printf '%s\n' '{"event":"prompt","prompt":"why is the discount taken from the cart total","session":"p1"}' | anb hook --agent pi; echo "exit $?"
+$ printf '%s\n' '{"event":"tool","tool":"edit","input":{"path":"src/cart.js"},"session":"p1"}' | anb hook --agent pi; echo "exit $?"
 exit 0
 ```
 
-The read brought the decision, so the message that names it brings nothing more: a record reaches a session once, until the session starts anew or is compacted. Of the reasons Pi gives `session_start`, `startup` and `new` start a session anew; `reload`, `resume` and `fork` keep what the session received.
+The read brought the decision, so the edit that follows brings nothing more: a record reaches a session once, until the session starts anew or is compacted. Of the reasons Pi gives `session_start`, `startup` and `new` start a session anew; `reload`, `resume` and `fork` keep what the session received.
 
 ## What was measured
 
@@ -104,9 +104,10 @@ Pi's extension page names no limit on the text an extension adds to a message or
 
 | To get | Change |
 |---|---|
-| only the session-start text | `delivery.first-touch = false` and `delivery.prompt = false` in `config.toml`, or `anb setup --agent pi --level session` |
+| only the session-start text | `delivery.first-touch = false` in `config.toml`, or `anb setup --agent pi --level session` |
+| lines beside a message | `delivery.prompt = true` in `config.toml`, or in one machine's `local/config.toml` |
 | no rules in the session text | `delivery.rules = "off"` in `config.toml` |
-| more of the task's log when a session starts | `task.log-entries = 3` in `config.toml`, or in one machine's `local/config.toml` |
+| more of the task's log when a session starts | `session-start.log-entries = 3` in `config.toml`, or in one machine's `local/config.toml` |
 
 The extension passes every event on and `anb hook` honours the settings, so the file stays the same for every setting but the one that switches all three moments off, where setup removes it.
 

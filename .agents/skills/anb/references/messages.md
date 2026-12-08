@@ -227,7 +227,7 @@ error[deleted]: the pattern matches no file
 error[rules-over-limit]: the titles of the rules without paths total 2,310 characters; the limit is 2,000
 --> .agent-notebook/rules
  = note: 27 rules have no paths, so every session lists all of them
- = help: bind a rule to the paths it concerns, archive a rule that no longer applies, or raise limits.rules in .agent-notebook/config.toml
+ = help: bind a rule to the paths it concerns, archive a rule that no longer applies, or raise session-start.rules-max-characters in .agent-notebook/config.toml
 ```
 
 ### shared-branch
@@ -248,7 +248,7 @@ warning[bad-config]: delivery.rules cannot be "lists"
 ```
 
 ```text
-warning[bad-config]: limits.rulez is not a setting
+warning[bad-config]: prompt.max-record is not a setting
 --> .agent-notebook/config.toml
  = help: correct the setting
 ```

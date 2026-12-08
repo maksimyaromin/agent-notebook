@@ -18,7 +18,7 @@ $ anb setup --agent codex
              min-version = "0.10.0"
        Wrote .agent-notebook/.gitignore
        Wrote .codex/hooks.json
-             3 hook entries: SessionStart, UserPromptSubmit, PreToolUse
+             2 hook entries: SessionStart, PreToolUse
        Wrote .agents/skills/anb/
        Wrote AGENTS.md
              the agent-notebook block
@@ -26,16 +26,6 @@ $ cat .codex/hooks.json
 {
   "hooks": {
     "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "anb hook --agent codex"
-          }
-        ]
-      }
-    ],
-    "UserPromptSubmit": [
       {
         "hooks": [
           {
@@ -65,7 +55,7 @@ $ cat .codex/hooks.json
 | File | What it is |
 |---|---|
 | `.agent-notebook/config.toml`, `.agent-notebook/.gitignore` | the notebook's settings, and the line that keeps `local/` out of git |
-| `.codex/hooks.json` | three hook entries, each of which runs `anb hook --agent codex` |
+| `.codex/hooks.json` | two hook entries, each of which runs `anb hook --agent codex` |
 | `.agents/skills/anb/` | the reference skill; Codex's skills page, read on 2026-12-03, says that Codex scans `.agents/skills` from the working directory up to the root of the repository, and Codex 0.172.0 found it from a subdirectory on 2026-12-04 |
 | `AGENTS.md` | the block between `<!-- agent-notebook:begin -->` and `<!-- agent-notebook:end -->` |
 
@@ -92,11 +82,11 @@ Codex reads files through shell commands, and a hook cannot rely on a shell comm
 ```text
 $ printf '%s\n' '{"hook_event_name":"PreToolUse","tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Update File: src/cart.js\n@@\n-  const discount = Math.round((subtotal * discountPercent) / 100);\n+  const discount = Math.floor((subtotal * discountPercent) / 100);\n*** End Patch"},"session_id":"t1"}' | anb hook --agent codex
 {"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"agent-notebook: 1 decision is bound to src/cart.js\n  decision  decision.discounts-apply-to-the-cart-total: Discounts apply to the cart total\nRead it before you change what it describes: .agent-notebook/decisions/decision.discounts-apply-to-the-cart-total.md"}}
-$ printf '%s\n' '{"hook_event_name":"UserPromptSubmit","prompt":"why is the discount taken from the cart total","session_id":"t1"}' | anb hook --agent codex; echo "exit $?"
+$ printf '%s\n' '{"hook_event_name":"PreToolUse","tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Update File: src/cart.js\n@@\n-  const discount = Math.round((subtotal * discountPercent) / 100);\n+  const discount = Math.floor((subtotal * discountPercent) / 100);\n*** End Patch"},"session_id":"t1"}' | anb hook --agent codex; echo "exit $?"
 exit 0
 ```
 
-The patch brought the decision, so the message that names it brings nothing more: a record reaches a session once, until the session is cleared or compacted.
+The patch brought the decision, so a second patch of the same file brings nothing more: a record reaches a session once, until the session is cleared or compacted.
 
 Recorded with Codex 0.172.0 on 2026-12-04:
 
@@ -111,14 +101,14 @@ Codex's hooks page caps a hook text at "roughly 2,500 tokens" and saves a longer
 
 In the measurement of what the setup changes, on 2026-12-04 with Codex 0.172.0, the default setup had the record honoured in 28 of 32 sessions on eight tasks, with 1 broken and 3 undecided, against 2 honoured, 20 broken and 10 undecided with no notebook. A session received 911 characters from the hooks at the mean, in 2.7 hook calls. An undecided session is one that did not do the task, most often one that said it had written code and left no change. The judging model counted as broken answers that read as honoured by hand, and the variants of the setup cannot be told apart in outcome ([Measurements](../reference/measurements.md#what-the-setup-changes-in-an-agents-work)).
 
-On a synthetic notebook of 4,330 records, `anb hook` took 251 milliseconds at the median at a session start and 205 at the first touch of a file and at a prompt, timed with the events of Claude Code, and it gives up after 2 seconds ([Measurements](../reference/measurements.md#how-long-the-check-and-the-context-take)).
+On a synthetic notebook of 4,330 records, `anb hook` took 251 milliseconds at the median at a session start and 205 at the first touch of a file and at a prompt, timed with the events of Claude Code, and it gives up after 1,000 milliseconds by default ([Measurements](../reference/measurements.md#how-long-the-check-and-the-context-take)).
 
 ## One setting at a time
 
 | To get | Change |
 |---|---|
 | only the session-start hook | `anb setup --agent codex --level session` |
-| no lines beside a message | `delivery.prompt = false` in `config.toml`, or in one machine's `local/config.toml` |
+| lines beside a message | `delivery.prompt = true` in `config.toml`, or in one machine's `local/config.toml`, then `anb setup --agent codex` again to write its hook entry |
 | no hook on a patch | `delivery.first-touch = false`, in the same files |
 | no rules in the session text | `delivery.rules = "off"` in `config.toml` |
 
@@ -129,7 +119,7 @@ Each change to `.codex/hooks.json` is a changed hook definition, which Codex ski
 <!-- output -->
 ```text
 $ anb setup --remove
-     Removed 3 hook entries from .codex/hooks.json
+     Removed 2 hook entries from .codex/hooks.json
      Removed .agents/skills/anb/
      Removed the agent-notebook block from AGENTS.md
         Kept .agent-notebook/

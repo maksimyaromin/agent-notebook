@@ -8,5 +8,5 @@ on = ["rule", "decision"]
 [close]
 records = "archive"
 
-[task]
+[session-start]
 log-entries = 3

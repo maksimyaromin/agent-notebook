@@ -30,7 +30,7 @@ on = ["rule", "decision"]
 [close]
 records = "archive"
 
-[task]
+[session-start]
 log-entries = 3
 ```
 
@@ -46,7 +46,7 @@ $ anb setup --extends .claude/skills/our-method/anb.toml
              2 fields declared by it: priority, review-by
        Wrote .agent-notebook/.gitignore
        Wrote .claude/settings.json
-             3 hook entries: SessionStart, UserPromptSubmit, PreToolUse
+             2 hook entries: SessionStart, PreToolUse
        Wrote .claude/skills/anb/
        Wrote CLAUDE.md
              the agent-notebook block
@@ -107,7 +107,7 @@ error[unknown-field]: `priorty` is not a field
 
 ## A session on a task
 
-The method's `task.log-entries = 3` changes what a session starts with: the current task comes with up to three of the last entries of its log, where the default is one.
+The method's `session-start.log-entries = 3` changes what a session starts with: the current task comes with up to three of the last entries of its log, where the default is one.
 
 <!-- output -->
 ```text
@@ -146,7 +146,7 @@ $ anb context | wc -c | tr -d ' '
 357
 ```
 
-<!-- run: printf '[task]\nlog-entries = 1\n' > .agent-notebook/local/config.toml -->
+<!-- run: printf '[session-start]\nlog-entries = 1\n' > .agent-notebook/local/config.toml -->
 
 <!-- output -->
 ```text

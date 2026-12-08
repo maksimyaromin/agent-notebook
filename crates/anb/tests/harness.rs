@@ -69,7 +69,7 @@ mod installed {
     use super::*;
 
     #[test]
-    fn into_a_repository_without_settings_writes_the_three_hook_entries() {
+    fn into_a_repository_without_settings_writes_the_two_hook_entries_of_the_defaults() {
         let repository = TempDir::new().unwrap();
         assert_eq!(
             edit_of(ClaudeCode.install(repository.path(), &full()), SETTINGS),
@@ -80,7 +80,6 @@ mod installed {
             written,
             json!({ "hooks": {
                 "SessionStart": [entry(None)],
-                "UserPromptSubmit": [entry(None)],
                 "PreToolUse": [entry(Some("Read|Edit|Write"))],
             } })
         );
@@ -591,7 +590,8 @@ mod codex {
     }
 
     #[test]
-    fn installed_into_a_repository_without_hooks_writes_the_three_entries_and_the_block() {
+    fn installed_into_a_repository_without_hooks_writes_the_two_entries_of_the_defaults_and_the_block()
+     {
         let repository = TempDir::new().unwrap();
         assert_eq!(
             Codex.install(repository.path(), &full()),
@@ -605,7 +605,6 @@ mod codex {
             written,
             json!({ "hooks": {
                 "SessionStart": [entry(None)],
-                "UserPromptSubmit": [entry(None)],
                 "PreToolUse": [entry(Some("apply_patch"))],
             } })
         );

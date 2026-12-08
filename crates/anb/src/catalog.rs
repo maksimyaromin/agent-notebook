@@ -131,7 +131,7 @@ pub const WIZARD_TITLE: &str = "agent-notebook setup";
 pub const WIZARD_FOUND: &str = "Found in this repository";
 pub const WIZARD_AGENTS: &str = "Which agents receive the notebook?";
 pub const WIZARD_LEVEL: &str = "What does a session receive?";
-pub const WIZARD_LEVEL_FULL: &str = "Session start, first touch and prompt";
+pub const WIZARD_LEVEL_FULL: &str = "Session start and first touch";
 pub const WIZARD_LEVEL_SESSION: &str = "Session start alone";
 pub const WIZARD_CHECK: &str = "Where does the check run?";
 pub const WIZARD_GIT_HOOK: &str = "A pre-push hook in this clone";
@@ -2090,7 +2090,8 @@ fn rules_over_limit(settings: &str, size: usize, limit: usize, rules: usize) -> 
     ))
     .note(note)
     .help(format!(
-        "bind a rule to the paths it concerns, archive a rule that no longer applies, or raise limits.rules in {settings}"
+        "bind a rule to the paths it concerns, archive a rule that no longer applies, or raise {} in {settings}",
+        config::RULES_LIMIT_KEY
     ))
 }
 
@@ -2287,8 +2288,7 @@ fn frontmatter_help(form: Form) -> &'static str {
 fn setting_form(form: config::Form) -> String {
     match form {
         config::Form::Boolean => "true or false".to_owned(),
-        config::Form::Count => "a whole number of 0 or more".to_owned(),
-        config::Form::Format => "a whole number of 1 or more".to_owned(),
+        config::Form::Count { min } => format!("a whole number of {min} or more"),
         config::Form::OneOf(words) => format!("one of {}", joined(words)),
         config::Form::Paths => "a list of paths inside the repository".to_owned(),
         config::Form::Warnings(codes) => format!("a list of warning codes: {}", joined(codes)),
@@ -2591,7 +2591,7 @@ pub fn printed_length(lines: &[String]) -> usize {
 }
 
 /// The line of one rule. Its size, a line end included, is what
-/// [`context::rule_lines_size`] counts against `limits.rules`.
+/// [`context::rule_lines_size`] counts against `session-start.rules-max-characters`.
 fn rule_line(title: &str) -> String {
     format!("  {title}")
 }

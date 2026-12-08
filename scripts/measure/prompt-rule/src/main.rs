@@ -1,5 +1,5 @@
-//! How often a record the prompt rule names is opened later in the same
-//! session, on the messages a person typed.
+//! How often a record the prompt rule names is opened without a line in
+//! the same session, on the messages a person typed.
 //!
 //! `prompt-rule [--limit N] [--keys] TRANSCRIPTS REPOSITORY`
 //!
@@ -8,7 +8,7 @@
 //! `~/.claude/projects/<project>/`; files in its subdirectories are not
 //! read. REPOSITORY holds the notebook, in format 2. Each condition of the
 //! rule runs over every message, with at most `--limit` lines a message,
-//! by default the notebook's `limits.prompt`. It prints counts and shares
+//! by default the notebook's `prompt.max-records`. It prints counts and shares
 //! and no text of a message. `--keys` prints instead the top-level keys of
 //! the transcripts' entries, counted by the type of the entry.
 
@@ -50,7 +50,7 @@ fn measure(
         .map_err(|error| format!("{}: {error:?}", repository.display()))?;
     let limit = limit.unwrap_or_else(|| {
         let config = settings::load(&storage, &tree, DIRECTORY, false);
-        usize::try_from(config.limits.prompt).unwrap_or(usize::MAX)
+        usize::try_from(config.prompt.max_records).unwrap_or(usize::MAX)
     });
     let vocabulary = Vocabulary::of(&notebook);
     Ok(Measurement {
@@ -183,7 +183,7 @@ fn print(measurement: &Measurement) {
         );
         println!("  lines printed: {}", count.lines);
         println!(
-            "  lines whose record is opened later: {} ({})",
+            "  lines whose record is opened without a line: {} ({})",
             count.opened,
             share(count.opened, count.lines)
         );

@@ -187,11 +187,11 @@ mod a_started_task {
     }
 
     #[test]
-    fn records_no_branch_when_task_branch_is_off() {
+    fn records_no_branch_when_start_record_branch_is_off() {
         let repository = with_meter_task();
         repository.write(
             ".agent-notebook/config.toml",
-            "format = 2\n\n[task]\nbranch = false\n",
+            "format = 2\n\n[start]\nrecord-branch = false\n",
         );
         repository.git(&["switch", "--quiet", "--create", "fix/scale"]);
         repository.anb(&["start", "task.weigh-every-parcel"]);
@@ -199,11 +199,11 @@ mod a_started_task {
     }
 
     #[test]
-    fn records_no_branch_when_an_extended_file_turns_task_branch_off() {
+    fn records_no_branch_when_an_extended_file_turns_start_record_branch_off() {
         let repository = with_meter_task();
         repository.write(
             ".claude/skills/our-method/anb.toml",
-            "[task]\nbranch = false\n",
+            "[start]\nrecord-branch = false\n",
         );
         repository.write(
             ".agent-notebook/config.toml",

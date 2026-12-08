@@ -426,7 +426,7 @@ mod a_diagnostic_of_the_full_format {
         let repository = Repository::new();
         repository.write(
             ".agent-notebook/config.toml",
-            "format = 2\n\n[limits]\nrules = 4000\n",
+            "format = 2\n\n[session-start]\nrules-max-characters = 4000\n",
         );
         for number in 1..=68 {
             // 67 titles of 59 characters and one of 55: 4,008 characters, and
@@ -446,7 +446,7 @@ mod a_diagnostic_of_the_full_format {
             "error[rules-over-limit]: the titles of the rules without paths total 4,212 characters; the limit is 4,000
 --> .agent-notebook/rules/
  = note: 68 rules have no paths, so every session lists all of them
- = help: bind a rule to the paths it concerns, archive a rule that no longer applies, or raise limits.rules in .agent-notebook/config.toml
+ = help: bind a rule to the paths it concerns, archive a rule that no longer applies, or raise session-start.rules-max-characters in .agent-notebook/config.toml
 
      Summary 68 records, 0 bindings: 1 error, 0 warnings
 "

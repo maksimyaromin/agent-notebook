@@ -54,7 +54,7 @@ $ anb setup --yes
              min-version = "0.10.0"
        Wrote .agent-notebook/.gitignore
        Wrote .claude/settings.json
-             3 hook entries: SessionStart, UserPromptSubmit, PreToolUse
+             2 hook entries: SessionStart, PreToolUse
        Wrote .claude/skills/anb/
        Wrote CLAUDE.md
              the agent-notebook block
@@ -194,8 +194,8 @@ error[modified]: the bound lines have changed
 9 |     checksum: 1582c6d68885dee6
   |               ^^^^^^^^^^^^^^^^ no lines in the repository have this checksum
   |
-  = note: src/cart.js changed in 1 commit since the decision was written: 345d657 (Bob Carter, 2026-12-01) Raise shipping to 5.99
-  = help: `git diff 87ecd8d HEAD -- src/cart.js` shows the change
+  = note: src/cart.js changed in 1 commit since the decision was written: 5d7026a (Bob Carter, 2026-12-01) Raise shipping to 5.99
+  = help: `git diff 7677fa0 HEAD -- src/cart.js` shows the change
   = help: if the decision still holds, run `anb bind decision.shipping-is-free-from-a-discounted-cart-total-of-50-00-else-4-99 'src/cart.js#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
 
      Summary 2 records, 1 binding: 1 error, 0 warnings
@@ -207,7 +207,7 @@ The design in `docs/superpowers/specs/` would say 4.99 after this commit and not
 
 | To get | Change |
 |---|---|
-| more of the plan's log when a session starts | `task.log-entries = 3` in `.agent-notebook/config.toml` |
+| more of the plan's log when a session starts | `session-start.log-entries = 3` in `.agent-notebook/config.toml` |
 | the design note archived with its task | `close.records = "archive"` |
 | no texts in sessions, with the records still checked | `anb setup --agent none` |
 

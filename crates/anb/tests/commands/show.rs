@@ -160,6 +160,23 @@ fn of_a_name_no_record_has_is_refused_with_the_nearest_names() {
 }
 
 #[test]
+fn of_a_name_no_record_has_offers_as_many_nearest_names_as_the_settings_allow() {
+    let repository = a_renamed_rule();
+    repository.write(
+        ".agent-notebook/local/config.toml",
+        "[messages]\nmax-nearest-names = 1\n",
+    );
+    let shown = repository.anb(&["show", "decision.price-change", "--json"]);
+    let refusal: serde_json::Value = serde_json::from_str(&stdout(&shown)).unwrap();
+    assert_eq!(refusal["code"], "no-record", "{refusal}");
+    assert_eq!(
+        refusal["nearest"].as_array().map(Vec::len),
+        Some(1),
+        "{refusal}"
+    );
+}
+
+#[test]
 fn with_json_prints_the_typed_fields() {
     let repository = a_renamed_rule();
     let shown = repository.anb(&[

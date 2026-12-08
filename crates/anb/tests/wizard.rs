@@ -233,7 +233,7 @@ mod what_is_selected_when_a_question_appears {
         let repository = with_claude_codex_and_github();
         repository.write(
             ".agent-notebook/config.toml",
-            "format = 2\n\n[delivery]\nfirst-touch = false\nprompt = false\n",
+            "format = 2\n\n[delivery]\nfirst-touch = false\n",
         );
         let (plan, prompter) = repository.ask(vec![ENTER, ENTER, ENTER, ENTER]);
         assert_eq!(prompter.asked[1], Asked::One { selected: 1 });
@@ -249,7 +249,7 @@ mod a_level_the_settings_do_not_hold {
         let repository = with_claude_codex_and_github();
         repository.write(
             ".agent-notebook/config.toml",
-            "format = 2\n\n[delivery]\nfirst-touch = false\nprompt = false\n",
+            "format = 2\n\n[delivery]\nfirst-touch = false\n",
         );
         let (plan, prompter) = repository.ask(vec![ENTER, choose(&[0]), ENTER, ENTER]);
         assert_eq!(plan.unwrap().level, Some(setup::Level::Full));
@@ -428,7 +428,7 @@ mod on_a_terminal {
 │  Codex
 │
 ◇  What does a session receive?
-│  Session start, first touch and prompt
+│  Session start and first touch
 │
 ◇  Where does the check run?
 │  GitHub Actions
@@ -437,9 +437,9 @@ mod on_a_terminal {
 │                                                                                     │
 │  .agent-notebook/config.toml            {min_version:<42}  │
 │  .agent-notebook/.gitignore                                                         │
-│  .claude/settings.json                  3 hook entries; the rest of the file stays  │
+│  .claude/settings.json                  2 hook entries; the rest of the file stays  │
 │  .claude/skills/anb/                                                                │
-│  .codex/hooks.json                      3 hook entries; the rest of the file stays  │
+│  .codex/hooks.json                      2 hook entries; the rest of the file stays  │
 │  .agents/skills/anb/                                                                │
 │  AGENTS.md                              one block between two markers               │
 │  .github/workflows/agent-notebook.yml                                               │

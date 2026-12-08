@@ -111,8 +111,17 @@ mod a_prompt {
     use super::*;
 
     #[test]
+    fn gives_nothing_unless_the_settings_switch_the_lines_on() {
+        let repository = with_rules();
+        let mut event = event(&repository, "prompt");
+        event["prompt"] = json!("does the index export one module?");
+        assert_eq!(printed(&repository, &event), "");
+    }
+
+    #[test]
     fn gives_the_records_whose_names_and_titles_it_shares_words_with_once_in_a_session() {
         let repository = with_rules();
+        with_prompt_lines(&repository);
         let mut event = event(&repository, "prompt");
         event["prompt"] = json!("does the index export one module?");
         assert_eq!(
@@ -144,6 +153,7 @@ mod a_notebook_that_requires_a_newer_anb {
     #[test]
     fn gives_no_notice_beside_a_prompt() {
         let repository = requiring("999.0.0");
+        with_prompt_lines(&repository);
         let mut event = event(&repository, "prompt");
         event["prompt"] = json!("does the index export one module?");
         assert!(!printed(&repository, &event).is_empty());

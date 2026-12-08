@@ -39,7 +39,7 @@ pub struct Session {
     pub local: Vec<String>,
     /// The titles of the global notebook's rules that name no path.
     pub global: Vec<String>,
-    /// The errors the check finds; `None` when `check.at-session-start`
+    /// The errors the check finds; `None` when `session-start.run-check`
     /// is off.
     pub errors: Option<usize>,
 }
@@ -61,7 +61,8 @@ pub struct Task {
     /// The assignee when it is someone other than the person who asks.
     pub assignee: Option<String>,
     pub next_step: Option<NextStep>,
-    /// The last `task.log-entries` entries of the log, oldest first.
+    /// The last `session-start.log-entries` entries of the log, oldest
+    /// first.
     pub log: Vec<Entry>,
 }
 
@@ -119,7 +120,7 @@ fn session_task(
     };
     let record = &file.record;
     let mut log = record.log();
-    let kept = usize::try_from(config.task.log_entries).unwrap_or(usize::MAX);
+    let kept = usize::try_from(config.session_start.log_entries).unwrap_or(usize::MAX);
     log.drain(..log.len().saturating_sub(kept));
     SessionTask::One(Box::new(Task {
         name: name.clone(),
@@ -142,7 +143,7 @@ fn errors(
     tree: &impl Tree,
     config: &Config,
 ) -> Result<Option<usize>, TreeError> {
-    if !config.check.at_session_start {
+    if !config.session_start.run_check {
         return Ok(None);
     }
     let messages = check::check(notebook, tree, &NoHistory, config)?;
@@ -303,7 +304,7 @@ fn binding_to(
     file: &RecordFile,
     path: &str,
 ) -> Result<Option<(Specificity, BindingStatus)>, TreeError> {
-    let diagnostics = check::bindings(notebook, tree, &NoHistory, file)?;
+    let diagnostics = check::bindings(notebook, tree, &NoHistory, file, usize::MAX)?;
     let mut found: Option<(Specificity, BindingStatus)> = None;
     for ((item, _), diagnostic) in file.record.paths().iter().zip(diagnostics) {
         let Ok(binding) = Binding::parse(item) else {
@@ -329,8 +330,9 @@ fn binding_to(
 }
 
 /// The prompt rule's constants. They were chosen on task titles and
-/// paragraphs standing in for messages; no measurement on messages people
-/// typed backs them yet.
+/// paragraphs standing in for messages; measured on messages people typed,
+/// they show how often the rule names a record and nothing of whether the
+/// line helps the agent.
 mod matching {
     /// A word shorter than this many characters is dropped.
     pub(super) const SHORTEST_WORD: usize = 3;
@@ -344,7 +346,7 @@ mod matching {
 }
 
 /// The records whose names and titles share words with `message`, at most
-/// `limits.prompt`, best first, `delivered` skipped.
+/// `prompt.max-records`, best first, `delivered` skipped.
 #[must_use]
 pub fn prompt(
     notebook: &Notebook,
@@ -352,7 +354,7 @@ pub fn prompt(
     delivered: &BTreeSet<Name>,
     config: &Config,
 ) -> Vec<Titled> {
-    let limit = usize::try_from(config.limits.prompt).unwrap_or(usize::MAX);
+    let limit = usize::try_from(config.prompt.max_records).unwrap_or(usize::MAX);
     Vocabulary::of(notebook)
         .matches(message)
         .into_iter()

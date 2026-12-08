@@ -255,7 +255,7 @@ mod the_messages {
         let repository = elsewhere();
         repository.write(
             "project-notes/config.toml",
-            "format = 2\n\n[limits]\nrulez = 1\n",
+            "format = 2\n\n[prompt]\nmax-record = 1\n",
         );
         let report = checked(&repository);
         assert!(report.contains("--> project-notes/config.toml"), "{report}");
@@ -266,7 +266,7 @@ mod the_messages {
         let repository = elsewhere();
         repository.write(
             "project-notes/config.toml",
-            "format = 2\n\n[limits]\nrules = 10\n",
+            "format = 2\n\n[session-start]\nrules-max-characters = 10\n",
         );
         repository.record(
             "project-notes/rules/decision.ship-only-paid-orders.md",
@@ -277,7 +277,9 @@ mod the_messages {
         );
         let report = checked(&repository);
         assert!(
-            report.contains("or raise limits.rules in project-notes/config.toml\n"),
+            report.contains(
+                "or raise session-start.rules-max-characters in project-notes/config.toml\n"
+            ),
             "{report}"
         );
     }

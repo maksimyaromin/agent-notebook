@@ -14,9 +14,6 @@ use std::time::{Duration, SystemTime};
 
 const STATE: &str = "local/state";
 
-/// How long the file of a session outlives its last change.
-const SESSION_KEPT: Duration = Duration::from_hours(7 * 24);
-
 /// The operating system's lock on the notebook, released when this value
 /// drops or the process exits, so no wait outlives a writer that crashed.
 pub struct Lock {
@@ -224,9 +221,10 @@ pub fn forget_delivered(directory: &Path, session: &str) -> io::Result<()> {
     fs::write(file, format!("{task}\n"))
 }
 
-/// Removes the files of sessions that have not changed for seven days. A
+/// Removes the files of sessions that have not changed for `days` days. A
 /// file that cannot be read or removed is left.
-pub fn remove_old_sessions(directory: &Path) {
+pub fn remove_old_sessions(directory: &Path, days: u32) {
+    let kept = Duration::from_hours(u64::from(days) * 24);
     let Ok(sessions) = fs::read_dir(directory.join(STATE).join("sessions")) else {
         return;
     };
@@ -235,7 +233,7 @@ pub fn remove_old_sessions(directory: &Path) {
         let old = session
             .metadata()
             .and_then(|metadata| metadata.modified())
-            .is_ok_and(|modified| now.duration_since(modified).unwrap_or_default() > SESSION_KEPT);
+            .is_ok_and(|modified| now.duration_since(modified).unwrap_or_default() > kept);
         if old {
             let _ = fs::remove_file(session.path());
         }

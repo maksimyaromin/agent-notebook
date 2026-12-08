@@ -21,7 +21,7 @@ use crate::wizard;
 use crate::working_tree::WorkingTree;
 use anb_core::check;
 use anb_core::config::{CloseRecords, RulesDelivery};
-use anb_core::config::{Config, FORMAT, TEAM_FILE};
+use anb_core::config::{Config, DEFAULT_DEADLINE_MS, FORMAT, TEAM_FILE};
 use anb_core::context::{self, CurrentTask, Session};
 use anb_core::history::{History, NoHistory};
 use anb_core::message::Message;
@@ -760,8 +760,9 @@ fn add(
     let body = body(args)?;
     let _lock = lock(location)?;
     let notebook = read_notebook(&storage, location)?;
-    let named =
-        |text: &String| write::existing(&notebook, text).map(|file| file.record.name().clone());
+    let named = |text: &String| {
+        write::existing(&notebook, text, &config).map(|file| file.record.name().clone())
+    };
     let task = match (&args.task, args.no_task) {
         (Some(task), _) => Some(named(task)?),
         (None, true) => None,
@@ -915,16 +916,16 @@ fn branch(location: &NotebookDir) -> Option<String> {
 /// `anb log`.
 fn run_log(start: &Origin, args: &LogArgs, json: bool) -> Result<ExitCode, Refusal> {
     let location = find_notebook(start, args.global)?;
-    let (mut storage, _) = open_to_write(&location, &MemoryTree::new())?;
+    let (mut storage, config) = open_to_write(&location, &MemoryTree::new())?;
     let entry = entry(&args.text)?;
     let _lock = lock(&location)?;
     let notebook = read_notebook(&storage, &location)?;
     let task = task_or_current(&location, &notebook, args.task.as_deref())?;
-    let reply = write::log(&mut storage, &notebook, &task, &entry)?;
+    let reply = write::log(&mut storage, &notebook, &config, &task, &entry)?;
     print_replies(&[reply], json)
 }
 
-type MoveRecords = fn(&mut FsStorage, &Notebook, &[String]) -> Result<Vec<Reply>, Refusal>;
+type MoveRecords = fn(&mut FsStorage, &Notebook, &Config, &[String]) -> Result<Vec<Reply>, Refusal>;
 
 /// `anb archive` and `anb restore`: `move_records` moves the named
 /// records between the working set and the archive.
@@ -935,10 +936,10 @@ fn run_archive_or_restore(
     move_records: MoveRecords,
 ) -> Result<ExitCode, Refusal> {
     let location = find_notebook(start, args.global)?;
-    let (mut storage, _) = open_to_write(&location, &MemoryTree::new())?;
+    let (mut storage, config) = open_to_write(&location, &MemoryTree::new())?;
     let _lock = lock(&location)?;
     let notebook = read_notebook(&storage, &location)?;
-    let replies = move_records(&mut storage, &notebook, &args.names)?;
+    let replies = move_records(&mut storage, &notebook, &config, &args.names)?;
     print_replies(&replies, json)
 }
 
@@ -1085,19 +1086,23 @@ fn bind(
     args: &BindArgs,
     json: bool,
 ) -> Result<ExitCode, Refusal> {
-    let (mut storage, _) = open_to_write(location, tree)?;
+    let (mut storage, config) = open_to_write(location, tree)?;
     let _lock = lock(location)?;
     let notebook = read_notebook(&storage, location)?;
     let replies = match &args.remove {
         Some(binding) => vec![write::unbind(
             &mut storage,
             &notebook,
+            &config,
             &args.record,
             binding,
         )?],
         None => write::bind(
-            &mut storage,
-            &notebook,
+            &mut Opened {
+                storage: &mut storage,
+                notebook: &notebook,
+                config: &config,
+            },
             tree,
             history,
             &args.record,
@@ -1143,32 +1148,35 @@ fn project_view(start: &Origin, name: &str, json: bool) -> Result<View, Refusal>
     let (storage, config) = open(&location, &tree)?;
     warn_reader(&config, json);
     let notebook = read_notebook(&storage, &location)?;
-    let file = write::existing(&notebook, name)?;
+    let file = write::existing(&notebook, name, &config)?;
     match GitHistory::open(&location.root) {
-        Some(history) => view(&location, &notebook, file, &tree, &history),
-        None => view(&location, &notebook, file, &tree, &NoHistory),
+        Some(history) => view(&location, &notebook, &config, file, &tree, &history),
+        None => view(&location, &notebook, &config, file, &tree, &NoHistory),
     }
 }
 
 fn global_view(start: &Origin, name: &str) -> Result<View, Refusal> {
     let location = find_notebook(start, true)?;
     let tree = MemoryTree::new();
-    let (storage, _) = open(&location, &tree)?;
+    let (storage, config) = open(&location, &tree)?;
     let notebook = read_notebook(&storage, &location)?;
-    let file = write::existing(&notebook, name)?;
-    view(&location, &notebook, file, &tree, &NoHistory)
+    let file = write::existing(&notebook, name, &config)?;
+    view(&location, &notebook, &config, file, &tree, &NoHistory)
 }
 
 /// What `anb show` prints of `file`.
 fn view(
     location: &NotebookDir,
     notebook: &Notebook,
+    config: &Config,
     file: &RecordFile,
     tree: &impl Tree,
     history: &impl History,
 ) -> Result<View, Refusal> {
     let record = &file.record;
-    let diagnostics = check::bindings(notebook, tree, history, file).map_err(tree_unreadable)?;
+    let max_items = config.messages.max_items as usize;
+    let diagnostics =
+        check::bindings(notebook, tree, history, file, max_items).map_err(tree_unreadable)?;
     let bindings = record
         .paths()
         .iter()
@@ -1766,10 +1774,15 @@ fn context_of(
 /// `anb hook`: the text the event on standard input brings, in the reply
 /// its harness reads. It prints nothing when there is nothing to deliver
 /// and always exits 0, so a hook never stops the session it runs in.
+///
+/// The notebook's `delivery.deadline-ms` bounds the work from the start of
+/// the hook to its reply. Until that setting is read, the bound is its
+/// default: the wait for the event and the opening of the notebook take no
+/// longer whatever the setting says.
 fn run_hook(start: &Origin, args: &HookArgs) -> ExitCode {
     let begun = Instant::now();
-    let end = begun + HOOK_DEADLINE;
-    git::end_by(end);
+    let opening = milliseconds(DEFAULT_DEADLINE_MS);
+    git::end_by(begun + opening);
     let agent = args.agent;
     let harness = agent.harness();
     // The input has no size limit. The events of Claude Code and Codex that
@@ -1777,7 +1790,7 @@ fn run_hook(start: &Origin, args: &HookArgs) -> ExitCode {
     // included, but a prompt, a patch or the content of a file the agent
     // writes has no bound of its own, and a limit would drop the first touch
     // of a large file. The deadline bounds the wait instead.
-    let read = within(HOOK_DEADLINE, || {
+    let read = within(opening, || {
         let mut input = Vec::new();
         io::stdin().read_to_end(&mut input).map(|_| input)
     });
@@ -1797,10 +1810,19 @@ fn run_hook(start: &Origin, args: &HookArgs) -> ExitCode {
             .unwrap_or_else(|| start.directory.clone()),
         notebook: start.notebook.clone(),
     };
+    let opened = within(opening.saturating_sub(begun.elapsed()), move || {
+        HookNotebook::open(origin)
+    });
+    let Some(Some(notebook)) = opened else {
+        git::wait_for_calls();
+        return ExitCode::SUCCESS;
+    };
+    let end = begun + milliseconds(notebook.config.delivery.deadline_ms);
+    git::end_by(end);
     let moment = event.moment.clone();
-    let left = HOOK_DEADLINE.saturating_sub(begun.elapsed());
+    let left = end.saturating_duration_since(Instant::now());
     let printed = reply_within(harness.as_ref(), &moment, left, move || {
-        brought(&origin, agent.harness().as_ref(), &event)
+        brought(&notebook, agent.harness().as_ref(), &event)
     });
     // A git call still running at the end is killed and answers nothing, and
     // the work goes on without that answer: a reply that comes at the end
@@ -1815,13 +1837,9 @@ fn run_hook(start: &Origin, args: &HookArgs) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// How long `anb hook` works on an event, from reading it to its reply,
-/// before it prints nothing and exits 0, leaving the session to go on
-/// without the text. The wait for the end of the event counts, so a harness
-/// that never closes the hook's input gets nothing back. 2 seconds, 2.4
-/// times the slowest run, 815 milliseconds, that a form of `anb context`
-/// took on a notebook of 4,330 records.
-const HOOK_DEADLINE: Duration = Duration::from_secs(2);
+fn milliseconds(count: u32) -> Duration {
+    Duration::from_millis(u64::from(count))
+}
 
 /// What `anb hook` prints at `moment`: the reply of `harness` around what
 /// `work` brings within `deadline`; nothing when its text is empty or not
@@ -1869,21 +1887,47 @@ fn within<T: Send + 'static>(
     receiver.recv_timeout(deadline).ok()
 }
 
+/// The project notebook an event of a hook falls in, with its settings.
+struct HookNotebook {
+    origin: Origin,
+    location: NotebookDir,
+    tree: WorkingTree,
+    storage: FsStorage,
+    config: Config,
+}
+
+impl HookNotebook {
+    /// The notebook of the project `origin` runs in; `None` where there is
+    /// none, or it is of format 1.
+    fn open(origin: Origin) -> Option<Self> {
+        let location = find_notebook(&origin, false).ok()?;
+        let tree = WorkingTree::open(location.root.clone());
+        let (storage, config) = open(&location, &tree).ok()?;
+        Some(HookNotebook {
+            origin,
+            location,
+            tree,
+            storage,
+            config,
+        })
+    }
+}
+
 /// What `event` brings to the session, empty when it brings nothing.
-fn brought(origin: &Origin, harness: &dyn Hooks, event: &Event) -> Brought {
-    let Ok(location) = find_notebook(origin, false) else {
-        return Brought::default();
-    };
-    let tree = WorkingTree::open(location.root.clone());
-    let Ok((storage, config)) = open(&location, &tree) else {
-        return Brought::default();
-    };
+fn brought(notebook: &HookNotebook, harness: &dyn Hooks, event: &Event) -> Brought {
+    let HookNotebook {
+        origin,
+        location,
+        tree,
+        storage,
+        config,
+    } = notebook;
     let session = event.session.as_deref();
     if let Moment::SessionStart { fresh } = event.moment {
         if let (true, Some(session)) = (fresh, session) {
             let _ = state::forget_delivered(&location.directory, session);
         }
-        state::remove_old_sessions(&location.directory);
+        state::remove_old_sessions(&location.directory, config.session.forget_after_days);
     }
     let delivery = &config.delivery;
     let switched_on = match event.moment {
@@ -1894,17 +1938,17 @@ fn brought(origin: &Origin, harness: &dyn Hooks, event: &Event) -> Brought {
     if !switched_on {
         return Brought::default();
     }
-    let Ok(notebook) = read_notebook(&storage, &location) else {
+    let Ok(notebook) = read_notebook(storage, location) else {
         return catalog::UNREADABLE_NOTEBOOK.to_owned().into();
     };
-    let requirement = requirement(&config);
+    let requirement = requirement(config);
     let hook = Hook {
         origin,
-        location: &location,
+        location,
         harness,
-        config: &config,
+        config,
         notebook: &notebook,
-        tree: &tree,
+        tree,
         session,
         config_dir: event.config_dir.as_deref(),
         requirement: requirement.as_ref(),
@@ -2267,7 +2311,9 @@ fn run_list(start: &Origin, args: &ListArgs, json: bool) -> Result<ExitCode, Ref
         task: args
             .task
             .as_ref()
-            .map(|task| write::existing(&notebook, task).map(|file| file.record.name().clone()))
+            .map(|task| {
+                write::existing(&notebook, task, &config).map(|file| file.record.name().clone())
+            })
             .transpose()?,
         fields: args
             .fields
@@ -2494,7 +2540,8 @@ mod tests {
     #[test]
     fn a_hook_whose_text_is_ready_in_time_prints_the_reply_of_its_harness() {
         let harness = Agent::ClaudeCode.harness();
-        let printed = reply_within(harness.as_ref(), &prompt(), HOOK_DEADLINE, || {
+        let deadline = milliseconds(DEFAULT_DEADLINE_MS);
+        let printed = reply_within(harness.as_ref(), &prompt(), deadline, || {
             "agent-notebook: a text".to_owned().into()
         });
         assert_eq!(

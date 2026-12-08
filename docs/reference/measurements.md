@@ -8,10 +8,10 @@ This page records the measurements the design depends on and the facts about the
 | Measurement | Date | What it set |
 |---|---|---|
 | [What the setup changes in an agent's work](#what-the-setup-changes-in-an-agents-work) | 2026-12-04, 2026-12-08 | no default changed |
-| [How many characters one percent of a context window holds](#how-many-characters-one-percent-of-a-context-window-holds) | 2026-12-04 | `limits.rules = 10000` |
-| [How often a line of the prompt text is useful](#how-often-a-line-of-the-prompt-text-is-useful) | 2026-12-08 | no default changed: `limits.prompt` and the constants of the prompt rule keep the values chosen on a stand-in |
+| [How many characters one percent of a context window holds](#how-many-characters-one-percent-of-a-context-window-holds) | 2026-12-04 | `session-start.rules-max-characters = 10000` |
+| [How often a line of the prompt text is useful](#how-often-a-line-of-the-prompt-text-is-useful) | 2026-12-08 | `delivery.prompt = false`; `prompt.max-records` and the constants of the prompt rule keep the values chosen on a stand-in |
 | [How strict the checksum is](#how-strict-the-checksum-is) | 2026-12-04 | one form of the checksum |
-| [How long the check and the context take](#how-long-the-check-and-the-context-take) | 2026-12-04 | `anb hook` gives up after 2 seconds |
+| [How long the check and the context take](#how-long-the-check-and-the-context-take) | 2026-12-04 | `delivery.deadline-ms = 1000` |
 | [What the wizard's library costs](#what-the-wizards-library-costs) | 2026-12-04 | nothing: the cost is reported |
 | [How each way of installing lays out its files](#how-each-way-of-installing-lays-out-its-files) | 2026-12-08 | nothing yet: the paths the binary reads to recognize its install |
 | [Facts about the harnesses](#facts-about-the-harnesses) | 2026-12-04 | what each adapter reads from an event and the cap it keeps |
@@ -51,12 +51,14 @@ The variants:
 | `default` | `anb setup --ci none` with nothing changed |
 | `session` | `anb setup --level session`: the session start hook alone |
 | `native` | `anb setup --rules native`: the rules as files of Claude Code, for Claude Code only |
-| `no-prompt` | the default with `delivery.prompt = false` |
-| `log-none` | the default with `task.log-entries = 0` |
-| `log-all` | the default with `task.log-entries` set to every entry of the current task |
+| `no-prompt` | the default with `delivery.prompt = false`, run on 2026-12-04, when the default had the prompt text on |
+| `prompt` | the default with `delivery.prompt = true`, which replaced `no-prompt` when the default turned the prompt text off |
+| `log-none` | the default with `session-start.log-entries = 0` |
+| `log-all` | the default with `session-start.log-entries` set to every entry of the current task |
 | `no-block` | the default with the agent-notebook block taken out of `CLAUDE.md` or `AGENTS.md`: the hooks, the notebook and the skill |
 | `no-hooks` | the default with the hook entries taken out of `.claude/settings.json` or `.codex/hooks.json`: the block, the notebook and the skill |
 | `no-block-no-hooks` | the default with the block and the hook entries taken out: the notebook and the skill |
+| `no-block-prompt` | the default with `delivery.prompt = true` and the block taken out |
 
 Setup has no option that takes out the block or the hook entries alone. `--remove --agent` takes out the hook entries, the block and the skill together. Switching the three `delivery` moments off writes no hook entry, and it also takes the line on `anb context` out of the block, so the block is no longer the default one. The last three variants therefore run the default setup and then delete the part by hand. The shop has no `CLAUDE.md`, `AGENTS.md` or hook file of its own, so the file setup writes holds the block or anb's hook entries alone, and the variant deletes the file. Codex receives the hook entries of `.codex/hooks.json` on its command line, as the method below describes, so a Codex session without the file starts with no hook.
 
@@ -193,7 +195,7 @@ target/debug/effect report <dir>
 
 ## How many characters one percent of a context window holds
 
-`limits.rules` is one percent of the context window of the smallest model the supported harnesses run by default, written in characters. The characters come from counting the title lines of real rule lists with the vendor's own token counter.
+`session-start.rules-max-characters` is one percent of the context window of the smallest model the supported harnesses run by default, written in characters. The characters come from counting the title lines of real rule lists with the vendor's own token counter.
 
 ### Method
 
@@ -219,7 +221,7 @@ At those ratios one percent of 272,000 tokens is between 10,832 and 12,696 chara
 
 ### What it set
 
-The default of `limits.rules` is 10,000 characters, the smaller of two numbers. One percent of the smallest default context window named above is between 10,832 and 12,696 characters by the offline count. Claude Code documents 10,000 characters for the text of one hook, and a session-start text longer than that is cut short. A team's `config.toml` can raise or lower the limit.
+The default of `session-start.rules-max-characters` is 10,000 characters, the smaller of two numbers. One percent of the smallest default context window named above is between 10,832 and 12,696 characters by the offline count. Claude Code documents 10,000 characters for the text of one hook, and a session-start text longer than that is cut short. A team's `config.toml` can raise or lower the limit.
 
 ### What the numbers do not show
 
@@ -237,11 +239,11 @@ cargo run --release -p rule-limit -- [--window TOKENS] [--text] <repository>...
 
 ## How often a line of the prompt text is useful
 
-The prompt hook adds a line beside a person's message for each record whose name and title share words with it. A word is a run of letters and digits of three characters or more, lowercased. A word is common when more than `max(3, N/30)` records carry it in their names or titles, where `N` counts every record of the notebook, and common words are ignored. A record matches when the message holds two of its other words, and at most `limits.prompt` records, 3 by default, are named for one message. The question is how often such a line names a record that the session then opens, on messages people typed.
+The prompt hook adds a line beside a person's message for each record whose name and title share words with it. A word is a run of letters and digits of three characters or more, lowercased. A word is common when more than `max(3, N/30)` records carry it in their names or titles, where `N` counts every record of the notebook, and common words are ignored. A record matches when the message holds two of its other words, and at most `prompt.max-records` records, 3 by default, are named for one message. The question is how often such a line names a record that the session then opens, on messages people typed.
 
 ### Method
 
-`scripts/measure/prompt-rule` reads a directory of Claude Code session transcripts and the notebook of the repository they were written in. It runs the rule over every message a person typed, as the prompt hook would: at most `limits.prompt` lines a message, and a record named once in a session not named again until the session is compacted. A message a person typed is a user entry that Claude Code marks with the origin `human`, or a message the person sent while the agent was working, which Claude Code writes as an attachment of type `queued_command`. A line counts as opened when a later tool call of the same session opens its record: the call's input names the record's file, `<name>.md`, or runs `show` with its name. A call that only mentions the name, such as a commit message or a prompt handed to another agent, does not count. For each opened line the program also counts whether a hook's text named the record earlier in the session. The program runs three conditions side by side: one word in common, two words, and two words that are also at least a third of the record's words. It prints counts and shares and no text of a message, so only the counts leave the machine the transcripts are on.
+`scripts/measure/prompt-rule` reads a directory of Claude Code session transcripts and the notebook of the repository they were written in. It runs the rule over every message a person typed, as the prompt hook would: at most `prompt.max-records` lines a message, and a record named once in a session not named again until the session is compacted. A message a person typed is a user entry that Claude Code marks with the origin `human`, or a message the person sent while the agent was working, which Claude Code writes as an attachment of type `queued_command`. A line counts as opened when a later tool call of the same session opens its record: the call's input names the record's file, `<name>.md`, or runs `show` with its name. A call that only mentions the name, such as a commit message or a prompt handed to another agent, does not count. For each opened line the program also counts whether a hook's text named the record earlier in the session. The program runs three conditions side by side: one word in common, two words, and two words that are also at least a third of the record's words. It prints counts and shares and no text of a message, so only the counts leave the machine the transcripts are on.
 
 Date 2026-12-08, with the program and anb built from the same source after the cut-over to format 2. The transcripts were read on the machine of the person who typed the messages, with that person's consent, and nothing was sent anywhere. Three sets of transcripts, reported apart:
 
@@ -266,7 +268,7 @@ The program was checked on this repository's five transcripts before the full ru
 
 This repository, 92 messages:
 
-| Rule | Messages that get a line | Lines printed | Lines opened | Share opened | Of them, named before by a hook |
+| Rule | Messages that get a line | Lines printed | Opened without a line | Share opened without a line | Of them, named before by a hook |
 |---|---|---|---|---|---|
 | one word | 6 of 92 | 6 | 1 | 16.7% | 0 |
 | two words | 0 of 92 | 0 | 0 | none | 0 |
@@ -274,7 +276,7 @@ This repository, 92 messages:
 
 The private repository, first configuration directory, 1,176 messages:
 
-| Rule | Messages that get a line | Lines printed | Lines opened | Share opened | Of them, named before by a hook |
+| Rule | Messages that get a line | Lines printed | Opened without a line | Share opened without a line | Of them, named before by a hook |
 |---|---|---|---|---|---|
 | one word | 169 of 1,176 | 347 | 16 | 4.6% | 3 |
 | two words | 40 of 1,176 | 57 | 1 | 1.8% | 1 |
@@ -282,7 +284,7 @@ The private repository, first configuration directory, 1,176 messages:
 
 The private repository, second configuration directory, 3,944 messages:
 
-| Rule | Messages that get a line | Lines printed | Lines opened | Share opened | Of them, named before by a hook |
+| Rule | Messages that get a line | Lines printed | Opened without a line | Share opened without a line | Of them, named before by a hook |
 |---|---|---|---|---|---|
 | one word | 504 of 3,944 | 957 | 30 | 3.1% | 3 |
 | two words | 84 of 3,944 | 108 | 5 | 4.6% | 1 |
@@ -305,14 +307,15 @@ The values in force were chosen on 2026-12-03 on a stand-in for messages. Each o
 
 ### What it set
 
-Nothing. `limits.prompt`, the three-character word, the threshold of a common word and the two words keep the values chosen on the stand-in. On the messages people typed, the rule with two words gave a line to 3.4% and 2.1% of the messages in the two private sets and to none in this repository, and the session opened the record of 1 of 57 and 5 of 108 of those lines. On the stand-in it gave a line to one short message in fourteen, and two of three of those lines were confirmed.
+`delivery.prompt` is `false` by default: lines beside a message are printed only where a team or a person switches them on. `prompt.max-records`, the three-character word, the threshold of a common word and the two words keep the values chosen on the stand-in. On the messages people typed, the rule with two words gave a line to 3.4% and 2.1% of the messages in the two private sets and to none in this repository, and the session opened the record of 1 of 57 and 5 of 108 of those lines. On the stand-in it gave a line to one short message in fourteen, and two of three of those lines were confirmed.
 
 ### What the numbers do not show
 
+- No session received a line, so a replay counts the records a session opened without one and cannot measure what a line adds.
 - Few lines were opened: 5 under the rule with two words in the private repository counted once. One line more or fewer moves the share by most of a percentage point, so the three conditions cannot be ranked on these numbers.
 - The messages are one person's. Of the 4,545 messages of the two repositories, the private one's counted once, 4,499 hold Cyrillic letters, while the names and titles of both notebooks are in English. The rule is lexical, so a line follows only from the English words in a message, such as a path, a command or a technical term. A team that writes its messages in the language of its records would give other numbers.
 - The program reads the notebook as it is today. A record written after a session can be named in it, and one archived since cannot. In this repository the rule can name 8 records, and its sessions were mostly about other notebooks.
-- A line opened later is not proof that the line was useful, and a line not opened is not proof that it was not: the agent may have known the record from the session-start text, which named records in every private session, or have read it through a call that names neither its file nor `show`, such as a search of the whole directory. A subagent's reads are in transcripts the program does not read.
+- A record opened without a line is not proof that the line was useful, and a line not opened is not proof that it was not: the agent may have known the record from the session-start text, which named records in every private session, or have read it through a call that names neither its file nor `show`, such as a search of the whole directory. A subagent's reads are in transcripts the program does not read.
 - The sessions ran with the hooks and the instruction block of an anb of format 1, and no hook named a record at a prompt. A session that receives the line may open records more often than these sessions did.
 
 ### Reproducing
@@ -479,7 +482,7 @@ Since the change, one run of the check assesses the bindings once, for its diagn
 
 One deadline is set from these numbers. Every other number of this section is reported.
 
-- `anb hook` gives up after 2 seconds: it prints nothing, returns no permission decision and exits 0, so the session goes on without the text. A git call it started that is still running then is killed. The deadline is 2.4 times the slowest run, 815 milliseconds, that a form of `anb context` took on the synthetic notebook in the run before the change above. Timed directly, the hook's slowest run there took 637 milliseconds, at a prompt; its medians are 251 milliseconds at the session start and 205 at the first touch of a file and at a prompt.
+- `anb hook` gives up after 1,000 milliseconds, the default of `delivery.deadline-ms`: it prints nothing, returns no permission decision and exits 0, so the session goes on without the text. A git call it started that is still running then is killed. The default is the slowest run, 815 milliseconds, that a form of `anb context` took on the synthetic notebook in the run before the change above, rounded up to a whole second. Timed directly, the hook's slowest run there took 637 milliseconds, at a prompt; its medians are 251 milliseconds at the session start and 205 at the first touch of a file and at a prompt.
 
 ### The search for moved lines
 

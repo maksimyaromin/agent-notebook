@@ -90,11 +90,11 @@ fn without_an_outcome_is_refused() {
 }
 
 #[test]
-fn without_an_outcome_closes_where_close_outcome_is_off() {
+fn without_an_outcome_closes_where_close_require_outcome_is_off() {
     let repository = with_current_task();
     repository.write(
         ".agent-notebook/config.toml",
-        "format = 2\n\n[close]\noutcome = false\n",
+        "format = 2\n\n[close]\nrequire-outcome = false\n",
     );
     let before = repository.read(METER);
     let closed = repository.anb(&["close"]);

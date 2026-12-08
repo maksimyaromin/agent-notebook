@@ -23,9 +23,6 @@ use semver::Version;
 use serde::Serialize;
 use std::collections::BTreeMap;
 
-/// A diagnostic lists this many places, then counts the rest.
-const PLACES_SHOWN: usize = 3;
-
 /// The code of a warning: the diagnostics a team may silence with
 /// `check.allow` or raise to errors with `check.deny`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -162,7 +159,7 @@ fn messages(
         messages.extend(references(notebook, tree, file));
     }
     for assessed in assessed {
-        messages.extend(assessed.message());
+        messages.extend(assessed.message(config.messages.max_items as usize));
     }
     messages.extend(cycles(notebook));
     messages.extend(superseded(notebook));
@@ -173,8 +170,9 @@ fn messages(
 }
 
 /// The diagnostic of each item of the `paths` of `file`, in their order;
-/// `None` for an item that passes. The items of an archived record are
-/// not checked and pass.
+/// `None` for an item that passes. A diagnostic lists at most `max_items`
+/// places or commits. The items of an archived record are not checked and
+/// pass.
 ///
 /// # Errors
 /// The first [`TreeError`] of a listing, or of a read other than a file
@@ -184,11 +182,12 @@ pub fn bindings(
     tree: &impl Tree,
     history: &impl History,
     file: &RecordFile,
+    max_items: usize,
 ) -> Result<Vec<Option<Message>>, TreeError> {
     let mut found = vec![None; file.record.paths().len()];
     for assessed in assessment::assess(notebook, std::iter::once(file), tree, history)? {
         let index = assessed.index;
-        found[index] = assessed.message();
+        found[index] = assessed.message(max_items);
     }
     Ok(found)
 }
@@ -471,13 +470,14 @@ fn superseded(notebook: &Notebook) -> Vec<Message> {
     messages
 }
 
-/// The title lines of the rules without paths, held to `limits.rules`.
+/// The title lines of the rules without paths, held to
+/// `session-start.rules-max-characters`.
 fn rules_over_limit(notebook: &Notebook, config: &Config) -> Option<Message> {
     let titles: Vec<&str> = context::rules_without_paths(notebook)
         .map(|file| file.record.title())
         .collect();
     let size = context::rule_lines_size(titles.iter().copied());
-    let limit = config.limits.rules as usize;
+    let limit = config.session_start.rules_max_characters as usize;
     (size > limit).then(|| Message::RulesOverLimit {
         directory: format!("{}/rules/", notebook.directory()),
         settings: notebook.settings_file(),
@@ -517,8 +517,9 @@ fn shared_branches(notebook: &Notebook) -> Vec<Message> {
 }
 
 impl assessment::Assessed<'_> {
-    /// The diagnostic of one item of `paths`; nothing when it passes.
-    fn message(self) -> Option<Message> {
+    /// The diagnostic of one item of `paths`, listing at most `max_items`
+    /// places or commits; nothing when it passes.
+    fn message(self, max_items: usize) -> Option<Message> {
         let record = self.file.record.name().clone();
         let record_type = self.file.record_type;
         // A diagnostic underlines the path of a mapping, and `modified` its
@@ -557,8 +558,8 @@ impl assessment::Assessed<'_> {
                 mut places,
                 renamed,
             } => {
-                let more = places.len().saturating_sub(PLACES_SHOWN);
-                places.truncate(PLACES_SHOWN);
+                let more = places.len().saturating_sub(max_items);
+                places.truncate(max_items);
                 Some(Message::Moved {
                     record,
                     record_type,
@@ -579,7 +580,10 @@ impl assessment::Assessed<'_> {
                 at: value("checksum"),
                 path,
                 renamed,
-                changes,
+                changes: changes.map(|mut changes| {
+                    changes.commits.truncate(max_items);
+                    changes
+                }),
             }),
             Status::Deleted {
                 path,

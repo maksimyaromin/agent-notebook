@@ -134,6 +134,15 @@ fn with_rules() -> Repository {
     repository
 }
 
+/// Switches the lines beside a message on in the local settings file of
+/// `repository`.
+fn with_prompt_lines(repository: &Repository) {
+    repository.write(
+        ".agent-notebook/local/config.toml",
+        "[delivery]\nprompt = true\n",
+    );
+}
+
 /// A repository of `with_rules` whose notebook requires `min_version`.
 fn requiring(min_version: &str) -> Repository {
     let repository = with_rules();
@@ -221,23 +230,41 @@ mod a_session_start {
         );
     }
 
+    /// Writes the file of the session `session`, last changed `days` days
+    /// ago, and returns its path.
+    fn session_changed(repository: &Repository, session: &str, days: u32) -> String {
+        let path = format!(".agent-notebook/local/state/sessions/{session}");
+        repository.write(&path, "\n");
+        let file = fs::File::options()
+            .write(true)
+            .open(repository.root().join(&path))
+            .unwrap();
+        let ago = std::time::Duration::from_hours(24) * days;
+        file.set_modified(std::time::SystemTime::now() - ago)
+            .unwrap();
+        path
+    }
+
     #[test]
-    fn removes_the_files_of_sessions_older_than_seven_days() {
+    fn removes_the_files_of_sessions_unchanged_for_more_than_thirty_days() {
         let repository = with_rules();
-        let day = std::time::Duration::from_hours(24);
-        for (session, age) in [("old-session", 8), ("recent-session", 6)] {
-            let path = format!(".agent-notebook/local/state/sessions/{session}");
-            repository.write(&path, "\n");
-            let file = fs::File::options()
-                .write(true)
-                .open(repository.root().join(path))
-                .unwrap();
-            file.set_modified(std::time::SystemTime::now() - day * age)
-                .unwrap();
-        }
+        let old = session_changed(&repository, "old-session", 31);
+        let recent = session_changed(&repository, "recent-session", 29);
         repository.hook(&event(&repository, "session-start-startup"));
-        assert!(!repository.exists(".agent-notebook/local/state/sessions/old-session"));
-        assert!(repository.exists(".agent-notebook/local/state/sessions/recent-session"));
+        assert!(!repository.exists(&old));
+        assert!(repository.exists(&recent));
+    }
+
+    #[test]
+    fn keeps_the_files_of_sessions_as_many_days_as_the_local_file_sets() {
+        let repository = with_rules();
+        repository.write(
+            ".agent-notebook/local/config.toml",
+            "[session]\nforget-after-days = 40\n",
+        );
+        let old = session_changed(&repository, "old-session", 31);
+        repository.hook(&event(&repository, "session-start-startup"));
+        assert!(repository.exists(&old));
     }
 
     #[test]
@@ -280,6 +307,7 @@ mod a_notebook_that_requires_a_newer_anb {
     #[test]
     fn tells_the_person_nothing_beside_a_prompt() {
         let repository = requiring("999.0.0");
+        with_prompt_lines(&repository);
         let mut event = event(&repository, "user-prompt-submit");
         event["prompt"] = json!("does the index export one module?");
         assert!(!added(&repository.hook(&event), &event).is_empty());
@@ -365,11 +393,12 @@ mod every_event {
         assert_eq!(stdout(&output), "");
     }
 
-    /// A `git` first on `PATH` that delays `git rev-parse`, the first git
-    /// call the hook makes once its input has ended, by 0.9 seconds; every
-    /// call then runs the real git.
+    /// A `git` first on `PATH` that delays `git symbolic-ref --quiet --short
+    /// HEAD`, the question for the checked-out branch that the hook asks once
+    /// it has read the notebook's settings, by `delay` seconds; every call
+    /// then runs the real git.
     #[cfg(unix)]
-    fn slow_git() -> (TempDir, std::ffi::OsString) {
+    fn slow_git(delay: &str) -> (TempDir, std::ffi::OsString) {
         use std::os::unix::fs::PermissionsExt;
         let path = std::env::var_os("PATH").unwrap();
         let real = std::env::split_paths(&path)
@@ -381,12 +410,16 @@ mod every_event {
         fs::write(
             &git,
             format!(
-                "#!/bin/sh\n[ \"$1\" = rev-parse ] && sleep 0.9\nexec '{}' \"$@\"\n",
+                "#!/bin/sh\n[ \"$1 $4\" = 'symbolic-ref HEAD' ] && sleep {delay}\nexec '{}' \"$@\"\n",
                 real.display()
             ),
         )
         .unwrap();
         fs::set_permissions(&git, fs::Permissions::from_mode(0o755)).unwrap();
+        // The first run of a newly written executable can take most of a
+        // second while the system checks it; that run is this one, not the
+        // hook's.
+        Command::new(&git).arg("--version").output().unwrap();
         let path = std::env::join_paths(
             std::iter::once(tools.path().to_path_buf()).chain(std::env::split_paths(&path)),
         )
@@ -394,12 +427,16 @@ mod every_event {
         (tools, path)
     }
 
-    /// The hook run with a slow git at a session start, whose event's input
-    /// ends `after` the hook started.
+    /// The hook run in `repository` at a session start, with a git that
+    /// takes `delay` seconds to name the branch, whose event's input ends
+    /// `after` the hook started.
     #[cfg(unix)]
-    fn session_start_ending_after(after: std::time::Duration) -> Output {
-        let repository = with_rules();
-        let (_tools, path) = slow_git();
+    fn session_start_ending_after(
+        repository: &Repository,
+        delay: &str,
+        after: std::time::Duration,
+    ) -> Output {
+        let (_tools, path) = slow_git(delay);
         // The first run of a newly built binary can take a second while the
         // system checks it; that run is this one, not the hook's.
         repository.anb(&["--version"]);
@@ -413,7 +450,7 @@ mod every_event {
         let mut input = child.stdin.take().unwrap();
         input
             .write_all(
-                event(&repository, "session-start-startup")
+                event(repository, "session-start-startup")
                     .to_string()
                     .as_bytes(),
             )
@@ -426,23 +463,46 @@ mod every_event {
     #[cfg(unix)]
     #[test]
     fn whose_work_ends_within_the_deadline_answers() {
-        let output = session_start_ending_after(std::time::Duration::ZERO);
+        let output = session_start_ending_after(&with_rules(), "0.1", std::time::Duration::ZERO);
         assert_eq!(output.status.code(), Some(0));
         assert_ne!(stdout(&output), "");
     }
 
-    /// The input ends 1.5 seconds in and the work takes 0.9 seconds more:
-    /// past the deadline of 2 seconds, which the work alone would meet.
+    /// The input ends 0.95 seconds in and the work takes 0.1 seconds more:
+    /// past the deadline of 1 second, which the work alone would meet.
     #[cfg(unix)]
     #[test]
     fn counts_the_wait_for_its_input_against_the_deadline_of_its_work() {
-        let output = session_start_ending_after(std::time::Duration::from_millis(1500));
+        let output =
+            session_start_ending_after(&with_rules(), "0.1", std::time::Duration::from_millis(950));
         assert_eq!(output.status.code(), Some(0));
         assert_eq!(stdout(&output), "");
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn whose_work_takes_longer_than_one_second_gives_up_with_nothing_printed() {
+        let output = session_start_ending_after(&with_rules(), "1.5", std::time::Duration::ZERO);
+        assert_eq!(output.status.code(), Some(0));
+        assert_eq!(stdout(&output), "");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn works_for_as_long_as_the_deadline_the_local_file_sets() {
+        let repository = with_rules();
+        repository.write(
+            ".agent-notebook/local/config.toml",
+            "[delivery]\ndeadline-ms = 10000\n",
+        );
+        let output = session_start_ending_after(&repository, "1.5", std::time::Duration::ZERO);
+        assert_eq!(output.status.code(), Some(0));
+        assert_ne!(stdout(&output), "");
+    }
+
     /// A `git` first on `PATH` that appends its process id to `pids` and
-    /// then sleeps for 30 seconds as that same process.
+    /// then sleeps for 30 seconds as that same process; `git --version`
+    /// alone answers at once.
     #[cfg(unix)]
     fn hanging_git(pids: &Path) -> (TempDir, std::ffi::OsString) {
         use std::os::unix::fs::PermissionsExt;
@@ -451,12 +511,16 @@ mod every_event {
         fs::write(
             &git,
             format!(
-                "#!/bin/sh\necho $$ >> '{}'\nexec sleep 30\n",
+                "#!/bin/sh\n[ \"$1\" = --version ] && exit 0\necho $$ >> '{}'\nexec sleep 30\n",
                 pids.display()
             ),
         )
         .unwrap();
         fs::set_permissions(&git, fs::Permissions::from_mode(0o755)).unwrap();
+        // The first run of a newly written executable can take most of a
+        // second while the system checks it; that run is this one, not the
+        // hook's.
+        Command::new(&git).arg("--version").output().unwrap();
         let path = std::env::var_os("PATH").unwrap();
         let path = std::env::join_paths(
             std::iter::once(tools.path().to_path_buf()).chain(std::env::split_paths(&path)),
@@ -517,6 +581,7 @@ mod every_event {
     #[test]
     fn in_a_notebook_that_cannot_be_read_names_anb_check() {
         let repository = with_rules();
+        with_prompt_lines(&repository);
         fs::create_dir_all(repository.root().join(".agent-notebook/notes")).unwrap();
         fs::write(
             repository
@@ -546,8 +611,18 @@ mod a_prompt {
     }
 
     #[test]
+    fn gives_nothing_unless_the_settings_switch_the_lines_on() {
+        let repository = with_rules();
+        let event = asking(&repository, "does the index export one module?");
+        let output = repository.hook(&event);
+        assert_eq!(output.status.code(), Some(0));
+        assert_eq!(stdout(&output), "");
+    }
+
+    #[test]
     fn gives_the_records_whose_names_and_titles_it_shares_words_with_once_in_a_session() {
         let repository = with_rules();
+        with_prompt_lines(&repository);
         let event = asking(&repository, "does the index export one module?");
         assert_eq!(
             added(&repository.hook(&event), &event),
@@ -561,6 +636,7 @@ mod a_prompt {
     #[test]
     fn leaves_out_a_record_the_first_touch_of_a_file_gave() {
         let repository = with_rules();
+        with_prompt_lines(&repository);
         repository.hook(&touching(&repository, "edit", "src/index.ts"));
         let event = asking(&repository, "does the index export one module?");
         assert_eq!(added(&repository.hook(&event), &event), "");
@@ -850,11 +926,13 @@ Read it before you change what it describes: .agent-notebook/decisions/decision.
     #[test]
     fn bound_to_a_path_are_left_out_of_what_a_prompt_brings_when_the_settings_switch_them_off() {
         let repository = with_three_kinds_of_rules();
+        with_prompt_lines(&repository);
         let mut event = event(&repository, "user-prompt-submit");
         event["prompt"] = json!("is the index generated?");
         let listed = added(&repository.hook(&event), &event);
         assert!(listed.contains("decision.index-is-generated"), "{listed}");
         let repository = with_three_kinds_of_rules();
+        with_prompt_lines(&repository);
         rules_delivered(&repository, "off");
         assert!(!added(&repository.hook(&event), &event).contains("decision.index-is-generated"));
     }
@@ -979,7 +1057,7 @@ mod a_text_over_the_cap {
         let repository = with_rules();
         repository.write(
             ".agent-notebook/config.toml",
-            "format = 2\n\n[task]\nlog-entries = 3\n",
+            "format = 2\n\n[delivery]\ndeadline-ms = 10000\n\n[session-start]\nlog-entries = 3\n",
         );
         let entry = |word: &str, times: usize| format!("{word} ").repeat(times);
         repository.record(

@@ -329,7 +329,7 @@ pub fn add(
     config: &Config,
     draft: &Draft,
 ) -> Result<Reply, Refusal> {
-    let name = name(draft)?;
+    let name = name(draft, config)?;
     if let Some(file) = notebook.file_of(&name) {
         return Err(Box::new(Message::NameTaken {
             name,
@@ -340,7 +340,7 @@ pub fn add(
         return Err(Box::new(Message::NoPaths));
     }
     if let Some(task) = &draft.task {
-        let found = existing(notebook, task.as_str())?;
+        let found = existing(notebook, task.as_str(), config)?;
         if found.record_type != Type::Task {
             return Err(Box::new(Message::NotATask {
                 name: task.clone(),
@@ -351,7 +351,7 @@ pub fn add(
     let replaced = draft
         .supersedes
         .as_ref()
-        .map(|replaced| writable(notebook, replaced.as_str()))
+        .map(|replaced| writable(notebook, replaced.as_str(), config))
         .transpose()?;
     let settings = notebook.settings_file();
     for (field, _) in &draft.fields {
@@ -395,19 +395,20 @@ pub fn add(
 /// The message of the first rule a binding breaks, and the first error of
 /// the tree or the storage.
 pub fn bind(
-    storage: &mut impl Storage,
-    notebook: &Notebook,
+    opened: &mut Opened<'_, impl Storage>,
     tree: &impl Tree,
     history: &impl History,
     name: &str,
     bindings: &[String],
     replace: Option<&str>,
 ) -> Result<Vec<Reply>, Refusal> {
-    let file = writable(notebook, name)?;
+    let (notebook, config) = (opened.notebook, opened.config);
+    let file = writable(notebook, name, config)?;
     if file.record_type == Type::Task {
         return Err(Box::new(Message::NoPaths));
     }
-    let mut failing: Vec<bool> = check::bindings(notebook, tree, history, file)
+    let max_items = config.messages.max_items as usize;
+    let mut failing: Vec<bool> = check::bindings(notebook, tree, history, file, max_items)
         .map_err(unreadable)?
         .iter()
         .map(Option::is_some)
@@ -449,7 +450,8 @@ pub fn bind(
             replaced,
         });
     }
-    storage
+    opened
+        .storage
         .write(storage_path(notebook, &file.path), &record.print())
         .map_err(|error| unwritable(&error))?;
     Ok(replies)
@@ -464,10 +466,11 @@ pub fn bind(
 pub fn unbind(
     storage: &mut impl Storage,
     notebook: &Notebook,
+    config: &Config,
     name: &str,
     binding: &str,
 ) -> Result<Reply, Refusal> {
-    let file = writable(notebook, name)?;
+    let file = writable(notebook, name, config)?;
     let items: Vec<Item> = file
         .record
         .paths()
@@ -504,14 +507,14 @@ pub fn start(
     branch: Option<&str>,
     person: Option<&str>,
 ) -> Result<Reply, Refusal> {
-    let file = task_named(notebook, text)?;
+    let file = task_named(notebook, text, config)?;
     let mut record = file.record.clone();
     let placed = |unplaced: crate::record::Unplaced| first(unplaced.place(&file.path), &file.path);
     if let (None, Some(person)) = (record.assignee(), person) {
         record.set("assignee", person).map_err(placed)?;
     }
     let branch_written = match branch {
-        Some(branch) if config.task.branch && record.branch() != Some(branch) => {
+        Some(branch) if config.start.record_branch && record.branch() != Some(branch) => {
             record.set("branch", branch).map_err(placed)?;
             true
         }
@@ -541,10 +544,11 @@ pub fn start(
 pub fn log(
     storage: &mut impl Storage,
     notebook: &Notebook,
+    config: &Config,
     task: &str,
     entry: &Entry,
 ) -> Result<Reply, Refusal> {
-    let file = open_task(existing(notebook, task)?)?;
+    let file = open_task(existing(notebook, task, config)?)?;
     let path = storage_path(notebook, &file.path);
     let text = storage.read(path).map_err(|error| unwritable(&error))?;
     storage
@@ -594,8 +598,8 @@ pub fn close(
     outcome: Option<&Entry>,
     records: Option<CloseRecords>,
 ) -> Result<Reply, Refusal> {
-    let file = open_task(existing(notebook, task)?)?;
-    if outcome.is_none() && config.close.outcome {
+    let file = open_task(existing(notebook, task, config)?)?;
+    if outcome.is_none() && config.close.require_outcome {
         return Err(Box::new(Message::NoOutcome));
     }
     let name = file.record.name();
@@ -664,11 +668,12 @@ pub fn close(
 pub fn archive(
     storage: &mut impl Storage,
     notebook: &Notebook,
+    config: &Config,
     names: &[String],
 ) -> Result<Vec<Reply>, Refusal> {
     let mut files: Vec<&RecordFile> = Vec::new();
     for name in names {
-        let file = writable(notebook, name)?;
+        let file = writable(notebook, name, config)?;
         vacant(storage, notebook, file)?;
         if !files.iter().any(|known| known.path == file.path) {
             files.push(file);
@@ -706,11 +711,12 @@ pub fn archive(
 pub fn restore(
     storage: &mut impl Storage,
     notebook: &Notebook,
+    config: &Config,
     names: &[String],
 ) -> Result<Vec<Reply>, Refusal> {
     let mut moves: Vec<(&RecordFile, &str, String)> = Vec::new();
     for name in names {
-        let file = existing(notebook, name)?;
+        let file = existing(notebook, name, config)?;
         if !file.place.is_archive() {
             return Err(Box::new(Message::NotArchived {
                 name: file.record.name().clone(),
@@ -761,7 +767,11 @@ pub(crate) fn next_step(record: &Record) -> Option<NextStep> {
 
 /// The open task `text` names: the task of that name, else the one open
 /// task whose name or title has a word that each part of `text` begins.
-fn task_named<'a>(notebook: &'a Notebook, text: &str) -> Result<&'a RecordFile, Refusal> {
+fn task_named<'a>(
+    notebook: &'a Notebook,
+    text: &str,
+    config: &Config,
+) -> Result<&'a RecordFile, Refusal> {
     if let Some(file) = Name::parse(text).ok().and_then(|name| notebook.find(&name)) {
         return open_task(file);
     }
@@ -793,7 +803,7 @@ fn task_named<'a>(notebook: &'a Notebook, text: &str) -> Result<&'a RecordFile, 
         .first()
     {
         Some(closed) => open_task(closed),
-        None => existing(notebook, text),
+        None => existing(notebook, text, config),
     }
 }
 
@@ -917,7 +927,7 @@ impl<'a> Notebooks<'a> {
             let Some(record) = found else {
                 return Err(Box::new(Message::NoRecord {
                     name: text.clone(),
-                    nearest: self.project.0.nearest(text, NEAREST),
+                    nearest: self.project.0.nearest(text, nearest_names(self.project.1)),
                 }));
             };
             if record.file.place.is_archive() {
@@ -1172,25 +1182,35 @@ fn transfer(
 /// The record named `text`, wherever it is filed.
 ///
 /// # Errors
-/// [`Message::NoRecord`] with the nearest names when no record has it.
-pub fn existing<'a>(notebook: &'a Notebook, text: &str) -> Result<&'a RecordFile, Refusal> {
+/// [`Message::NoRecord`] with the names nearest `text`, as many as
+/// `config` offers, when no record has it.
+pub fn existing<'a>(
+    notebook: &'a Notebook,
+    text: &str,
+    config: &Config,
+) -> Result<&'a RecordFile, Refusal> {
     Name::parse(text)
         .ok()
         .and_then(|name| notebook.find(&name))
         .ok_or_else(|| {
             Box::new(Message::NoRecord {
                 name: text.to_owned(),
-                nearest: notebook.nearest(text, NEAREST),
+                nearest: notebook.nearest(text, nearest_names(config)),
             })
         })
 }
 
-/// A refusal names this many names nearest the one no record has.
-const NEAREST: usize = 3;
+fn nearest_names(config: &Config) -> usize {
+    config.messages.max_nearest_names as usize
+}
 
 /// The record named `text` outside the archive.
-fn writable<'a>(notebook: &'a Notebook, text: &str) -> Result<&'a RecordFile, Refusal> {
-    let file = existing(notebook, text)?;
+fn writable<'a>(
+    notebook: &'a Notebook,
+    text: &str,
+    config: &Config,
+) -> Result<&'a RecordFile, Refusal> {
+    let file = existing(notebook, text, config)?;
     if file.place.is_archive() {
         return Err(Box::new(Message::Archived {
             name: file.record.name().clone(),
@@ -1466,10 +1486,10 @@ fn written(binding: &Binding) -> Written {
 
 /// The name of the new record: its type and the slug of `--name` or of
 /// the title.
-fn name(draft: &Draft) -> Result<Name, Refusal> {
+fn name(draft: &Draft, config: &Config) -> Result<Name, Refusal> {
     let slug = match &draft.name {
         Some(name) => name.clone(),
-        None => slug(&draft.title),
+        None => slug(&draft.title, config.add.slug_max_bytes as usize),
     };
     Name::parse(&format!("{}.{slug}", draft.record_type.word())).map_err(|_| {
         Box::new(Message::NoSlug {
@@ -1478,15 +1498,10 @@ fn name(draft: &Draft) -> Result<Name, Refusal> {
     })
 }
 
-/// The most bytes of a slug. A notebook of the older format cut its names
-/// at this length, so a title gives the name in a migrated notebook that it
-/// gave there.
-const SLUG_CAP: usize = 64;
-
 /// The slug of a title: ASCII letters and digits lowercased, every other
-/// run one hyphen, cut at the last word that fits [`SLUG_CAP`]. An
+/// run one hyphen, cut at the last word that fits in `max_bytes`. An
 /// apostrophe belongs to its word.
-fn slug(title: &str) -> String {
+fn slug(title: &str, max_bytes: usize) -> String {
     let mut slug = String::new();
     for character in title
         .chars()
@@ -1499,12 +1514,12 @@ fn slug(title: &str) -> String {
         }
     }
     let slug = slug.trim_end_matches('-');
-    if slug.len() <= SLUG_CAP {
+    if slug.len() <= max_bytes {
         return slug.to_owned();
     }
-    match slug[..=SLUG_CAP].rfind('-') {
+    match slug[..=max_bytes].rfind('-') {
         Some(boundary) => slug[..boundary].to_owned(),
-        None => slug[..SLUG_CAP].to_owned(),
+        None => slug[..max_bytes].to_owned(),
     }
 }
 

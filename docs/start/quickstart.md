@@ -25,14 +25,14 @@ $ anb setup --yes
              min-version = "0.10.0"
        Wrote .agent-notebook/.gitignore
        Wrote .claude/settings.json
-             3 hook entries: SessionStart, UserPromptSubmit, PreToolUse
+             2 hook entries: SessionStart, PreToolUse
        Wrote .claude/skills/anb/
        Wrote CLAUDE.md
              the agent-notebook block
        Wrote .github/workflows/agent-notebook.yml
 ```
 
-Setup looks at the repository and takes what it finds: `CLAUDE.md` stands for Claude Code, and `.github/workflows/` for GitHub Actions. For Claude Code it writes three hooks into `.claude/settings.json`, the reference skill into `.claude/skills/anb/` and a short block into `CLAUDE.md`. For GitHub Actions it writes a workflow that runs `anb check` on every pull request. On a terminal, `anb setup` without options opens a wizard with the same selection, which a person can change before anything is written. `--agent` and `--ci` replace what was found, and [Commands](../reference/commands.md) lists every option.
+Setup looks at the repository and takes what it finds: `CLAUDE.md` stands for Claude Code, and `.github/workflows/` for GitHub Actions. For Claude Code it writes two hooks into `.claude/settings.json`, the reference skill into `.claude/skills/anb/` and a short block into `CLAUDE.md`. For GitHub Actions it writes a workflow that runs `anb check` on every pull request. On a terminal, `anb setup` without options opens a wizard with the same selection, which a person can change before anything is written. `--agent` and `--ci` replace what was found, and [Commands](../reference/commands.md) lists every option.
 
 The notebook's settings file has two lines:
 
@@ -180,8 +180,8 @@ error[modified]: the bound lines have changed
 7 |     checksum: 08899d16d90d992e
   |               ^^^^^^^^^^^^^^^^ no lines in the repository have this checksum
   |
-  = note: src/cart.js changed in 1 commit since the decision was written: 3a99350 (Bob Carter, 2026-12-01) Call the subtotal a sum
-  = help: `git diff 60b1033 HEAD -- src/cart.js` shows the change
+  = note: src/cart.js changed in 1 commit since the decision was written: e167fdd (Bob Carter, 2026-12-01) Call the subtotal a sum
+  = help: `git diff 80eb27f HEAD -- src/cart.js` shows the change
   = help: if the decision still holds, run `anb bind decision.discounts-apply-to-the-cart-total 'src/cart.js#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
 
      Summary 2 records, 1 binding: 1 error, 0 warnings
@@ -218,7 +218,7 @@ $ anb check
 <!-- output -->
 ```text
 $ anb setup --remove
-     Removed 3 hook entries from .claude/settings.json
+     Removed 2 hook entries from .claude/settings.json
      Removed the agent-notebook block from CLAUDE.md
      Removed .claude/skills/anb/
      Removed .github/workflows/agent-notebook.yml

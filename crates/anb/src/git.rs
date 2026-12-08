@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::OnceLock;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
@@ -70,16 +70,19 @@ const POLL: Duration = Duration::from_millis(2);
 
 /// The instant after which no git call of this process runs; unset, calls
 /// run until git exits.
-static END: OnceLock<Instant> = OnceLock::new();
+static END: Mutex<Option<Instant>> = Mutex::new(None);
 
 /// The git calls of this process that have not returned.
 static CALLS: AtomicUsize = AtomicUsize::new(0);
 
-/// Ends every git call of this process by `end`: a call still running then
-/// is killed and answers nothing, and a call asked later answers nothing
-/// without starting git. The first end set holds.
+/// Ends every git call of this process that starts from now on by `end`:
+/// a call still running then is killed and answers nothing, and a call
+/// asked later answers nothing without starting git. A call keeps the end
+/// that was set when it started.
 pub fn end_by(end: Instant) {
-    let _ = END.set(end);
+    if let Ok(mut set) = END.lock() {
+        *set = Some(end);
+    }
 }
 
 /// Waits until no git call of this process is running. Once the end set by
@@ -173,7 +176,8 @@ pub fn is_default_branch(root: &Path, branch: &str) -> bool {
 /// successfully, by the end [`end_by`] set if it set one.
 pub(crate) fn answered(command: &mut Command, query: String) -> Option<Vec<u8>> {
     let _call = Call::begin();
-    answered_by(command, query, END.get().copied())
+    let end = END.lock().ok().and_then(|end| *end);
+    answered_by(command, query, end)
 }
 
 /// One git call counted in [`CALLS`] from its start until it returns.

@@ -50,17 +50,17 @@ Each type exists because the tool does something for it that it does for no othe
 | `task` | keeps a log, can be the current task of a working tree, is closed with an outcome | a piece of work: the goal, the steps, the log |
 | `rule` | lists it for every session in its scope without being asked: its title when a session starts, and again when a file it names is first touched | a standing instruction for whoever works here |
 | `decision` | delivers it when a file it is bound to is first touched; it may be bound to lines | a choice that was made, and why |
-| `note` | never delivers it on touch; it is found by search and by the match on a message | a fact, a term or an idea worth keeping |
+| `note` | never delivers it on touch; it is found by search, and by the match on a message where `delivery.prompt` is on | a fact, a term or an idea worth keeping |
 
 A rule and a decision are both decisions in the everyday sense. They are two types because the tool treats them differently:
 
 | | Rule | Decision |
 |---|---|---|
 | Directory | `rules/`, the one directory a harness can be pointed at | `decisions/` |
-| Reaches a session | always, in its scope: every session when it names no path, every session that touches a matching file when it does | when a file it is bound to is first touched, when a person's message matches its name or title, or when someone searches |
+| Reaches a session | always, in its scope: every session when it names no path, every session that touches a matching file when it does | when a file it is bound to is first touched, when someone searches, or, where `delivery.prompt` is on, when a person's message matches its name or title |
 | Who delivers it | anb's session-start and first-touch texts, the same in every harness; Claude Code's own rule loading when the notebook is set up for it | anb's first-touch and prompt texts |
 | Binding | patterns only: a rule's paths are its scope | patterns or lines: a decision's lines are the code that carries it out |
-| Counted by the check | the title lines of the rules without paths are limited by `limits.rules` | no limit |
+| Counted by the check | the title lines of the rules without paths are limited by `session-start.rules-max-characters` | no limit |
 
 A rule's file is also a valid rule file of Claude Code: its `paths` list is in the pattern syntax Claude Code reads, and its body states the rule. A team can therefore switch to Claude Code's own rule loading with `anb setup --rules native` without changing a record. This is why a rule's binding has no lines and no checksum.
 
@@ -181,7 +181,7 @@ Every field is kept because something reads it and nothing else can supply it. T
 | `links` | all | no | a list; each item is a record name, a URL or a path in the repository | `add --link` | `show`, `check` | A pointer to anything else the record stands on: another record, a ticket, a pull request, a document. |
 | `supersedes` | rule, decision, note | no | the name of a record | `add --supersedes` | `check`; `show` on either record | The one edge that says a statement was replaced. It is written on the new record only. |
 | `assignee` | task | no | a person's name | `start` sets it when empty; `add --assignee` | `list --assignee`, the session-start text | Who works on a task is a different fact from who wrote it. |
-| `branch` | task | no | a git branch name | `start`, when `task.branch` is on | the session-start text finds the current task of a checked-out branch on any machine | A colleague's agent, or the same agent after a clear, finds the task without being told. |
+| `branch` | task | no | a git branch name | `start`, when `start.record-branch` is on | the session-start text finds the current task of a checked-out branch on any machine | A colleague's agent, or the same agent after a clear, finds the task without being told. |
 
 `anb add` asks git for `user.name` and writes the answer into `author`. `ANB_AUTHOR` replaces it where git's name is not the right one, such as a shared build account. When neither is set, `add` refuses with `no-author`.
 

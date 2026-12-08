@@ -134,8 +134,8 @@ On a synthetic notebook of 4,330 records, `anb context` took 252 milliseconds at
 
 | To get | Change |
 |---|---|
-| more of the task's log in the session-start text | `task.log-entries = 3` in `config.toml`, or in one machine's `local/config.toml` |
-| a session start that does not run the check | `check.at-session-start = false`, in the same files |
+| more of the task's log in the session-start text | `session-start.log-entries = 3` in `config.toml`, or in one machine's `local/config.toml` |
+| a session start that does not run the check | `session-start.run-check = false`, in the same files |
 
 ## Undo
 

@@ -45,6 +45,18 @@ mod the_name {
     }
 
     #[test]
+    fn is_cut_at_the_last_word_within_the_bytes_the_settings_allow() {
+        let repository = Repository::new();
+        repository.write(
+            ".agent-notebook/config.toml",
+            "format = 2\n\n[add]\nslug-max-bytes = 10\n",
+        );
+        let added = repository.anb(&["add", "note", "Guest checkout keeps the cart"]);
+        assert_eq!(added.status.code(), Some(0), "{added:?}");
+        assert!(repository.exists(".agent-notebook/notes/note.guest.md"));
+    }
+
+    #[test]
     fn is_the_one_name_gives_when_it_is_passed() {
         let repository = Repository::new();
         let added = repository.anb(&[

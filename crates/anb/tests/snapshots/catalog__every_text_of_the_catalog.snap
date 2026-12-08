@@ -13,7 +13,7 @@ warning[bad-config]: delivery.rules cannot be "lists"
  = note: expected one of list, native and off; list applies
  = help: correct the setting
 
-warning[bad-config]: limits.rules cannot be "-1"
+warning[bad-config]: session-start.rules-max-characters cannot be "-1"
 --> .agent-notebook/config.toml
  = note: expected a whole number of 0 or more
  = help: correct the setting
@@ -47,7 +47,7 @@ error[not-claude-config-dir]: ~/.claude is not Claude Code's configuration direc
  = note: Claude Code creates .claude.json there at its first session or at `claude auth status`, which prints the directory it uses as `configDirectory`
  = help: start Claude Code once, or name the directory `claude auth status` prints with `anb setup --global --claude-config-dir <DIR>`
 
-warning[bad-config]: limits.rulez is not a setting
+warning[bad-config]: prompt.max-record is not a setting
 --> .agent-notebook/config.toml
  = help: correct the setting
 
@@ -493,12 +493,12 @@ error[deleted]: the pattern matches no file
 error[rules-over-limit]: the titles of the rules without paths total 4,212 characters; the limit is 4,000
 --> .agent-notebook/rules/
  = note: 68 rules have no paths, so every session lists all of them
- = help: bind a rule to the paths it concerns, archive a rule that no longer applies, or raise limits.rules in .agent-notebook/config.toml
+ = help: bind a rule to the paths it concerns, archive a rule that no longer applies, or raise session-start.rules-max-characters in .agent-notebook/config.toml
 
 error[rules-over-limit]: the titles of the rules without paths total 4,212 characters; the limit is 4,000
 --> .agent-notebook/rules/
  = note: 1 rule has no paths, so every session lists it
- = help: bind a rule to the paths it concerns, archive a rule that no longer applies, or raise limits.rules in .agent-notebook/config.toml
+ = help: bind a rule to the paths it concerns, archive a rule that no longer applies, or raise session-start.rules-max-characters in .agent-notebook/config.toml
 
 warning[shared-branch]: task.price-every-item names the branch fix/abandoned-cart-discount as well
  --> .agent-notebook/tasks/task.abandoned-cart-loses-discount.md:7:9
@@ -711,13 +711,13 @@ error[duplicate-name]: a record named decision.emails-are-in-english exists
        Fixed decision.payment-fallback-order
              archived: superseded by decision.payment-falls-back-by-price
 .agent-notebook/config.toml: warning[bad-config] delivery.rules cannot be "lists"
-.agent-notebook/config.toml: warning[bad-config] limits.rules cannot be "-1"
+.agent-notebook/config.toml: warning[bad-config] session-start.rules-max-characters cannot be "-1"
 .agent-notebook/config.toml: warning[bad-config] claude-config-dir cannot be "claude-team"
 error[not-claude-config-dir] ~/.claude-team is not Claude Code's configuration directory: it holds no .claude.json
 error[not-claude-config-dir] ~/.claude-team is not Claude Code's configuration directory: it does not exist
 error[not-claude-config-dir] /opt/claude is not Claude Code's configuration directory: it is not a directory
 error[not-claude-config-dir] ~/.claude is not Claude Code's configuration directory: it does not exist
-.agent-notebook/config.toml: warning[bad-config] limits.rulez is not a setting
+.agent-notebook/config.toml: warning[bad-config] prompt.max-record is not a setting
 .agent-notebook/local/config.toml: warning[bad-config] delivery.rules is set by the team and is ignored in local/config.toml
 .claude/skills/our-method/anb.toml: warning[bad-config] format is ignored in an extended file
 .claude/skills/review/anb.toml: warning[bad-config] .claude/skills/review/anb.toml declares priority differently from .claude/skills/our-method/anb.toml
@@ -1095,7 +1095,7 @@ Codex (hooks, the skill, a block in AGENTS.md)
 Pi (an extension, the skill, a block in AGENTS.md)
 Another agent that reads AGENTS.md (a block in AGENTS.md)
 What does a session receive?
-Session start, first touch and prompt
+Session start and first touch
 Session start alone
 Where does the check run?
 GitHub Actions

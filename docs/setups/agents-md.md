@@ -90,7 +90,7 @@ On a synthetic notebook of 4,330 records, `anb context` took 252 milliseconds at
 | To get | Change |
 |---|---|
 | a block without the line that asks for `anb context` | `delivery.session-start = false` in `config.toml`, then `anb setup` again |
-| more of the task's log in `anb context` | `task.log-entries = 3` in `config.toml`, or in one machine's `local/config.toml` |
+| more of the task's log in `anb context` | `session-start.log-entries = 3` in `config.toml`, or in one machine's `local/config.toml` |
 | hooks in an agent that has an adapter | `anb setup --agent claude-code`, `--agent codex` or `--agent pi` |
 
 ## Undo

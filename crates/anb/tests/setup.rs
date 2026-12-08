@@ -285,12 +285,12 @@ mod the_default_setup {
              min-version = \"{VERSION}\"
        Wrote .agent-notebook/.gitignore
        Wrote .claude/settings.json
-             3 hook entries: SessionStart, UserPromptSubmit, PreToolUse
+             2 hook entries: SessionStart, PreToolUse
        Wrote .claude/skills/anb/
    Unchanged CLAUDE.md
              it imports AGENTS.md
        Wrote .codex/hooks.json
-             3 hook entries: SessionStart, UserPromptSubmit, PreToolUse
+             2 hook entries: SessionStart, PreToolUse
        Wrote .agents/skills/anb/
        Wrote AGENTS.md
              the agent-notebook block
@@ -310,12 +310,13 @@ mod the_default_setup {
             (claude, "anb hook --agent claude-code"),
             (codex, "anb hook --agent codex"),
         ] {
-            for event in ["SessionStart", "UserPromptSubmit", "PreToolUse"] {
+            for event in ["SessionStart", "PreToolUse"] {
                 assert_eq!(
                     settings["hooks"][event][0]["hooks"][0]["command"], command,
                     "{event}"
                 );
             }
+            assert_eq!(settings["hooks"].get("UserPromptSubmit"), None);
         }
         assert!(repository.exists(".claude/skills/anb/SKILL.md"));
         assert!(repository.exists(".agents/skills/anb/SKILL.md"));
@@ -547,12 +548,32 @@ mod an_option {
     }
 
     #[test]
-    fn level_session_writes_two_settings_and_one_hook_for_each_agent() {
+    fn with_the_lines_beside_a_message_switched_on_writes_a_hook_entry_for_them() {
+        let repository = with_claude_codex_and_github();
+        repository.write(
+            ".agent-notebook/config.toml",
+            "format = 2\n\n[delivery]\nprompt = true\n",
+        );
+        repository.setup(&["setup", "--yes"]);
+        for file in [".claude/settings.json", ".codex/hooks.json"] {
+            let hooks = json(&repository.read(file))["hooks"].clone();
+            let mut events: Vec<&String> = hooks.as_object().unwrap().keys().collect();
+            events.sort();
+            assert_eq!(
+                events,
+                ["PreToolUse", "SessionStart", "UserPromptSubmit"],
+                "{file}"
+            );
+        }
+    }
+
+    #[test]
+    fn level_session_writes_one_setting_and_one_hook_for_each_agent() {
         let repository = with_claude_codex_and_github();
         repository.setup(&["setup", "--level", "session"]);
         assert_eq!(
             repository.read(".agent-notebook/config.toml"),
-            settings("\n[delivery]\nfirst-touch = false\nprompt = false\n")
+            settings("\n[delivery]\nfirst-touch = false\n")
         );
         let hooks = json(&repository.read(".claude/settings.json"))["hooks"].clone();
         assert_eq!(
@@ -562,13 +583,33 @@ mod an_option {
     }
 
     #[test]
-    fn level_full_takes_the_two_settings_out_again() {
+    fn level_full_takes_the_setting_out_again() {
         let repository = with_claude_codex_and_github();
         repository.setup(&["setup", "--level", "session"]);
         repository.setup(&["setup", "--level", "full"]);
         assert_eq!(repository.read(".agent-notebook/config.toml"), settings(""));
         let hooks = json(&repository.read(".claude/settings.json"))["hooks"].clone();
-        assert_eq!(hooks.as_object().unwrap().len(), 3);
+        assert_eq!(hooks.as_object().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn each_level_takes_out_the_lines_beside_a_message() {
+        for (level, delivery) in [
+            ("full", ""),
+            ("session", "\n[delivery]\nfirst-touch = false\n"),
+        ] {
+            let repository = with_claude_codex_and_github();
+            repository.write(
+                ".agent-notebook/config.toml",
+                "format = 2\n\n[delivery]\nprompt = true\n",
+            );
+            repository.setup(&["setup", "--level", level]);
+            assert_eq!(
+                repository.read(".agent-notebook/config.toml"),
+                settings(delivery),
+                "{level}"
+            );
+        }
     }
 
     #[test]
@@ -576,14 +617,14 @@ mod an_option {
         let repository = Repository::new();
         repository.write(
             ".agent-notebook/config.toml",
-            "format = 2 # ours\n\n[task]\nlog-entries = 3\n",
+            "format = 2 # ours\n\n[session-start]\nlog-entries = 3\n",
         );
         repository.write("method/anb.toml", "[fields.priority]\non = [\"task\"]\n");
         repository.setup(&["setup", "--extends", "method/anb.toml"]);
         assert_eq!(
             repository.read(".agent-notebook/config.toml"),
             format!(
-                "format = 2 # ours\nmin-version = \"{VERSION}\"\nextends = [\"method/anb.toml\"]\n\n[task]\nlog-entries = 3\n"
+                "format = 2 # ours\nmin-version = \"{VERSION}\"\nextends = [\"method/anb.toml\"]\n\n[session-start]\nlog-entries = 3\n"
             )
         );
     }
@@ -1424,7 +1465,7 @@ mod remove {
         let printed = repository.setup(&["setup", "--remove"]);
         assert_eq!(
             printed,
-            "     Removed 3 hook entries from .claude/settings.json\n     \
+            "     Removed 2 hook entries from .claude/settings.json\n     \
              Removed the agent-notebook block from CLAUDE.md\n     \
              Removed .claude/skills/anb/\n        \
              Kept .agent-notebook/\n"
@@ -1503,7 +1544,7 @@ mod after_migrate {
         let repository = installed_by_0_10();
         repository.setup(&["migrate"]);
         let hooks = json(&repository.read(".claude/settings.json"))["hooks"].clone();
-        assert_eq!(hooks.as_object().unwrap().len(), 3);
+        assert_eq!(hooks.as_object().unwrap().len(), 2);
         assert_eq!(
             hooks["SessionStart"],
             serde_json::json!([{ "hooks": [{ "type": "command", "command": "anb hook --agent claude-code" }] }])

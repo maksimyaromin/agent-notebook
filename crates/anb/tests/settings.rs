@@ -66,13 +66,18 @@ mod a_notebook_created_today {
         assert_eq!(config.delivery.rules, RulesDelivery::List);
         assert!(config.delivery.session_start);
         assert!(config.delivery.first_touch);
-        assert!(config.delivery.prompt);
-        assert_eq!(config.limits.prompt, 3);
-        assert!(config.task.branch);
-        assert_eq!(config.task.log_entries, 1);
+        assert!(!config.delivery.prompt);
+        assert_eq!(config.delivery.deadline_ms, 1000);
+        assert_eq!(config.session_start.log_entries, 1);
+        assert!(config.session_start.run_check);
+        assert_eq!(config.prompt.max_records, 3);
+        assert_eq!(config.session.forget_after_days, 30);
+        assert_eq!(config.messages.max_items, 3);
+        assert_eq!(config.messages.max_nearest_names, 3);
+        assert_eq!(config.add.slug_max_bytes, 64);
+        assert!(config.start.record_branch);
         assert_eq!(config.close.records, CloseRecords::Keep);
-        assert!(config.close.outcome);
-        assert!(config.check.at_session_start);
+        assert!(config.close.require_outcome);
         assert!(config.check.allow.is_empty());
         assert!(config.check.deny.is_empty());
         assert!(config.fields.is_empty());
@@ -81,9 +86,16 @@ mod a_notebook_created_today {
 
     #[test]
     fn holds_the_rules_to_ten_thousand_characters_until_a_file_sets_another_limit() {
-        assert_eq!(load(ONE_LINE).limits.rules, 10_000);
-        assert_eq!(load("[limits]\nrules = 4000\n").limits.rules, 4000);
-        assert_eq!(load("[limits]\nrules = 20000\n").limits.rules, 20_000);
+        let rules = |team: &str| load(team).session_start.rules_max_characters;
+        assert_eq!(rules(ONE_LINE), 10_000);
+        assert_eq!(
+            rules("[session-start]\nrules-max-characters = 4000\n"),
+            4000
+        );
+        assert_eq!(
+            rules("[session-start]\nrules-max-characters = 20000\n"),
+            20_000
+        );
     }
 
     #[test]
@@ -96,21 +108,35 @@ extends = []
 rules = "list"
 session-start = true
 first-touch = true
-prompt = true
+prompt = false
+deadline-ms = 1000
 
-[limits]
-prompt = 3
-
-[task]
-branch = true
+[session-start]
+rules-max-characters = 10000
 log-entries = 1
+run-check = true
+
+[prompt]
+max-records = 3
+
+[session]
+forget-after-days = 30
+
+[messages]
+max-items = 3
+max-nearest-names = 3
+
+[add]
+slug-max-bytes = 64
+
+[start]
+record-branch = true
 
 [close]
 records = "keep"
-outcome = true
+require-outcome = true
 
 [check]
-at-session-start = true
 allow = []
 deny = []
 "#;
@@ -130,19 +156,19 @@ mod layers {
 [close]
 records = "archive"
 
-[task]
+[session-start]
 log-entries = 3
 
-[limits]
-prompt = 5
+[prompt]
+max-records = 5
 "#;
 
     const TEAM: &str = r#"
 format = 2
 extends = [".claude/skills/our-method/anb.toml"]
 
-[limits]
-prompt = 4
+[prompt]
+max-records = 4
 
 [delivery]
 first-touch = false
@@ -157,32 +183,35 @@ first-touch = false
 
     #[test]
     fn a_key_takes_the_value_of_the_last_file_that_sets_it() {
-        let config = layered("[limits]\nprompt = 1\n");
+        let config = layered("[prompt]\nmax-records = 1\n");
         assert_eq!(
             config.close.records,
             CloseRecords::Archive,
             "set by the extended file alone"
         );
-        assert_eq!(config.task.log_entries, 3, "set by the extended file alone");
+        assert_eq!(
+            config.session_start.log_entries, 3,
+            "set by the extended file alone"
+        );
         assert!(!config.delivery.first_touch, "set by the team alone");
         assert_eq!(
-            config.limits.prompt, 1,
+            config.prompt.max_records, 1,
             "set by all three, the local file last"
         );
-        assert!(config.delivery.prompt, "set by none");
+        assert!(!config.delivery.prompt, "set by none");
         assert!(problems(&config).is_empty());
     }
 
     #[test]
     fn the_team_file_overrides_the_extended_file() {
-        assert_eq!(layered("").limits.prompt, 4);
+        assert_eq!(layered("").prompt.max_records, 4);
     }
 
     #[test]
     fn extended_files_apply_in_the_order_they_are_listed() {
         let repository = [
-            ("a.toml", "[task]\nlog-entries = 2\n"),
-            ("b.toml", "[task]\nlog-entries = 5\n"),
+            ("a.toml", "[session-start]\nlog-entries = 2\n"),
+            ("b.toml", "[session-start]\nlog-entries = 5\n"),
         ];
         let a_then_b = load_with(
             &[("config.toml", "extends = [\"a.toml\", \"b.toml\"]\n")],
@@ -192,8 +221,8 @@ first-touch = false
             &[("config.toml", "extends = [\"b.toml\", \"a.toml\"]\n")],
             &repository,
         );
-        assert_eq!(a_then_b.task.log_entries, 5);
-        assert_eq!(b_then_a.task.log_entries, 2);
+        assert_eq!(a_then_b.session_start.log_entries, 5);
+        assert_eq!(b_then_a.session_start.log_entries, 2);
         assert_eq!(a_then_b.extends, strings(&["a.toml", "b.toml"]));
     }
 }
@@ -209,31 +238,71 @@ mod the_local_file {
     }
 
     #[test]
-    fn sets_the_six_keys_of_one_persons_sessions() {
+    fn sets_the_ten_keys_of_one_persons_sessions() {
         let config = with_local(
             r"
 [delivery]
 session-start = false
 first-touch = false
-prompt = false
+prompt = true
+deadline-ms = 1500
 
-[limits]
-prompt = 1
-
-[task]
+[session-start]
 log-entries = 0
+run-check = false
 
-[check]
-at-session-start = false
+[prompt]
+max-records = 1
+
+[session]
+forget-after-days = 40
+
+[messages]
+max-items = 5
+max-nearest-names = 0
 ",
         );
         assert!(!config.delivery.session_start);
         assert!(!config.delivery.first_touch);
-        assert!(!config.delivery.prompt);
-        assert_eq!(config.limits.prompt, 1);
-        assert_eq!(config.task.log_entries, 0);
-        assert!(!config.check.at_session_start);
+        assert!(config.delivery.prompt);
+        assert_eq!(config.delivery.deadline_ms, 1500);
+        assert_eq!(config.session_start.log_entries, 0);
+        assert!(!config.session_start.run_check);
+        assert_eq!(config.prompt.max_records, 1);
+        assert_eq!(config.session.forget_after_days, 40);
+        assert_eq!(config.messages.max_items, 5);
+        assert_eq!(config.messages.max_nearest_names, 0);
         assert!(problems(&config).is_empty());
+    }
+
+    #[test]
+    fn ignores_the_longest_slug_a_team_sets() {
+        let config = with_local("[add]\nslug-max-bytes = 10\n");
+        assert_eq!(config.add.slug_max_bytes, 64);
+        assert_eq!(
+            problems(&config),
+            vec![(
+                SettingsFile::Local,
+                ConfigProblem::Ignored {
+                    key: "add.slug-max-bytes".to_owned()
+                }
+            )]
+        );
+    }
+
+    #[test]
+    fn ignores_the_limit_of_the_rule_titles_a_team_sets() {
+        let config = with_local("[session-start]\nrules-max-characters = 20000\n");
+        assert_eq!(config.session_start.rules_max_characters, 10_000);
+        assert_eq!(
+            problems(&config),
+            vec![(
+                SettingsFile::Local,
+                ConfigProblem::Ignored {
+                    key: "session-start.rules-max-characters".to_owned()
+                }
+            )]
+        );
     }
 
     #[test]
@@ -394,10 +463,10 @@ mod bad_config {
 
     #[test]
     fn a_bad_value_is_reported_and_the_value_before_it_applies() {
-        let config = load("[limits]\nprompt = \"three\"\n");
-        assert_eq!(config.limits.prompt, 3);
+        let config = load("[prompt]\nmax-records = \"three\"\n");
+        assert_eq!(config.prompt.max_records, 3);
         assert!(
-            matches!(&problems(&config)[..], [(SettingsFile::Team, ConfigProblem::BadValue { key, .. })] if key == "limits.prompt")
+            matches!(&problems(&config)[..], [(SettingsFile::Team, ConfigProblem::BadValue { key, .. })] if key == "prompt.max-records")
         );
     }
 
@@ -421,9 +490,9 @@ mod bad_config {
     fn a_missing_extended_file_is_reported_and_skipped() {
         let config = load_with(
             &[("config.toml", "extends = [\"gone.toml\", \"b.toml\"]\n")],
-            &[("b.toml", "[task]\nlog-entries = 5\n")],
+            &[("b.toml", "[session-start]\nlog-entries = 5\n")],
         );
-        assert_eq!(config.task.log_entries, 5);
+        assert_eq!(config.session_start.log_entries, 5);
         assert_eq!(
             problems(&config),
             vec![(extended("gone.toml"), ConfigProblem::Missing)]
@@ -438,11 +507,11 @@ mod bad_config {
                 "extends = [\"../elsewhere.toml\", \"/etc/anb.toml\"]\n",
             )],
             &[
-                ("../elsewhere.toml", "[task]\nlog-entries = 5\n"),
-                ("/etc/anb.toml", "[task]\nlog-entries = 5\n"),
+                ("../elsewhere.toml", "[session-start]\nlog-entries = 5\n"),
+                ("/etc/anb.toml", "[session-start]\nlog-entries = 5\n"),
             ],
         );
-        assert_eq!(config.task.log_entries, 1);
+        assert_eq!(config.session_start.log_entries, 1);
         assert!(config.extends.is_empty());
         assert_eq!(problems(&config).len(), 2);
     }
@@ -453,11 +522,11 @@ mod bad_config {
             &[("config.toml", "extends = [\"a.toml\"]\n")],
             &[
                 ("a.toml", "format = 3\nextends = [\"b.toml\"]\n"),
-                ("b.toml", "[task]\nlog-entries = 5\n"),
+                ("b.toml", "[session-start]\nlog-entries = 5\n"),
             ],
         );
         assert_eq!(config.format, 2);
-        assert_eq!(config.task.log_entries, 1);
+        assert_eq!(config.session_start.log_entries, 1);
         assert_eq!(
             problems(&config),
             vec![
@@ -479,12 +548,183 @@ mod bad_config {
 
     #[test]
     fn a_file_that_is_not_toml_is_reported_and_its_settings_are_the_defaults() {
-        let config = load("format = 2\n[delivery\nprompt = false\n");
-        assert!(config.delivery.prompt);
+        let config = load("format = 2\n[delivery\nprompt = true\n");
+        assert!(!config.delivery.prompt);
         assert!(matches!(
             &problems(&config)[..],
             [(SettingsFile::Team, ConfigProblem::Malformed { line: 2 })]
         ));
+    }
+}
+
+/// The settings of a team's file that sets `key`, a key of a group, to
+/// `value` as TOML writes it.
+fn set(key: &str, value: &str) -> Config {
+    let (group, name) = key.split_once('.').expect("a key of a group");
+    load(&format!("format = 2\n\n[{group}]\n{name} = {value}\n"))
+}
+
+fn not_a_setting(key: &str) -> Vec<(SettingsFile, ConfigProblem)> {
+    vec![(
+        SettingsFile::Team,
+        ConfigProblem::NotASetting {
+            key: key.to_owned(),
+        },
+    )]
+}
+
+/// A key that reads like a setting read under another name is reported as
+/// any key that is not a setting, and the setting keeps its value.
+mod a_renamed_setting {
+    use super::*;
+
+    #[test]
+    fn session_start_rules_max_characters_replaces_limits_rules() {
+        let config = set("session-start.rules-max-characters", "4000");
+        assert_eq!(config.session_start.rules_max_characters, 4000);
+        let config = set("limits.rules", "4000");
+        assert_eq!(config.session_start.rules_max_characters, 10_000);
+        assert_eq!(problems(&config), not_a_setting("limits.rules"));
+    }
+
+    #[test]
+    fn prompt_max_records_replaces_limits_prompt() {
+        assert_eq!(set("prompt.max-records", "1").prompt.max_records, 1);
+        let config = set("limits.prompt", "1");
+        assert_eq!(config.prompt.max_records, 3);
+        assert_eq!(problems(&config), not_a_setting("limits.prompt"));
+    }
+
+    #[test]
+    fn start_record_branch_replaces_task_branch() {
+        assert!(!set("start.record-branch", "false").start.record_branch);
+        let config = set("task.branch", "false");
+        assert!(config.start.record_branch);
+        assert_eq!(problems(&config), not_a_setting("task.branch"));
+    }
+
+    #[test]
+    fn session_start_log_entries_replaces_task_log_entries() {
+        let config = set("session-start.log-entries", "3");
+        assert_eq!(config.session_start.log_entries, 3);
+        let config = set("task.log-entries", "3");
+        assert_eq!(config.session_start.log_entries, 1);
+        assert_eq!(problems(&config), not_a_setting("task.log-entries"));
+    }
+
+    #[test]
+    fn close_require_outcome_replaces_close_outcome() {
+        assert!(!set("close.require-outcome", "false").close.require_outcome);
+        let config = set("close.outcome", "false");
+        assert!(config.close.require_outcome);
+        assert_eq!(problems(&config), not_a_setting("close.outcome"));
+    }
+
+    #[test]
+    fn session_start_run_check_replaces_check_at_session_start() {
+        assert!(
+            !set("session-start.run-check", "false")
+                .session_start
+                .run_check
+        );
+        let config = set("check.at-session-start", "false");
+        assert!(config.session_start.run_check);
+        assert_eq!(problems(&config), not_a_setting("check.at-session-start"));
+    }
+}
+
+/// A number under its bound is reported as a bad value, and the value
+/// before it stays in force.
+fn under_its_bound(key: &str, value: i64, min: u32, applies: i64) {
+    let config = set(key, &value.to_string());
+    assert_eq!(
+        problems(&config),
+        vec![(
+            SettingsFile::Team,
+            ConfigProblem::BadValue {
+                key: key.to_owned(),
+                value: Value::Integer(value),
+                form: Form::Count { min },
+                applies: Some(Value::Integer(applies)),
+            }
+        )]
+    );
+}
+
+mod the_hook_s_deadline {
+    use super::*;
+
+    #[test]
+    fn is_the_milliseconds_a_file_sets() {
+        assert_eq!(
+            set("delivery.deadline-ms", "1500").delivery.deadline_ms,
+            1500
+        );
+    }
+
+    #[test]
+    fn is_at_least_one_millisecond() {
+        under_its_bound("delivery.deadline-ms", 0, 1, 1000);
+        assert_eq!(set("delivery.deadline-ms", "0").delivery.deadline_ms, 1000);
+    }
+}
+
+mod the_days_a_session_is_remembered {
+    use super::*;
+
+    #[test]
+    fn are_the_days_a_file_sets() {
+        let config = set("session.forget-after-days", "40");
+        assert_eq!(config.session.forget_after_days, 40);
+    }
+
+    #[test]
+    fn are_at_least_one() {
+        under_its_bound("session.forget-after-days", 0, 1, 30);
+    }
+}
+
+mod the_items_a_diagnostic_lists {
+    use super::*;
+
+    #[test]
+    fn are_as_many_as_a_file_sets() {
+        assert_eq!(set("messages.max-items", "5").messages.max_items, 5);
+    }
+
+    #[test]
+    fn are_at_least_one() {
+        under_its_bound("messages.max-items", 0, 1, 3);
+    }
+}
+
+mod the_nearest_names_a_refusal_offers {
+    use super::*;
+
+    #[test]
+    fn are_as_many_as_a_file_sets_none_included() {
+        let config = set("messages.max-nearest-names", "0");
+        assert_eq!(config.messages.max_nearest_names, 0);
+        assert!(problems(&config).is_empty());
+    }
+
+    #[test]
+    fn are_never_fewer_than_none() {
+        under_its_bound("messages.max-nearest-names", -1, 0, 3);
+    }
+}
+
+mod the_longest_slug {
+    use super::*;
+
+    #[test]
+    fn is_the_bytes_a_file_sets() {
+        assert_eq!(set("add.slug-max-bytes", "10").add.slug_max_bytes, 10);
+    }
+
+    #[test]
+    fn is_at_least_one_byte() {
+        under_its_bound("add.slug-max-bytes", 0, 1, 64);
     }
 }
 
