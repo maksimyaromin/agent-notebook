@@ -5,7 +5,7 @@
 use crate::catalog;
 use crate::cli::Cli;
 use crate::harness::{ClaudeCode, Hooks as _, Moment};
-use crate::report::{self, BindingStatus, Diagnostic, Format, Report, View};
+use crate::report::{self, BindingStatus, Diagnostic, Format, HistoryAnswer, Report, View};
 use anb_core::MemoryStorage;
 use anb_core::binding::Checksum;
 use anb_core::context::{Session, SessionTask, Task};
@@ -20,8 +20,8 @@ use anb_core::write::{
 use clap::{Arg, CommandFactory as _};
 use std::fmt::Write as _;
 
-const DECISION: &str = "decision.git-answers-in-one-second";
-const DECISION_FILE: &str = ".agent-notebook/decisions/decision.git-answers-in-one-second.md";
+const DECISION: &str = "decision.git-never-prompts";
+const DECISION_FILE: &str = ".agent-notebook/decisions/decision.git-never-prompts.md";
 const TASK: &str = "task.check-asks-git-for-renames";
 const TASK_FILE: &str = ".agent-notebook/tasks/task.check-asks-git-for-renames.md";
 const BINDING: &str = "crates/anb/src/git.rs#L29-L35";
@@ -31,7 +31,7 @@ const DATE: &str = "2026-12-03";
 
 /// The decision the examples read, show and check.
 const DECISION_TEXT: &str = "---
-title: A git call that does not answer in one second is abandoned
+title: A git call never waits at a password prompt
 author: Ada
 agent: claude-code
 created: 2026-12-03
@@ -40,7 +40,7 @@ paths:
   - path: crates/anb/src/git.rs#L29-L35
     checksum: 0e574e0c0e6a14d3
 ---
-Every git subprocess runs under one deadline of one second. A call that misses it is killed and counts as no answer.
+Every git subprocess runs with `GIT_TERMINAL_PROMPT=0`. A call that would ask for a password fails and counts as no answer.
 ";
 
 /// The text of `references/commands.md`.
@@ -155,7 +155,7 @@ fn reply(command: &str) -> Option<String> {
         "setup" => ("anb setup --yes", replied(&set_up())),
         "check" => ("anb check", checked()),
         "add" => (
-            "anb add decision \"A git call that does not answer in one second is abandoned\" --path crates/anb/src/git.rs#L29-L35",
+            "anb add decision \"A git call never waits at a password prompt\" --path crates/anb/src/git.rs#L29-L35",
             replied(&Reply::Added {
                 record: name(DECISION),
                 record_type: Type::Decision,
@@ -168,7 +168,7 @@ fn reply(command: &str) -> Option<String> {
             }),
         ),
         "bind" => (
-            "anb bind decision.git-answers-in-one-second crates/anb/src/git.rs#L29-L35",
+            "anb bind decision.git-never-prompts crates/anb/src/git.rs#L29-L35",
             replied(&Reply::Bound {
                 record: name(DECISION),
                 binding: decision_binding(),
@@ -177,7 +177,7 @@ fn reply(command: &str) -> Option<String> {
                 )),
             }),
         ),
-        "show" => ("anb show decision.git-answers-in-one-second", shown()),
+        "show" => ("anb show decision.git-never-prompts", shown()),
         "list" => ("anb list decisions git", listed()),
         "start" => (
             "anb start check renames",
@@ -298,7 +298,7 @@ fn checked() -> String {
                 id: "4be1a07".to_owned(),
                 author: AUTHOR.to_owned(),
                 date: "2026-12-09".to_owned(),
-                subject: "raise the git deadline to five seconds".to_owned(),
+                subject: "let git ask for a password in a terminal".to_owned(),
             }],
             count: 1,
         }),
@@ -312,7 +312,7 @@ fn checked() -> String {
         records: 12,
         bindings: 9,
         fixable: 0,
-        history: true,
+        history: HistoryAnswer::Answered,
         styled: false,
         source: &|file| (file == DECISION_FILE).then(|| DECISION_TEXT.to_owned()),
     };
@@ -342,10 +342,7 @@ fn shown() -> String {
 
 fn listed() -> String {
     let storage = MemoryStorage::from_files([
-        (
-            "decisions/decision.git-answers-in-one-second.md",
-            DECISION_TEXT,
-        ),
+        ("decisions/decision.git-never-prompts.md", DECISION_TEXT),
         (
             "decisions/decision.git-renames-at-fifty-percent.md",
             "---\ntitle: git counts a file as renamed at fifty percent similarity\nauthor: Ada\ncreated: 2026-12-02\n---\n",

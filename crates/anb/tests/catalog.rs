@@ -4,7 +4,8 @@
 
 use anb::catalog;
 use anb::report::{
-    self, BindingStatus, Diagnostic, Format, Link, Referral, Report, View, WorkingFile,
+    self, BindingStatus, Diagnostic, Format, HistoryAnswer, Link, Referral, Report, View,
+    WorkingFile,
 };
 use anb::update::Requirement;
 use anb_core::binding::{BadBinding, Lines};
@@ -1383,6 +1384,18 @@ fn helps() -> String {
     .join("\n")
 }
 
+/// The texts a check prints for CI beside its diagnostics: the note for a
+/// history question git failed to answer, and the title of GitHub's group
+/// of annotations.
+fn ci_texts() -> String {
+    [
+        catalog::HISTORY_UNANSWERED.to_owned(),
+        catalog::annotations(1),
+        catalog::annotations(12),
+    ]
+    .join("\n")
+}
+
 /// The details the filesystem adapter gives a storage error it raises itself.
 fn storage_details() -> String {
     [
@@ -1682,7 +1695,7 @@ fn every_text_of_the_catalog() {
         records: 19_526,
         bindings: 1,
         fixable: 6,
-        history: false,
+        history: HistoryAnswer::Absent,
         styled: false,
         source: &|_| Some(record_lines()),
     };
@@ -1695,13 +1708,13 @@ fn every_text_of_the_catalog() {
         records: 1,
         bindings: 0,
         fixable: 0,
-        history: true,
+        history: HistoryAnswer::Answered,
         styled: false,
         source: &|_| Some(record_lines()),
     };
     let help = helps();
     insta::assert_snapshot!(format!(
-        "{}\n{}\n{}\n{}\n{help}\n\n{}\n\n{}\n\n{}\n\n{}",
+        "{}\n{}\n{}\n{}\n{help}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}",
         rendered(&report, Format::Full),
         rendered(&report, Format::Concise),
         rendered(&clean, Format::Full),
@@ -1710,6 +1723,7 @@ fn every_text_of_the_catalog() {
         session_texts(),
         catalog::SKILL,
         storage_details(),
+        ci_texts(),
     ));
 }
 

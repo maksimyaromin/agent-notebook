@@ -9,7 +9,8 @@ use crate::git::{self, GitHistory};
 use crate::harness::{self, ClaudeCode, Codex, Directories, Event, Hooks, Moment, Pi, RuleLinks};
 use crate::prompter::Cliclack;
 use crate::report::{
-    self, BindingStatus, Diagnostic, Format, Link, Referral, Report, View, WorkingFile,
+    self, BindingStatus, Diagnostic, Format, HistoryAnswer, Link, Referral, Report, View,
+    WorkingFile,
 };
 use crate::settings;
 use crate::setup;
@@ -1767,6 +1768,8 @@ fn context_of(
 /// and always exits 0, so a hook never stops the session it runs in.
 fn run_hook(start: &Origin, args: &HookArgs) -> ExitCode {
     let begun = Instant::now();
+    let end = begun + HOOK_DEADLINE;
+    git::end_by(end);
     let agent = args.agent;
     let harness = agent.harness();
     // The input has no size limit. The events of Claude Code and Codex that
@@ -1799,6 +1802,15 @@ fn run_hook(start: &Origin, args: &HookArgs) -> ExitCode {
     let printed = reply_within(harness.as_ref(), &moment, left, move || {
         brought(&origin, agent.harness().as_ref(), &event)
     });
+    // A git call still running at the end is killed and answers nothing, and
+    // the work goes on without that answer: a reply that comes at the end
+    // may then leave out records the notebook holds, so it is not printed.
+    let printed = if Instant::now() < end {
+        printed
+    } else {
+        String::new()
+    };
+    git::wait_for_calls();
     let _ = write!(io::stdout(), "{printed}");
     ExitCode::SUCCESS
 }
@@ -2359,7 +2371,11 @@ fn checked(
             .map(|file| file.record.paths().len())
             .sum(),
         fixable: diagnosis.fixable,
-        history: asked,
+        history: match (asked, history.answered_all()) {
+            (false, _) => HistoryAnswer::Absent,
+            (true, true) => HistoryAnswer::Answered,
+            (true, false) => HistoryAnswer::Unanswered,
+        },
         styled: false,
         source: &source,
     };
@@ -2372,7 +2388,8 @@ fn checked(
 }
 
 /// The report on standard output; with `--output-file`, the chosen format
-/// in the file and the concise one on standard output.
+/// in the file and the full report on standard output, for the person who
+/// reads the job's log.
 fn print(report: &mut Report, args: &CheckArgs) -> Result<(), Box<Message>> {
     if let Some(path) = &args.output_file {
         let mut encoded = Vec::new();
@@ -2386,10 +2403,10 @@ fn print(report: &mut Report, args: &CheckArgs) -> Result<(), Box<Message>> {
             })?;
     }
     let format = match args.output_file {
-        Some(_) => Format::Concise,
+        Some(_) => Format::Full,
         None => args.output_format,
     };
-    report.styled = styled(&io::stdout());
+    report.styled = matches!(format, Format::Full | Format::Concise) && styled(&io::stdout());
     let mut stdout = io::stdout().lock();
     let written = report::write(report, format, &mut stdout);
     match written.and_then(|()| stdout.flush()) {

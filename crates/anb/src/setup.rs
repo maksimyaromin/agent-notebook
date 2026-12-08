@@ -76,15 +76,17 @@ impl Forge {
     }
 
     /// The job, which runs the check of the anb that wrote it, so that CI
-    /// and the people who ran setup check alike.
+    /// and the people who ran setup check alike. It fetches every commit,
+    /// because the check reads a shallower clone as having no history and
+    /// then names no commit that changed bound lines.
     fn job(self) -> String {
         let version = env!("CARGO_PKG_VERSION");
         match self {
             Forge::Github => format!(
-                "name: agent-notebook\non: [pull_request]\njobs:\n  check:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n      - run: npx --yes @supolka/agent-notebook@{version} check --output-format github\n"
+                "name: agent-notebook\non: [pull_request]\njobs:\n  check:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          fetch-depth: 0\n      - run: npx --yes @supolka/agent-notebook@{version} check --output-format github\n"
             ),
             Forge::Gitlab => format!(
-                "agent-notebook:\n  image: node:lts\n  script:\n    - npx --yes @supolka/agent-notebook@{version} check --output-format gitlab --output-file gl-code-quality-report.json\n  artifacts:\n    when: always\n    reports:\n      codequality: gl-code-quality-report.json\n"
+                "agent-notebook:\n  image: node:lts\n  variables:\n    GIT_DEPTH: \"0\"\n  script:\n    - npx --yes @supolka/agent-notebook@{version} check --output-format gitlab --output-file gl-code-quality-report.json\n  artifacts:\n    when: always\n    reports:\n      codequality: gl-code-quality-report.json\n"
             ),
         }
     }

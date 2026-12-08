@@ -48,7 +48,7 @@ $ anb setup --yes
 | `.claude/settings.json` | three hook entries, each of which runs `anb hook --agent claude-code` |
 | `.claude/skills/anb/` | the reference skill: the format of a record and every command |
 | `CLAUDE.md` | a block between two marker comments that names the notebook and the commands |
-| `.github/workflows/agent-notebook.yml` | a job that runs `anb check` on every pull request |
+| `.github/workflows/agent-notebook.yml` | a job that fetches every commit and runs `anb check` on every pull request |
 
 Setup writes only its own parts of a file, and `anb setup --check` lists what it would write without writing anything.
 

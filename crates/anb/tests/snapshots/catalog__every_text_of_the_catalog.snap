@@ -1,6 +1,6 @@
 ---
 source: crates/anb/tests/catalog.rs
-expression: "format!(\"{}\\n{}\\n{}\\n{}\\n{help}\\n\\n{}\\n\\n{}\\n\\n{}\\n\\n{}\",\nrendered(&report, Format::Full), rendered(&report, Format::Concise),\nrendered(&clean, Format::Full), replies(), wizard_texts(), session_texts(),\ncatalog::SKILL, storage_details(),)"
+expression: "format!(\"{}\\n{}\\n{}\\n{}\\n{help}\\n\\n{}\\n\\n{}\\n\\n{}\\n\\n{}\\n\\n{}\",\nrendered(&report, Format::Full), rendered(&report, Format::Concise),\nrendered(&clean, Format::Full), replies(), wizard_texts(), session_texts(),\ncatalog::SKILL, storage_details(), ci_texts(),)"
 ---
        Fixed decision.order-delete-keeps-invoices
              src/orders/order-api.ts -> src/orders/order-management.ts
@@ -1001,7 +1001,7 @@ agent-notebook: a project's working memory as typed records in plain files
 Check every record and binding of the notebook against the code
 Apply every repair that needs no judgment, then report what is left
 The encoding of the report
-Write the report to this file, and the concise report to standard output
+Write the report to this file, and the full report to standard output
 Write a new record
 The type of the record
 The title, the one line a reader gets before opening the file
@@ -1335,7 +1335,7 @@ A decision bound to seven lines of code:
 
 ```markdown
 ---
-title: A git call that does not answer in one second is abandoned
+title: A git call never waits at a password prompt
 author: Ada
 created: 2026-12-03
 task: task.check-asks-git-for-renames
@@ -1343,7 +1343,7 @@ paths:
   - path: crates/anb/src/git.rs#L29-L35
     checksum: 0e574e0c0e6a14d3
 ---
-Every git subprocess runs under one deadline of one second. A call that misses it is killed and counts as no answer.
+Every git subprocess runs with `GIT_TERMINAL_PROMPT=0`. A call that would ask for a password fails and counts as no answer.
 ```
 
 ## Finding a record
@@ -1394,3 +1394,7 @@ a symlink is not a record
 a symlink is not a directory of the notebook
 a symlink is not private metadata
 private metadata needs an internal .gitignore containing only '*'; preserve and inspect the existing file
+
+history was asked and did not answer, so the commit is not named
+anb check: 1 annotation
+anb check: 12 annotations

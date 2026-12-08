@@ -557,23 +557,73 @@ mod the_formats_for_programs {
     }
 
     #[test]
-    fn github_is_a_workflow_command_that_annotates_the_line() {
-        let (repository, _) = renamed_file();
+    fn github_is_a_workflow_command_that_annotates_the_line_then_the_full_report() {
+        let (repository, rename) = renamed_file();
         let checked = repository.anb(&["check", "--output-format", "github"]);
         assert_eq!(
             stdout(&checked),
             format!(
-                "::error file={RULE},line=7,col=5,endColumn=38,title=anb moved::the bound file was renamed to {NEW}\n"
+                "::group::anb check: 1 annotation
+::error file={RULE},line=7,col=5,endColumn=38,title=anb moved::the bound file was renamed to {NEW}%0Arenamed in {rename} (Alice Baker, 2026-10-26), 70%25 similar%0A`anb check --fix` rewrites the path; read the rule first if the rename changed what it covers
+::endgroup::
+error[moved]: the bound file was renamed
+ --> {RULE}:7:5
+  |
+7 |   - {OLD}
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ now {NEW}
+  |
+  = note: renamed in {rename} (Alice Baker, 2026-10-26), 70% similar
+  = help: `anb check --fix` rewrites the path; read the rule first if the rename changed what it covers
+
+     Summary 48 records, 12 bindings: 1 error, 0 warnings
+             1 error can be fixed with `anb check --fix`
+"
             )
         );
     }
 
     #[test]
+    fn github_of_a_clean_notebook_is_the_full_report_alone() {
+        let repository = Repository::new();
+        let checked = repository.anb(&["check", "--output-format", "github"]);
+        assert_eq!(stdout(&checked), stdout(&repository.anb(&["check"])));
+        assert!(!stdout(&checked).contains("::"), "{}", stdout(&checked));
+    }
+
+    #[test]
+    fn github_names_the_commit_in_the_annotation() {
+        let repository = history::changed_and_deleted();
+        let base = repository.git(&["log", "--format=%h", "-1", "HEAD~1"]);
+        let base = base.trim();
+        let raised = repository.git(&["log", "--format=%h", "-1"]);
+        let raised = raised.trim();
+        let checked = repository.anb(&["check", "--output-format", "github"]);
+        let annotation = stdout(&checked)
+            .lines()
+            .find(|line| line.contains("title=anb modified::"))
+            .unwrap_or_default()
+            .to_owned();
+        assert!(
+            annotation.contains(&format!(
+                "::the bound lines have changed%0Asrc/deadline.rs changed in 1 commit since the decision was written: {raised} (Alice Baker, 2026-11-02) raise the deadline%0A`git diff {base} HEAD -- src/deadline.rs` shows the change%0A"
+            )),
+            "{}",
+            stdout(&checked)
+        );
+    }
+
+    #[test]
     fn gitlab_is_a_code_quality_report() {
-        let (repository, _) = renamed_file();
+        let (repository, rename) = renamed_file();
         let checked = repository.anb(&["check", "--output-format", "gitlab"]);
         let report: serde_json::Value = serde_json::from_slice(&checked.stdout).unwrap();
         let issue = &report[0];
+        assert_eq!(
+            issue["description"],
+            format!(
+                "the bound file was renamed\nrenamed in {rename} (Alice Baker, 2026-10-26), 70% similar\n`anb check --fix` rewrites the path; read the rule first if the rename changed what it covers"
+            )
+        );
         assert_eq!(issue["check_name"], "moved");
         assert_eq!(issue["severity"], "major");
         assert_eq!(issue["location"]["path"], RULE);
@@ -586,7 +636,26 @@ mod the_formats_for_programs {
     }
 
     #[test]
-    fn an_output_file_takes_the_format_and_standard_output_the_concise_text() {
+    fn gitlab_fingerprint_stays_when_another_commit_changes_the_file() {
+        let repository = history::changed_and_deleted();
+        let fingerprints = || {
+            let checked = repository.anb(&["check", "--output-format", "gitlab"]);
+            let report: serde_json::Value = serde_json::from_slice(&checked.stdout).unwrap();
+            report
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|issue| issue["fingerprint"].clone())
+                .collect::<Vec<_>>()
+        };
+        let before = fingerprints();
+        repository.write("src/deadline.rs", "pub const DEADLINE: u64 = 9;\n");
+        repository.commit("Bob Carter", "2026-11-03", "raise the deadline again");
+        assert_eq!(fingerprints(), before);
+    }
+
+    #[test]
+    fn an_output_file_takes_the_format_and_standard_output_the_full_report() {
         let (repository, _) = renamed_file();
         let checked = repository.anb(&[
             "check",
@@ -600,11 +669,7 @@ mod the_formats_for_programs {
         )
         .unwrap();
         assert_eq!(report[0]["check_name"], "moved");
-        assert!(
-            stdout(&checked).starts_with(&format!("{RULE}:7:5: error[moved] ")),
-            "{}",
-            stdout(&checked)
-        );
+        assert_eq!(stdout(&checked), stdout(&repository.anb(&["check"])));
     }
 }
 
@@ -681,7 +746,7 @@ mod history {
 
     /// A decision bound to lines that a later commit changed, and a note
     /// bound to lines of a file a later commit deleted.
-    fn changed_and_deleted() -> Repository {
+    pub(super) fn changed_and_deleted() -> Repository {
         let repository = Repository::new();
         repository.write("src/deadline.rs", "pub const DEADLINE: u64 = 2;\n");
         repository.write("src/retired.rs", "pub const RETIRED: bool = true;\n");
@@ -740,6 +805,76 @@ mod history {
                 .count(),
             2,
             "{text}"
+        );
+    }
+}
+
+/// `anb check` in `repository` with a `git` first on `PATH` whose script
+/// runs `body` and has `$REAL` set to the real git.
+#[cfg(unix)]
+fn check_with_git(repository: &Repository, body: &str) -> Output {
+    use std::os::unix::fs::PermissionsExt;
+    let path = std::env::var_os("PATH").unwrap();
+    let real = std::env::split_paths(&path)
+        .map(|directory| directory.join("git"))
+        .find(|git| git.is_file())
+        .unwrap();
+    let tools = TempDir::new().unwrap();
+    let git = tools.path().join("git");
+    fs::write(
+        &git,
+        format!("#!/bin/sh\nREAL='{}'\n{body}\n", real.display()),
+    )
+    .unwrap();
+    fs::set_permissions(&git, fs::Permissions::from_mode(0o755)).unwrap();
+    let path = std::env::join_paths(
+        std::iter::once(tools.path().to_path_buf()).chain(std::env::split_paths(&path)),
+    )
+    .unwrap();
+    Command::new(env!("CARGO_BIN_EXE_anb"))
+        .current_dir(repository.root())
+        .arg("check")
+        .env("HOME", repository.root())
+        .env("PATH", path)
+        .env_remove("ANB_NOTEBOOK")
+        .env_remove("NO_COLOR")
+        .output()
+        .expect("the binary runs")
+}
+
+#[cfg(unix)]
+mod a_git_that_is_slow_or_fails {
+    use super::*;
+
+    #[test]
+    fn still_names_the_commit_when_each_question_takes_a_second_and_a_half() {
+        let repository = history::changed_and_deleted();
+        let checked = check_with_git(
+            &repository,
+            "[ \"$1\" = log ] && sleep 1.5\nexec \"$REAL\" \"$@\"",
+        );
+        assert!(
+            stdout(&checked).contains(
+                "= note: src/deadline.rs changed in 1 commit since the decision was written: "
+            ) && stdout(&checked).contains(" (Alice Baker, 2026-11-02) raise the deadline\n"),
+            "{}",
+            stdout(&checked)
+        );
+    }
+
+    #[test]
+    fn reports_a_history_question_git_failed_to_answer_where_the_commit_would_be() {
+        let (repository, _) = renamed_file();
+        let checked = check_with_git(
+            &repository,
+            "[ \"$1\" = show ] && exit 128\nexec \"$REAL\" \"$@\"",
+        );
+        assert!(
+            stdout(&checked).contains(
+                "= note: history was asked and did not answer, so the commit is not named\n"
+            ),
+            "{}",
+            stdout(&checked)
         );
     }
 }

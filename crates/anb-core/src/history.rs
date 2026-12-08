@@ -51,6 +51,13 @@ pub trait History {
     /// The commit that removed each of `paths`, files or directories that
     /// are missing.
     fn removals(&self, paths: &[String]) -> BTreeMap<String, Removal>;
+
+    /// Whether every question asked so far was answered. A question the
+    /// adapter failed to answer reads as an answer that names no commit, so
+    /// a caller that names commits asks this to tell the two apart.
+    fn answered_all(&self) -> bool {
+        true
+    }
 }
 
 /// The adapter for a repository without history. It runs in production too,

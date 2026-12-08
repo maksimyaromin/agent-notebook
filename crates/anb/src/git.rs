@@ -1,16 +1,19 @@
-//! What the host asks git, and the deadline it asks under.
+//! What the host asks git.
 //!
-//! Every answer is a convenience, such as the identity a new record is
-//! signed with or the commits a check names. None is worth waiting on
-//! without end: a writer asks with the notebook locked, and a hook asks
-//! under a contract to fail soft. So a git that does not answer in time is
-//! killed and has answered nothing.
+//! A git call ends when git exits, and its answer is what it printed when it
+//! exits with success. Only `anb hook` bounds the calls: it answers under a
+//! contract to fail soft within its own deadline, so it sets an end with
+//! [`end_by`], kills every git still running then, and waits with
+//! [`wait_for_calls`] until none is left before it exits.
 
 use anb_core::history::{Commit, History, Removal, Rename};
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 /// The local repository identity shared by linked worktrees.
@@ -61,14 +64,32 @@ pub fn makes_links(root: &Path) -> bool {
     .is_none_or(|bytes| bytes.trim_ascii() != b"false")
 }
 
-/// How long a git call may take before it is killed: 1 second, the slowest
-/// call measured on a notebook of 4,330 records (97 milliseconds, the last
-/// commits of 420 files asked at once) rounded up to the next whole second.
-pub(crate) const DEADLINE: Duration = Duration::from_secs(1);
-
-/// How often the deadline is checked. Short enough to cost a fast answer
-/// almost nothing, long enough not to spin.
+/// How often a call with an end checks whether its git has exited. Short
+/// enough to cost a fast answer almost nothing, long enough not to spin.
 const POLL: Duration = Duration::from_millis(2);
+
+/// The instant after which no git call of this process runs; unset, calls
+/// run until git exits.
+static END: OnceLock<Instant> = OnceLock::new();
+
+/// The git calls of this process that have not returned.
+static CALLS: AtomicUsize = AtomicUsize::new(0);
+
+/// Ends every git call of this process by `end`: a call still running then
+/// is killed and answers nothing, and a call asked later answers nothing
+/// without starting git. The first end set holds.
+pub fn end_by(end: Instant) {
+    let _ = END.set(end);
+}
+
+/// Waits until no git call of this process is running. Once the end set by
+/// [`end_by`] has passed, that takes no longer than killing the calls still
+/// running; without an end it waits for them to finish.
+pub fn wait_for_calls() {
+    while CALLS.load(Ordering::SeqCst) > 0 {
+        std::thread::sleep(POLL);
+    }
+}
 
 /// The accountable identity, as git knows it; absence is legal.
 #[must_use]
@@ -149,14 +170,47 @@ pub fn is_default_branch(root: &Path, branch: &str) -> bool {
 }
 
 /// What `command` writes to stdout when it is given `query` and finishes
-/// successfully inside [`DEADLINE`]; `None` for every other outcome,
-/// including a child that ran out of time and was killed for it.
+/// successfully, by the end [`end_by`] set if it set one.
+pub(crate) fn answered(command: &mut Command, query: String) -> Option<Vec<u8>> {
+    let _call = Call::begin();
+    answered_by(command, query, END.get().copied())
+}
+
+/// One git call counted in [`CALLS`] from its start until it returns.
+struct Call;
+
+impl Call {
+    /// Counts the call before [`answered_by`] reads the end, so that
+    /// [`wait_for_calls`] either sees this call or this call sees the end
+    /// and starts no git.
+    fn begin() -> Call {
+        CALLS.fetch_add(1, Ordering::SeqCst);
+        Call
+    }
+}
+
+impl Drop for Call {
+    fn drop(&mut self) {
+        CALLS.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// What `command` writes to stdout when it is given `query` and finishes
+/// successfully; `None` for every other outcome, including a child still
+/// running at `end`, which is killed then, and a call made once `end` has
+/// passed, which starts nothing. With no `end` the call waits for the
+/// child however long it runs. The child never asks for credentials on
+/// a terminal, so a git that would wait for a person fails instead.
 ///
 /// The query and the answer travel on their own threads because git stops
 /// reading once its own output backs up: sharing a thread with either one
 /// is how the two block forever.
-pub(crate) fn answered(command: &mut Command, query: String) -> Option<Vec<u8>> {
+fn answered_by(command: &mut Command, query: String, end: Option<Instant>) -> Option<Vec<u8>> {
+    if end.is_some_and(|end| Instant::now() >= end) {
+        return None;
+    }
     let mut child = command
+        .env("GIT_TERMINAL_PROMPT", "0")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -171,13 +225,16 @@ pub(crate) fn answered(command: &mut Command, query: String) -> Option<Vec<u8>> 
         bytes
     });
 
-    let expires = Instant::now() + DEADLINE;
+    let Some(end) = end else {
+        let status = child.wait().ok()?;
+        return status.success().then(|| reader.join().unwrap_or_default());
+    };
     loop {
         match child.try_wait() {
             Ok(Some(status)) => {
                 return status.success().then(|| reader.join().unwrap_or_default());
             }
-            Ok(None) if Instant::now() < expires => std::thread::sleep(POLL),
+            Ok(None) if Instant::now() < end => std::thread::sleep(POLL),
             _ => {
                 let _ = child.kill();
                 let _ = child.wait();
@@ -192,6 +249,7 @@ pub(crate) fn answered(command: &mut Command, query: String) -> Option<Vec<u8>> 
 #[derive(Debug, Clone)]
 pub struct GitHistory {
     root: PathBuf,
+    unanswered: Cell<bool>,
 }
 
 /// A commit's abbreviated hash, author, date and subject, one field each,
@@ -207,17 +265,22 @@ impl GitHistory {
     pub fn open(root: &Path) -> Option<Self> {
         let history = GitHistory {
             root: root.to_path_buf(),
+            unanswered: Cell::new(false),
         };
         let shallow = history.ask(&["rev-parse", "--is-shallow-repository"], String::new())?;
         (shallow.trim() == "false").then_some(history)
     }
 
     fn ask(&self, args: &[&str], query: String) -> Option<String> {
-        let bytes = answered(
+        let answer = answered(
             Command::new("git").current_dir(&self.root).args(args),
             query,
-        )?;
-        String::from_utf8(bytes).ok()
+        )
+        .and_then(|bytes| String::from_utf8(bytes).ok());
+        if answer.is_none() {
+            self.unanswered.set(true);
+        }
+        answer
     }
 
     /// The commits of `git log <args>` limited to `paths`, newest first,
@@ -354,6 +417,10 @@ impl History for GitHistory {
             })
             .collect()
     }
+
+    fn answered_all(&self) -> bool {
+        !self.unanswered.get()
+    }
 }
 
 /// The removal of `path` in `commit`, whose changes are `changes`: every
@@ -423,25 +490,42 @@ mod tests {
     }
 
     #[test]
-    fn a_command_that_answers_after_one_second_answers_nothing() {
+    fn a_command_asked_with_no_end_answers_however_late_it_finishes() {
+        let bytes = answered_by(
+            Command::new("sh").args(["-c", "sleep 1.5; echo late"]),
+            String::new(),
+            None,
+        )
+        .unwrap();
+        assert_eq!(String::from_utf8(bytes).unwrap(), "late\n");
+    }
+
+    #[test]
+    fn a_command_still_running_at_the_end_is_killed_and_answers_nothing() {
+        let asked = Instant::now();
         assert_eq!(
-            answered(
-                Command::new("sh").args(["-c", "sleep 1.5; echo late"]),
-                String::new()
+            answered_by(
+                Command::new("sh").args(["-c", "sleep 30"]),
+                String::new(),
+                Some(asked + Duration::from_millis(100)),
             ),
             None
         );
+        assert!(
+            asked.elapsed() < Duration::from_secs(5),
+            "{:?}",
+            asked.elapsed()
+        );
     }
 
-    /// A wedged git must not outlive the call that asked it: an agent
-    /// session runs hundreds of these.
     #[test]
-    fn a_command_that_runs_out_of_time_is_killed() {
-        let asked = Instant::now();
-        assert_eq!(
-            answered(Command::new("sh").args(["-c", "sleep 30"]), String::new()),
-            None
-        );
-        assert!(asked.elapsed() < DEADLINE * 2, "{:?}", asked.elapsed());
+    fn a_command_runs_with_git_s_terminal_prompt_switched_off() {
+        let bytes = answered_by(
+            Command::new("sh").args(["-c", "printf %s \"$GIT_TERMINAL_PROMPT\""]),
+            String::new(),
+            None,
+        )
+        .unwrap();
+        assert_eq!(String::from_utf8(bytes).unwrap(), "0");
     }
 }

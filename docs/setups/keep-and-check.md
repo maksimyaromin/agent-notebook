@@ -28,6 +28,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - run: npx --yes @supolka/agent-notebook@0.10.0 check --output-format github
 $ cat .git/hooks/pre-push
 #!/bin/sh
@@ -42,7 +44,7 @@ With `--ci none` as well, setup writes the two files of the notebook and nothing
 | File | What it is |
 |---|---|
 | `.agent-notebook/config.toml`, `.agent-notebook/.gitignore` | the notebook's settings, and the line that keeps `local/` out of git |
-| `.github/workflows/agent-notebook.yml` | a job that runs `anb check` on every pull request; with `--ci gitlab`, `.gitlab/agent-notebook.yml`, and setup prints the `include` line to add to `.gitlab-ci.yml` |
+| `.github/workflows/agent-notebook.yml` | a job that fetches every commit and runs `anb check` on every pull request, so that the check names the commit that changed bound lines; with `--ci gitlab`, `.gitlab/agent-notebook.yml`, and setup prints the `include` line to add to `.gitlab-ci.yml` |
 | `.git/hooks/pre-push` | with `--git-hook`: `anb check` before every push, in this clone |
 
 ## What a session sees
@@ -65,7 +67,7 @@ Bob Carter renames the subtotal in `src/cart.js` and commits the change.
 
 <!-- run: sed 's/subtotal/sum/g' src/cart.js > cart.js && mv cart.js src/cart.js && git -c user.name="Bob Carter" commit -qam "Call the subtotal a sum" -->
 
-The lines under the decision are no longer the lines it was bound to, so the check fails with exit code 1, in CI on the pull request and before the push:
+The lines under the decision are no longer the lines it was bound to, so the check fails with exit code 1, in CI on the pull request and before the push. On the pull request, each error is an annotation of the record's line that names the commit, and the job log shows the full report:
 
 <!-- output -->
 ```text
@@ -77,8 +79,8 @@ error[modified]: the bound lines have changed
 7 |     checksum: 08899d16d90d992e
   |               ^^^^^^^^^^^^^^^^ no lines in the repository have this checksum
   |
-  = note: src/cart.js changed in 1 commit since the decision was written: f5ffc03 (Bob Carter, 2026-12-01) Call the subtotal a sum
-  = help: `git diff 2080cbd HEAD -- src/cart.js` shows the change
+  = note: src/cart.js changed in 1 commit since the decision was written: d832741 (Bob Carter, 2026-12-01) Call the subtotal a sum
+  = help: `git diff 5a3480f HEAD -- src/cart.js` shows the change
   = help: if the decision still holds, run `anb bind decision.discounts-apply-to-the-cart-total 'src/cart.js#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
 
      Summary 1 record, 1 binding: 1 error, 0 warnings
@@ -95,6 +97,8 @@ On a synthetic notebook of 4,330 records, a clean `anb check` took 246 milliseco
 |---|---|
 | no check in CI | `anb setup --agent none --ci none`, which leaves the workflow written before; `anb setup --remove` takes it out |
 | the check in GitLab CI | `anb setup --agent none --ci gitlab` |
+| a job that fetches one commit | `fetch-depth: 1` in place of `fetch-depth: 0`: the check passes and fails alike, and each diagnostic says that the commit is not named |
+| a job that fetches no file contents of past commits | `filter: blob:none` beside `fetch-depth: 0`: the report is the same, and the check fetches the files a rename needs while it runs |
 | a warning that fails the check | its code in `check.deny` in `config.toml` |
 | a warning that is not reported | its code in `check.allow` in `config.toml` |
 | the texts in agent sessions | `anb setup`, or `anb setup --agent <agent>` |

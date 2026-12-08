@@ -70,7 +70,7 @@ The three entries run the same command. Claude Code passes the event on standard
 | `.claude/settings.json` | the three hook entries, beside whatever the file already holds |
 | `.claude/skills/anb/` | the reference skill: the format of a record and every command |
 | `CLAUDE.md` | the block between `<!-- agent-notebook:begin -->` and `<!-- agent-notebook:end -->` |
-| `.github/workflows/agent-notebook.yml` | the check, because the repository has GitHub Actions |
+| `.github/workflows/agent-notebook.yml` | the check, with the whole history fetched, because the repository has GitHub Actions |
 
 Where the repository has `AGENTS.md` and no `CLAUDE.md`, setup writes the block into `AGENTS.md` and creates no `CLAUDE.md`. Where `CLAUDE.md` imports `AGENTS.md`, the block goes into `AGENTS.md` and `CLAUDE.md` stays as it is.
 
