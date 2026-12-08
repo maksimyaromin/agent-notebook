@@ -48,8 +48,12 @@ pub struct Count {
     /// Messages that got at least one line.
     pub messages: usize,
     pub lines: usize,
-    /// Lines whose record a later tool call of the same session named.
+    /// Lines whose record a later tool call of the same session opened.
     pub opened: usize,
+    /// Opened lines whose record a hook's text named earlier in the session,
+    /// so that the session may have opened it for that text and not for the
+    /// line.
+    pub named_by_hook: usize,
 }
 
 /// Runs `condition` over every message a person typed, as the prompt hook
@@ -80,20 +84,25 @@ pub fn count(
                     let later = &session.events[index + 1..];
                     count.messages += usize::from(!named.is_empty());
                     count.lines += named.len();
-                    count.opened += named.iter().filter(|name| opened(later, name)).count();
+                    let earlier = &session.events[..index];
+                    for name in named.iter().filter(|name| opened(later, name)) {
+                        count.opened += 1;
+                        count.named_by_hook += usize::from(named_by_hook(earlier, name));
+                    }
                     delivered.extend(named);
                 }
                 Event::Compacted => delivered.clear(),
-                Event::ToolCall(_) => {}
+                Event::ToolCall(_) | Event::Hook(_) => {}
             }
         }
     }
     count
 }
 
-/// Whether a tool call among `events` names `record`: a read of its file,
-/// `anb show` with its name, a search for it. A longer name that begins
-/// with this one is another record.
+/// Whether a tool call among `events` opens `record`: its input names the
+/// record's file, `<name>.md`, in any tool (a read, a search of the file,
+/// an edit), or runs `show` with its name. A call that only mentions the name, such as a commit message
+/// or a prompt handed to another agent, does not open it.
 fn opened(events: &[Event], record: &Name) -> bool {
     let name = record.as_str();
     events.iter().any(|event| {
@@ -101,10 +110,47 @@ fn opened(events: &[Event], record: &Name) -> bool {
             return false;
         };
         input.match_indices(name).any(|(at, _)| {
-            let after = input[at + name.len()..].chars().next();
-            !after.is_some_and(|character| {
-                character.is_alphanumeric() || matches!(character, '-' | '_')
-            })
+            let (before, after) = (&input[..at], &input[at + name.len()..]);
+            let file = after.starts_with(".md") && !before.ends_with(name_character);
+            file || (ends_the_name(after) && shows(before))
         })
     })
+}
+
+fn named_by_hook(events: &[Event], record: &Name) -> bool {
+    let name = record.as_str();
+    events.iter().any(|event| {
+        let Event::Hook(text) = event else {
+            return false;
+        };
+        text.match_indices(name).any(|(at, _)| {
+            !text[..at].ends_with(name_character) && ends_the_name(&text[at + name.len()..])
+        })
+    })
+}
+
+/// A character of a record's name or of the path before it; a name that
+/// follows one is the end of a longer name.
+fn name_character(character: char) -> bool {
+    character.is_alphanumeric() || matches!(character, '-' | '_' | '.')
+}
+
+/// A longer name that begins with this one is another record.
+fn ends_the_name(after: &str) -> bool {
+    !after
+        .chars()
+        .next()
+        .is_some_and(|character| character.is_alphanumeric() || matches!(character, '-' | '_'))
+}
+
+/// Whether `before` ends with the word `show` and its options, so that the
+/// name after it is the record `show` prints. Quotes around the name may be
+/// escaped, since a tool call's input is JSON text.
+fn shows(before: &str) -> bool {
+    let mut words = before
+        .trim_end_matches(['\'', '"', '\\'])
+        .split_whitespace()
+        .rev()
+        .skip_while(|word| word.starts_with('-'));
+    words.next() == Some("show") && before.ends_with(|character: char| !character.is_alphanumeric())
 }

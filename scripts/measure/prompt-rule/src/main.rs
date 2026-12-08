@@ -187,6 +187,10 @@ fn print(measurement: &Measurement) {
             count.opened,
             share(count.opened, count.lines)
         );
+        println!(
+            "  of them, named earlier in the session by a hook's text: {}",
+            count.named_by_hook
+        );
     }
 }
 
@@ -275,6 +279,78 @@ mod tests {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/transcripts")
     }
 
+    fn one_session(lines: &[&str]) -> tempfile::TempDir {
+        let directory = tempfile::tempdir().unwrap();
+        fs::write(
+            directory
+                .path()
+                .join("0f1e2d3c-4b5a-4968-8776-655443322110.jsonl"),
+            lines.join("\n"),
+        )
+        .unwrap();
+        directory
+    }
+
+    fn opened(measurement: &Measurement) -> Vec<usize> {
+        measurement
+            .counts
+            .iter()
+            .map(|(_, count)| count.opened)
+            .collect()
+    }
+
+    /// Each message names one record under every condition: the refund
+    /// question shares five words with the refunds decision, the cart
+    /// question three with the cart decision.
+    #[test]
+    fn a_tool_call_that_only_mentions_a_record_s_name_does_not_open_it() {
+        let shop = shop();
+        let transcripts = one_session(&[
+            r#"{"type":"user","message":{"role":"user","content":"Do refunds go to the card that paid?"},"origin":{"kind":"human"}}"#,
+            r#"{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_21","name":"Bash","input":{"command":"git commit -m 'Refund to the wallet, superseding decision.refunds-go-to-the-card'"}}]}}"#,
+            r#"{"type":"user","message":{"role":"user","content":"Can a cart hold more than fifty items?"},"origin":{"kind":"human"}}"#,
+            r#"{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_22","name":"Agent","input":{"prompt":"Raise the limit that decision.a-cart-holds-fifty-items sets"}}]}}"#,
+        ]);
+        assert_eq!(
+            opened(&measure(transcripts.path(), shop.path(), None).unwrap()),
+            [0, 0, 0]
+        );
+    }
+
+    #[test]
+    fn an_opened_line_whose_record_a_hook_named_earlier_in_the_session_is_counted_apart() {
+        let shop = shop();
+        let transcripts = one_session(&[
+            r#"{"type":"attachment","attachment":{"type":"hook_additional_context","content":["agent-notebook: decisions","  decision.refunds-go-to-the-card: Refunds go to the card that paid"],"hookEvent":"SessionStart"}}"#,
+            r#"{"type":"user","message":{"role":"user","content":"Do refunds go to the card that paid?"},"origin":{"kind":"human"}}"#,
+            r#"{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_25","name":"Bash","input":{"command":"anb show decision.refunds-go-to-the-card"}}]}}"#,
+            r#"{"type":"user","message":{"role":"user","content":"Can a cart hold more than fifty items?"},"origin":{"kind":"human"}}"#,
+            r#"{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_26","name":"Bash","input":{"command":"anb show decision.a-cart-holds-fifty-items"}}]}}"#,
+        ]);
+        let measurement = measure(transcripts.path(), shop.path(), None).unwrap();
+        let counted: Vec<(usize, usize)> = measurement
+            .counts
+            .iter()
+            .map(|(_, count)| (count.opened, count.named_by_hook))
+            .collect();
+        assert_eq!(counted, [(2, 1), (2, 1), (2, 1)]);
+    }
+
+    #[test]
+    fn show_with_options_before_the_name_and_a_read_of_the_file_by_any_tool_open_the_record() {
+        let shop = shop();
+        let transcripts = one_session(&[
+            r#"{"type":"user","message":{"role":"user","content":"Do refunds go to the card that paid?"},"origin":{"kind":"human"}}"#,
+            r#"{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_23","name":"Bash","input":{"command":"cargo run --quiet -- show --all 'decision.refunds-go-to-the-card'"}}]}}"#,
+            r#"{"type":"user","message":{"role":"user","content":"Can a cart hold more than fifty items?"},"origin":{"kind":"human"}}"#,
+            r#"{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_24","name":"Bash","input":{"command":"sed -n 1,20p .agent-notebook/decisions/decision.a-cart-holds-fifty-items.md"}}]}}"#,
+        ]);
+        assert_eq!(
+            opened(&measure(transcripts.path(), shop.path(), None).unwrap()),
+            [2, 2, 2]
+        );
+    }
+
     /// Worked by hand. In the first session the refund question shares four
     /// words with the refunds decision, which a read opens next, and one,
     /// `for`, with the webhooks note, whose name is opened only as the
@@ -297,6 +373,7 @@ mod tests {
             messages,
             lines,
             opened,
+            named_by_hook: 0,
         };
         assert_eq!(
             measure(&transcripts(), shop.path(), None),

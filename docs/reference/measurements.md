@@ -9,7 +9,7 @@ This page records the measurements the design depends on and the facts about the
 |---|---|---|
 | [What the setup changes in an agent's work](#what-the-setup-changes-in-an-agents-work) | 2026-12-04, 2026-12-08 | no default changed |
 | [How many characters one percent of a context window holds](#how-many-characters-one-percent-of-a-context-window-holds) | 2026-12-04 | `limits.rules = 10000` |
-| [How often a line of the prompt text is useful](#how-often-a-line-of-the-prompt-text-is-useful) | not measured | nothing yet: `limits.prompt` and the constants of the prompt rule keep values chosen on a stand-in |
+| [How often a line of the prompt text is useful](#how-often-a-line-of-the-prompt-text-is-useful) | 2026-12-08 | no default changed: `limits.prompt` and the constants of the prompt rule keep the values chosen on a stand-in |
 | [How strict the checksum is](#how-strict-the-checksum-is) | 2026-12-04 | one form of the checksum |
 | [How long the check and the context take](#how-long-the-check-and-the-context-take) | 2026-12-04 | a git call is abandoned after 1 second, and `anb hook` gives up after 2 |
 | [What the wizard's library costs](#what-the-wizards-library-costs) | 2026-12-04 | nothing: the cost is reported |
@@ -241,11 +241,56 @@ The prompt hook adds a line beside a person's message for each record whose name
 
 ### Method
 
-`scripts/measure/prompt-rule` reads a directory of Claude Code session transcripts and the notebook of the repository they were written in. It runs the rule over every message a person typed, as the prompt hook would: at most `limits.prompt` lines a message, and a record named once in a session not named again until the session is compacted. A line counts as opened when a later tool call of the same session names its record: a read of its file, `anb show` with its name, or a search for it. The program runs three conditions side by side: one word in common, two words, and two words that are also at least a third of the record's words. It prints counts and shares and no text of a message, so only the counts leave the machine the transcripts are on.
+`scripts/measure/prompt-rule` reads a directory of Claude Code session transcripts and the notebook of the repository they were written in. It runs the rule over every message a person typed, as the prompt hook would: at most `limits.prompt` lines a message, and a record named once in a session not named again until the session is compacted. A message a person typed is a user entry that Claude Code marks with the origin `human`, or a message the person sent while the agent was working, which Claude Code writes as an attachment of type `queued_command`. A line counts as opened when a later tool call of the same session opens its record: the call's input names the record's file, `<name>.md`, or runs `show` with its name. A call that only mentions the name, such as a commit message or a prompt handed to another agent, does not count. For each opened line the program also counts whether a hook's text named the record earlier in the session. The program runs three conditions side by side: one word in common, two words, and two words that are also at least a third of the record's words. It prints counts and shares and no text of a message, so only the counts leave the machine the transcripts are on.
+
+Date 2026-12-08, with the program and anb built from the same source after the cut-over to format 2. The transcripts were read on the machine of the person who typed the messages, with that person's consent, and nothing was sent anywhere. Three sets of transcripts, reported apart:
+
+| Set | Notebook | Sessions | Dates | Claude Code | Messages typed |
+|---|---|---|---|---|---|
+| This repository | its own, in format 2 | 5 | 2026-09-30 to 2026-12-08 | 2.1.285 to 2.1.339 | 92 |
+| A private repository, first configuration directory | a copy of its notebook, migrated to format 2 by `anb migrate` | 44 | 2026-10-09 to 2026-11-26 | 2.1.295 to 2.1.332 | 1,176 |
+| The same private repository, second configuration directory | the same copy | 205 | 2026-09-28 to 2026-12-08 | 2.1.283 to 2.1.339 | 3,944 |
+
+9 sessions, with 667 messages, are in both configuration directories, byte for byte, so the two private sets overlap. The rule can name 8 records in this repository's notebook (6 decisions and 2 notes; none of its 23 rules names a path) and 52 in the private one (18 decisions, 26 notes and 8 rules that name a path).
+
+### Calibration
+
+The program was checked on this repository's five transcripts before the full run, and on the private sets by counts alone.
+
+- `--keys` read every line of the five transcripts, written by Claude Code 2.1.285 to 2.1.339; no line failed to parse. The keys showed what the program did not use: `origin`, `isMeta`, `isCompactSummary`, and attachments of type `queued_command`.
+- What counts as typed. Before the fix the program counted every user entry with text and no foreign origin: 140 entries in this repository. Of a random sample of 60, 29 were messages the person typed. The other 31 were 6 slash commands, 6 outputs of a local command, 5 notes that a local command ran, 5 bodies of skills, 2 summaries written at compaction, 2 system reminders, 2 interruptions, 2 shell commands typed with `!` and 1 note naming a pasted image. 18 messages the person sent while the agent worked were missed, because Claude Code writes them as attachments. Since the fix, a random sample of 60 of the 92 messages counted holds 60 messages the person typed, and a random sample of 40 of the 173 user entries not counted, tool results aside, holds none. In the private sets the program counted 1,502 and 4,691 entries before the fix and counts 1,176 and 3,944 after it. Slash commands written as plain text (16 and 45) and prompts that a program sent through the SDK (14 in the first set) carry no origin and are not counted; slash commands with arguments (2 and 8) carry the origin `human` and are counted.
+- What counts as opened. Format 2 keeps every name of format 1, so an id of format 1 is the name in format 2, and a path of the format 1 layout still ends in `<name>.md`. In the first private set, 418 tool calls name a file under `.agent-notebook/` or run `show`, and 344 of them name a record of the migrated notebook; of their 599 references, 480 are records of that notebook, 101 are records of the person's own global notebook and 18 are neither. In the second set the numbers are 1,279 calls, 1,015, and 1,666 references of which 1,336, 315 and 15. In this repository 6 of 168 such calls name a record of its notebook; the others read the global notebook and the notebooks quoted in design work. Before the fix the program counted any tool call whose input held the name. Of the calls in the private sets whose input holds the name of a decision, a note or a rule of the working set, 54 of 204 and 104 of 548 were edits or writes, and 35 and 71 were prompts handed to another agent, so the program now counts only a call that names the file or runs `show`.
+- What the session already knew. The sessions of the private repository ran with an anb of format 1 installed, whose session-start hook printed the names and titles of records. Every session holds such a text that names records of the notebook: 44 of 44 and 205 of 205. No hook text at a prompt names one. None of this repository's 5 sessions holds a hook text that names a record of its notebook. The last column of the tables counts the opened lines whose record such a text named before the message.
 
 ### Results
 
-Not measured. The program and its tests are ready, and no transcript of a real session has been read, because the transcripts are a person's own and need that person's consent.
+This repository, 92 messages:
+
+| Rule | Messages that get a line | Lines printed | Lines opened | Share opened | Of them, named before by a hook |
+|---|---|---|---|---|---|
+| one word | 6 of 92 | 6 | 1 | 16.7% | 0 |
+| two words | 0 of 92 | 0 | 0 | none | 0 |
+| two words, and at least a third of the record's words | 0 of 92 | 0 | 0 | none | 0 |
+
+The private repository, first configuration directory, 1,176 messages:
+
+| Rule | Messages that get a line | Lines printed | Lines opened | Share opened | Of them, named before by a hook |
+|---|---|---|---|---|---|
+| one word | 169 of 1,176 | 347 | 16 | 4.6% | 3 |
+| two words | 40 of 1,176 | 57 | 1 | 1.8% | 1 |
+| two words, and at least a third of the record's words | 12 of 1,176 | 15 | 1 | 6.7% | 1 |
+
+The private repository, second configuration directory, 3,944 messages:
+
+| Rule | Messages that get a line | Lines printed | Lines opened | Share opened | Of them, named before by a hook |
+|---|---|---|---|---|---|
+| one word | 504 of 3,944 | 957 | 30 | 3.1% | 3 |
+| two words | 84 of 3,944 | 108 | 5 | 4.6% | 1 |
+| two words, and at least a third of the record's words | 18 of 3,944 | 20 | 3 | 15.0% | 1 |
+
+The 9 sessions in both directories account for 23 messages with a line, 32 lines and 1 opened line under the rule with two words. Counted once, the private repository's 240 sessions and 4,453 messages give 101 messages with a line, 133 lines and 5 lines opened (3.8%) under the rule with two words, of which 1 was named before by a hook.
+
+### The stand-in
 
 The values in force were chosen on 2026-12-03 on a stand-in for messages. Each of the 284 tasks of a private notebook played a message, once as its title alone (median 69 characters) and once as its title and first paragraph (median 522). A line counted as confirmed when the task itself cites the record it names, which 48 of the tasks do for one of the 50 records the rule could name; so a share confirmed is a lower bound on the lines that were useful.
 
@@ -260,12 +305,15 @@ The values in force were chosen on 2026-12-03 on a stand-in for messages. Each o
 
 ### What it set
 
-Nothing yet. `limits.prompt`, the three-character word, the threshold of a common word and the two words keep the values chosen on the stand-in, where the rule with two words gave a line to one short message in fourteen and two of three of those lines were confirmed.
+Nothing. `limits.prompt`, the three-character word, the threshold of a common word and the two words keep the values chosen on the stand-in. On the messages people typed, the rule with two words gave a line to 3.4% and 2.1% of the messages in the two private sets and to none in this repository, and the session opened the record of 1 of 57 and 5 of 108 of those lines. On the stand-in it gave a line to one short message in fourteen, and two of three of those lines were confirmed.
 
 ### What the numbers do not show
 
-- A task is not a message. Its title and first paragraph are written for someone who was not there, and a message typed in the middle of a session may share fewer words, or other words, with the records.
-- A record that the task does not cite may still have been the useful one, and a record a session opens may have been opened for another reason.
+- Few lines were opened: 5 under the rule with two words in the private repository counted once. One line more or fewer moves the share by most of a percentage point, so the three conditions cannot be ranked on these numbers.
+- The messages are one person's. Of the 4,545 messages of the two repositories, the private one's counted once, 4,499 hold Cyrillic letters, while the names and titles of both notebooks are in English. The rule is lexical, so a line follows only from the English words in a message, such as a path, a command or a technical term. A team that writes its messages in the language of its records would give other numbers.
+- The program reads the notebook as it is today. A record written after a session can be named in it, and one archived since cannot. In this repository the rule can name 8 records, and its sessions were mostly about other notebooks.
+- A line opened later is not proof that the line was useful, and a line not opened is not proof that it was not: the agent may have known the record from the session-start text, which named records in every private session, or have read it through a call that names neither its file nor `show`, such as a search of the whole directory. A subagent's reads are in transcripts the program does not read.
+- The sessions ran with the hooks and the instruction block of an anb of format 1, and no hook named a record at a prompt. A session that receives the line may open records more often than these sessions did.
 
 ### Reproducing
 
@@ -273,7 +321,7 @@ Nothing yet. `limits.prompt`, the three-character word, the threshold of a commo
 cargo run --release -p prompt-rule -- [--limit N] <transcripts> <repository>
 ```
 
-`<transcripts>` is a directory of `<session id>.jsonl` files as Claude Code keeps them under `~/.claude/projects/<project>/`, and `<repository>` holds the notebook in format 2. `--keys` prints the keys of the transcripts' entries instead, to check that the program reads a newer Claude Code's transcripts as it should.
+`<transcripts>` is a directory of `<session id>.jsonl` files as Claude Code keeps them under `~/.claude/projects/<project>/`, and `<repository>` holds the notebook in format 2; a notebook in format 1 is migrated first, on a copy, with `anb migrate`. `--keys` prints the keys of the transcripts' entries instead, to check that the program reads a newer Claude Code's transcripts as it should.
 
 ## How strict the checksum is
 

@@ -1,6 +1,6 @@
-{"type":"user","message":{"role":"user","content":"the cart holds fifty items"}}
+{"type":"user","message":{"role":"user","content":"the cart holds fifty items"},"origin":{"kind":"human"}}
 {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_11","name":"Read","input":{"file_path":".agent-notebook/decisions/decision.a-cart-holds-fifty-items.md"}}]}}
 {"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_11","content":"---\ntitle: A cart holds at most fifty items\n---"}]}}
-{"type":"user","message":{"role":"user","content":"which webhooks exist"}}
-{"type":"user","message":{"role":"user","content":"do refunds get paid twice"}}
+{"type":"user","message":{"role":"user","content":"which webhooks exist"},"origin":{"kind":"human"}}
+{"type":"user","message":{"role":"user","content":"do refunds get paid twice"},"origin":{"kind":"human"}}
 {"type":"user","message":{"role":"us
