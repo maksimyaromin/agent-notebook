@@ -14,8 +14,8 @@ use std::fmt::Write as _;
 
 const NOTEBOOK: &str = ".agent-notebook";
 const SETTINGS: &str = ".agent-notebook/config.toml";
-const DECISION: &str = "decision.git-answers-in-one-second";
-const DECISION_FILE: &str = ".agent-notebook/decisions/decision.git-answers-in-one-second.md";
+const DECISION: &str = "decision.git-never-prompts";
+const DECISION_FILE: &str = ".agent-notebook/decisions/decision.git-never-prompts.md";
 const RULE: &str = "decision.ship-only-paid-orders";
 const RULE_FILE: &str = ".agent-notebook/rules/decision.ship-only-paid-orders.md";
 const NOTE: &str = "note.git-version-floor";
@@ -209,26 +209,26 @@ fn diagnostics() -> Vec<Message> {
             reference: Reference::Supersedes,
             names: vec![
                 name(DECISION),
-                name("decision.git-answers-in-five-seconds"),
+                name("decision.git-prompts-in-a-terminal"),
                 name(DECISION),
             ],
         },
         Message::Superseded {
             record: name(DECISION),
             file: DECISION_FILE.to_owned(),
-            by: name("decision.git-answers-in-five-seconds"),
+            by: name("decision.git-prompts-in-a-terminal"),
         },
         Message::SupersededTwice {
-            record: name("decision.git-answers-in-five-seconds"),
+            record: name("decision.git-prompts-in-a-terminal"),
             at: at(
-                ".agent-notebook/decisions/decision.git-answers-in-five-seconds.md",
+                ".agent-notebook/decisions/decision.git-prompts-in-a-terminal.md",
                 5,
                 13,
                 35,
             ),
             target: name(DECISION),
             also: vec![at(
-                ".agent-notebook/decisions/decision.git-answers-in-ten-seconds.md",
+                ".agent-notebook/decisions/decision.git-prompts-once.md",
                 5,
                 13,
                 35,
@@ -313,7 +313,7 @@ fn diagnostics() -> Vec<Message> {
                 commits: vec![commit(
                     "4be1a07",
                     "2026-12-09",
-                    "raise the git deadline to five seconds",
+                    "let git ask for a password in a terminal",
                 )],
                 count: 1,
             }),
@@ -504,7 +504,7 @@ fn refusals() -> Vec<Message> {
         Message::NoLinks,
         Message::NoAuthor,
         Message::NoRecord {
-            name: "decision.git-answers-in-one-sec".to_owned(),
+            name: "decision.git-never-prompt".to_owned(),
             nearest: vec![name(DECISION)],
         },
         Message::NameTaken {

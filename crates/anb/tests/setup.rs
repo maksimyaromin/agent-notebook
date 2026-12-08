@@ -319,6 +319,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - run: npx --yes @supolka/agent-notebook@{} check --output-format github
 ",
                 env!("CARGO_PKG_VERSION")
@@ -353,10 +355,22 @@ jobs:
         let repository = Repository::new();
         repository.write(".gitlab-ci.yml", "stages: [test]\n");
         let printed = repository.setup(&["setup", "--yes"]);
-        assert!(
-            repository
-                .read(".gitlab/agent-notebook.yml")
-                .contains("--output-format gitlab")
+        assert_eq!(
+            repository.read(".gitlab/agent-notebook.yml"),
+            format!(
+                "agent-notebook:
+  image: node:lts
+  variables:
+    GIT_DEPTH: \"0\"
+  script:
+    - npx --yes @supolka/agent-notebook@{} check --output-format gitlab --output-file gl-code-quality-report.json
+  artifacts:
+    when: always
+    reports:
+      codequality: gl-code-quality-report.json
+",
+                env!("CARGO_PKG_VERSION")
+            )
         );
         assert!(
             printed.contains("include: .gitlab/agent-notebook.yml"),

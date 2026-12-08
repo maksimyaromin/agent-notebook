@@ -366,9 +366,8 @@ mod every_event {
     }
 
     /// A `git` first on `PATH` that delays `git rev-parse`, the first git
-    /// call the hook makes once its input has ended, by 0.9 seconds, short of
-    /// the 1 second after which anb kills a call of git; every call then runs
-    /// the real git.
+    /// call the hook makes once its input has ended, by 0.9 seconds; every
+    /// call then runs the real git.
     #[cfg(unix)]
     fn slow_git() -> (TempDir, std::ffi::OsString) {
         use std::os::unix::fs::PermissionsExt;
@@ -440,6 +439,59 @@ mod every_event {
         let output = session_start_ending_after(std::time::Duration::from_millis(1500));
         assert_eq!(output.status.code(), Some(0));
         assert_eq!(stdout(&output), "");
+    }
+
+    /// A `git` first on `PATH` that appends its process id to `pids` and
+    /// then sleeps for 30 seconds as that same process.
+    #[cfg(unix)]
+    fn hanging_git(pids: &Path) -> (TempDir, std::ffi::OsString) {
+        use std::os::unix::fs::PermissionsExt;
+        let tools = TempDir::new().unwrap();
+        let git = tools.path().join("git");
+        fs::write(
+            &git,
+            format!(
+                "#!/bin/sh\necho $$ >> '{}'\nexec sleep 30\n",
+                pids.display()
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(&git, fs::Permissions::from_mode(0o755)).unwrap();
+        let path = std::env::var_os("PATH").unwrap();
+        let path = std::env::join_paths(
+            std::iter::once(tools.path().to_path_buf()).chain(std::env::split_paths(&path)),
+        )
+        .unwrap();
+        (tools, path)
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn leaves_no_git_it_started_running_once_it_has_exited() {
+        let repository = with_rules();
+        let pids = TempDir::new().unwrap();
+        let pids = pids.path().join("pids");
+        let (_tools, path) = hanging_git(&pids);
+        repository.anb(&["--version"]);
+        let event = event(&repository, "session-start-startup");
+        let mut command = repository.command(&["hook", "--agent", "claude-code"]);
+        command.env("PATH", path);
+        let started = std::time::Instant::now();
+        let output = Repository::fed(command, &event);
+        let took = started.elapsed();
+        assert_eq!(output.status.code(), Some(0));
+        assert!(took < std::time::Duration::from_secs(5), "{took:?}");
+        let pids = fs::read_to_string(&pids).unwrap();
+        assert_ne!(pids, "");
+        for pid in pids.lines() {
+            let alive = Command::new("kill")
+                .args(["-0", pid])
+                .stderr(Stdio::null())
+                .status()
+                .unwrap()
+                .success();
+            assert!(!alive, "git {pid} outlived the hook");
+        }
     }
 
     #[test]

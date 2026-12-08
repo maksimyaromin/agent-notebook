@@ -11,7 +11,7 @@ This page records the measurements the design depends on and the facts about the
 | [How many characters one percent of a context window holds](#how-many-characters-one-percent-of-a-context-window-holds) | 2026-12-04 | `limits.rules = 10000` |
 | [How often a line of the prompt text is useful](#how-often-a-line-of-the-prompt-text-is-useful) | 2026-12-08 | no default changed: `limits.prompt` and the constants of the prompt rule keep the values chosen on a stand-in |
 | [How strict the checksum is](#how-strict-the-checksum-is) | 2026-12-04 | one form of the checksum |
-| [How long the check and the context take](#how-long-the-check-and-the-context-take) | 2026-12-04 | a git call is abandoned after 1 second, and `anb hook` gives up after 2 |
+| [How long the check and the context take](#how-long-the-check-and-the-context-take) | 2026-12-04 | `anb hook` gives up after 2 seconds |
 | [What the wizard's library costs](#what-the-wizards-library-costs) | 2026-12-04 | nothing: the cost is reported |
 | [How each way of installing lays out its files](#how-each-way-of-installing-lays-out-its-files) | 2026-12-08 | nothing yet: the paths the binary reads to recognize its install |
 | [Facts about the harnesses](#facts-about-the-harnesses) | 2026-12-04 | what each adapter reads from an event and the cap it keeps |
@@ -477,10 +477,9 @@ Since the change, one run of the check assesses the bindings once, for its diagn
 
 ### What it set
 
-Two deadlines are set from these numbers. Every other number of this section is reported.
+One deadline is set from these numbers. Every other number of this section is reported.
 
-- A git call is killed after 1 second. The slowest git call measured on the synthetic notebook took 97 milliseconds, the last commits of 420 files in one question, in the slowest of three runs of the program after the change. The table above is one run after the change, and its slowest git call took 80.7 milliseconds. In the run before the change, which asked git about one path at a time, the slowest call took 78 milliseconds. 1 second is the slowest of them rounded up to the next whole second, the unit the harnesses write their own timeouts in.
-- `anb hook` gives up after 2 seconds: it prints nothing, returns no permission decision and exits 0, so the session goes on without the text. The deadline is 2.4 times the slowest run, 815 milliseconds, that a form of `anb context` took on the synthetic notebook in the run before the change above. Timed directly, the hook's slowest run there took 637 milliseconds, at a prompt; its medians are 251 milliseconds at the session start and 205 at the first touch of a file and at a prompt.
+- `anb hook` gives up after 2 seconds: it prints nothing, returns no permission decision and exits 0, so the session goes on without the text. A git call it started that is still running then is killed. The deadline is 2.4 times the slowest run, 815 milliseconds, that a form of `anb context` took on the synthetic notebook in the run before the change above. Timed directly, the hook's slowest run there took 637 milliseconds, at a prompt; its medians are 251 milliseconds at the session start and 205 at the first touch of a file and at a prompt.
 
 ### The search for moved lines
 

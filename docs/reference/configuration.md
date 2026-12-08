@@ -88,7 +88,7 @@ No setting names a harness. Which agents receive the texts is recorded by what `
 - what `anb context` prints for a given notebook;
 - the texts the tool prints.
 
-A record written under one team's settings is read the same way by any anb, and a notebook that passes `check` on one machine passes on every machine and in CI.
+A record written under one team's settings is read the same way by any anb, and a notebook that passes `check` on one machine passes on every machine and in CI. No git call of `check` has a deadline, so the speed of a machine does not change its report.
 
 ## Environment
 

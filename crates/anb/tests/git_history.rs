@@ -137,3 +137,25 @@ fn a_renamed_and_a_deleted_path_are_answered_together() {
         )
     );
 }
+
+#[test]
+fn a_shallow_clone_has_no_history() {
+    let (directory, _) = three_files();
+    let target = TempDir::new().unwrap();
+    let url = format!("file://{}", directory.path().display());
+    git(
+        target.path(),
+        &["clone", "--quiet", "--depth", "1", &url, "shallow"],
+    );
+    assert!(GitHistory::open(&target.path().join("shallow")).is_none());
+}
+
+#[test]
+fn a_question_git_fails_to_answer_leaves_the_history_not_answered_in_full() {
+    let (directory, _) = three_files();
+    let history = GitHistory::open(directory.path()).unwrap();
+    history.last_commits(&paths(&["a.rs"]));
+    assert!(history.answered_all());
+    history.commits_since("0000000", &paths(&["a.rs"]));
+    assert!(!history.answered_all());
+}

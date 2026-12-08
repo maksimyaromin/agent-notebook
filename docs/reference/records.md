@@ -413,7 +413,7 @@ Whether a binding passes never depends on history. History names the commit, and
 - For changed lines: `git log --format='%h %an %ad %s' <record's commit>..HEAD -- <path>` lists the commits that touched the file since. The diagnostic prints the first three and the count.
 - The help line prints the command that shows the change: `git diff <record's commit> HEAD -- <path>`.
 
-One run of the check asks git each of these questions once for all the bindings that need it. A git call that does not answer within 1 second is abandoned, and [Measurements](measurements.md#how-long-the-check-and-the-context-take) gives the source of the deadline.
+One run of the check asks git each of these questions once for all the bindings that need it. No git call of the check has a deadline: a call ends when git exits, so the same commit gives the same report on a slow machine and a fast one. `anb hook` alone stops the git calls it started, when its own deadline passes.
 
 ### What a binding does not claim
 

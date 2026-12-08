@@ -33,7 +33,7 @@ pub const CHECK_ABOUT: &str = "Check every record and binding of the notebook ag
 pub const FIX_HELP: &str = "Apply every repair that needs no judgment, then report what is left";
 pub const OUTPUT_FORMAT_HELP: &str = "The encoding of the report";
 pub const OUTPUT_FILE_HELP: &str =
-    "Write the report to this file, and the concise report to standard output";
+    "Write the report to this file, and the full report to standard output";
 
 pub const ADD_ABOUT: &str = "Write a new record";
 pub const TYPE_HELP: &str = "The type of the record";
@@ -171,6 +171,21 @@ pub const STANDARD_OUTPUT: &str = "standard output";
 /// The note that stands where a commit would be named, when the repository
 /// has no history to ask: no git, or a shallow clone.
 pub const NO_HISTORY: &str = "history is not available here, so the commit is not named";
+
+/// The title of the group of workflow commands that annotate a pull
+/// request on GitHub, one per diagnostic.
+#[must_use]
+pub fn annotations(diagnostics: usize) -> String {
+    format!(
+        "anb check: {}",
+        count(diagnostics, "annotation", "annotations")
+    )
+}
+
+/// The note that stands where a commit would be named, when git failed to
+/// answer a question the check asked of the repository's history.
+pub const HISTORY_UNANSWERED: &str =
+    "history was asked and did not answer, so the commit is not named";
 
 /// The detail of the storage error on writing a record's file that is a
 /// symlink.
@@ -2802,7 +2817,7 @@ A decision bound to seven lines of code:
 
 ```markdown
 ---
-title: A git call that does not answer in one second is abandoned
+title: A git call never waits at a password prompt
 author: Ada
 created: 2026-12-03
 task: task.check-asks-git-for-renames
@@ -2810,7 +2825,7 @@ paths:
   - path: crates/anb/src/git.rs#L29-L35
     checksum: 0e574e0c0e6a14d3
 ---
-Every git subprocess runs under one deadline of one second. A call that misses it is killed and counts as no answer.
+Every git subprocess runs with `GIT_TERMINAL_PROMPT=0`. A call that would ask for a password fails and counts as no answer.
 ```
 
 ## Finding a record

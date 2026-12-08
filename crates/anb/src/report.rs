@@ -34,6 +34,17 @@ pub struct Diagnostic {
     pub level: Level,
 }
 
+/// What the repository's history answered a check, which decides the note
+/// that stands where a diagnostic names no commit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HistoryAnswer {
+    Answered,
+    /// No history to ask: no git, or a shallow clone.
+    Absent,
+    /// History was asked and git failed to answer a question.
+    Unanswered,
+}
+
 /// What a check found and repaired, with what the layout needs to show it.
 pub struct Report<'a> {
     pub diagnostics: Vec<Diagnostic>,
@@ -42,9 +53,7 @@ pub struct Report<'a> {
     pub bindings: usize,
     /// The errors `anb check --fix` repairs.
     pub fixable: usize,
-    /// Whether the repository's history was asked: without it, no commit
-    /// can be named.
-    pub history: bool,
+    pub history: HistoryAnswer,
     /// Whether the level and status words are coloured.
     pub styled: bool,
     /// The text of a file a diagnostic points into, when it can be read.
@@ -78,8 +87,13 @@ impl Report<'_> {
     /// that history could have named.
     fn text(&self, message: &Message) -> Text {
         let mut text = catalog::text(message);
-        if !self.history && names_no_commit(message) {
-            text.notes.push(catalog::NO_HISTORY.to_owned());
+        let note = match self.history {
+            HistoryAnswer::Answered => None,
+            HistoryAnswer::Absent => Some(catalog::NO_HISTORY),
+            HistoryAnswer::Unanswered => Some(catalog::HISTORY_UNANSWERED),
+        };
+        if let Some(note) = note.filter(|_| names_no_commit(message)) {
+            text.notes.push(note.to_owned());
         }
         text
     }
@@ -162,7 +176,7 @@ fn drawn_outside_report(message: &Message, level: Level, styled: bool) -> String
         records: 0,
         bindings: 0,
         fixable: 0,
-        history: true,
+        history: HistoryAnswer::Answered,
         styled,
         source: &|_| None,
     };
@@ -833,8 +847,25 @@ fn sarif(report: &Report) -> Value {
     })
 }
 
-/// GitHub's workflow commands, which annotate the lines of a pull request.
+/// GitHub's workflow commands, which annotate the lines of a pull request,
+/// in a group that folds them in the job log, then the full report, which
+/// shows the diagnostics past the annotations a step may create.
 fn github(report: &Report, out: &mut impl Write) -> io::Result<()> {
+    if !report.diagnostics.is_empty() {
+        writeln!(
+            out,
+            "::group::{}",
+            data(&catalog::annotations(report.diagnostics.len()))
+        )?;
+        annotations(report, out)?;
+        writeln!(out, "::endgroup::")?;
+    }
+    full(report, out)
+}
+
+/// One workflow command per diagnostic, its message the lines of the
+/// diagnostic's text.
+fn annotations(report: &Report, out: &mut impl Write) -> io::Result<()> {
     for diagnostic in &report.diagnostics {
         let place = place(&diagnostic.message);
         let code = code(&diagnostic.message);
@@ -851,15 +882,25 @@ fn github(report: &Report, out: &mut impl Write) -> io::Result<()> {
         }
         properties.push(format!("title={}", property(&format!("anb {code}"))));
         let text = report.text(&diagnostic.message);
+        let first = text.concise.as_ref().unwrap_or(&text.headline);
         writeln!(
             out,
             "::{} {}::{}",
             level_word(diagnostic.level),
             properties.join(","),
-            data(text.concise.as_ref().unwrap_or(&text.headline))
+            data(&lines(first, &text))
         )?;
     }
     Ok(())
+}
+
+/// `first`, then each note and each help of `text`, one per line.
+fn lines(first: &str, text: &Text) -> String {
+    std::iter::once(first)
+        .chain(text.notes.iter().map(String::as_str))
+        .chain(text.helps.iter().map(String::as_str))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// The value of a workflow command's property, escaped as the runner reads it.
@@ -890,15 +931,19 @@ fn gitlab(report: &Report) -> Value {
         .map(|diagnostic| {
             let place = place(&diagnostic.message);
             let code = code(&diagnostic.message);
-            let description = report.text(&diagnostic.message).headline;
+            let text = report.text(&diagnostic.message);
             let path = place
                 .file()
                 .unwrap_or(crate::fs_storage::NOTEBOOK_DIR)
                 .to_owned();
             let line = place.line().unwrap_or(1);
-            let fingerprint = Sha256::digest(format!("{code}\0{path}\0{line}\0{description}"));
+            // The notes name the commits that changed a bound file, so a
+            // fingerprint that held them would change with every such commit,
+            // and GitLab would show the finding as resolved and new again.
+            let headline = &text.headline;
+            let fingerprint = Sha256::digest(format!("{code}\0{path}\0{line}\0{headline}"));
             json!({
-                "description": description,
+                "description": lines(headline, &text),
                 "check_name": code,
                 "fingerprint": hexadecimal(&fingerprint),
                 "severity": match diagnostic.level {

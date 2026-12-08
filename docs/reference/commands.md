@@ -62,7 +62,7 @@ anb check [OPTIONS]
 |---|---|
 | `--fix` | Apply every repair that needs no judgment, then report what is left |
 | `--output-format <OUTPUT_FORMAT>` | The encoding of the report: `full`, `concise`, `json`, `sarif`, `github`, `gitlab` |
-| `--output-file <PATH>` | Write the report to this file, and the concise report to standard output |
+| `--output-file <PATH>` | Write the report to this file, and the full report to standard output |
 | `--global` | Use the global notebook in the home directory |
 
 One reply:
@@ -70,15 +70,15 @@ One reply:
 ```text
 $ anb check
 error[modified]: the bound lines have changed
- --> .agent-notebook/decisions/decision.git-answers-in-one-second.md:8:11
+ --> .agent-notebook/decisions/decision.git-never-prompts.md:8:11
   |
 7 | paths:
 8 |   - path: crates/anb/src/git.rs#L29-L35
   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ no lines in the repository have this checksum
   |
-  = note: crates/anb/src/git.rs changed in 1 commit since the decision was written: 4be1a07 (Ada, 2026-12-09) raise the git deadline to five seconds
+  = note: crates/anb/src/git.rs changed in 1 commit since the decision was written: 4be1a07 (Ada, 2026-12-09) let git ask for a password in a terminal
   = help: `git diff 3b12d9b HEAD -- crates/anb/src/git.rs` shows the change
-  = help: if the decision still holds, run `anb bind decision.git-answers-in-one-second 'crates/anb/src/git.rs#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
+  = help: if the decision still holds, run `anb bind decision.git-never-prompts 'crates/anb/src/git.rs#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
 
      Summary 12 records, 9 bindings: 1 error, 0 warnings
 ```
@@ -113,9 +113,9 @@ anb add [OPTIONS] <TYPE> <TITLE>
 One reply:
 
 ```text
-$ anb add decision "A git call that does not answer in one second is abandoned" --path crates/anb/src/git.rs#L29-L35
-       Added decision.git-answers-in-one-second
-             .agent-notebook/decisions/decision.git-answers-in-one-second.md
+$ anb add decision "A git call never waits at a password prompt" --path crates/anb/src/git.rs#L29-L35
+       Added decision.git-never-prompts
+             .agent-notebook/decisions/decision.git-never-prompts.md
              author: Ada (git user.name)
              task: task.check-asks-git-for-renames
        Bound crates/anb/src/git.rs#L29-L35
@@ -141,8 +141,8 @@ anb bind [OPTIONS] <RECORD> [BINDING]...
 One reply:
 
 ```text
-$ anb bind decision.git-answers-in-one-second crates/anb/src/git.rs#L29-L35
-       Bound decision.git-answers-in-one-second
+$ anb bind decision.git-never-prompts crates/anb/src/git.rs#L29-L35
+       Bound decision.git-never-prompts
              path: crates/anb/src/git.rs#L29-L35
              checksum: 0e574e0c0e6a14d3
              replaces checksum: 9b1a52c0de5d7e20
@@ -164,14 +164,14 @@ anb show [OPTIONS] <NAME>
 One reply:
 
 ```text
-$ anb show decision.git-answers-in-one-second
-decision.git-answers-in-one-second
+$ anb show decision.git-never-prompts
+decision.git-never-prompts
   type: decision
-  file: .agent-notebook/decisions/decision.git-answers-in-one-second.md
+  file: .agent-notebook/decisions/decision.git-never-prompts.md
   bound to: crates/anb/src/git.rs#L29-L35
 
 ---
-title: A git call that does not answer in one second is abandoned
+title: A git call never waits at a password prompt
 author: Ada
 agent: claude-code
 created: 2026-12-03
@@ -180,7 +180,7 @@ paths:
   - path: crates/anb/src/git.rs#L29-L35
     checksum: 0e574e0c0e6a14d3
 ---
-Every git subprocess runs under one deadline of one second. A call that misses it is killed and counts as no answer.
+Every git subprocess runs with `GIT_TERMINAL_PROMPT=0`. A call that would ask for a password fails and counts as no answer.
 ```
 
 ## anb list
@@ -209,7 +209,7 @@ One reply:
 
 ```text
 $ anb list decisions git
-decision.git-answers-in-one-second  A git call that does not answer in one second is abandoned
+decision.git-never-prompts  A git call never waits at a password prompt
 decision.git-renames-at-fifty-percent  git counts a file as renamed at fifty percent similarity
 2 decisions
 ```
@@ -282,7 +282,7 @@ One reply:
 $ anb close --outcome "Done: check names the commit of every rename."
       Closed task.check-asks-git-for-renames
              .agent-notebook/archive/tasks/task.check-asks-git-for-renames.md
-        Kept decision.git-answers-in-one-second
+        Kept decision.git-never-prompts
              it names this task and stays in the working set
 ```
 
