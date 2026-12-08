@@ -8,14 +8,21 @@ use anb_core::{Storage, StorageError};
 const LOCAL_FILE: &str = "local/config.toml";
 
 /// The settings of the notebook behind `notebook`, whose directory from the
-/// repository root is `directory`. An extended file is named by its path
-/// in the repository, so it is read from `repository`. A file that cannot
-/// be read is reported in [`Config::problems`], never refused: a session
-/// start has to work with a broken settings file.
+/// repository root is `directory`; `global` for the global notebook. An
+/// extended file is named by its path in the repository, so it is read
+/// from `repository`. A file that cannot be read is reported in
+/// [`Config::problems`], never refused: a session start has to work with a
+/// broken settings file.
 #[must_use]
-pub fn load(notebook: &impl Storage, repository: &impl Tree, directory: &str) -> Config {
+pub fn load(
+    notebook: &impl Storage,
+    repository: &impl Tree,
+    directory: &str,
+    global: bool,
+) -> Config {
     Config::from_layers(
         directory,
+        global,
         read(notebook, TEAM_FILE),
         read(notebook, LOCAL_FILE),
         |path| extended(repository, path),
@@ -26,7 +33,7 @@ pub fn load(notebook: &impl Storage, repository: &impl Tree, directory: &str) ->
 /// without this machine's local file.
 #[must_use]
 pub fn team(team: &str, repository: &impl Tree, directory: &str) -> Config {
-    Config::from_layers(directory, parse(team), Content::Missing, |path| {
+    Config::from_layers(directory, false, parse(team), Content::Missing, |path| {
         extended(repository, path)
     })
 }

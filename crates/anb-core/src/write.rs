@@ -10,7 +10,7 @@ use crate::binding::{
 use crate::check;
 use crate::config::{CloseRecords, Config};
 use crate::history::History;
-use crate::message::{Message, Referrer, Titled};
+use crate::message::{ConfigDirFailure, Message, Referrer, Titled};
 use crate::notebook::{Notebook, Place, Query, RecordFile, Reference};
 use crate::record::{Entry, Name, Record, Type, is_tag};
 use crate::tree::{Kind, Tree, TreeError, is_text};
@@ -166,6 +166,8 @@ pub enum SetupAction {
     /// What `anb setup --remove` leaves: the notebook, and the link in
     /// the home directory, which every project of the machine loads.
     Kept,
+    /// A part setup did not write because the place it goes is not there.
+    Skipped,
 }
 
 /// What `anb setup` says of a file under its line.
@@ -208,6 +210,14 @@ pub enum SetupFact {
     Include { line: String },
     /// The fields an extended settings file declares.
     FieldsDeclared { fields: Vec<String> },
+    /// `directory` is not Claude Code's configuration directory.
+    NotClaudeConfigDir {
+        directory: String,
+        failure: ConfigDirFailure,
+    },
+    /// `CLAUDE_CONFIG_DIR` is `value`, another directory than the one
+    /// anb links into; anb does not follow the variable.
+    ConfigDirVariable { value: String },
 }
 
 /// The directory of a task's working files under `local/files/`.

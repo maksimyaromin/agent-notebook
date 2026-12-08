@@ -110,8 +110,9 @@ Recorded with Claude Code 2.1.336 on 2026-12-04:
 
 ## Rules as files
 
-By default the session-start text lists the title of each rule, the same in every harness. `--rules native` hands the rules to Claude Code instead, which loads rule files from `.claude/rules/` itself. Setup writes three links: one to the team's rules, one to this clone's personal rules, which it keeps out of git, and one in the home directory to the global notebook's rules.
+By default the session-start text lists the title of each rule, the same in every harness. `--rules native` hands the rules to Claude Code instead, which loads rule files from `.claude/rules/` itself. Setup writes three links: one to the team's rules, one to this clone's personal rules, which it keeps out of git, and one to the global notebook's rules in Claude Code's configuration directory. That directory is `~/.claude` unless `anb setup --global --claude-config-dir <DIR>` has recorded another, and setup links into it only once Claude Code has started there and written its `.claude.json`; before that, setup skips the third link and says why. Claude Code has started on this machine:
 
+<!-- run: touch ~/.claude.json -->
 <!-- output -->
 ```text
 $ anb setup --rules native

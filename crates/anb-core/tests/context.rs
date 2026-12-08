@@ -61,6 +61,7 @@ fn config(team: &[(&str, Value)]) -> Config {
     }
     Config::from_layers(
         DIRECTORY,
+        false,
         Content::Table {
             table,
             lines: KeyLines::new(),

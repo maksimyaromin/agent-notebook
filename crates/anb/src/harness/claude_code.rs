@@ -6,7 +6,7 @@ use super::agents_md::AGENTS_MD;
 use super::hook_file::HookFile;
 use super::{
     After, Change, Directories, Edit, Event, Harness, Hooks, LinkPlace, Moment, Part, RuleLinks,
-    block,
+    block, normalize,
 };
 use crate::fs_storage::NOTEBOOK_DIR;
 use anb_core::config::Delivery;
@@ -33,8 +33,8 @@ const HOOKS: HookFile = HookFile {
 };
 
 /// The name of two links: in the project's `.claude/rules/`, the one to
-/// the notebook's `rules/`; in the home directory's, the one to the
-/// global notebook's.
+/// the notebook's `rules/`; in the configuration directory's `rules/`, the
+/// one to the global notebook's.
 const SHARED_LINK: &str = "agent-notebook";
 /// The link to the notebook's `local/rules/`, in the project's
 /// `.claude/rules/`.
@@ -49,6 +49,7 @@ struct HookInput {
     hook_event_name: String,
     session_id: Option<String>,
     cwd: Option<PathBuf>,
+    transcript_path: Option<PathBuf>,
     source: Option<String>,
     prompt: Option<String>,
     tool_name: Option<String>,
@@ -100,7 +101,7 @@ impl Harness for ClaudeCode {
         Some(RuleLinks {
             shared: is_link_to(&shared.0, &shared.1),
             local: is_link_to(&local.0, &local.1),
-            global: home_link(directories).is_some_and(|(link, target)| is_link_to(&link, &target)),
+            global: home_link(directories).map(|(link, target)| is_link_to(&link, &target)),
         })
     }
 
@@ -193,12 +194,13 @@ fn project_links(directories: &Directories) -> [(PathBuf, PathBuf); 2] {
 }
 
 fn home_link(directories: &Directories) -> Option<(PathBuf, PathBuf)> {
-    directories.home.map(|home| {
-        (
-            home.join(".claude/rules").join(SHARED_LINK),
-            home.join(NOTEBOOK_DIR).join("rules"),
-        )
-    })
+    let (Some(home), Some(config_dir)) = (directories.home, directories.config_dir) else {
+        return None;
+    };
+    Some((
+        config_dir.join("rules").join(SHARED_LINK),
+        home.join(NOTEBOOK_DIR).join("rules"),
+    ))
 }
 
 /// `path` as messages name it: from the repository root inside it, from
@@ -247,6 +249,7 @@ impl Hooks for ClaudeCode {
             moment,
             session: input.session_id,
             directory: input.cwd,
+            config_dir: input.transcript_path.as_deref().and_then(config_dir_of),
         })
     }
 
@@ -304,6 +307,28 @@ impl Hooks for ClaudeCode {
             let _ = file.write_all(text.as_bytes());
         }
     }
+}
+
+/// The configuration directory of the session whose transcript is
+/// `transcript`: Claude Code keeps it at
+/// `<directory>/projects/<project>/<session>.jsonl`, and a hook input names
+/// it even where the session's environment lost `CLAUDE_CONFIG_DIR`. A
+/// leading `~/` is the home directory. `None` for a path of another shape.
+fn config_dir_of(transcript: &Path) -> Option<PathBuf> {
+    let transcript = match transcript.strip_prefix("~") {
+        Ok(rest) => {
+            PathBuf::from(std::env::var_os("HOME").filter(|home| !home.is_empty())?).join(rest)
+        }
+        Err(_) => transcript.to_path_buf(),
+    };
+    if !transcript.is_absolute() {
+        return None;
+    }
+    let projects = transcript.parent()?.parent()?;
+    if projects.file_name()? != "projects" {
+        return None;
+    }
+    projects.parent().map(normalize)
 }
 
 /// The files of a project's instructions that the block concerns.
@@ -399,21 +424,6 @@ fn is_link_to(link: &Path, target: &Path) -> bool {
         (pointed.canonicalize(), target.canonicalize()),
         (Ok(pointed), Ok(target)) if pointed == target
     )
-}
-
-/// `path` with `.` and `..` resolved by its names alone.
-fn normalize(path: &Path) -> PathBuf {
-    let mut normal = PathBuf::new();
-    for component in path.components() {
-        match component {
-            Component::CurDir => {}
-            Component::ParentDir => {
-                normal.pop();
-            }
-            other => normal.push(other),
-        }
-    }
-    normal
 }
 
 /// The path that leads from the directory `from` to `to`, both under one

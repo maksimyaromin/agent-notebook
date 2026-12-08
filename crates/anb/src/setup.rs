@@ -7,6 +7,7 @@
 
 mod version_0_10;
 
+use crate::fs_storage::{FsStorage, NOTEBOOK_DIR};
 use crate::git;
 use crate::harness::{
     self, After, AgentsMd, Change, ClaudeCode, Codex, Directories, Edit, Harness, LinkPlace, Part,
@@ -19,8 +20,9 @@ use crate::working_tree::WorkingTree;
 use anb_core::config::{
     ConfigProblem, Content, Delivery, FORMAT, RulesDelivery, SettingsFile, Value,
 };
-use anb_core::message::Message;
+use anb_core::message::{ConfigDirFailure, ConfigDirSource, Message};
 use anb_core::record::{Name, Record};
+use anb_core::tree::MemoryTree;
 use anb_core::write::{Reply, SetupAction, SetupFact, SetupFile};
 use semver::Version;
 use std::fs;
@@ -216,21 +218,29 @@ pub fn plan(found: &Found, options: Options) -> Plan {
     }
 }
 
-/// Where setup works: a repository, its notebook and the home directory.
+/// Where setup works: a repository, its notebook, the home directory and
+/// Claude Code's configuration directory in it.
 pub struct Site {
     pub repository: PathBuf,
     pub notebook: PathBuf,
     /// The notebook's directory as messages name it.
     pub name: String,
     pub home: Option<PathBuf>,
+    /// `None` without a home directory.
+    pub claude_config_dir: Option<ConfigDir>,
 }
 
 impl Site {
     fn directories(&self) -> Directories<'_> {
+        self.directories_at(self.claude_config_dir.as_ref())
+    }
+
+    fn directories_at<'a>(&'a self, config_dir: Option<&'a ConfigDir>) -> Directories<'a> {
         Directories {
             repository: &self.repository,
             notebook: &self.notebook,
             home: self.home.as_deref(),
+            config_dir: config_dir.map(|config_dir| config_dir.path.as_path()),
         }
     }
 
@@ -253,6 +263,113 @@ impl Site {
 
     fn read(&self, file: &Path) -> Result<Option<String>, Box<Message>> {
         harness::read(&self.repository.join(file), &self.shown(file))
+    }
+}
+
+/// Claude Code's configuration directory, which receives the link to the
+/// global notebook's rules.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConfigDir {
+    /// Absolute, with `.` and `..` resolved.
+    pub path: PathBuf,
+    /// As `source` wrote it.
+    pub given: String,
+    pub source: ConfigDirSource,
+}
+
+impl ConfigDir {
+    /// The directory `--claude-config-dir` names as `given`, from the home
+    /// directory when it starts with `~/`, else from `working`.
+    #[must_use]
+    pub fn named(given: &Path, home: &Path, working: &Path) -> ConfigDir {
+        let text = given.to_string_lossy();
+        ConfigDir {
+            path: harness::normalize(&working.join(expanded(&text, home))),
+            given: text.into_owned(),
+            source: ConfigDirSource::Flag,
+        }
+    }
+
+    /// The directory the global notebook's settings in `home` record,
+    /// else `~/.claude`. A value the settings do not take counts as none;
+    /// `anb check --global` reports it.
+    #[must_use]
+    pub fn recorded(home: &Path) -> ConfigDir {
+        let storage = FsStorage::new(home.join(NOTEBOOK_DIR));
+        let name = format!("~/{NOTEBOOK_DIR}");
+        match settings::load(&storage, &MemoryTree::new(), &name, true).claude_config_dir {
+            Some(given) => ConfigDir {
+                path: harness::normalize(&expanded(&given, home)),
+                given,
+                source: ConfigDirSource::Setting,
+            },
+            None => ConfigDir {
+                path: home.join(DEFAULT_CONFIG_DIR),
+                given: format!("~/{DEFAULT_CONFIG_DIR}"),
+                source: ConfigDirSource::Default,
+            },
+        }
+    }
+
+    /// Why the directory is not Claude Code's configuration directory:
+    /// such a directory holds the `.claude.json` Claude Code creates when
+    /// it first starts there. Without `CLAUDE_CONFIG_DIR` Claude Code
+    /// keeps that file beside `~/.claude` instead, and creates `~/.claude`
+    /// itself.
+    #[must_use]
+    pub fn failure(&self, home: &Path) -> Option<ConfigDirFailure> {
+        let beside = self.path == home.join(DEFAULT_CONFIG_DIR) && home.join(CLAUDE_JSON).is_file();
+        match fs::metadata(&self.path) {
+            Err(_) if beside => None,
+            Err(_) => Some(ConfigDirFailure::Missing),
+            Ok(metadata) if !metadata.is_dir() => Some(ConfigDirFailure::NotADirectory),
+            Ok(_) if beside || self.path.join(CLAUDE_JSON).is_file() => None,
+            Ok(_) => Some(ConfigDirFailure::NoClaudeJson),
+        }
+    }
+
+    fn refusal(&self, failure: ConfigDirFailure) -> Box<Message> {
+        Box::new(Message::NotClaudeConfigDir {
+            given: self.given.clone(),
+            path: harness::shown(&self.path),
+            failure,
+            source: self.source,
+        })
+    }
+
+    /// The value `claude-config-dir` records for this directory: from `~/`
+    /// inside `home`, else absolute; `None` for `~/.claude`, which is the
+    /// default.
+    fn setting(&self, home: &Path) -> Option<String> {
+        let canonical = |path: &Path| path.canonicalize().ok();
+        let inside = self
+            .path
+            .strip_prefix(home)
+            .map(Path::to_path_buf)
+            .ok()
+            .or_else(|| {
+                let (path, home) = (canonical(&self.path)?, canonical(home)?);
+                path.strip_prefix(home).map(Path::to_path_buf).ok()
+            });
+        match inside {
+            Some(inside) if inside == Path::new(DEFAULT_CONFIG_DIR) => None,
+            Some(inside) => Some(format!("~/{}", harness::shown(&inside))),
+            None => Some(harness::shown(&self.path)),
+        }
+    }
+}
+
+/// Claude Code's configuration directory without `CLAUDE_CONFIG_DIR`, in
+/// the home directory.
+const DEFAULT_CONFIG_DIR: &str = ".claude";
+const CLAUDE_JSON: &str = ".claude.json";
+const CLAUDE_CONFIG_DIR_KEY: &str = "claude-config-dir";
+
+fn expanded(text: &str, home: &Path) -> PathBuf {
+    match text.strip_prefix("~/") {
+        Some(rest) => home.join(rest),
+        None if text == "~" => home.to_path_buf(),
+        None => PathBuf::from(text),
     }
 }
 
@@ -556,7 +673,7 @@ pub fn removal(site: &Site, agents: Option<&[Agent]>) -> Result<Setup, Box<Messa
             if let Part::Link { target } = &change.part {
                 row.target = Some(site.shown(target));
             }
-            setup.push(row);
+            setup.push(with_variable(site, row));
         }
     }
     Ok(setup)
@@ -572,34 +689,120 @@ impl Setup {
 
 /// `anb setup --global`: the global notebook, and with `rules` the link
 /// that hands its rules to Claude Code in every project of the machine.
-/// `site` has the home directory as its repository.
+/// `site` has the home directory as its repository, and Claude Code's
+/// configuration directory as `--claude-config-dir` names it or the
+/// settings record it. A directory the flag names is recorded, and the
+/// link moves there from the directory recorded before.
 ///
 /// # Errors
-/// Something anb did not write stands where the link goes.
+/// Something anb did not write stands where the link goes; the
+/// configuration directory is not one while `rules` links into it or the
+/// flag names it; the global notebook's settings do not parse.
 pub fn global(site: &Site, rules: Option<RulesDelivery>) -> Result<Setup, Box<Message>> {
-    let mut setup = Setup::new(&site.repository);
-    let file = PathBuf::from(&site.name).join(SETTINGS);
-    if site.read(&file)?.is_none() {
-        if has_entries(&site.notebook) {
-            return Err(Box::new(Message::GlobalOlderFormat));
-        }
-        setup.push(written(site, &file, NEW_SETTINGS.to_owned(), false));
+    let (Some(home), Some(config_dir)) = (&site.home, &site.claude_config_dir) else {
+        return Ok(Setup::new(&site.repository));
+    };
+    let named = config_dir.source == ConfigDirSource::Flag;
+    if (named || rules == Some(RulesDelivery::Native))
+        && let Some(failure) = config_dir.failure(home)
+    {
+        return Err(config_dir.refusal(failure));
     }
-    let directories = site.directories();
-    match rules {
-        Some(RulesDelivery::Native) => {
-            for change in ClaudeCode.linking(&directories, LinkPlace::Home)? {
-                setup.push(link_row(site, change));
-            }
+    let mut setup = Setup::new(&site.repository);
+    setup.extend(global_settings_row(site, named.then_some(config_dir))?);
+    let before = ConfigDir::recorded(home);
+    let moved = named && before.path != config_dir.path;
+    let at = site.directories();
+    let at_before = site.directories_at(Some(&before));
+    let link_stood_before = moved
+        && ClaudeCode
+            .rule_links(&at_before)
+            .is_some_and(|links| links.global == Some(true));
+    if moved && (rules.is_some() || link_stood_before) {
+        for change in ClaudeCode.unlinking(&at_before, LinkPlace::Home) {
+            setup.push(link_row(site, change, LinkPlace::Home));
         }
-        Some(_) => {
-            for change in ClaudeCode.unlinking(&directories, LinkPlace::Home) {
-                setup.push(Row::of(site, change));
-            }
-        }
-        None => {}
+    }
+    let rows = match rules {
+        Some(RulesDelivery::Native) => ClaudeCode
+            .linking(&at, LinkPlace::Home)?
+            .into_iter()
+            .map(|change| link_row(site, change, LinkPlace::Home))
+            .collect(),
+        Some(_) => ClaudeCode
+            .unlinking(&at, LinkPlace::Home)
+            .into_iter()
+            .map(|change| Row::of(site, change))
+            .collect(),
+        None if link_stood_before => ClaudeCode
+            .linking(&at, LinkPlace::Home)?
+            .into_iter()
+            .map(|change| link_row(site, change, LinkPlace::Home))
+            .collect(),
+        None => Vec::new(),
+    };
+    for row in rows {
+        setup.push(with_variable(site, row));
     }
     Ok(setup)
+}
+
+/// The global notebook's settings file: written when it is missing, and
+/// with `named` the configuration directory recorded in it.
+fn global_settings_row(
+    site: &Site,
+    named: Option<&ConfigDir>,
+) -> Result<Option<Row>, Box<Message>> {
+    let file = PathBuf::from(&site.name).join(SETTINGS);
+    let existing = site.read(&file)?;
+    if existing.is_none() && has_entries(&site.notebook) {
+        return Err(Box::new(Message::GlobalOlderFormat));
+    }
+    let text = existing.as_deref().unwrap_or(NEW_SETTINGS);
+    let mut document: toml_edit::DocumentMut =
+        text.parse().map_err(|error: toml_edit::TomlError| {
+            let line = error
+                .span()
+                .map_or(1, |span| text[..span.start].matches('\n').count() + 1);
+            Box::new(Message::BadConfig {
+                file: SettingsFile::Team,
+                directory: site.name.clone(),
+                problem: Box::new(ConfigProblem::Malformed { line }),
+            })
+        })?;
+    let mut facts = Vec::new();
+    if let (Some(named), Some(home)) = (named, &site.home) {
+        match named.setting(home) {
+            Some(value) => {
+                let item = toml_edit::value(value.as_str());
+                if document
+                    .get(CLAUDE_CONFIG_DIR_KEY)
+                    .and_then(toml_edit::Item::as_str)
+                    != Some(value.as_str())
+                {
+                    facts.push(SetupFact::Setting {
+                        key: CLAUDE_CONFIG_DIR_KEY.to_owned(),
+                        value: item.to_string().trim().to_owned(),
+                    });
+                }
+                document.insert(CLAUDE_CONFIG_DIR_KEY, item);
+            }
+            None => {
+                if document.remove(CLAUDE_CONFIG_DIR_KEY).is_some() {
+                    facts.push(SetupFact::SettingRemoved {
+                        key: CLAUDE_CONFIG_DIR_KEY.to_owned(),
+                    });
+                }
+            }
+        }
+    }
+    let after = document.to_string();
+    if existing.as_deref() == Some(after.as_str()) {
+        return Ok(None);
+    }
+    let mut row = written(site, &file, after, existing.is_some());
+    row.facts = facts;
+    Ok(Some(row))
 }
 
 /// `anb setup --global --remove`: the link that hands the global
@@ -609,7 +812,7 @@ pub fn global(site: &Site, rules: Option<RulesDelivery>) -> Result<Setup, Box<Me
 pub fn global_removal(site: &Site) -> Setup {
     let mut setup = Setup::new(&site.repository);
     for change in ClaudeCode.unlinking(&site.directories(), LinkPlace::Home) {
-        setup.push(link_row(site, change));
+        setup.push(with_variable(site, link_row(site, change, LinkPlace::Home)));
     }
     setup
 }
@@ -1054,11 +1257,20 @@ fn rule_link_rows(
                 return Err(Box::new(Message::NoLinks));
             }
             for change in ClaudeCode.linking(&directories, LinkPlace::Project)? {
-                setup.push(link_row(site, change));
+                setup.push(link_row(site, change, LinkPlace::Project));
             }
             setup.extend(exclude_row(site, true)?);
+            let failure = site
+                .claude_config_dir
+                .as_ref()
+                .zip(site.home.as_deref())
+                .and_then(|(config_dir, home)| config_dir.failure(home));
             for change in ClaudeCode.linking(&directories, LinkPlace::Home)? {
-                setup.push(link_row(site, change));
+                let row = match failure {
+                    Some(failure) => skipped_row(site, &change, failure),
+                    None => link_row(site, change, LinkPlace::Home),
+                };
+                setup.push(with_variable(site, row));
             }
         }
         _ => {}
@@ -1066,20 +1278,58 @@ fn rule_link_rows(
     Ok(())
 }
 
-/// The row of a link, with the rules behind it when it is written.
-fn link_row(site: &Site, change: Change) -> Row {
+/// The row of the link `change` would write into Claude Code's
+/// configuration directory, which setup leaves out because the directory
+/// is not one: a teammate who does not use Claude Code gets no `~/.claude`.
+fn skipped_row(site: &Site, change: &Change, failure: ConfigDirFailure) -> Row {
+    let mut row = Row::new(
+        site.shown(&change.file),
+        SetupAction::Skipped,
+        false,
+        Vec::new(),
+    );
+    if let Some(config_dir) = &site.claude_config_dir {
+        row.facts.push(SetupFact::NotClaudeConfigDir {
+            directory: site.shown(&config_dir.path),
+            failure,
+        });
+    }
+    row
+}
+
+/// `row`, of the link in Claude Code's configuration directory, with the
+/// fact that `CLAUDE_CONFIG_DIR` names another directory. Setup never links
+/// where the variable points; this fact is the one place it is read.
+fn with_variable(site: &Site, mut row: Row) -> Row {
+    let value = std::env::var(CLAUDE_CONFIG_DIR_VARIABLE).unwrap_or_default();
+    let (Some(home), Some(config_dir), Ok(working)) = (
+        site.home.as_deref(),
+        site.claude_config_dir.as_ref(),
+        std::env::current_dir(),
+    ) else {
+        return row;
+    };
+    if !value.is_empty()
+        && ConfigDir::named(Path::new(&value), home, &working).path != config_dir.path
+    {
+        row.facts.push(SetupFact::ConfigDirVariable { value });
+    }
+    row
+}
+
+const CLAUDE_CONFIG_DIR_VARIABLE: &str = "CLAUDE_CONFIG_DIR";
+
+/// The row of a link at `place`, with the rules behind it when it is
+/// written.
+fn link_row(site: &Site, change: Change, place: LinkPlace) -> Row {
     let Part::Link { target } = &change.part else {
         return Row::of(site, change);
     };
     let target = target.clone();
     let personal = target.ends_with("local/rules");
-    let home = site
-        .home
-        .as_deref()
-        .is_some_and(|home| change.file.starts_with(home));
     let mut row = Row::of(site, change);
     if row.action == SetupAction::Linked {
-        row.facts = rule_facts(&target, personal, home);
+        row.facts = rule_facts(&target, personal, place == LinkPlace::Home);
     }
     row
 }

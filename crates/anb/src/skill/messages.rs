@@ -6,7 +6,10 @@ use crate::report;
 use anb_core::binding::{BadBinding, Lines};
 use anb_core::config::{self, ConfigProblem, SettingsFile, Value};
 use anb_core::history::Commit;
-use anb_core::message::{Changes, Form, Location, Message, Referrer, Renamed, Span, Titled};
+use anb_core::message::{
+    Changes, ConfigDirFailure, ConfigDirSource, Form, Location, Message, Referrer, Renamed, Span,
+    Titled,
+};
 use anb_core::notebook::Reference;
 use anb_core::record::{Name, Type};
 use semver::Version;
@@ -501,6 +504,12 @@ fn refusals() -> Vec<Message> {
             file: "AGENTS.md".to_owned(),
         },
         Message::NoClaudeCode,
+        Message::NotClaudeConfigDir {
+            given: "~/.claude-team".to_owned(),
+            path: "/home/alice/.claude-team".to_owned(),
+            failure: ConfigDirFailure::NoClaudeJson,
+            source: ConfigDirSource::Flag,
+        },
         Message::NoLinks,
         Message::NoAuthor,
         Message::NoRecord {

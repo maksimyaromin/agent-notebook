@@ -12,11 +12,17 @@ use anb_core::check::{Change, Repair};
 use anb_core::config::{self, ConfigProblem, SettingsFile, Value};
 use anb_core::context::{self, BoundRecord, Session, SessionTask, Task, Touch};
 use anb_core::history::Commit;
-use anb_core::message::{Changes, Form, Level, Location, Message, Referrer, Renamed, Span, Titled};
+use anb_core::message::{
+    Changes, ConfigDirFailure, ConfigDirSource, Form, Level, Location, Message, Referrer, Renamed,
+    Span, Titled,
+};
 use anb_core::migrate::{FieldChange, FileText, Rewrite};
 use anb_core::notebook::{Place, Reference};
 use anb_core::record::{Entry, Name, Type};
-use anb_core::write::{AuthorSource, GitChange, NextStep, Replaced, Reply, WorkingFiles, Written};
+use anb_core::write::{
+    AuthorSource, GitChange, NextStep, Replaced, Reply, SetupAction, SetupFact, SetupFile,
+    WorkingFiles, Written,
+};
 use semver::Version;
 use std::fmt::Write as _;
 
@@ -134,6 +140,39 @@ fn messages() -> Vec<Message> {
                 applies: None,
             },
         ),
+        bad_config(
+            SettingsFile::Team,
+            ConfigProblem::BadValue {
+                key: "claude-config-dir".to_owned(),
+                value: Value::String("claude-team".to_owned()),
+                form: config::Form::Directory,
+                applies: None,
+            },
+        ),
+        Message::NotClaudeConfigDir {
+            given: "~/.claude-team".to_owned(),
+            path: "/home/alice/.claude-team".to_owned(),
+            failure: ConfigDirFailure::NoClaudeJson,
+            source: ConfigDirSource::Flag,
+        },
+        Message::NotClaudeConfigDir {
+            given: "~/.claude-team".to_owned(),
+            path: "/home/alice/.claude-team".to_owned(),
+            failure: ConfigDirFailure::Missing,
+            source: ConfigDirSource::Setting,
+        },
+        Message::NotClaudeConfigDir {
+            given: "/opt/claude".to_owned(),
+            path: "/opt/claude".to_owned(),
+            failure: ConfigDirFailure::NotADirectory,
+            source: ConfigDirSource::Flag,
+        },
+        Message::NotClaudeConfigDir {
+            given: "~/.claude".to_owned(),
+            path: "/home/alice/.claude".to_owned(),
+            failure: ConfigDirFailure::Missing,
+            source: ConfigDirSource::Default,
+        },
         bad_config(
             SettingsFile::Team,
             ConfigProblem::NotASetting {
@@ -963,6 +1002,53 @@ fn replies() -> String {
             to: ".agent-notebook/local/decisions/decision.search-vendor-shortlist.md".to_owned(),
             git: GitChange::DeletedFile,
         },
+        Reply::SetUp {
+            found: Vec::new(),
+            found_nothing: false,
+            files: vec![
+                SetupFile {
+                    file: "~/.agent-notebook/config.toml".to_owned(),
+                    action: SetupAction::Wrote,
+                    target: None,
+                    facts: vec![SetupFact::Setting {
+                        key: "claude-config-dir".to_owned(),
+                        value: "\"~/.claude-team\"".to_owned(),
+                    }],
+                },
+                SetupFile {
+                    file: "~/.claude/rules/agent-notebook".to_owned(),
+                    action: SetupAction::Removed,
+                    target: None,
+                    facts: Vec::new(),
+                },
+                SetupFile {
+                    file: "~/.claude-team/rules/agent-notebook".to_owned(),
+                    action: SetupAction::Linked,
+                    target: Some("~/.agent-notebook/rules".to_owned()),
+                    facts: vec![
+                        SetupFact::NoRules { personal: false },
+                        SetupFact::ConfigDirVariable {
+                            value: "/home/alice/.claude-work".to_owned(),
+                        },
+                    ],
+                },
+            ],
+            check: false,
+        },
+        Reply::SetUp {
+            found: vec![".claude/".to_owned()],
+            found_nothing: false,
+            files: vec![SetupFile {
+                file: "~/.claude/rules/agent-notebook".to_owned(),
+                action: SetupAction::Skipped,
+                target: None,
+                facts: vec![SetupFact::NotClaudeConfigDir {
+                    directory: "~/.claude".to_owned(),
+                    failure: ConfigDirFailure::Missing,
+                }],
+            }],
+            check: false,
+        },
         Reply::Moved {
             record: name("decision.emails-are-in-english"),
             from: ".agent-notebook/local/decisions/decision.emails-are-in-english.md".to_owned(),
@@ -1382,6 +1468,21 @@ fn wizard_texts() -> String {
     lines.join("\n")
 }
 
+/// `count` missing links, among them with `global` the one to the global
+/// notebook's rules: the session's configuration directory, and the one
+/// setup links into when it is another.
+fn missing(count: usize, global: Option<(&str, Option<&str>)>) -> catalog::MissingLinks {
+    catalog::MissingLinks {
+        count,
+        global: global.map(
+            |(config_dir, setup_config_dir)| catalog::MissingGlobalLink {
+                config_dir: config_dir.to_owned(),
+                setup_config_dir: setup_config_dir.map(str::to_owned),
+            },
+        ),
+    }
+}
+
 /// Every session text: the session start in each of its forms, the first
 /// touch with every fact a binding can bring, and the prompt's lines.
 #[allow(clippy::too_many_lines)]
@@ -1514,10 +1615,24 @@ fn session_texts() -> String {
             matched("decision.git-answers-in-one-second"),
             matched("decision.git-answers-in-five-seconds"),
         ]),
-        catalog::hook_session_start(&started, ".agent-notebook", 1, None, 10_000),
-        catalog::hook_session_start(&started, ".agent-notebook", 2, None, 10_000),
-        catalog::hook_session_start(&started, ".agent-notebook", 0, None, 600),
-        catalog::hook_session_start(&many_rules, ".agent-notebook", 0, None, 400),
+        catalog::hook_session_start(&started, ".agent-notebook", &missing(1, None), None, 10_000),
+        catalog::hook_session_start(&started, ".agent-notebook", &missing(2, None), None, 10_000),
+        catalog::hook_session_start(
+            &started,
+            ".agent-notebook",
+            &missing(2, Some(("~/.claude", None))),
+            None,
+            10_000,
+        ),
+        catalog::hook_session_start(
+            &started,
+            ".agent-notebook",
+            &missing(1, Some(("~/.claude-team", Some("~/.claude")))),
+            None,
+            10_000,
+        ),
+        catalog::hook_session_start(&started, ".agent-notebook", &missing(0, None), None, 600),
+        catalog::hook_session_start(&many_rules, ".agent-notebook", &missing(0, None), None, 400),
         catalog::hook_first_touch(&one, false, 10_000).lines,
         catalog::hook_first_touch(&touched, true, 400).lines,
         vec![catalog::UNREADABLE_NOTEBOOK.to_owned()],

@@ -641,12 +641,125 @@ mod rules {
         .unwrap();
     }
 
-    fn session_text(repository: &Repository) -> String {
-        let event = event(repository, "session-start-startup");
+    /// The session-start text of a Claude Code session whose transcript is
+    /// `transcript`, run with the home directory `home` in the repository.
+    fn session_text_of(repository: &Repository, transcript: Option<&str>) -> String {
+        let mut event = event(repository, "session-start-startup");
+        match transcript {
+            Some(path) => event["transcript_path"] = json!(path),
+            None => {
+                event.as_object_mut().unwrap().remove("transcript_path");
+            }
+        }
         added(
             &repository.hook_at_home(&event, &repository.root().join("home")),
             &event,
         )
+    }
+
+    /// The transcript of a session whose configuration directory is
+    /// `directory` of the home directory.
+    fn transcript_in(repository: &Repository, directory: &str) -> String {
+        repository
+            .root()
+            .join("home")
+            .join(directory)
+            .join("projects/-home-user-my-project/b77fd00e.jsonl")
+            .to_str()
+            .unwrap()
+            .to_owned()
+    }
+
+    fn session_text(repository: &Repository) -> String {
+        session_text_of(repository, Some(&transcript_in(repository, ".claude")))
+    }
+
+    /// The link to the global notebook's rules in `directory` of the home
+    /// directory.
+    fn link_global_in(repository: &Repository, directory: &str) {
+        let home = repository.root().join("home");
+        fs::create_dir_all(home.join(directory).join("rules")).unwrap();
+        symlink(
+            home.join(".agent-notebook/rules"),
+            home.join(directory).join("rules/agent-notebook"),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn behind_the_global_link_of_the_session_s_configuration_directory_are_left_out() {
+        let repository = with_three_kinds_of_rules();
+        rules_delivered(&repository, "native");
+        link_shared(&repository);
+        link_local(&repository);
+        link_global_in(&repository, "cc");
+        assert_eq!(
+            session_text_of(&repository, Some(&transcript_in(&repository, "cc"))),
+            "agent-notebook: no current task"
+        );
+    }
+
+    #[test]
+    fn behind_a_global_link_in_another_configuration_directory_are_listed_and_both_are_named() {
+        let repository = with_three_kinds_of_rules();
+        rules_delivered(&repository, "native");
+        link_shared(&repository);
+        link_local(&repository);
+        link_global(&repository);
+        assert_eq!(
+            session_text_of(&repository, Some(&transcript_in(&repository, "cc"))),
+            "agent-notebook: no current task
+
+Your rules (1), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
+  Never push without a green test run
+
+Run `anb setup`: 1 link for rules is missing.
+This session runs Claude Code from ~/cc, and anb links your global rules into ~/.claude: `anb setup --global --rules native --claude-config-dir ~/cc` moves the link here."
+        );
+    }
+
+    #[test]
+    fn of_a_session_whose_configuration_directory_is_unknown_are_listed_and_no_link_is_missing() {
+        let repository = with_three_kinds_of_rules();
+        rules_delivered(&repository, "native");
+        link_shared(&repository);
+        link_local(&repository);
+        link_global(&repository);
+        let unknown = [
+            None,
+            Some("relative/projects/p/s.jsonl".to_owned()),
+            Some(
+                repository
+                    .root()
+                    .join("home/.claude/sessions/s.jsonl")
+                    .to_str()
+                    .unwrap()
+                    .to_owned(),
+            ),
+        ];
+        for transcript in unknown {
+            assert_eq!(
+                session_text_of(&repository, transcript.as_deref()),
+                "agent-notebook: no current task
+
+Your rules (1), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
+  Never push without a green test run",
+                "{transcript:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn of_a_transcript_from_the_home_directory_are_judged_by_its_directory() {
+        let repository = with_three_kinds_of_rules();
+        rules_delivered(&repository, "native");
+        link_shared(&repository);
+        link_local(&repository);
+        link_global_in(&repository, "cc");
+        assert_eq!(
+            session_text_of(&repository, Some("~/cc/projects/p/s.jsonl")),
+            "agent-notebook: no current task"
+        );
     }
 
     const SHARED: &str = "Rules of this repository (2). Each is a file in .agent-notebook/rules/ that gives its reason.
@@ -717,7 +830,8 @@ Your rules (2), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
   Answer in short sentences
   Never push without a green test run
 
-Run `anb setup`: 2 links for rules are missing."
+Run `anb setup`: 2 links for rules are missing.
+The link to your global rules goes in ~/.claude/rules/."
         );
     }
 
@@ -734,7 +848,8 @@ Run `anb setup`: 2 links for rules are missing."
 Your rules (1), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
   Never push without a green test run
 
-Run `anb setup`: 2 links for rules are missing."
+Run `anb setup`: 2 links for rules are missing.
+The link to your global rules goes in ~/.claude/rules/."
             )
         );
     }

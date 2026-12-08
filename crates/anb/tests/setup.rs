@@ -57,7 +57,12 @@ impl Repository {
     }
 
     fn anb(&self, args: &[&str]) -> Output {
-        Command::new(env!("CARGO_BIN_EXE_anb"))
+        self.command(args).output().expect("the binary runs")
+    }
+
+    fn command(&self, args: &[&str]) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_anb"));
+        command
             .current_dir(self.root())
             .args(args)
             .env("HOME", self.home.path())
@@ -65,8 +70,28 @@ impl Repository {
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env_remove("ANB_NOTEBOOK")
             .env_remove("NO_COLOR")
-            .output()
-            .expect("the binary runs")
+            .env_remove("CLAUDE_CONFIG_DIR");
+        command
+    }
+
+    /// Makes `directory` of the home directory a configuration directory
+    /// of Claude Code: one that holds the `.claude.json` Claude Code
+    /// creates when it first starts there.
+    fn claude_started_in(&self, directory: &str) {
+        let directory = self.home.path().join(directory);
+        fs::create_dir_all(&directory).unwrap();
+        fs::write(directory.join(".claude.json"), "{}\n").unwrap();
+    }
+
+    /// Makes `~/.claude` Claude Code's configuration directory as it is
+    /// without `CLAUDE_CONFIG_DIR`: `.claude.json` lies beside it.
+    fn claude_started(&self) {
+        fs::write(self.home.path().join(".claude.json"), "{}\n").unwrap();
+    }
+
+    /// The global notebook's settings file.
+    fn global_settings(&self) -> String {
+        fs::read_to_string(self.home.path().join(".agent-notebook/config.toml")).unwrap()
     }
 
     /// Runs `anb` and expects it to succeed.
@@ -779,6 +804,7 @@ const BOUND_RULE: &str = "---\ntitle: The cart total is computed on the server\n
 
 fn with_claude_and_rules() -> Repository {
     let repository = Repository::new();
+    repository.claude_started();
     repository.write(".claude/settings.local.json", "{}\n");
     repository.write(".agent-notebook/config.toml", "format = 2\n");
     repository.write(".agent-notebook/.gitignore", "local/\n");
@@ -906,6 +932,7 @@ mod global {
     #[test]
     fn creates_the_global_notebook_and_links_its_rules_and_unlinks_them() {
         let repository = Repository::new();
+        repository.claude_started();
         repository.setup(&["setup", "--global", "--rules", "native"]);
         let home = repository.home.path();
         assert_eq!(
@@ -921,6 +948,7 @@ mod global {
     #[test]
     fn links_its_rules_by_the_global_notebook_s_full_path() {
         let repository = Repository::new();
+        repository.claude_started();
         let printed = repository.setup(&["setup", "--global", "--rules", "native"]);
         let home = repository.home.path();
         assert_eq!(
@@ -933,6 +961,396 @@ mod global {
             ),
             "{printed}"
         );
+    }
+}
+
+mod claude_s_configuration_directory {
+    use super::*;
+
+    #[test]
+    fn named_by_the_flag_receives_the_link_and_is_recorded() {
+        let repository = Repository::new();
+        repository.claude_started_in("cc");
+        repository.setup(&[
+            "setup",
+            "--global",
+            "--rules",
+            "native",
+            "--claude-config-dir",
+            "~/cc",
+        ]);
+        let home = repository.home.path();
+        assert_eq!(
+            fs::read_link(home.join("cc/rules/agent-notebook")).unwrap(),
+            home.join(".agent-notebook/rules")
+        );
+        assert_eq!(
+            repository.global_settings(),
+            "format = 2\nclaude-config-dir = \"~/cc\"\n"
+        );
+        assert!(!home.join(".claude").exists());
+    }
+
+    #[test]
+    fn recorded_is_where_a_later_global_setup_without_the_flag_links() {
+        let repository = Repository::new();
+        repository.claude_started_in("cc");
+        repository.setup(&["setup", "--global", "--claude-config-dir", "~/cc"]);
+        repository.setup(&["setup", "--global", "--rules", "native"]);
+        let home = repository.home.path();
+        assert!(home.join("cc/rules/agent-notebook").is_symlink());
+        assert!(!home.join(".claude").exists());
+    }
+
+    #[test]
+    fn recorded_is_where_global_remove_takes_the_link_out_and_the_record_stays() {
+        let repository = Repository::new();
+        repository.claude_started_in("cc");
+        repository.setup(&[
+            "setup",
+            "--global",
+            "--rules",
+            "native",
+            "--claude-config-dir",
+            "~/cc",
+        ]);
+        let printed = repository.setup(&["setup", "--global", "--remove"]);
+        assert_eq!(printed, "     Removed ~/cc/rules/agent-notebook\n");
+        assert!(
+            !repository
+                .home
+                .path()
+                .join("cc/rules/agent-notebook")
+                .exists()
+        );
+        assert!(
+            repository
+                .global_settings()
+                .contains("claude-config-dir = \"~/cc\"")
+        );
+    }
+
+    #[test]
+    fn named_with_remove_has_its_link_taken_out_and_records_nothing() {
+        let repository = Repository::new();
+        repository.claude_started_in("cc");
+        repository.setup(&[
+            "setup",
+            "--global",
+            "--rules",
+            "native",
+            "--claude-config-dir",
+            "~/cc",
+        ]);
+        repository.setup(&[
+            "setup",
+            "--global",
+            "--remove",
+            "--claude-config-dir",
+            "~/elsewhere",
+        ]);
+        assert!(
+            repository
+                .home
+                .path()
+                .join("cc/rules/agent-notebook")
+                .is_symlink()
+        );
+        assert!(
+            repository
+                .global_settings()
+                .contains("claude-config-dir = \"~/cc\"")
+        );
+    }
+
+    #[test]
+    fn named_anew_moves_the_link_from_the_recorded_one() {
+        for rules in [&["--rules", "native"][..], &[]] {
+            let repository = Repository::new();
+            repository.claude_started_in("cc1");
+            repository.claude_started_in("cc2");
+            repository.setup(&[
+                "setup",
+                "--global",
+                "--rules",
+                "native",
+                "--claude-config-dir",
+                "~/cc1",
+            ]);
+            let mut args = vec!["setup", "--global", "--claude-config-dir", "~/cc2"];
+            args.extend(rules);
+            let printed = repository.setup(&args);
+            let home = repository.home.path();
+            assert!(!home.join("cc1/rules/agent-notebook").exists(), "{rules:?}");
+            assert_eq!(
+                fs::read_link(home.join("cc2/rules/agent-notebook")).unwrap(),
+                home.join(".agent-notebook/rules"),
+                "{rules:?}"
+            );
+            assert!(
+                repository
+                    .global_settings()
+                    .contains("claude-config-dir = \"~/cc2\""),
+                "{rules:?}"
+            );
+            assert!(
+                printed.contains("Removed ~/cc1/rules/agent-notebook"),
+                "{printed}"
+            );
+            assert!(
+                printed.contains("Linked ~/cc2/rules/agent-notebook"),
+                "{printed}"
+            );
+        }
+    }
+
+    #[test]
+    fn named_anew_without_rules_writes_no_link_where_none_stood() {
+        let repository = Repository::new();
+        repository.claude_started_in("cc1");
+        repository.claude_started_in("cc2");
+        repository.setup(&["setup", "--global", "--claude-config-dir", "~/cc1"]);
+        repository.setup(&["setup", "--global", "--claude-config-dir", "~/cc2"]);
+        assert!(!repository.home.path().join("cc2/rules").exists());
+    }
+
+    #[test]
+    fn named_as_the_default_takes_the_record_out() {
+        let repository = Repository::new();
+        repository.claude_started_in("cc");
+        repository.claude_started();
+        repository.setup(&["setup", "--global", "--claude-config-dir", "~/cc"]);
+        let printed = repository.setup(&["setup", "--global", "--claude-config-dir", "~/.claude"]);
+        assert_eq!(repository.global_settings(), "format = 2\n");
+        assert!(
+            printed.contains("claude-config-dir removed; its default applies"),
+            "{printed}"
+        );
+    }
+
+    #[test]
+    fn named_relative_to_the_working_directory_is_recorded_from_the_home_directory() {
+        let repository = Repository::new();
+        repository.claude_started_in("cc");
+        let output = Command::new(env!("CARGO_BIN_EXE_anb"))
+            .current_dir(repository.home.path())
+            .args(["setup", "--global", "--claude-config-dir", "cc"])
+            .env("HOME", repository.home.path())
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env_remove("CLAUDE_CONFIG_DIR")
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(0), "{output:?}");
+        assert!(
+            repository
+                .global_settings()
+                .contains("claude-config-dir = \"~/cc\"")
+        );
+    }
+
+    #[test]
+    fn named_without_global_is_a_usage_error() {
+        let repository = Repository::new();
+        repository.claude_started_in("cc");
+        let output = repository.anb(&["setup", "--claude-config-dir", "~/cc"]);
+        assert_eq!(output.status.code(), Some(2), "{output:?}");
+        assert!(stderr(&output).contains("--global"), "{output:?}");
+        assert!(!repository.exists(".agent-notebook"));
+    }
+
+    /// A Claude Code project with rules, on a machine whose global notebook
+    /// records `~/cc` as Claude Code's configuration directory.
+    fn recording_cc() -> Repository {
+        let repository = with_claude_and_rules();
+        repository.claude_started_in("cc");
+        let settings = repository.home.path().join(".agent-notebook/config.toml");
+        fs::create_dir_all(settings.parent().unwrap()).unwrap();
+        fs::write(settings, "format = 2\nclaude-config-dir = \"~/cc\"\n").unwrap();
+        repository
+    }
+
+    #[test]
+    fn recorded_is_where_a_project_setup_links_the_global_rules() {
+        let repository = recording_cc();
+        fs::remove_file(repository.home.path().join(".claude.json")).unwrap();
+        let printed = repository.setup(&["setup", "--rules", "native"]);
+        assert!(
+            printed.contains("      Linked ~/cc/rules/agent-notebook -> ~/.agent-notebook/rules\n"),
+            "{printed}"
+        );
+        assert!(!repository.home.path().join(".claude").exists());
+    }
+
+    #[test]
+    fn recorded_is_where_the_link_a_project_s_remove_keeps_stands() {
+        let repository = recording_cc();
+        repository.setup(&["setup", "--rules", "native"]);
+        let printed = repository.setup(&["setup", "--remove"]);
+        assert!(
+            printed.ends_with(
+                "        Kept ~/cc/rules/agent-notebook, which every project on this machine loads; `anb setup --global --remove` removes it\n"
+            ),
+            "{printed}"
+        );
+    }
+
+    /// The line of a `--json` setup reply for `file`.
+    fn row(reply: &serde_json::Value, file: &str) -> serde_json::Value {
+        reply["files"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["file"] == file)
+            .cloned()
+            .unwrap_or_else(|| panic!("no line for {file}: {reply}"))
+    }
+
+    #[test]
+    fn that_is_not_one_skips_only_the_global_link_of_a_project_setup() {
+        let repository = Repository::new();
+        repository.write(".claude/settings.local.json", "{}\n");
+        let output = repository.anb(&["--json", "setup", "--rules", "native"]);
+        assert_eq!(output.status.code(), Some(0), "{output:?}");
+        assert!(repository.exists(".claude/rules/agent-notebook"));
+        assert!(repository.exists(".claude/rules/agent-notebook-local"));
+        assert!(!repository.home.path().join(".claude").exists());
+        let link = row(&json(&stdout(&output)), "~/.claude/rules/agent-notebook");
+        assert_eq!(link["action"], "skipped");
+        assert_eq!(
+            link["facts"],
+            serde_json::json!([{
+                "fact": "not-claude-config-dir",
+                "directory": "~/.claude",
+                "failure": "missing"
+            }])
+        );
+        let checked = repository.anb(&["setup", "--check"]);
+        assert_eq!(checked.status.code(), Some(0), "{checked:?}");
+    }
+
+    /// The facts of the global link's line when `anb setup --global --rules
+    /// native` runs with `CLAUDE_CONFIG_DIR` set to `variable`.
+    fn facts_with_variable(repository: &Repository, variable: &Path) -> serde_json::Value {
+        let output = repository
+            .command(&["--json", "setup", "--global", "--rules", "native"])
+            .env("CLAUDE_CONFIG_DIR", variable)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(0), "{output:?}");
+        row(&json(&stdout(&output)), "~/.claude/rules/agent-notebook")["facts"].clone()
+    }
+
+    #[test]
+    fn named_otherwise_by_the_variable_is_not_followed_and_the_reply_says_so() {
+        let repository = Repository::new();
+        repository.claude_started();
+        let other = repository.home.path().join("other");
+        let facts = facts_with_variable(&repository, &other);
+        assert!(
+            repository
+                .home
+                .path()
+                .join(".claude/rules/agent-notebook")
+                .is_symlink()
+        );
+        assert!(!other.exists());
+        let variable: Vec<&serde_json::Value> = facts
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|fact| fact["fact"] == "config-dir-variable")
+            .collect();
+        assert_eq!(
+            variable,
+            [&serde_json::json!({
+                "fact": "config-dir-variable",
+                "value": other.to_str().unwrap()
+            })]
+        );
+    }
+
+    #[test]
+    fn named_alike_by_the_variable_adds_nothing_to_the_reply() {
+        let repository = Repository::new();
+        repository.claude_started();
+        let facts = facts_with_variable(&repository, &repository.home.path().join(".claude"));
+        assert!(
+            facts
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|fact| fact["fact"] != "config-dir-variable"),
+            "{facts}"
+        );
+    }
+
+    /// The global setup `args` names, refused with nothing written and no
+    /// directory created.
+    fn refused(repository: &Repository, args: &[&str]) {
+        let before = fs::read_dir(repository.home.path()).unwrap().count();
+        let output = repository.anb(args);
+        assert_eq!(refusal(&output), "not-claude-config-dir", "{args:?}");
+        assert_eq!(
+            fs::read_dir(repository.home.path()).unwrap().count(),
+            before,
+            "{args:?}"
+        );
+        assert!(!repository.home.path().join(".agent-notebook").exists());
+    }
+
+    #[test]
+    fn is_refused_where_the_path_does_not_exist() {
+        let repository = Repository::new();
+        refused(
+            &repository,
+            &["setup", "--global", "--claude-config-dir", "~/cc"],
+        );
+    }
+
+    #[test]
+    fn is_refused_where_the_path_is_a_file() {
+        let repository = Repository::new();
+        fs::write(repository.home.path().join("cc"), "").unwrap();
+        refused(
+            &repository,
+            &["setup", "--global", "--claude-config-dir", "~/cc"],
+        );
+    }
+
+    #[test]
+    fn is_refused_where_the_directory_holds_no_claude_json() {
+        let repository = Repository::new();
+        fs::create_dir(repository.home.path().join("cc")).unwrap();
+        refused(
+            &repository,
+            &[
+                "setup",
+                "--global",
+                "--rules",
+                "native",
+                "--claude-config-dir",
+                "~/cc",
+            ],
+        );
+        assert!(!repository.home.path().join("cc/rules").exists());
+    }
+
+    #[test]
+    fn is_refused_by_default_where_claude_code_never_started() {
+        let repository = Repository::new();
+        refused(&repository, &["setup", "--global", "--rules", "native"]);
+        assert!(!repository.home.path().join(".claude").exists());
+    }
+
+    #[test]
+    fn recorded_and_gone_is_refused_and_names_the_record() {
+        let repository = Repository::new();
+        repository.claude_started_in("cc");
+        repository.setup(&["setup", "--global", "--claude-config-dir", "~/cc"]);
+        fs::remove_dir_all(repository.home.path().join("cc")).unwrap();
+        let output = repository.anb(&["setup", "--global", "--rules", "native"]);
+        assert_eq!(refusal(&output), "not-claude-config-dir");
+        assert!(stderr(&output).contains("config.toml"), "{output:?}");
     }
 }
 
@@ -1209,6 +1627,7 @@ mod the_home_link {
     #[test]
     fn stays_after_a_project_s_remove_which_names_the_command_that_takes_it_out() {
         let repository = Repository::new();
+        repository.claude_started();
         repository.write(".claude/settings.local.json", "{}\n");
         repository.setup(&["setup", "--rules", "native"]);
         let printed = repository.setup(&["setup", "--remove"]);
@@ -1230,6 +1649,7 @@ mod the_home_link {
     #[test]
     fn goes_with_global_remove() {
         let repository = Repository::new();
+        repository.claude_started();
         repository.setup(&["setup", "--global", "--rules", "native"]);
         let printed = repository.setup(&["setup", "--global", "--remove"]);
         let home = repository.home.path();

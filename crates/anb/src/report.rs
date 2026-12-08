@@ -702,6 +702,7 @@ fn place(message: &Message) -> Place {
         | Message::SkillDiffers { .. }
         | Message::SkillNotManaged { .. }
         | Message::NoClaudeCode
+        | Message::NotClaudeConfigDir { .. }
         | Message::NoLinks
         | Message::NoConsent
         | Message::UnknownInstall { .. }

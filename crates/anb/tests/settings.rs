@@ -18,6 +18,17 @@ fn load_with(notebook: &[(&str, &str)], repository: &[(&str, &str)]) -> Config {
         &MemoryStorage::from_files(notebook.iter().copied()),
         &MemoryTree::from_files(repository.iter().copied()),
         ".agent-notebook",
+        false,
+    )
+}
+
+/// The settings of the global notebook whose files are `notebook`.
+fn load_global(notebook: &[(&str, &str)]) -> Config {
+    settings::load(
+        &MemoryStorage::from_files(notebook.iter().copied()),
+        &MemoryTree::new(),
+        "~/.agent-notebook",
+        true,
     )
 }
 
@@ -643,6 +654,108 @@ mod the_required_version {
         assert_eq!(
             load("format = 3\nmin-version = \"0.12.0\"\n").ensure_writable(&version("0.11.4")),
             Err(Box::new(refusal("0.12.0", "0.11.4")))
+        );
+    }
+}
+
+mod claude_s_configuration_directory {
+    use super::*;
+
+    #[test]
+    fn is_read_from_the_global_notebook_s_file() {
+        for written in ["~/.claude-team", "/opt/claude"] {
+            let config = load_global(&[(
+                "config.toml",
+                &format!("format = 2\nclaude-config-dir = \"{written}\"\n"),
+            )]);
+            assert_eq!(config.claude_config_dir.as_deref(), Some(written));
+            assert!(config.problems.is_empty(), "{:?}", config.problems);
+        }
+    }
+
+    #[test]
+    fn is_none_when_the_global_notebook_s_file_does_not_set_it() {
+        assert_eq!(
+            load_global(&[("config.toml", ONE_LINE)]).claude_config_dir,
+            None
+        );
+    }
+
+    #[test]
+    fn in_any_form_but_an_absolute_path_or_one_from_the_home_directory_is_reported() {
+        for written in ["claude-team", "./claude-team", "~claude", ""] {
+            let config = load_global(&[(
+                "config.toml",
+                &format!("claude-config-dir = \"{written}\"\n"),
+            )]);
+            assert_eq!(config.claude_config_dir, None, "{written}");
+            assert_eq!(
+                problems(&config),
+                vec![(
+                    SettingsFile::Team,
+                    ConfigProblem::BadValue {
+                        key: "claude-config-dir".to_owned(),
+                        value: Value::String(written.to_owned()),
+                        form: Form::Directory,
+                        applies: None,
+                    }
+                )],
+                "{written}"
+            );
+        }
+    }
+
+    #[test]
+    fn set_in_a_project_s_file_is_ignored() {
+        let config = load("format = 2\nclaude-config-dir = \"~/.claude-team\"\n");
+        assert_eq!(config.claude_config_dir, None);
+        assert_eq!(
+            problems(&config),
+            vec![(
+                SettingsFile::Team,
+                ConfigProblem::Ignored {
+                    key: "claude-config-dir".to_owned()
+                }
+            )]
+        );
+    }
+
+    #[test]
+    fn set_in_the_global_notebook_s_local_file_is_ignored() {
+        let config = load_global(&[
+            ("config.toml", ONE_LINE),
+            (
+                "local/config.toml",
+                "claude-config-dir = \"~/.claude-team\"\n",
+            ),
+        ]);
+        assert_eq!(config.claude_config_dir, None);
+        assert_eq!(
+            problems(&config),
+            vec![(
+                SettingsFile::Local,
+                ConfigProblem::Ignored {
+                    key: "claude-config-dir".to_owned()
+                }
+            )]
+        );
+    }
+
+    #[test]
+    fn set_in_an_extended_file_is_ignored() {
+        let config = load_with(
+            &[("config.toml", "extends = [\"a.toml\"]\n")],
+            &[("a.toml", "claude-config-dir = \"~/.claude-team\"\n")],
+        );
+        assert_eq!(config.claude_config_dir, None);
+        assert_eq!(
+            problems(&config),
+            vec![(
+                extended("a.toml"),
+                ConfigProblem::Ignored {
+                    key: "claude-config-dir".to_owned()
+                }
+            )]
         );
     }
 }

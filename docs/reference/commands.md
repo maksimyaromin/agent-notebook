@@ -30,6 +30,7 @@ anb setup [OPTIONS]
 | `--git-hook` | Run the check before every push from this clone |
 | `--extends <FILE>` | Add a settings file to `extends` |
 | `--global` | Create the global notebook; with --rules, link its rules where Claude Code loads them in every project, or remove that link |
+| `--claude-config-dir <DIR>` | Claude Code's configuration directory, where the link to the global notebook's rules goes, when it is not ~/.claude; recorded for every later setup |
 | `--remove` | Take out every part anb installed, or the parts of the agents named |
 | `--check` | List what setup would write, write nothing, and exit 1 when an installed part differs |
 

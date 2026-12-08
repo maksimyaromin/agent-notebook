@@ -12,6 +12,28 @@ use crate::record::{Name, Type};
 use semver::Version;
 use serde::{Serialize, Serializer};
 
+/// Why a directory is not Claude Code's configuration directory, which
+/// holds the `.claude.json` Claude Code creates when it first starts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ConfigDirFailure {
+    Missing,
+    NotADirectory,
+    NoClaudeJson,
+}
+
+/// What named Claude Code's configuration directory to `anb setup`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ConfigDirSource {
+    /// `--claude-config-dir`.
+    Flag,
+    /// `claude-config-dir` in the global notebook's settings.
+    Setting,
+    /// Neither: `~/.claude`.
+    Default,
+}
+
 /// A message serializes to its code, its level and its typed fields.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(remote = "Self", tag = "code", rename_all = "kebab-case")]
@@ -175,6 +197,15 @@ pub enum Message {
     /// `anb setup --rules native` was given while Claude Code is neither
     /// among the agents named nor installed.
     NoClaudeCode,
+    /// `anb setup --global` would link into a directory that is not
+    /// Claude Code's configuration directory. `given` is the directory as
+    /// `source` names it, `path` the absolute path it resolves to.
+    NotClaudeConfigDir {
+        given: String,
+        path: String,
+        failure: ConfigDirFailure,
+        source: ConfigDirSource,
+    },
     /// `anb setup --rules native` in a clone whose git does not make
     /// links: `core.symlinks` is false, so git checks a link out as a file
     /// that holds its target.

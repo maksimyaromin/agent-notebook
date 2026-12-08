@@ -6,7 +6,7 @@ use crate::fs_storage::{
     FsStorage, NOTEBOOK_DIR, NOTEBOOK_ENV, personal_root, project_anchor, user_root,
 };
 use crate::git::{self, GitHistory};
-use crate::harness::{ClaudeCode, Codex, Directories, Event, Hooks, Moment, Pi, RuleLinks};
+use crate::harness::{self, ClaudeCode, Codex, Directories, Event, Hooks, Moment, Pi, RuleLinks};
 use crate::prompter::Cliclack;
 use crate::report::{
     self, BindingStatus, Diagnostic, Format, Link, Referral, Report, View, WorkingFile,
@@ -288,6 +288,8 @@ struct SetupArgs {
     extends: Vec<String>,
     #[arg(long, conflicts_with_all = ["agents", "notebook"], help = catalog::SETUP_GLOBAL_HELP)]
     global: bool,
+    #[arg(long, value_name = "DIR", requires = "global", help = catalog::SETUP_CLAUDE_CONFIG_DIR_HELP)]
+    claude_config_dir: Option<PathBuf>,
     #[command(flatten)]
     instead: SetupInstead,
 }
@@ -528,7 +530,7 @@ fn run_update(start: &Origin, args: &UpdateArgs, json: bool) -> Result<ExitCode,
         let location = find_notebook(start, false)?;
         let tree = WorkingTree::open(location.root.clone());
         let storage = FsStorage::new(location.directory.clone());
-        let config = settings::load(&storage, &tree, &location.name);
+        let config = settings::load(&storage, &tree, &location.name, location.global);
         let Some(required) = config.unmet_min_version(&version) else {
             let required = config.min_version.map(|required| required.version);
             return print_replies(&[Reply::Unchanged { version, required }], json);
@@ -636,7 +638,7 @@ fn relative_name(root: &Path, directory: &Path) -> String {
 /// understands it.
 fn open(location: &NotebookDir, tree: &impl Tree) -> Result<(FsStorage, Config), Refusal> {
     let storage = FsStorage::new(location.directory.clone());
-    let config = settings::load(&storage, tree, &location.name);
+    let config = settings::load(&storage, tree, &location.name, location.global);
     ensure_current(&storage, &config, location)?;
     Ok((storage, config))
 }
@@ -1341,7 +1343,12 @@ fn run_migrate(start: &Origin, args: &MigrateArgs, json: bool) -> Result<ExitCod
 /// format 2 or newer already, or that holds the journals of a migration
 /// 0.10 did not finish.
 fn ensure_migratable(storage: &FsStorage, location: &NotebookDir) -> Result<(), Refusal> {
-    ensure_writable(&settings::load(storage, &MemoryTree::new(), &location.name))?;
+    ensure_writable(&settings::load(
+        storage,
+        &MemoryTree::new(),
+        &location.name,
+        location.global,
+    ))?;
     if let Some(format) = settings::format(storage).filter(|format| *format >= i64::from(FORMAT)) {
         return Err(Box::new(Message::CurrentFormat {
             format: u32::try_from(format).unwrap_or(u32::MAX),
@@ -1364,13 +1371,15 @@ fn ensure_migratable(storage: &FsStorage, location: &NotebookDir) -> Result<(), 
 /// Rewrites the parts 0.10 installed into the repository of the migrated
 /// notebook at `location`, as `anb setup` writes them.
 fn rewrite_installed(location: NotebookDir, json: bool) -> Result<ExitCode, Refusal> {
+    let home = std::env::var_os("HOME")
+        .filter(|home| !home.is_empty())
+        .map(PathBuf::from);
     let site = setup::Site {
         repository: location.root,
         notebook: location.directory,
         name: location.name,
-        home: std::env::var_os("HOME")
-            .filter(|home| !home.is_empty())
-            .map(PathBuf::from),
+        claude_config_dir: home.as_deref().map(setup::ConfigDir::recorded),
+        home,
     };
     match setup::migration(&site)? {
         Some(reply) => print_replies(&[reply], json),
@@ -1389,11 +1398,16 @@ fn run_setup(start: &Origin, args: &SetupArgs, json: bool) -> Result<ExitCode, R
                 directory: "~".to_owned(),
             }));
         };
+        let claude_config_dir = match &args.claude_config_dir {
+            Some(given) => setup::ConfigDir::named(given, &home, &start.directory),
+            None => setup::ConfigDir::recorded(&home),
+        };
         let site = setup::Site {
             notebook: home.join(NOTEBOOK_DIR),
             name: NOTEBOOK_DIR.to_owned(),
             repository: home.clone(),
             home: Some(home),
+            claude_config_dir: Some(claude_config_dir),
         };
         let setup = if args.instead.remove {
             setup::global_removal(&site)
@@ -1408,6 +1422,7 @@ fn run_setup(start: &Origin, args: &SetupArgs, json: bool) -> Result<ExitCode, R
         name: relative_name(&repository, &notebook),
         notebook,
         repository,
+        claude_config_dir: home.as_deref().map(setup::ConfigDir::recorded),
         home,
     };
     gate_setup(&site, args.instead.check, json)?;
@@ -1459,7 +1474,12 @@ fn gate_setup(site: &setup::Site, check: bool, json: bool) -> Result<(), Refusal
         return Ok(());
     }
     let tree = WorkingTree::open(site.repository.clone());
-    let config = settings::load(&FsStorage::new(site.notebook.clone()), &tree, &site.name);
+    let config = settings::load(
+        &FsStorage::new(site.notebook.clone()),
+        &tree,
+        &site.name,
+        false,
+    );
     if check {
         warn_reader(&config, json);
         Ok(())
@@ -1874,6 +1894,7 @@ fn brought(origin: &Origin, harness: &dyn Hooks, event: &Event) -> Brought {
         notebook: &notebook,
         tree: &tree,
         session,
+        config_dir: event.config_dir.as_deref(),
         requirement: requirement.as_ref(),
     };
     let lines = match &event.moment {
@@ -1907,6 +1928,8 @@ struct Hook<'a> {
     notebook: &'a Notebook,
     tree: &'a WorkingTree,
     session: Option<&'a str>,
+    /// The configuration directory the harness runs the session from.
+    config_dir: Option<&'a Path>,
     /// The notebook's `min-version`, when this anb does not meet it.
     requirement: Option<&'a Requirement>,
 }
@@ -1937,7 +1960,7 @@ impl Hook<'_> {
         Ok(catalog::hook_session_start(
             &facts,
             &self.location.name,
-            listed.missing_links,
+            &listed.missing,
             self.requirement,
             self.harness.cap(),
         ))
@@ -2023,7 +2046,9 @@ impl Hook<'_> {
     }
 
     /// The kinds of rules this hook lists itself: none when the settings
-    /// switch rules off, else each kind no link hands to the harness.
+    /// switch rules off, else each kind no link hands to the harness. The
+    /// link to the global notebook's rules is looked for in the
+    /// configuration directory of the session, wherever setup put it.
     fn listed_rules(&self) -> Listed {
         let home = std::env::var_os("HOME")
             .filter(|home| !home.is_empty())
@@ -2032,34 +2057,56 @@ impl Hook<'_> {
             repository: &self.location.root,
             notebook: &self.location.directory,
             home: home.as_deref(),
+            config_dir: self.config_dir,
         });
         let rules = self.config.delivery.rules;
         let off = rules == RulesDelivery::Off;
         let linked = links.unwrap_or(RuleLinks {
             shared: false,
             local: false,
-            global: false,
+            global: None,
         });
         Listed {
             shared: !off && !linked.shared,
             local: !off && !linked.local,
-            global: !off && !linked.global,
-            missing_links: match (rules, links) {
-                (RulesDelivery::Native, Some(links)) => links.missing(),
-                _ => 0,
+            global: !off && linked.global != Some(true),
+            missing: match (rules, links) {
+                (RulesDelivery::Native, Some(links)) => catalog::MissingLinks {
+                    count: links.missing(),
+                    global: self
+                        .config_dir
+                        .zip(home.as_deref())
+                        .filter(|_| links.global == Some(false))
+                        .map(|(config_dir, home)| missing_global_link(config_dir, home)),
+                },
+                _ => catalog::MissingLinks::default(),
             },
         }
     }
 }
 
-/// The kinds of rules a hook lists, and how many links that should hand
-/// the others to the harness are not there.
-#[derive(Clone, Copy)]
+/// Where the missing link to the global notebook's rules goes for a
+/// session run from `config_dir`, and where setup writes it when that is
+/// another directory.
+fn missing_global_link(config_dir: &Path, home: &Path) -> catalog::MissingGlobalLink {
+    let recorded = setup::ConfigDir::recorded(home);
+    let from_home = |path: &Path| match path.strip_prefix(home) {
+        Ok(inside) => format!("~/{}", harness::shown(inside)),
+        Err(_) => harness::shown(path),
+    };
+    catalog::MissingGlobalLink {
+        config_dir: from_home(config_dir),
+        setup_config_dir: (recorded.path != config_dir).then(|| from_home(&recorded.path)),
+    }
+}
+
+/// The kinds of rules a hook lists, and the links that should hand the
+/// others to the harness and are not there.
 struct Listed {
     shared: bool,
     local: bool,
     global: bool,
-    missing_links: usize,
+    missing: catalog::MissingLinks,
 }
 
 /// The global notebook, when it exists, is not the project's own and is

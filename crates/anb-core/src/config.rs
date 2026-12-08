@@ -122,6 +122,9 @@ pub enum Form {
     /// A version as `anb --version` prints it: three numbers and, for a
     /// pre-release, its suffix.
     Version,
+    /// An absolute path, or a path from the home directory that starts
+    /// with `~/`.
+    Directory,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -208,6 +211,9 @@ pub struct Config {
     pub close: CloseSettings,
     pub check: CheckSettings,
     pub fields: BTreeMap<String, DeclaredField>,
+    /// Claude Code's configuration directory as the global notebook's file
+    /// names it; `None` for `~/.claude`.
+    pub claude_config_dir: Option<String>,
     /// What the files held that the format does not take.
     pub problems: Vec<Message>,
 }
@@ -243,6 +249,7 @@ impl Default for Config {
                 deny: Vec::new(),
             },
             fields: BTreeMap::new(),
+            claude_config_dir: None,
             problems: Vec::new(),
         }
     }
@@ -253,16 +260,19 @@ impl Config {
     /// the defaults. `read_extended` is asked for each path of `extends`
     /// that stays inside the repository, in the order they are listed.
     /// `directory` is the notebook's directory from the repository root, as
-    /// messages name it.
+    /// messages name it; `global` when it is the global notebook, whose own
+    /// file alone may set what belongs to the machine.
     #[must_use]
     pub fn from_layers(
         directory: &str,
+        global: bool,
         team: Content,
         local: Content,
         mut read_extended: impl FnMut(&str) -> Content,
     ) -> Config {
         let mut layering = Layering {
             directory: directory.to_owned(),
+            global,
             ..Layering::default()
         };
         layering.config.team_file = format!("{directory}/{TEAM_FILE}");
@@ -328,6 +338,9 @@ struct Setting {
     form: Form,
     /// Whether the local file may set it: it changes one person's sessions.
     local: bool,
+    /// Whether the global notebook's own file alone may set it: it names a
+    /// place on this machine, which no team and no methodology knows.
+    global_only: bool,
     /// Sets the value, or returns `false` when it does not have the form.
     set: fn(&mut Config, &Value) -> bool,
     current: fn(&Config) -> Option<Value>,
@@ -338,6 +351,7 @@ const SETTINGS: &[Setting] = &[
         key: FORMAT_KEY,
         form: Form::Format,
         local: false,
+        global_only: false,
         set: |config, value| assign(format(value), &mut config.format),
         current: |config| Some(integer(config.format)),
     },
@@ -345,6 +359,7 @@ const SETTINGS: &[Setting] = &[
         key: "delivery.rules",
         form: Form::OneOf(&["list", "native", "off"]),
         local: false,
+        global_only: false,
         set: |config, value| assign(rules_delivery(value), &mut config.delivery.rules),
         current: |config| {
             Some(Value::String(
@@ -361,6 +376,7 @@ const SETTINGS: &[Setting] = &[
         key: "delivery.session-start",
         form: Form::Boolean,
         local: true,
+        global_only: false,
         set: |config, value| assign(boolean(value), &mut config.delivery.session_start),
         current: |config| Some(Value::Boolean(config.delivery.session_start)),
     },
@@ -368,6 +384,7 @@ const SETTINGS: &[Setting] = &[
         key: "delivery.first-touch",
         form: Form::Boolean,
         local: true,
+        global_only: false,
         set: |config, value| assign(boolean(value), &mut config.delivery.first_touch),
         current: |config| Some(Value::Boolean(config.delivery.first_touch)),
     },
@@ -375,6 +392,7 @@ const SETTINGS: &[Setting] = &[
         key: "delivery.prompt",
         form: Form::Boolean,
         local: true,
+        global_only: false,
         set: |config, value| assign(boolean(value), &mut config.delivery.prompt),
         current: |config| Some(Value::Boolean(config.delivery.prompt)),
     },
@@ -382,6 +400,7 @@ const SETTINGS: &[Setting] = &[
         key: "limits.rules",
         form: Form::Count,
         local: false,
+        global_only: false,
         set: |config, value| assign(count(value), &mut config.limits.rules),
         current: |config| Some(integer(config.limits.rules)),
     },
@@ -389,6 +408,7 @@ const SETTINGS: &[Setting] = &[
         key: "limits.prompt",
         form: Form::Count,
         local: true,
+        global_only: false,
         set: |config, value| assign(count(value), &mut config.limits.prompt),
         current: |config| Some(integer(config.limits.prompt)),
     },
@@ -396,6 +416,7 @@ const SETTINGS: &[Setting] = &[
         key: "task.branch",
         form: Form::Boolean,
         local: false,
+        global_only: false,
         set: |config, value| assign(boolean(value), &mut config.task.branch),
         current: |config| Some(Value::Boolean(config.task.branch)),
     },
@@ -403,6 +424,7 @@ const SETTINGS: &[Setting] = &[
         key: "task.log-entries",
         form: Form::Count,
         local: true,
+        global_only: false,
         set: |config, value| assign(count(value), &mut config.task.log_entries),
         current: |config| Some(integer(config.task.log_entries)),
     },
@@ -410,6 +432,7 @@ const SETTINGS: &[Setting] = &[
         key: "close.records",
         form: Form::OneOf(&["keep", "archive"]),
         local: false,
+        global_only: false,
         set: |config, value| assign(close_records(value), &mut config.close.records),
         current: |config| {
             Some(Value::String(
@@ -425,6 +448,7 @@ const SETTINGS: &[Setting] = &[
         key: "close.outcome",
         form: Form::Boolean,
         local: false,
+        global_only: false,
         set: |config, value| assign(boolean(value), &mut config.close.outcome),
         current: |config| Some(Value::Boolean(config.close.outcome)),
     },
@@ -432,6 +456,7 @@ const SETTINGS: &[Setting] = &[
         key: "check.at-session-start",
         form: Form::Boolean,
         local: true,
+        global_only: false,
         set: |config, value| assign(boolean(value), &mut config.check.at_session_start),
         current: |config| Some(Value::Boolean(config.check.at_session_start)),
     },
@@ -439,6 +464,7 @@ const SETTINGS: &[Setting] = &[
         key: "check.allow",
         form: Form::Warnings(&Warning::CODES),
         local: false,
+        global_only: false,
         set: |config, value| assign(warnings(value), &mut config.check.allow),
         current: |config| Some(codes(&config.check.allow)),
     },
@@ -446,8 +472,17 @@ const SETTINGS: &[Setting] = &[
         key: "check.deny",
         form: Form::Warnings(&Warning::CODES),
         local: false,
+        global_only: false,
         set: |config, value| assign(warnings(value), &mut config.check.deny),
         current: |config| Some(codes(&config.check.deny)),
+    },
+    Setting {
+        key: "claude-config-dir",
+        form: Form::Directory,
+        local: false,
+        global_only: true,
+        set: |config, value| assign(directory(value).map(Some), &mut config.claude_config_dir),
+        current: |config| config.claude_config_dir.clone().map(Value::String),
     },
 ];
 
@@ -461,6 +496,7 @@ pub const MIN_VERSION: &str = "min-version";
 #[derive(Default)]
 struct Layering {
     directory: String,
+    global: bool,
     config: Config,
     /// The extended file each declared field came from, while it came from one.
     declared_in: BTreeMap<String, String>,
@@ -547,8 +583,8 @@ impl Layering {
         };
         let allowed = match file {
             SettingsFile::Local => setting.local,
-            SettingsFile::Extended(_) => setting.key != FORMAT_KEY,
-            SettingsFile::Team => true,
+            SettingsFile::Extended(_) => setting.key != FORMAT_KEY && !setting.global_only,
+            SettingsFile::Team => self.global || !setting.global_only,
         };
         if !allowed {
             self.ignore(file, key);
@@ -729,6 +765,12 @@ fn word(value: &Value) -> Option<&str> {
         Value::String(text) => Some(text),
         _ => None,
     }
+}
+
+fn directory(value: &Value) -> Option<String> {
+    word(value)
+        .filter(|text| text.starts_with("~/") || std::path::Path::new(text).is_absolute())
+        .map(str::to_owned)
 }
 
 fn rules_delivery(value: &Value) -> Option<RulesDelivery> {

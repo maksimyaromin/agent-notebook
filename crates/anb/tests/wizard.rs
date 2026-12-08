@@ -49,6 +49,7 @@ impl Repository {
             notebook: self.root().join(".agent-notebook"),
             name: ".agent-notebook".to_owned(),
             home: None,
+            claude_config_dir: None,
         }
     }
 

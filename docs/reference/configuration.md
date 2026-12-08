@@ -78,7 +78,9 @@ The `delivery` settings say what a hook may print. They do nothing until `anb se
 
 `min-version` is one full version as `anb --version` prints it, such as `"0.12.0"` or `"0.12.0-rc.1"`, compared by SemVer's precedence. Any other form is `bad-config`, and the notebook then requires no version. Only the team's file sets it: in the local file or in an extended file it is `bad-config` and ignored. `anb update` installs the version the notebook requires.
 
-No setting names a harness. Which agents receive the texts is recorded by what `anb setup` installed in their own files, and `anb setup --check` reads it from there.
+No setting of a team names a harness. Which agents receive the texts is recorded by what `anb setup` installed in their own files, and `anb setup --check` reads it from there.
+
+The global notebook's `config.toml` holds one setting of the machine, `claude-config-dir`: Claude Code's configuration directory, where setup links the global notebook's rules. Absent, it is `~/.claude`. `anb setup --global --claude-config-dir <DIR>` writes it, from `~/` inside the home directory and absolute elsewhere, and removes it for `~/.claude`. It is an absolute path or one that starts with `~/`; in a project's file, a local file or an extended file it is `bad-config` and ignored.
 
 ## What no setting changes
 
@@ -99,4 +101,5 @@ A record written under one team's settings is read the same way by any anb, and 
 | `ANB_NOTEBOOK` | a notebook directory other than `.agent-notebook`; `--notebook` replaces it |
 | `ANB_SESSION` | the session of a command run from an agent's shell, which the hooks of Claude Code and Pi export; an id that is not a plain file name is ignored |
 | `CODEX_THREAD_ID` | the session of a command run inside Codex, which Codex sets in every shell command |
+| `CLAUDE_CONFIG_DIR` | read only to be shown: when it names another directory than the configuration directory setup links into, the reply of `anb setup` says so; setup never links into it |
 | `NO_COLOR` | no colour, also on a terminal |

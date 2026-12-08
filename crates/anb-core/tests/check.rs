@@ -107,6 +107,7 @@ fn config(team: &[(&str, Value)]) -> Config {
     }
     Config::from_layers(
         DIRECTORY,
+        false,
         Content::Table {
             table,
             lines: config::KeyLines::new(),
@@ -135,6 +136,7 @@ fn with_priority() -> Config {
     let team = Table::from([("fields".to_owned(), Value::Table(fields))]);
     Config::from_layers(
         DIRECTORY,
+        false,
         Content::Table {
             table: team,
             lines: config::KeyLines::new(),

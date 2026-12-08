@@ -15,7 +15,7 @@ const DIRECTORY: &str = ".agent-notebook";
 pub fn lines(root: &Path) -> Result<String, String> {
     let storage = FsStorage::new(root.join(DIRECTORY));
     let tree = WorkingTree::open(root.to_path_buf());
-    let config = settings::load(&storage, &tree, DIRECTORY);
+    let config = settings::load(&storage, &tree, DIRECTORY, false);
     let notebook = Notebook::load(&storage, DIRECTORY)
         .map_err(|error| format!("{}: {error:?}", root.display()))?;
     let session = session(&notebook, None, &tree, &CurrentTask::None, None, &config)

@@ -124,6 +124,7 @@ impl Hooks for Codex {
             moment,
             session: input.session_id,
             directory: input.cwd,
+            config_dir: None,
         })
     }
 

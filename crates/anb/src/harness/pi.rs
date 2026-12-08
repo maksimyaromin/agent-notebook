@@ -127,6 +127,7 @@ impl Hooks for Pi {
             moment,
             session: input.session,
             directory: input.cwd,
+            config_dir: None,
         })
     }
 

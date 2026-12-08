@@ -49,7 +49,7 @@ fn measure(
     let notebook = Notebook::load(&storage, DIRECTORY)
         .map_err(|error| format!("{}: {error:?}", repository.display()))?;
     let limit = limit.unwrap_or_else(|| {
-        let config = settings::load(&storage, &tree, DIRECTORY);
+        let config = settings::load(&storage, &tree, DIRECTORY, false);
         usize::try_from(config.limits.prompt).unwrap_or(usize::MAX)
     });
     let vocabulary = Vocabulary::of(&notebook);

@@ -235,6 +235,7 @@ mod rule_links {
             repository: &repository,
             notebook: &notebook,
             home: Some(&home),
+            config_dir: Some(&home.join(".claude")),
         })
     }
 
@@ -244,6 +245,7 @@ mod rule_links {
             repository: &repository,
             notebook: &notebook,
             home: Some(&home),
+            config_dir: Some(&home.join(".claude")),
         })
     }
 
@@ -255,7 +257,7 @@ mod rule_links {
             Some(RuleLinks {
                 shared: false,
                 local: false,
-                global: false
+                global: Some(false)
             })
         );
         assert_eq!(link(&places).unwrap().len(), 3);
@@ -264,7 +266,7 @@ mod rule_links {
             Some(RuleLinks {
                 shared: true,
                 local: true,
-                global: true
+                global: Some(true)
             })
         );
         assert_eq!(
@@ -755,6 +757,26 @@ mod pi_extension {
         assert_eq!(
             extension(repository.path()).as_deref(),
             Some(TEAM_EXTENSION)
+        );
+    }
+}
+
+/// What the Claude Code adapter reads from a recorded hook event.
+mod claude_code_event {
+    use super::*;
+    use anb::harness::Hooks;
+
+    const SESSION_START: &str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/harness/claude-code/session-start-startup.json"
+    ));
+
+    #[test]
+    fn names_the_configuration_directory_that_holds_the_session_s_transcript() {
+        let event = ClaudeCode.event(SESSION_START.as_bytes()).unwrap();
+        assert_eq!(
+            event.config_dir.as_deref(),
+            Some(Path::new("/home/user/.claude"))
         );
     }
 }

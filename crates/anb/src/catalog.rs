@@ -17,7 +17,9 @@ use anb_core::check::{Change, Repair};
 use anb_core::config::{self, ConfigProblem, RulesDelivery, SettingsFile, Value};
 use anb_core::context::{self, Session, SessionTask, Touch};
 use anb_core::history::Commit;
-use anb_core::message::{Changes, Form, Location, Message, Referrer, Renamed, Titled};
+use anb_core::message::{
+    Changes, ConfigDirFailure, ConfigDirSource, Form, Location, Message, Referrer, Renamed, Titled,
+};
 use anb_core::migrate::{FieldChange, FileText, Rewrite};
 use anb_core::notebook::{Place, Reference};
 use anb_core::record::{BUILT_IN_FIELDS, Entry, Name, Type};
@@ -120,6 +122,7 @@ pub const SETUP_CI_HELP: &str =
 pub const SETUP_GIT_HOOK_HELP: &str = "Run the check before every push from this clone";
 pub const SETUP_EXTENDS_HELP: &str = "Add a settings file to `extends`";
 pub const SETUP_GLOBAL_HELP: &str = "Create the global notebook; with --rules, link its rules where Claude Code loads them in every project, or remove that link";
+pub const SETUP_CLAUDE_CONFIG_DIR_HELP: &str = "Claude Code's configuration directory, where the link to the global notebook's rules goes, when it is not ~/.claude; recorded for every later setup";
 pub const SETUP_REMOVE_HELP: &str =
     "Take out every part anb installed, or the parts of the agents named";
 pub const SETUP_CHECK_HELP: &str =
@@ -336,6 +339,12 @@ pub fn text(message: &Message) -> Text {
             Text::new("`--rules native` hands the rules to Claude Code, and Claude Code is not set up here")
                 .help("`anb setup --agent claude-code --rules native` sets up both")
         }
+        Message::NotClaudeConfigDir {
+            given,
+            path,
+            failure,
+            source,
+        } => not_claude_config_dir(given, path, *failure, *source),
         Message::NoConsent => {
             Text::new("anb update requires `--yes` without a terminal or with `--json`")
                 .help("run it at a terminal to be asked, or add `--yes` with a person's consent")
@@ -868,6 +877,7 @@ fn set_up(found: &[String], found_nothing: bool, files: &[SetupFile], check: boo
             (SetupAction::Linked, true) => "Linking",
             (SetupAction::Unchanged, _) => "Unchanged",
             (SetupAction::Kept, _) => "Kept",
+            (SetupAction::Skipped, _) => "Skipped",
         };
         Status {
             word,
@@ -953,6 +963,56 @@ fn setup_fact(fact: &SetupFact) -> String {
             count(fields.len(), "field", "fields"),
             fields.join(", ")
         ),
+        SetupFact::NotClaudeConfigDir { directory, failure } => format!(
+            "{directory} is not Claude Code's configuration directory: {}; `anb setup --global --claude-config-dir` names the one it is",
+            config_dir_failure(*failure)
+        ),
+        SetupFact::ConfigDirVariable { value } => format!(
+            "CLAUDE_CONFIG_DIR names {value}, and anb does not follow it; `anb setup --global --claude-config-dir` names the directory anb links into"
+        ),
+    }
+}
+
+fn not_claude_config_dir(
+    given: &str,
+    path: &str,
+    failure: ConfigDirFailure,
+    source: ConfigDirSource,
+) -> Text {
+    let named = match source {
+        ConfigDirSource::Flag => format!("--claude-config-dir names {given}"),
+        ConfigDirSource::Setting => {
+            format!("claude-config-dir in ~/{NOTEBOOK_DIR}/config.toml names {given}")
+        }
+        ConfigDirSource::Default => {
+            format!("no configuration directory is recorded, so anb uses {given}")
+        }
+    };
+    let text = Text::new(format!(
+        "{given} is not Claude Code's configuration directory: {}",
+        config_dir_failure(failure)
+    ))
+    .note(if given == path {
+        named
+    } else {
+        format!("{named}, which is {path}")
+    })
+    .note("Claude Code creates .claude.json there at its first session or at `claude auth status`, which prints the directory it uses as `configDirectory`");
+    match source {
+        ConfigDirSource::Setting => text.help(
+            "`anb setup --global --claude-config-dir <DIR>` records another directory",
+        ),
+        ConfigDirSource::Flag | ConfigDirSource::Default => text.help(
+            "start Claude Code once, or name the directory `claude auth status` prints with `anb setup --global --claude-config-dir <DIR>`",
+        ),
+    }
+}
+
+fn config_dir_failure(failure: ConfigDirFailure) -> &'static str {
+    match failure {
+        ConfigDirFailure::Missing => "it does not exist",
+        ConfigDirFailure::NotADirectory => "it is not a directory",
+        ConfigDirFailure::NoClaudeJson => "it holds no .claude.json",
     }
 }
 
@@ -2223,6 +2283,7 @@ fn setting_form(form: config::Form) -> String {
         config::Form::Declaration => "a table with `on` and, optionally, `values`".to_owned(),
         config::Form::Types(words) => format!("a list of record types: {}", joined(words)),
         config::Form::Version => "a version such as 0.12.0".to_owned(),
+        config::Form::Directory => "an absolute path, or a path that starts with ~/".to_owned(),
         config::Form::Values => "a list of one-line strings".to_owned(),
     }
 }
@@ -2259,23 +2320,41 @@ pub fn session_start(
     directory: &str,
     requirement: Option<&Requirement>,
 ) -> Vec<String> {
-    SessionText::new(session, directory, 0, requirement).lines()
+    SessionText::new(session, directory, &MissingLinks::default(), requirement).lines()
+}
+
+/// The links that should hand rules to the harness and are not there.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MissingLinks {
+    pub count: usize,
+    /// Where the link to the global notebook's rules goes, when it is
+    /// among them.
+    pub global: Option<MissingGlobalLink>,
+}
+
+/// The configuration directory, from `~` inside the home directory, of
+/// the session that misses the link to the global notebook's rules; and
+/// the one `anb setup` links into, when it is another.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MissingGlobalLink {
+    pub config_dir: String,
+    pub setup_config_dir: Option<String>,
 }
 
 /// The session-start text a hook prints in at most `cap` characters, with
-/// the line that says how many links that hand rules to the harness are
-/// `missing_links`. Over the cap, the task's log gives way first, from
+/// the lines that name the `missing` links that hand rules to the
+/// harness. Over the cap, the task's log gives way first, from
 /// its oldest entry to the end of its last, and then the rules from the
 /// last, counted in one line. The part of the `requirement` is never cut.
 #[must_use]
 pub fn hook_session_start(
     session: &Session,
     directory: &str,
-    missing_links: usize,
+    missing: &MissingLinks,
     requirement: Option<&Requirement>,
     cap: usize,
 ) -> Vec<String> {
-    let mut text = SessionText::new(session, directory, missing_links, requirement);
+    let mut text = SessionText::new(session, directory, missing, requirement);
     loop {
         let lines = text.lines();
         let over = printed_length(&lines).saturating_sub(cap);
@@ -2291,7 +2370,7 @@ pub fn hook_session_start(
 struct SessionText<'a> {
     session: Session,
     directory: &'a str,
-    missing_links: usize,
+    missing: &'a MissingLinks,
     requirement: Option<&'a Requirement>,
     shown_rules: usize,
 }
@@ -2300,14 +2379,14 @@ impl<'a> SessionText<'a> {
     fn new(
         session: &Session,
         directory: &'a str,
-        missing_links: usize,
+        missing: &'a MissingLinks,
         requirement: Option<&'a Requirement>,
     ) -> Self {
         Self {
             shown_rules: session.rules.len() + session.local.len() + session.global.len(),
             session: session.clone(),
             directory,
-            missing_links,
+            missing,
             requirement,
         }
     }
@@ -2324,7 +2403,7 @@ impl<'a> SessionText<'a> {
         let Self {
             session,
             directory,
-            missing_links,
+            missing,
             requirement,
             shown_rules,
         } = self;
@@ -2367,16 +2446,31 @@ impl<'a> SessionText<'a> {
                 }
             ));
         }
-        if *missing_links > 0 {
+        if missing.count > 0 {
             lines.push(String::new());
-            lines.push(if *missing_links == 1 {
+            lines.push(if missing.count == 1 {
                 "Run `anb setup`: 1 link for rules is missing.".to_owned()
             } else {
                 format!(
                     "Run `anb setup`: {} links for rules are missing.",
-                    number(*missing_links)
+                    number(missing.count)
                 )
             });
+        }
+        match &missing.global {
+            Some(MissingGlobalLink {
+                config_dir,
+                setup_config_dir: None,
+            }) => lines.push(format!(
+                "The link to your global rules goes in {config_dir}/rules/."
+            )),
+            Some(MissingGlobalLink {
+                config_dir,
+                setup_config_dir: Some(setup_config_dir),
+            }) => lines.push(format!(
+                "This session runs Claude Code from {config_dir}, and anb links your global rules into {setup_config_dir}: `anb setup --global --rules native --claude-config-dir {config_dir}` moves the link here."
+            )),
+            None => {}
         }
         if let Some(errors) = session.errors.filter(|errors| *errors > 0) {
             lines.push(String::new());

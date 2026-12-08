@@ -5,7 +5,7 @@ Every diagnostic and refusal anb prints, drawn with example values. The `help` l
 ## Contents
 
 - Diagnostics: no-frontmatter, bad-frontmatter, bad-name, duplicate-name, missing-field, bad-value, misplaced-field, unknown-field, missing-record, missing-mention, missing-link, local-reference, cycle, superseded, superseded-twice, bad-binding, rule-with-lines, no-checksum, moved, modified, deleted, rules-over-limit, shared-branch, bad-config, version-too-old, skill-differs, setup-differs
-- Refusals: no-notebook, older-format, newer-format, version-too-old, no-consent, unknown-install, unsupported-update, update-failed, shadowed, current-format, uncommitted-changes, no-repository, unfinished-migration, copy-exists, unreadable, unwritable, not-managed, unclosed-block, no-claude-code, no-links, no-author, no-record, duplicate-name, no-task, ambiguous-task, closed-task, archived, not-archived, local-reference, project-reference, not-a-task, no-outcome, no-paths, undeclared-field, bad-value, bad-name, no-path, no-match, outside, bad-range, ambiguous-lines, not-text, rule-with-lines, bad-binding, ambiguous-binding, no-binding
+- Refusals: no-notebook, older-format, newer-format, version-too-old, no-consent, unknown-install, unsupported-update, update-failed, shadowed, current-format, uncommitted-changes, no-repository, unfinished-migration, copy-exists, unreadable, unwritable, not-managed, unclosed-block, no-claude-code, not-claude-config-dir, no-links, no-author, no-record, duplicate-name, no-task, ambiguous-task, closed-task, archived, not-archived, local-reference, project-reference, not-a-task, no-outcome, no-paths, undeclared-field, bad-value, bad-name, no-path, no-match, outside, bad-range, ambiguous-lines, not-text, rule-with-lines, bad-binding, ambiguous-binding, no-binding
 
 ## Diagnostics
 
@@ -489,6 +489,16 @@ error[unclosed-block]: AGENTS.md has the line <!-- agent-notebook:begin --> and 
 error[no-claude-code]: `--rules native` hands the rules to Claude Code, and Claude Code is not set up here
  |
  = help: `anb setup --agent claude-code --rules native` sets up both
+```
+
+### not-claude-config-dir
+
+```text
+error[not-claude-config-dir]: ~/.claude-team is not Claude Code's configuration directory: it holds no .claude.json
+ |
+ = note: --claude-config-dir names ~/.claude-team, which is /home/alice/.claude-team
+ = note: Claude Code creates .claude.json there at its first session or at `claude auth status`, which prints the directory it uses as `configDirectory`
+ = help: start Claude Code once, or name the directory `claude auth status` prints with `anb setup --global --claude-config-dir <DIR>`
 ```
 
 ### no-links

@@ -167,3 +167,24 @@ fn leaves_the_notebook_of_the_project_as_it_was() {
     assert_eq!(archived.status.code(), Some(0), "{archived:?}");
     assert!(!home.project.join(".agent-notebook/archive").exists());
 }
+
+#[test]
+fn check_accepts_claude_s_configuration_directory_in_the_global_notebook_alone() {
+    let home = Home::new();
+    home.home.write(
+        ".agent-notebook/config.toml",
+        "format = 2\nclaude-config-dir = \"~/.claude-team\"\n",
+    );
+    let global = home.anb(&["check", "--global"]);
+    assert!(!stdout(&global).contains("bad-config"), "{global:?}");
+    fs::write(
+        home.project.join(".agent-notebook/config.toml"),
+        "format = 2\nclaude-config-dir = \"~/.claude-team\"\n",
+    )
+    .unwrap();
+    let project = home.anb(&["check"]);
+    assert!(
+        stdout(&project).contains("warning[bad-config]: claude-config-dir"),
+        "{project:?}"
+    );
+}

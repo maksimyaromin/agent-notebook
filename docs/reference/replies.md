@@ -489,6 +489,16 @@ error[no-claude-code]: `--rules native` hands the rules to Claude Code, and Clau
  = help: `anb setup --agent claude-code --rules native` sets up both
 ```
 
+### not-claude-config-dir
+
+```text
+error[not-claude-config-dir]: ~/.claude-team is not Claude Code's configuration directory: it holds no .claude.json
+ |
+ = note: --claude-config-dir names ~/.claude-team, which is /home/alice/.claude-team
+ = note: Claude Code creates .claude.json there at its first session or at `claude auth status`, which prints the directory it uses as `configDirectory`
+ = help: start Claude Code once, or name the directory `claude auth status` prints with `anb setup --global --claude-config-dir <DIR>`
+```
+
 ### no-links
 
 ```text

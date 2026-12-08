@@ -18,7 +18,7 @@ use anb_core::config::Delivery;
 use anb_core::message::Message;
 use std::fs;
 use std::io::ErrorKind;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 /// One hook event, as `anb hook` delivers on it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -28,6 +28,9 @@ pub struct Event {
     pub session: Option<String>,
     /// The working directory of the session, when the event gives it.
     pub directory: Option<PathBuf>,
+    /// The configuration directory the harness runs from, when the event
+    /// tells it and anb links rules into it.
+    pub config_dir: Option<PathBuf>,
 }
 
 /// The moments of a session that a hook delivers a text at.
@@ -231,6 +234,21 @@ pub fn write(repository: &Path, changes: &[Change]) -> Result<Edits, Box<Message
         .collect())
 }
 
+/// `path` with `.` and `..` resolved by its names alone.
+pub(crate) fn normalize(path: &Path) -> PathBuf {
+    let mut normal = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                normal.pop();
+            }
+            other => normal.push(other),
+        }
+    }
+    normal
+}
+
 /// `file` as messages name it, with `/` between its parts.
 #[must_use]
 pub fn shown(file: &Path) -> String {
@@ -297,6 +315,9 @@ pub struct Directories<'a> {
     pub notebook: &'a Path,
     /// The home directory, which holds the global notebook.
     pub home: Option<&'a Path>,
+    /// Claude Code's configuration directory, whose `rules/` receives the
+    /// link to the global notebook's rules.
+    pub config_dir: Option<&'a Path>,
 }
 
 /// Which directories of rules the harness loads itself, through a link.
@@ -306,17 +327,18 @@ pub struct RuleLinks {
     pub shared: bool,
     /// The notebook's `local/rules/`.
     pub local: bool,
-    /// The global notebook's `rules/`.
-    pub global: bool,
+    /// The global notebook's `rules/`; `None` when the configuration
+    /// directory that link belongs in is not known.
+    pub global: Option<bool>,
 }
 
 impl RuleLinks {
-    /// How many of the links are not there.
+    /// How many of the links are not there, of those whose place is known.
     #[must_use]
     pub fn missing(&self) -> usize {
-        [self.shared, self.local, self.global]
+        [Some(self.shared), Some(self.local), self.global]
             .into_iter()
-            .filter(|linked| !linked)
+            .filter(|linked| *linked == Some(false))
             .count()
     }
 }
