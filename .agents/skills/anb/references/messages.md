@@ -256,10 +256,10 @@ warning[bad-config]: limits.rulez is not a setting
 ### version-too-old
 
 ```text
-warning[version-too-old]: this notebook requires anb 0.12.0 or newer; this is anb 0.11.4
+warning[version-too-old]: this notebook requires anb 0.12.0 or newer; running anb 0.11.4
 --> .agent-notebook/config.toml:2
- = note: the check of this anb can differ from the check of anb 0.12.0
- = help: `anb update` installs anb 0.12.0
+ = note: check results may differ with a newer anb
+ = help: run `anb update 0.12.0`, then repeat the check
 ```
 
 ### skill-differs
@@ -323,46 +323,40 @@ error[newer-format]: this notebook is format 3; this anb writes format 2
 ### version-too-old
 
 ```text
-error[version-too-old]: this notebook requires anb 0.12.0 or newer; this is anb 0.11.4
+error[version-too-old]: this notebook requires anb 0.12.0 or newer; running anb 0.11.4
 --> .agent-notebook/config.toml:2
- = note: nothing was written; anb show, list, check and context still read the notebook
- = help: `anb update` installs anb 0.12.0: it runs `npm install --global @supolka/agent-notebook@0.12.0`
+ = help: run `anb update 0.12.0`
 ```
 
 ### no-consent
 
 ```text
-error[no-consent]: anb update installs only with a person's consent
+error[no-consent]: anb update requires `--yes` without a terminal or with `--json`
  |
- = note: standard input is not a terminal, so anb cannot ask
- = help: ask the person, then run `anb update --yes`
+ = help: run it at a terminal to be asked, or add `--yes` with a person's consent
 ```
 
 ### unknown-install
 
 ```text
-error[unknown-install]: anb cannot tell how this anb was installed
+error[unknown-install]: anb update does not recognize this install
  |
- = note: /home/ada/src/agent-notebook/target/release/anb
- = help: install anb 0.12.0 the way this one was installed; with npm: `npm install --global @supolka/agent-notebook@0.12.0`
+ = note: this anb is /home/ada/src/agent-notebook/target/release/anb
+ = help: install `@supolka/agent-notebook@0.12.0` with your package manager
 ```
 
 ### update-failed
 
 ```text
 error[update-failed]: `npm install --global @supolka/agent-notebook@0.12.0` exited with code 1
- |
- = note: anb is still 0.11.4
- = help: the output above is the package manager's own
 ```
 
 ### shadowed
 
 ```text
-error[shadowed]: the anb on PATH is still anb 0.11.4
+error[shadowed]: `/usr/local/bin/anb --version` does not print anb 0.12.0
  |
- = note: /usr/local/bin/anb comes first on PATH; npm installed anb 0.12.0 in /home/ada/.local/share/npm/bin
- = help: remove the older anb, or put /home/ada/.local/share/npm/bin before /usr/local/bin on PATH
+ = note: /usr/local/bin/anb is the first anb on PATH
 ```
 
 ### current-format

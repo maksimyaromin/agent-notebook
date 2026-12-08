@@ -10,7 +10,7 @@ use crate::harness::block::{BEGIN, END};
 use crate::report::{BindingStatus, View};
 use crate::settings;
 use crate::setup::{Agent, Forge, Found, Level, Plan};
-use crate::update::{Install, Requirement};
+use crate::update::{self, Requirement};
 use anb_core::binding::BadBinding;
 use anb_core::check::{Change, Repair};
 use anb_core::config::{self, ConfigProblem, RulesDelivery, SettingsFile, Value};
@@ -25,7 +25,6 @@ use anb_core::write::{
     WorkingFiles, Written,
 };
 use semver::Version;
-use std::path::Path;
 
 pub const ABOUT: &str =
     "agent-notebook: a project's working memory as typed records in plain files";
@@ -135,11 +134,11 @@ pub const WIZARD_GIT_HOOK: &str = "A pre-push hook in this clone";
 pub const WIZARD_WRITES: &str = "This setup writes";
 pub const WIZARD_WRITE: &str = "Write these files?";
 pub const WIZARD_CANCELLED: &str = "Operation cancelled.";
-pub const UPDATE_ABOUT: &str = "Install the version the notebook requires, with a person's consent";
+pub const UPDATE_ABOUT: &str = "Install the version the notebook requires";
 pub const UPDATE_VERSION_HELP: &str =
     "The version to install; the notebook's min-version by default";
-pub const UPDATE_YES_HELP: &str = "Install without asking: a person has agreed to it";
-pub const OFFER_INSTALL: &str = "Install now";
+pub const UPDATE_YES_HELP: &str = "Install without asking; use only with a person's consent";
+pub const OFFER_INSTALL: &str = "Update now";
 pub const OFFER_DECLINE: &str = "Not now";
 pub const SKILL_ABOUT: &str = "Print the reference skill, or write it into a directory";
 pub const SKILL_DIRECTORY_HELP: &str = "The directory to write SKILL.md and its references into";
@@ -262,28 +261,21 @@ pub fn text(message: &Message) -> Text {
             command,
             ..
         } => {
-            let text = Text::new(requires(required, version))
-                .note("nothing was written; anb show, list, check and context still read the notebook");
+            let text = Text::new(requires(required, version));
             match command {
-                Some(command) => text.help(format!(
-                    "`anb update` installs anb {required}: it runs `{}`",
-                    command.join(" ")
-                )),
-                None => text.help(format!(
-                    "install anb {required}; with npm: `{}`",
-                    npm_install(required)
-                )),
+                Some(_) => text.help(format!("run `anb update {required}`")),
+                None => text.help(install_by_hand(required)),
             }
         }
         Message::CheckedByOlderVersion {
             required, version, ..
         } => Text::new(requires(required, version))
-            .note(format!(
-                "the check of this anb can differ from the check of anb {required}"
-            ))
-            .help(format!("`anb update` installs anb {required}")),
+            .note("check results may differ with a newer anb")
+            .help(format!(
+                "run `anb update {required}`, then repeat the check"
+            )),
         Message::ReadByOlderVersion { required, version } => Text::new(requires(required, version))
-            .help("`anb update` installs it; until then this anb reads the notebook and does not write it"),
+            .help(format!("run `anb update {required}`")),
         Message::OlderFormat => Text::new("this notebook is format 1")
             .help("`anb migrate --dry-run` shows what migration changes"),
         Message::GlobalOlderFormat => Text::new("this notebook is format 1")
@@ -343,44 +335,29 @@ pub fn text(message: &Message) -> Text {
             Text::new("`--rules native` hands the rules to Claude Code, and Claude Code is not set up here")
                 .help("`anb setup --agent claude-code --rules native` sets up both")
         }
-        Message::NoConsent => Text::new("anb update installs only with a person's consent")
-            .note("standard input is not a terminal, so anb cannot ask")
-            .help("ask the person, then run `anb update --yes`"),
+        Message::NoConsent => {
+            Text::new("anb update requires `--yes` without a terminal or with `--json`")
+                .help("run it at a terminal to be asked, or add `--yes` with a person's consent")
+        }
         Message::UnknownInstall { path, version } => {
-            Text::new("anb cannot tell how this anb was installed")
-                .note(path.clone())
-                .help(format!(
-                    "install anb {version} the way this one was installed; with npm: `{}`",
-                    npm_install(version)
-                ))
+            let text = Text::new("anb update does not recognize this install");
+            let text = if path.is_empty() {
+                text
+            } else {
+                text.note(format!("this anb is {path}"))
+            };
+            text.help(install_by_hand(version))
         }
         Message::UpdateFailed {
             command,
             exit_code,
             detail,
-            running,
-        } => update_failed(&command.join(" "), *exit_code, detail.as_deref(), running),
-        Message::Shadowed {
-            found,
-            path,
-            manager,
-            version,
-            directory,
-        } => {
-            let first = Path::new(path)
-                .parent()
-                .map(|directory| directory.display().to_string())
-                .unwrap_or_default();
-            let text = Text::new(format!("the anb on PATH is still anb {found}")).note(format!(
-                "{path} comes first on PATH; {manager} installed anb {version} in {directory}"
-            ));
-            if first == *directory {
-                return text.help("remove the older anb");
-            }
-            text.help(format!(
-                "remove the older anb, or put {directory} before {first} on PATH"
-            ))
-        }
+            ..
+        } => update_failed(&command.join(" "), *exit_code, detail.as_deref()),
+        Message::Shadowed { path, version, .. } => Text::new(format!(
+            "`{path} --version` does not print anb {version}"
+        ))
+        .note(format!("{path} is the first anb on PATH")),
         Message::NoLinks => Text::new("this clone cannot hold a link")
             .note("git's core.symlinks is off")
             .help("the list of titles stays; nothing was changed"),
@@ -806,10 +783,10 @@ pub fn reply(reply: &Reply) -> Vec<Status> {
         Reply::Unchanged { version, required } => vec![Status {
             word: "Unchanged",
             subject: format!("anb {version}"),
-            facts: vec![match required {
-                Some(required) => format!("this notebook requires {required}"),
-                None => "this notebook names no min-version".to_owned(),
-            }],
+            facts: required
+                .iter()
+                .map(|required| format!("this notebook requires anb {required} or newer"))
+                .collect(),
         }],
         Reply::SetUp {
             found,
@@ -1783,29 +1760,11 @@ pub fn fixed(change: &Change) -> Status {
     }
 }
 
-fn update_failed(
-    command: &str,
-    code: Option<i32>,
-    detail: Option<&str>,
-    running: &Version,
-) -> Text {
-    let still = format!("anb is still {running}");
+fn update_failed(command: &str, code: Option<i32>, detail: Option<&str>) -> Text {
     match (code, detail) {
-        (Some(code), _) => Text::new(format!("`{command}` exited with code {code}"))
-            .note(still)
-            .help("the output above is the package manager's own"),
-        (None, Some(detail)) => {
-            let program = command.split(' ').next().unwrap_or(command);
-            Text::new(format!("`{command}` did not start"))
-                .note(detail)
-                .note(still)
-                .help(format!(
-                    "put {program} on PATH, then run `anb update` again"
-                ))
-        }
-        (None, None) => Text::new(format!("`{command}` was stopped before it exited"))
-            .note(still)
-            .help("run `anb update` again"),
+        (Some(code), _) => Text::new(format!("`{command}` exited with code {code}")),
+        (None, Some(detail)) => Text::new(format!("`{command}` did not start")).note(detail),
+        (None, None) => Text::new(format!("`{command}` was stopped before it exited")),
     }
 }
 
@@ -1826,7 +1785,7 @@ pub fn offer_question(requirement: &Requirement) -> String {
     let Requirement {
         required, version, ..
     } = requirement;
-    format!("anb {required} is required here; this is anb {version}")
+    format!("Update anb from {version} to {required}?")
 }
 
 /// What the option that installs shows beside itself.
@@ -1843,16 +1802,16 @@ fn shell_words(words: &[String]) -> String {
 /// The headline of every message of a `min-version` the running anb does
 /// not meet.
 fn requires(required: &Version, version: &Version) -> String {
-    format!("this notebook requires anb {required} or newer; this is anb {version}")
+    format!("this notebook requires anb {required} or newer; running anb {version}")
 }
 
-/// The command that installs `version` with npm, which a person can run
-/// whatever installed the anb they have.
-fn npm_install(version: &Version) -> String {
-    Install::NpmGlobal
-        .command(version)
-        .unwrap_or_default()
-        .join(" ")
+/// The help that names the package to install where anb cannot tell how
+/// it was installed.
+fn install_by_hand(version: &Version) -> String {
+    format!(
+        "install `{}` with your package manager",
+        update::package(version)
+    )
 }
 
 fn bad_config(file: &SettingsFile, directory: &str, problem: &ConfigProblem) -> Text {
@@ -2394,23 +2353,21 @@ fn requirement_lines(requirement: &Requirement, directory: &str) -> Vec<String> 
         version,
         command,
     } = requirement;
-    let last = match command {
-        Some(command) => format!(
-            "  Tell the user. Once they agree, run `anb update --yes`: it runs `{}`.",
-            command.join(" ")
+    let ask = match command {
+        Some(_) => format!(
+            "  Ask the user to consent to the update; if they do, run `anb update {required} --yes`."
         ),
         None => format!(
-            "  Tell the user that anb {required} is required. anb cannot tell how this anb was installed; npm installs it with `{}`.",
-            npm_install(required)
+            "  Ask the user to install `{}` with their package manager.",
+            update::package(required)
         ),
     };
     vec![
+        format!("agent-notebook: {}", requires(required, version)),
         format!(
-            "agent-notebook: this repository requires anb {required} or newer; this is anb {version}"
+            "  Leave the files under {directory}/ unchanged until anb is {required} or newer: {required} is the oldest anb that may write this notebook. Commands that read it still work."
         ),
-        "  This anb reads the notebook and refuses every command that writes it.".to_owned(),
-        format!("  Until it is updated, leave the files under {directory}/ unchanged."),
-        last,
+        ask,
         String::new(),
     ]
 }
@@ -2420,11 +2377,18 @@ fn requirement_lines(requirement: &Requirement, directory: &str) -> Vec<String> 
 #[must_use]
 pub fn notice(requirement: &Requirement) -> String {
     let Requirement {
-        required, version, ..
+        required,
+        version,
+        command,
     } = requirement;
-    format!(
-        "agent-notebook: this repository requires anb {required} or newer; this is anb {version}, which reads the notebook and does not write it. `anb update` installs {required}."
-    )
+    let next = match command {
+        Some(_) => format!("Run `anb update {required}`."),
+        None => format!(
+            "Install `{}` with your package manager.",
+            update::package(required)
+        ),
+    };
+    format!("agent-notebook: {}. {next}", requires(required, version))
 }
 
 /// What closes a log entry cut short at a hook's cap.

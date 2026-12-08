@@ -53,55 +53,43 @@ error[newer-format]: this notebook is format 3; this anb writes format 2
  |
  = help: install a newer anb
 
-error[version-too-old]: this notebook requires anb 0.12.0 or newer; this is anb 0.11.4
+error[version-too-old]: this notebook requires anb 0.12.0 or newer; running anb 0.11.4
 --> .agent-notebook/config.toml:2
- = note: nothing was written; anb show, list, check and context still read the notebook
- = help: `anb update` installs anb 0.12.0: it runs `npm install --global @supolka/agent-notebook@0.12.0`
+ = help: run `anb update 0.12.0`
 
-error[version-too-old]: this notebook requires anb 0.12.0 or newer; this is anb 0.11.4
+error[version-too-old]: this notebook requires anb 0.12.0 or newer; running anb 0.11.4
 --> .agent-notebook/config.toml:2
- = note: nothing was written; anb show, list, check and context still read the notebook
- = help: install anb 0.12.0; with npm: `npm install --global @supolka/agent-notebook@0.12.0`
+ = help: install `@supolka/agent-notebook@0.12.0` with your package manager
 
-warning[version-too-old]: this notebook requires anb 0.12.0 or newer; this is anb 0.11.4
+warning[version-too-old]: this notebook requires anb 0.12.0 or newer; running anb 0.11.4
 --> .agent-notebook/config.toml:2
- = note: the check of this anb can differ from the check of anb 0.12.0
- = help: `anb update` installs anb 0.12.0
+ = note: check results may differ with a newer anb
+ = help: run `anb update 0.12.0`, then repeat the check
 
-warning[version-too-old]: this notebook requires anb 0.12.0 or newer; this is anb 0.11.4
+warning[version-too-old]: this notebook requires anb 0.12.0 or newer; running anb 0.11.4
  |
- = help: `anb update` installs it; until then this anb reads the notebook and does not write it
+ = help: run `anb update 0.12.0`
 
-error[no-consent]: anb update installs only with a person's consent
+error[no-consent]: anb update requires `--yes` without a terminal or with `--json`
  |
- = note: standard input is not a terminal, so anb cannot ask
- = help: ask the person, then run `anb update --yes`
+ = help: run it at a terminal to be asked, or add `--yes` with a person's consent
 
-error[unknown-install]: anb cannot tell how this anb was installed
+error[unknown-install]: anb update does not recognize this install
  |
- = note: /Users/bob/src/agent-notebook/target/release/anb
- = help: install anb 0.12.0 the way this one was installed; with npm: `npm install --global @supolka/agent-notebook@0.12.0`
+ = note: this anb is /Users/bob/src/agent-notebook/target/release/anb
+ = help: install `@supolka/agent-notebook@0.12.0` with your package manager
 
 error[update-failed]: `pnpm add --global @supolka/agent-notebook@0.12.0` exited with code 1
- |
- = note: anb is still 0.11.4
- = help: the output above is the package manager's own
 
 error[update-failed]: `pnpm add --global @supolka/agent-notebook@0.12.0` did not start
  |
  = note: No such file or directory (os error 2)
- = note: anb is still 0.11.4
- = help: put pnpm on PATH, then run `anb update` again
 
 error[update-failed]: `pnpm add --global @supolka/agent-notebook@0.12.0` was stopped before it exited
- |
- = note: anb is still 0.11.4
- = help: run `anb update` again
 
-error[shadowed]: the anb on PATH is still anb 0.11.4
+error[shadowed]: `/usr/local/bin/anb --version` does not print anb 0.12.0
  |
- = note: /usr/local/bin/anb comes first on PATH; npm installed anb 0.12.0 in /Users/alice/.nvm/versions/node/v24.22.1/bin
- = help: remove the older anb, or put /Users/alice/.nvm/versions/node/v24.22.1/bin before /usr/local/bin on PATH
+ = note: /usr/local/bin/anb is the first anb on PATH
 
 warning[bad-config]: min-version cannot be "0.12"
 --> .agent-notebook/config.toml
@@ -688,16 +676,16 @@ error[duplicate-name]: a record named decision.emails-are-in-english exists
 .agent-notebook/config.toml:3: warning[bad-config] .agent-notebook/config.toml is not valid TOML
 .agent-notebook/local/config.toml: warning[bad-config] .agent-notebook/local/config.toml cannot be read
 error[newer-format] this notebook is format 3; this anb writes format 2
-.agent-notebook/config.toml:2: error[version-too-old] this notebook requires anb 0.12.0 or newer; this is anb 0.11.4
-.agent-notebook/config.toml:2: error[version-too-old] this notebook requires anb 0.12.0 or newer; this is anb 0.11.4
-.agent-notebook/config.toml:2: warning[version-too-old] this notebook requires anb 0.12.0 or newer; this is anb 0.11.4
-warning[version-too-old] this notebook requires anb 0.12.0 or newer; this is anb 0.11.4
-error[no-consent] anb update installs only with a person's consent
-error[unknown-install] anb cannot tell how this anb was installed
+.agent-notebook/config.toml:2: error[version-too-old] this notebook requires anb 0.12.0 or newer; running anb 0.11.4
+.agent-notebook/config.toml:2: error[version-too-old] this notebook requires anb 0.12.0 or newer; running anb 0.11.4
+.agent-notebook/config.toml:2: warning[version-too-old] this notebook requires anb 0.12.0 or newer; running anb 0.11.4
+warning[version-too-old] this notebook requires anb 0.12.0 or newer; running anb 0.11.4
+error[no-consent] anb update requires `--yes` without a terminal or with `--json`
+error[unknown-install] anb update does not recognize this install
 error[update-failed] `pnpm add --global @supolka/agent-notebook@0.12.0` exited with code 1
 error[update-failed] `pnpm add --global @supolka/agent-notebook@0.12.0` did not start
 error[update-failed] `pnpm add --global @supolka/agent-notebook@0.12.0` was stopped before it exited
-error[shadowed] the anb on PATH is still anb 0.11.4
+error[shadowed] `/usr/local/bin/anb --version` does not print anb 0.12.0
 .agent-notebook/config.toml: warning[bad-config] min-version cannot be "0.12"
 error[older-format] this notebook is format 1
 error[older-format] this notebook is format 1
@@ -809,9 +797,8 @@ warning[bad-config]: delivery.rules cannot be "lists"
              path: /Users/alice/.nvm/versions/node/v24.22.1/bin/anb
         Next anb add note 'Retries reuse the invoice key'
    Unchanged anb 0.12.0
-             this notebook requires 0.12.0
+             this notebook requires anb 0.12.0 or newer
    Unchanged anb 0.12.0
-             this notebook names no min-version
        Added decision.git-answers-in-one-second
              .agent-notebook/decisions/decision.git-answers-in-one-second.md
              author: Alice Baker (git user.name)
@@ -1061,8 +1048,8 @@ AGENTS.md                     one block between two markers
 Write these files?
 Operation cancelled.
 anb setup --agent claude-code --agent pi --level session --ci gitlab --git-hook
-anb 0.12.0 is required here; this is anb 0.11.4
-Install now (runs npm install --global @supolka/agent-notebook@0.12.0)
+Update anb from 0.11.4 to 0.12.0?
+Update now (runs npm install --global @supolka/agent-notebook@0.12.0)
 Not now
 
 agent-notebook: the current task is task.abandoned-cart-loses-discount
@@ -1082,10 +1069,9 @@ Your rules (1), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
 
 Check: 2 errors. Run `anb check`.
 
-agent-notebook: this repository requires anb 0.12.0 or newer; this is anb 0.11.4
-  This anb reads the notebook and refuses every command that writes it.
-  Until it is updated, leave the files under .agent-notebook/ unchanged.
-  Tell the user. Once they agree, run `anb update --yes`: it runs `npm install --global @supolka/agent-notebook@0.12.0`.
+agent-notebook: this notebook requires anb 0.12.0 or newer; running anb 0.11.4
+  Leave the files under .agent-notebook/ unchanged until anb is 0.12.0 or newer: 0.12.0 is the oldest anb that may write this notebook. Commands that read it still work.
+  Ask the user to consent to the update; if they do, run `anb update 0.12.0 --yes`.
 
 agent-notebook: the current task is task.abandoned-cart-loses-discount
   Title: An abandoned cart loses its discount
@@ -1104,16 +1090,15 @@ Your rules (1), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
 
 Check: 2 errors. Run `anb check`.
 
-agent-notebook: this repository requires anb 0.12.0 or newer; this is anb 0.11.4
-  This anb reads the notebook and refuses every command that writes it.
-  Until it is updated, leave the files under .agent-notebook/ unchanged.
-  Tell the user that anb 0.12.0 is required. anb cannot tell how this anb was installed; npm installs it with `npm install --global @supolka/agent-notebook@0.12.0`.
+agent-notebook: this notebook requires anb 0.12.0 or newer; running anb 0.11.4
+  Leave the files under .agent-notebook/ unchanged until anb is 0.12.0 or newer: 0.12.0 is the oldest anb that may write this notebook. Commands that read it still work.
+  Ask the user to install `@supolka/agent-notebook@0.12.0` with their package manager.
 
 agent-notebook: 3 tasks name this branch, task.abandoned-cart-loses-discount, task.price-every-item and task.price-shipping; `anb start <name>` chooses
 
 Check: 1 error. Run `anb check`.
 
-agent-notebook: this repository requires anb 0.12.0 or newer; this is anb 0.11.4, which reads the notebook and does not write it. `anb update` installs 0.12.0.
+agent-notebook: this notebook requires anb 0.12.0 or newer; running anb 0.11.4. Install `@supolka/agent-notebook@0.12.0` with your package manager.
 
 agent-notebook: 4 records are bound to crates/anb/src/git.rs
   rule      decision.git-answers-in-one-second: A git call that does not answer in one second is abandoned

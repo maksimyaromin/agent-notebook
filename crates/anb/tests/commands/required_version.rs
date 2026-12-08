@@ -85,7 +85,7 @@ fn files(repository: &Repository) -> BTreeMap<String, Vec<u8>> {
 /// The headline of the refusal in a notebook that requires 999.0.0.
 fn too_old() -> String {
     format!(
-        "error[version-too-old]: this notebook requires anb 999.0.0 or newer; this is anb {}",
+        "error[version-too-old]: this notebook requires anb 999.0.0 or newer; running anb {}",
         env!("CARGO_PKG_VERSION")
     )
 }
@@ -116,8 +116,7 @@ mod an_older_anb {
             [
                 too_old().as_str(),
                 "--> .agent-notebook/config.toml:2",
-                "= note: nothing was written; anb show, list, check and context still read the notebook",
-                "= help: install anb 999.0.0; with npm: `npm install --global @supolka/agent-notebook@999.0.0`",
+                "= help: install `@supolka/agent-notebook@999.0.0` with your package manager",
             ]
         );
     }
@@ -174,7 +173,7 @@ mod an_older_anb {
         let output = requiring("999.0.0", 2).anb(&["context"]);
         assert!(
             stdout(&output).starts_with(&format!(
-                "agent-notebook: this repository requires anb 999.0.0 or newer; this is anb {}\n",
+                "agent-notebook: this notebook requires anb 999.0.0 or newer; running anb {}\n",
                 env!("CARGO_PKG_VERSION")
             )),
             "{output:?}"
@@ -187,10 +186,32 @@ mod an_older_anb {
         assert_eq!(output.status.code(), Some(0), "{output:?}");
         assert!(
             stdout(&output).starts_with(&format!(
-                ".agent-notebook/config.toml:2: warning[version-too-old] this notebook requires anb 999.0.0 or newer; this is anb {}\n",
+                ".agent-notebook/config.toml:2: warning[version-too-old] this notebook requires anb 999.0.0 or newer; running anb {}\n",
                 env!("CARGO_PKG_VERSION")
             )),
             "{output:?}"
+        );
+    }
+
+    #[test]
+    fn is_told_by_the_check_that_results_may_differ_and_how_to_update() {
+        let output = requiring("999.0.0", 2).anb(&["check"]);
+        let lines: Vec<String> = stdout(&output)
+            .lines()
+            .map(|line| line.trim().to_owned())
+            .take(4)
+            .collect();
+        assert_eq!(
+            lines,
+            [
+                format!(
+                    "warning[version-too-old]: this notebook requires anb 999.0.0 or newer; running anb {}",
+                    env!("CARGO_PKG_VERSION")
+                ),
+                "--> .agent-notebook/config.toml:2".to_owned(),
+                "= note: check results may differ with a newer anb".to_owned(),
+                "= help: run `anb update 999.0.0`, then repeat the check".to_owned(),
+            ]
         );
     }
 

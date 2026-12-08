@@ -84,9 +84,15 @@ impl Install {
             Install::Unknown => return None,
         };
         let mut command: Vec<String> = words.iter().map(|word| (*word).to_owned()).collect();
-        command.push(format!("{PACKAGE}@{version}"));
+        command.push(package(version));
         Some(command)
     }
+}
+
+/// The npm package of anb at `version`, as a package manager installs it.
+#[must_use]
+pub fn package(version: &Version) -> String {
+    format!("{PACKAGE}@{version}")
 }
 
 /// Where `path` enters `/store/v<n>/links/`, where pnpm's global store

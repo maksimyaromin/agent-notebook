@@ -1671,12 +1671,74 @@ fn a_diagnostic_drawn_without_its_file_names_the_column_its_excerpt_underlines()
     assert!(drawn.contains(&format!("--> {NOTE}:5:7\n")), "{drawn}");
 }
 
-/// An error always has at least one way to resolve it.
 #[test]
-fn every_error_has_a_help_line() {
+fn the_notice_names_the_update_where_anb_can_install_the_version() {
+    assert_eq!(
+        catalog::notice(&requirement(Some(npm_install("0.12.0")))),
+        "agent-notebook: this notebook requires anb 0.12.0 or newer; running anb 0.11.4. Run `anb update 0.12.0`."
+    );
+}
+
+#[test]
+fn an_unknown_install_whose_path_anb_cannot_find_names_no_path() {
+    let text = catalog::text(&Message::UnknownInstall {
+        path: String::new(),
+        version: version("0.12.0"),
+    });
+    assert_eq!(text.notes, Vec::<String>::new());
+}
+
+/// `message` drawn as a refusal, without colour.
+fn refused(message: &Message) -> String {
+    let mut drawn = Vec::new();
+    report::refusal(message, false, &mut drawn).unwrap();
+    String::from_utf8(drawn).unwrap()
+}
+
+#[test]
+fn an_install_that_did_not_start_gives_the_reason_of_the_system() {
+    assert_eq!(
+        refused(&Message::UpdateFailed {
+            command: npm_install("0.12.0"),
+            exit_code: None,
+            detail: Some("No such file or directory (os error 2)".to_owned()),
+            running: version("0.11.4"),
+        }),
+        "\
+error[update-failed]: `npm install --global @supolka/agent-notebook@0.12.0` did not start
+ |
+ = note: No such file or directory (os error 2)
+"
+    );
+}
+
+#[test]
+fn an_install_stopped_by_a_signal_is_one_line() {
+    assert_eq!(
+        refused(&Message::UpdateFailed {
+            command: npm_install("0.12.0"),
+            exit_code: None,
+            detail: None,
+            running: version("0.11.4"),
+        }),
+        "error[update-failed]: `npm install --global @supolka/agent-notebook@0.12.0` was stopped before it exited\n"
+    );
+}
+
+/// An error always has at least one way to resolve it, except an install
+/// that `anb update` ran: the package manager's output, the system's
+/// reason or the path in the note says what to fix.
+#[test]
+fn every_error_but_a_failed_install_has_a_help_line() {
     let without: Vec<String> = messages()
         .iter()
         .filter(|message| message.level() == Level::Error)
+        .filter(|message| {
+            !matches!(
+                message,
+                Message::UpdateFailed { .. } | Message::Shadowed { .. }
+            )
+        })
         .map(catalog::text)
         .filter(|text| text.helps.is_empty())
         .map(|text| text.headline)
@@ -1703,18 +1765,6 @@ fn every_headline_and_label_has_at_most_100_characters() {
         .filter(|line| line.chars().count() > 100)
         .collect();
     assert!(longer.is_empty(), "{longer:#?}");
-}
-
-#[test]
-fn a_shadowing_anb_in_the_directory_the_package_manager_linked_is_only_to_be_removed() {
-    let text = catalog::text(&Message::Shadowed {
-        found: "0.11.4".to_owned(),
-        path: "/Users/alice/.nvm/versions/node/v24.22.1/bin/anb".to_owned(),
-        manager: "npm".to_owned(),
-        version: version("0.12.0"),
-        directory: "/Users/alice/.nvm/versions/node/v24.22.1/bin".to_owned(),
-    });
-    assert_eq!(text.helps, ["remove the older anb"]);
 }
 
 #[test]

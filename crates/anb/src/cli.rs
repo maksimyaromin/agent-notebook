@@ -31,6 +31,7 @@ use anb_core::tree::{MemoryTree, Tree, TreeError};
 use anb_core::write::{self, AuthorSource, Destination, Draft, Opened, Reply, WorkingFiles};
 use anb_core::{Storage, StorageError};
 use clap::{Args, Parser, Subcommand, ValueEnum};
+use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::io::{self, ErrorKind, IsTerminal, Read as _, Write};
 use std::path::{Component, Path, PathBuf};
@@ -506,12 +507,22 @@ fn offer_after(refusal: &Message) {
     }
 }
 
-/// `anb update`: installs the version named, or the notebook's
-/// `min-version` when this anb does not meet it, the way this anb was
-/// installed, once a person agreed to it.
+/// `anb update`: installs the version named when it is not the running
+/// one, or the notebook's `min-version` when this anb does not meet it,
+/// the way this anb was installed: with `--yes`, or after asking at a
+/// terminal.
 fn run_update(start: &Origin, args: &UpdateArgs, json: bool) -> Result<ExitCode, Refusal> {
     let version = update::version();
     let target = if let Some(target) = &args.version {
+        if target.cmp_precedence(&version) == Ordering::Equal {
+            return print_replies(
+                &[Reply::Unchanged {
+                    version,
+                    required: None,
+                }],
+                json,
+            );
+        }
         target.clone()
     } else {
         let location = find_notebook(start, false)?;

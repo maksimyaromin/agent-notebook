@@ -148,10 +148,9 @@ fn requiring(min_version: &str) -> Repository {
 /// anb 999.0.0, from a binary in no layout anb can place.
 fn requirement_part() -> String {
     format!(
-        "agent-notebook: this repository requires anb 999.0.0 or newer; this is anb {}
-  This anb reads the notebook and refuses every command that writes it.
-  Until it is updated, leave the files under .agent-notebook/ unchanged.
-  Tell the user that anb 999.0.0 is required. anb cannot tell how this anb was installed; npm installs it with `npm install --global @supolka/agent-notebook@999.0.0`.",
+        "agent-notebook: this notebook requires anb 999.0.0 or newer; running anb {}
+  Leave the files under .agent-notebook/ unchanged until anb is 999.0.0 or newer: 999.0.0 is the oldest anb that may write this notebook. Commands that read it still work.
+  Ask the user to install `@supolka/agent-notebook@999.0.0` with their package manager.",
         env!("CARGO_PKG_VERSION")
     )
 }
@@ -160,7 +159,7 @@ fn requirement_part() -> String {
 /// anb 999.0.0.
 fn notice() -> String {
     format!(
-        "agent-notebook: this repository requires anb 999.0.0 or newer; this is anb {}, which reads the notebook and does not write it. `anb update` installs 999.0.0.",
+        "agent-notebook: this notebook requires anb 999.0.0 or newer; running anb {}. Install `@supolka/agent-notebook@999.0.0` with your package manager.",
         env!("CARGO_PKG_VERSION")
     )
 }

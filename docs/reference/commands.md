@@ -449,7 +449,7 @@ $ anb skill .claude/skills/anb
 
 ## anb update
 
-Install the version the notebook requires, with a person's consent.
+Install the version the notebook requires.
 
 ```text
 anb update [OPTIONS] [VERSION]
@@ -457,7 +457,7 @@ anb update [OPTIONS] [VERSION]
 
 | Option | Meaning |
 |---|---|
-| `--yes` | Install without asking: a person has agreed to it |
+| `--yes` | Install without asking; use only with a person's consent |
 
 One reply:
 

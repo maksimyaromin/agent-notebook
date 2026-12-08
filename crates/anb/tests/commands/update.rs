@@ -235,26 +235,6 @@ mod with_yes {
     }
 
     #[test]
-    fn names_pnpm_home_where_an_older_anb_shadows_a_pnpm_install() {
-        let machine = Machine::new(Manager::Pnpm, 0);
-        let older = machine.shadow("0.11.4");
-        let output = machine.update(
-            &requiring("999.0.0"),
-            std::slice::from_ref(&older),
-            &["update", "--yes"],
-        );
-        let lines = trimmed(&stderr(&output));
-        assert_eq!(
-            lines[3],
-            format!(
-                "= note: {} comes first on PATH; pnpm installed anb 999.0.0 in {}",
-                older.join("anb").display(),
-                machine.bin().display()
-            )
-        );
-    }
-
-    #[test]
     fn names_where_the_package_manager_linked_anb_when_path_finds_none() {
         let machine = Machine::npm(0);
         let path = std::env::join_paths([
@@ -294,9 +274,6 @@ mod with_yes {
             [
                 "Running npm install --global @supolka/agent-notebook@999.0.0".to_owned(),
                 "error[update-failed]: `npm install --global @supolka/agent-notebook@999.0.0` exited with code 1".to_owned(),
-                "|".to_owned(),
-                format!("= note: anb is still {}", env!("CARGO_PKG_VERSION")),
-                "= help: the output above is the package manager's own".to_owned(),
             ]
         );
         assert_eq!(output.status.code(), Some(2));
@@ -312,24 +289,16 @@ mod with_yes {
             &["update", "--yes"],
         );
         assert_eq!(output.status.code(), Some(2));
-        let lines = trimmed(&stderr(&output));
+        let first = older.join("anb");
         assert_eq!(
-            lines[1],
-            "error[shadowed]: the anb on PATH is still anb 0.11.4"
-        );
-        assert_eq!(
-            lines[3..],
+            trimmed(&stderr(&output))[1..],
             [
                 format!(
-                    "= note: {} comes first on PATH; npm installed anb 999.0.0 in {}",
-                    older.join("anb").display(),
-                    machine.bin().display()
+                    "error[shadowed]: `{} --version` does not print anb 999.0.0",
+                    first.display()
                 ),
-                format!(
-                    "= help: remove the older anb, or put {} before {} on PATH",
-                    machine.bin().display(),
-                    older.display()
-                ),
+                "|".to_owned(),
+                format!("= note: {} is the first anb on PATH", first.display()),
             ]
         );
     }
@@ -355,17 +324,19 @@ mod with_yes {
             .output()
             .unwrap();
         assert_eq!(
-            refusal(&output),
-            "error[unknown-install]: anb cannot tell how this anb was installed"
-        );
-        assert_eq!(
-            trimmed(&stderr(&output))[2..],
+            trimmed(&stderr(&output)),
             [
+                "error[unknown-install]: anb update does not recognize this install".to_owned(),
+                "|".to_owned(),
                 format!(
-                    "= note: {}",
-                    Path::new(env!("CARGO_BIN_EXE_anb")).canonicalize().unwrap().display()
+                    "= note: this anb is {}",
+                    Path::new(env!("CARGO_BIN_EXE_anb"))
+                        .canonicalize()
+                        .unwrap()
+                        .display()
                 ),
-                "= help: install anb 999.0.0 the way this one was installed; with npm: `npm install --global @supolka/agent-notebook@999.0.0`".to_owned(),
+                "= help: install `@supolka/agent-notebook@999.0.0` with your package manager"
+                    .to_owned(),
             ]
         );
         assert!(machine.manager_run().is_empty());
@@ -382,14 +353,77 @@ mod without_yes_and_without_a_terminal {
         assert_eq!(
             trimmed(&stderr(&output)),
             [
-                "error[no-consent]: anb update installs only with a person's consent",
+                "error[no-consent]: anb update requires `--yes` without a terminal or with `--json`",
                 "|",
-                "= note: standard input is not a terminal, so anb cannot ask",
-                "= help: ask the person, then run `anb update --yes`",
+                "= help: run it at a terminal to be asked, or add `--yes` with a person's consent",
             ]
         );
         assert_eq!(output.status.code(), Some(2));
         assert!(machine.manager_run().is_empty());
+    }
+}
+
+mod its_help {
+    use super::*;
+
+    #[test]
+    fn says_what_it_installs_and_when_yes_may_be_given() {
+        let output = Repository::new().anb(&["update", "--help"]);
+        let help = stdout(&output);
+        let lines = trimmed(&help);
+        assert_eq!(lines[0], "Install the version the notebook requires");
+        assert!(
+            lines.iter().any(|line| line.starts_with("--yes ")
+                && line.ends_with(" Install without asking; use only with a person's consent")),
+            "{help}"
+        );
+    }
+}
+
+mod a_write_refused_for_the_required_version {
+    use super::*;
+
+    #[test]
+    fn names_the_update_where_anb_can_install_the_version() {
+        let machine = Machine::npm(0);
+        let output = machine.update(
+            &requiring("999.0.0"),
+            &[],
+            &["add", "note", "Retries reuse the invoice key"],
+        );
+        assert_eq!(
+            trimmed(&stderr(&output)),
+            [
+                format!(
+                    "error[version-too-old]: this notebook requires anb 999.0.0 or newer; running anb {}",
+                    env!("CARGO_PKG_VERSION")
+                ),
+                "--> .agent-notebook/config.toml:2".to_owned(),
+                "= help: run `anb update 999.0.0`".to_owned(),
+            ]
+        );
+    }
+}
+
+mod a_session_in_a_notebook_this_anb_does_not_meet {
+    use super::*;
+
+    #[test]
+    fn asks_the_agent_to_get_consent_to_the_update() {
+        let machine = Machine::npm(0);
+        let output = machine.update(&requiring("999.0.0"), &[], &["context"]);
+        assert!(
+            stdout(&output).starts_with(&format!(
+                "\
+agent-notebook: this notebook requires anb 999.0.0 or newer; running anb {}
+  Leave the files under .agent-notebook/ unchanged until anb is 999.0.0 or newer: 999.0.0 is the oldest anb that may write this notebook. Commands that read it still work.
+  Ask the user to consent to the update; if they do, run `anb update 999.0.0 --yes`.
+
+",
+                env!("CARGO_PKG_VERSION")
+            )),
+            "{output:?}"
+        );
     }
 }
 
@@ -402,11 +436,11 @@ mod a_requirement_this_anb_meets {
         let output = machine.update(&requiring("0.0.1"), &[], &["update", "--yes"]);
         assert_eq!(output.status.code(), Some(0), "{output:?}");
         assert_eq!(
-            trimmed(&stdout(&output)),
-            [
-                format!("Unchanged anb {}", env!("CARGO_PKG_VERSION")),
-                "this notebook requires 0.0.1".to_owned(),
-            ]
+            stdout(&output),
+            format!(
+                "   Unchanged anb {}\n             this notebook requires anb 0.0.1 or newer\n",
+                env!("CARGO_PKG_VERSION")
+            )
         );
         assert!(machine.manager_run().is_empty());
     }
@@ -417,8 +451,35 @@ mod a_requirement_this_anb_meets {
         let output = machine.update(&Repository::new(), &[], &["update"]);
         assert_eq!(output.status.code(), Some(0), "{output:?}");
         assert_eq!(
-            trimmed(&stdout(&output))[1],
-            "this notebook names no min-version"
+            stdout(&output),
+            format!("   Unchanged anb {}\n", env!("CARGO_PKG_VERSION"))
+        );
+        assert!(machine.manager_run().is_empty());
+    }
+
+    #[test]
+    fn is_no_requirement_at_all_where_the_min_version_is_malformed() {
+        let machine = Machine::npm(0);
+        let output = machine.update(&requiring("0.12"), &[], &["update"]);
+        assert_eq!(output.status.code(), Some(0), "{output:?}");
+        assert_eq!(
+            stdout(&output),
+            format!("   Unchanged anb {}\n", env!("CARGO_PKG_VERSION"))
+        );
+    }
+
+    #[test]
+    fn installs_nothing_and_asks_nothing_for_the_version_running() {
+        let machine = Machine::npm(0);
+        let output = machine.update(
+            &without_notebook(),
+            &[],
+            &["update", env!("CARGO_PKG_VERSION")],
+        );
+        assert_eq!(output.status.code(), Some(0), "{output:?}");
+        assert_eq!(
+            stdout(&output),
+            format!("   Unchanged anb {}\n", env!("CARGO_PKG_VERSION"))
         );
         assert!(machine.manager_run().is_empty());
     }
@@ -452,8 +513,8 @@ mod on_a_terminal {
     fn question() -> String {
         format!(
             "\
-◆  anb 999.0.0 is required here; this is anb {}
-│  ● Install now (runs npm install --global @supolka/agent-notebook@999.0.0)
+◆  Update anb from {} to 999.0.0?
+│  ● Update now (runs npm install --global @supolka/agent-notebook@999.0.0)
 │  ○ Not now
 └",
             env!("CARGO_PKG_VERSION")
@@ -573,19 +634,23 @@ mod on_a_terminal {
         let screen = terminal.screen();
         assert!(
             screen
-                .starts_with("error[unknown-install]: anb cannot tell how this anb was installed"),
+                .starts_with("error[unknown-install]: anb update does not recognize this install"),
             "{screen}"
         );
-        assert!(!screen.contains("Install now"), "{screen}");
+        assert!(!screen.contains("Update now"), "{screen}");
     }
 
     /// The warning a command that only reads opens with, with the version
     /// of this run.
-    fn read_by_an_older_anb() -> String {
-        format!(
-            "warning[version-too-old]: this notebook requires anb 999.0.0 or newer; this is anb {}",
-            env!("CARGO_PKG_VERSION")
-        )
+    fn read_by_an_older_anb() -> [String; 3] {
+        [
+            format!(
+                "warning[version-too-old]: this notebook requires anb 999.0.0 or newer; running anb {}",
+                env!("CARGO_PKG_VERSION")
+            ),
+            "|".to_owned(),
+            "= help: run `anb update 999.0.0`".to_owned(),
+        ]
     }
 
     #[test]
@@ -605,10 +670,7 @@ mod on_a_terminal {
             let mut terminal = Terminal::start(repository.root(), COLUMNS, &argv, &[]);
             assert_eq!(terminal.exit_code(), 0, "{args:?}");
             let screen = terminal.screen();
-            assert!(
-                screen.starts_with(&read_by_an_older_anb()),
-                "{args:?}: {screen}"
-            );
+            assert_eq!(trimmed(&screen)[..3], read_by_an_older_anb(), "{args:?}");
         }
     }
 
