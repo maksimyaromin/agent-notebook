@@ -841,8 +841,30 @@ mod rules {
 Your rules (1), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
   Never push without a green test run
 
-Run `anb setup`: 1 link for rules is missing.
-This session runs Claude Code from ~/cc, and anb links your global rules into ~/.claude: `anb setup --global --rules native --claude-config-dir ~/cc` moves the link here."
+1 link for rules is missing.
+anb setup links the global notebook's rules into ~/.claude, not into ~/cc, where this session runs.
+To link them there, run `anb setup --global --rules native --claude-config-dir ~/cc`."
+        );
+    }
+
+    #[test]
+    fn without_any_link_in_another_configuration_directory_are_listed_and_setup_is_named_for_the_repository_s_links()
+     {
+        let repository = with_three_kinds_of_rules();
+        rules_delivered(&repository, "native");
+        assert_eq!(
+            session_text_of(&repository, Some(&transcript_in(&repository, "cc"))),
+            format!(
+                "agent-notebook: no current task\n\n{SHARED}
+
+Your rules (2), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
+  Answer in short sentences
+  Never push without a green test run
+
+3 links for rules are missing. Run `anb setup` for the links in this repository.
+anb setup links the global notebook's rules into ~/.claude, not into ~/cc, where this session runs.
+To link them there, run `anb setup --global --rules native --claude-config-dir ~/cc`."
+            )
         );
     }
 
@@ -961,7 +983,7 @@ Your rules (2), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
   Never push without a green test run
 
 Run `anb setup`: 2 links for rules are missing.
-The link to your global rules goes in ~/.claude/rules/."
+The link to the global notebook's rules is missing from ~/.claude/rules/."
         );
     }
 
@@ -979,7 +1001,7 @@ Your rules (1), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
   Never push without a green test run
 
 Run `anb setup`: 2 links for rules are missing.
-The link to your global rules goes in ~/.claude/rules/."
+The link to the global notebook's rules is missing from ~/.claude/rules/."
             )
         );
     }

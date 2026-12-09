@@ -13,39 +13,55 @@ warning[bad-config]: delivery.rules cannot be "lists"
  = note: expected one of list, native and off; list applies
  = help: correct the setting
 
-warning[bad-config]: session-start.rules-max-characters cannot be "-1"
---> .agent-notebook/config.toml
- = note: expected a whole number of 0 or more
+warning[bad-config]: delivery.deadline-ms cannot be "0"
+--> .agent-notebook/local/config.toml
+ = note: expected a whole number, 1 or more; 1000 applies
  = help: correct the setting
 
-warning[bad-config]: claude-config-dir cannot be "claude-team"
---> .agent-notebook/config.toml
- = note: expected an absolute path, or a path that starts with ~/
+warning[bad-config]: messages.max-nearest-names cannot be "-1"
+--> .agent-notebook/local/config.toml
+ = note: expected a whole number, 0 or more; 3 applies
  = help: correct the setting
 
-error[not-claude-config-dir]: ~/.claude-team is not Claude Code's configuration directory: it holds no .claude.json
- |
- = note: --claude-config-dir names ~/.claude-team, which is /home/alice/.claude-team
- = note: Claude Code creates .claude.json there at its first session or at `claude auth status`, which prints the directory it uses as `configDirectory`
- = help: start Claude Code once, or name the directory `claude auth status` prints with `anb setup --global --claude-config-dir <DIR>`
+warning[bad-config]: session-start.rules-max-characters cannot be "50000000000"
+--> .agent-notebook/config.toml
+ = note: the number is too large; 10000 applies
+ = help: correct the setting
 
-error[not-claude-config-dir]: ~/.claude-team is not Claude Code's configuration directory: it does not exist
- |
- = note: claude-config-dir in ~/.agent-notebook/config.toml names ~/.claude-team, which is /home/alice/.claude-team
- = note: Claude Code creates .claude.json there at its first session or at `claude auth status`, which prints the directory it uses as `configDirectory`
- = help: `anb setup --global --claude-config-dir <DIR>` records another directory
+warning[bad-config]: claude-config-dir cannot be "tools/claude"
+--> .agent-notebook/config.toml
+ = note: expected an absolute path or a path that starts with ~/
+ = help: correct the setting
 
-error[not-claude-config-dir]: /opt/claude is not Claude Code's configuration directory: it is not a directory
+error[not-claude-config-dir]: ~/tools/claud is not Claude Code's configuration directory: it does not exist
  |
- = note: --claude-config-dir names /opt/claude
- = note: Claude Code creates .claude.json there at its first session or at `claude auth status`, which prints the directory it uses as `configDirectory`
- = help: start Claude Code once, or name the directory `claude auth status` prints with `anb setup --global --claude-config-dir <DIR>`
+ = note: named by --claude-config-dir
+ = note: Claude Code creates .claude.json in its configuration directory when it starts
+ = help: correct the directory; `claude auth status` prints the one Claude Code uses as `configDirectory`
 
-error[not-claude-config-dir]: ~/.claude is not Claude Code's configuration directory: it does not exist
+error[not-claude-config-dir]: tools/claud is not Claude Code's configuration directory: it does not exist
  |
- = note: no configuration directory is recorded, so anb uses ~/.claude, which is /home/alice/.claude
- = note: Claude Code creates .claude.json there at its first session or at `claude auth status`, which prints the directory it uses as `configDirectory`
- = help: start Claude Code once, or name the directory `claude auth status` prints with `anb setup --global --claude-config-dir <DIR>`
+ = note: named by --claude-config-dir; the full path is /home/alice/tools/claud
+ = note: Claude Code creates .claude.json in its configuration directory when it starts
+ = help: correct the directory; `claude auth status` prints the one Claude Code uses as `configDirectory`
+
+error[not-claude-config-dir]: ~/tools/claud is not Claude Code's configuration directory: it is not a directory
+ |
+ = note: named by claude-config-dir in ~/.agent-notebook/config.toml
+ = note: Claude Code creates .claude.json in its configuration directory when it starts
+ = help: run `anb setup --global --rules native --claude-config-dir <DIR>` with the directory `claude auth status` prints as `configDirectory`
+
+error[not-claude-config-dir]: ~ is not Claude Code's configuration directory: it holds no .claude.json
+ |
+ = note: named by --claude-config-dir
+ = note: Claude Code creates .claude.json in its configuration directory when it starts
+ = help: correct the directory; `claude auth status` prints the one Claude Code uses as `configDirectory`
+
+error[not-claude-config-dir]: ~/.claude is not Claude Code's configuration directory: it holds no .claude.json
+ |
+ = note: the default configuration directory
+ = note: Claude Code creates ~/.claude.json when it starts
+ = help: start Claude Code once, or run `anb setup --global --rules native --claude-config-dir <DIR>` with the directory `claude auth status` prints as `configDirectory`
 
 warning[bad-config]: prompt.max-record is not a setting
 --> .agent-notebook/config.toml
@@ -58,6 +74,18 @@ warning[bad-config]: delivery.rules is set by the team and is ignored in local/c
 warning[bad-config]: format is ignored in an extended file
 --> .claude/skills/our-method/anb.toml
  = help: set it in .agent-notebook/config.toml
+
+warning[bad-config]: claude-config-dir is ignored outside ~/.agent-notebook/config.toml
+--> .agent-notebook/config.toml
+ = help: remove it from this file; `anb setup --global --claude-config-dir <DIR>` sets the directory anb links into
+
+warning[bad-config]: claude-config-dir is ignored outside ~/.agent-notebook/config.toml
+--> team/anb.toml
+ = help: remove it from this file; `anb setup --global --claude-config-dir <DIR>` sets the directory anb links into
+
+warning[bad-config]: claude-config-dir is ignored outside ~/.agent-notebook/config.toml
+--> .agent-notebook/local/config.toml
+ = help: remove it from this file; `anb setup --global --claude-config-dir <DIR>` sets the directory anb links into
 
 warning[bad-config]: .claude/skills/review/anb.toml declares priority differently from .claude/skills/our-method/anb.toml
 --> .claude/skills/review/anb.toml
@@ -701,7 +729,7 @@ error[duplicate-name]: a record named decision.emails-are-in-english exists
  = note: ~/.agent-notebook/archive/decisions/decision.emails-are-in-english.md
  = help: keep the record where it is
 
-     Summary 19,526 records, 1 binding: 106 errors, 16 warnings
+     Summary 19,526 records, 1 binding: 107 errors, 21 warnings
              6 errors can be fixed with `anb check --fix`
 
        Fixed decision.order-delete-keeps-invoices
@@ -711,15 +739,21 @@ error[duplicate-name]: a record named decision.emails-are-in-english exists
        Fixed decision.payment-fallback-order
              archived: superseded by decision.payment-falls-back-by-price
 .agent-notebook/config.toml: warning[bad-config] delivery.rules cannot be "lists"
-.agent-notebook/config.toml: warning[bad-config] session-start.rules-max-characters cannot be "-1"
-.agent-notebook/config.toml: warning[bad-config] claude-config-dir cannot be "claude-team"
-error[not-claude-config-dir] ~/.claude-team is not Claude Code's configuration directory: it holds no .claude.json
-error[not-claude-config-dir] ~/.claude-team is not Claude Code's configuration directory: it does not exist
-error[not-claude-config-dir] /opt/claude is not Claude Code's configuration directory: it is not a directory
-error[not-claude-config-dir] ~/.claude is not Claude Code's configuration directory: it does not exist
+.agent-notebook/local/config.toml: warning[bad-config] delivery.deadline-ms cannot be "0"
+.agent-notebook/local/config.toml: warning[bad-config] messages.max-nearest-names cannot be "-1"
+.agent-notebook/config.toml: warning[bad-config] session-start.rules-max-characters cannot be "50000000000"
+.agent-notebook/config.toml: warning[bad-config] claude-config-dir cannot be "tools/claude"
+error[not-claude-config-dir] ~/tools/claud is not Claude Code's configuration directory: it does not exist
+error[not-claude-config-dir] tools/claud is not Claude Code's configuration directory: it does not exist
+error[not-claude-config-dir] ~/tools/claud is not Claude Code's configuration directory: it is not a directory
+error[not-claude-config-dir] ~ is not Claude Code's configuration directory: it holds no .claude.json
+error[not-claude-config-dir] ~/.claude is not Claude Code's configuration directory: it holds no .claude.json
 .agent-notebook/config.toml: warning[bad-config] prompt.max-record is not a setting
 .agent-notebook/local/config.toml: warning[bad-config] delivery.rules is set by the team and is ignored in local/config.toml
 .claude/skills/our-method/anb.toml: warning[bad-config] format is ignored in an extended file
+.agent-notebook/config.toml: warning[bad-config] claude-config-dir is ignored outside ~/.agent-notebook/config.toml
+team/anb.toml: warning[bad-config] claude-config-dir is ignored outside ~/.agent-notebook/config.toml
+.agent-notebook/local/config.toml: warning[bad-config] claude-config-dir is ignored outside ~/.agent-notebook/config.toml
 .claude/skills/review/anb.toml: warning[bad-config] .claude/skills/review/anb.toml declares priority differently from .claude/skills/our-method/anb.toml
 .claude/skills/our-method/anb.toml: warning[bad-config] .claude/skills/our-method/anb.toml is not found
 .agent-notebook/config.toml:3: warning[bad-config] .agent-notebook/config.toml is not valid TOML
@@ -832,7 +866,7 @@ error[project-reference] decision.emails-are-in-english refers to 2 records of t
 error[project-reference] 1 record of this project refers to decision.emails-are-in-english
 error[project-reference] 2 records of the global notebook refer to decision.emails-are-in-english
 error[duplicate-name] a record named decision.emails-are-in-english exists
-     Summary 19,526 records, 1 binding: 106 errors, 16 warnings
+     Summary 19,526 records, 1 binding: 107 errors, 21 warnings
              6 errors can be fixed with `anb check --fix`
 
 warning[bad-config]: delivery.rules cannot be "lists"
@@ -919,10 +953,10 @@ warning: 2 steps are unchecked
      Removed ~/.claude/rules/agent-notebook
       Linked ~/.claude-team/rules/agent-notebook -> ~/.agent-notebook/rules
              no rules yet
-             CLAUDE_CONFIG_DIR names /home/alice/.claude-work, and anb does not follow it; `anb setup --global --claude-config-dir` names the directory anb links into
+             CLAUDE_CONFIG_DIR names /home/alice/.claude-work; `anb setup --global --claude-config-dir` sets the directory anb links into
        Found .claude/
      Skipped ~/.claude/rules/agent-notebook
-             ~/.claude is not Claude Code's configuration directory: it does not exist; `anb setup --global --claude-config-dir` names the one it is
+             ~/.claude is not Claude Code's configuration directory: it does not exist
        Moved decision.emails-are-in-english
              from: .agent-notebook/local/decisions/decision.emails-are-in-english.md
              to: ~/.agent-notebook/decisions/decision.emails-are-in-english.md
@@ -1001,7 +1035,7 @@ agent-notebook: a project's working memory as typed records in plain files
 Check every record and binding of the notebook against the code
 Apply every repair that needs no judgment, then report what is left
 The encoding of the report
-Write the report to this file, and the full report to standard output
+Write the report to this file and the full report to standard output
 Write a new record
 The type of the record
 The title, the one line a reader gets before opening the file
@@ -1241,8 +1275,8 @@ Rules of this repository (1). Each is a file in .agent-notebook/rules/ that give
 Your rules (1), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
   Never refund without a receipt
 
-Run `anb setup`: 2 links for rules are missing.
-The link to your global rules goes in ~/.claude/rules/.
+Run `anb setup`: 1 link for rules is missing.
+The link to the global notebook's rules is missing from ~/tools/claude/rules/.
 
 Check: 2 errors. Run `anb check`.
 
@@ -1261,8 +1295,51 @@ Rules of this repository (1). Each is a file in .agent-notebook/rules/ that give
 Your rules (1), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
   Never refund without a receipt
 
-Run `anb setup`: 1 link for rules is missing.
-This session runs Claude Code from ~/.claude-team, and anb links your global rules into ~/.claude: `anb setup --global --rules native --claude-config-dir ~/.claude-team` moves the link here.
+1 link for rules is missing.
+anb setup links the global notebook's rules into ~/.claude, not into ~/tools/claude, where this session runs.
+To link them there, run `anb setup --global --rules native --claude-config-dir ~/tools/claude`.
+
+Check: 2 errors. Run `anb check`.
+
+agent-notebook: the current task is task.abandoned-cart-loses-discount
+  Title: An abandoned cart loses its discount
+  Assignee: Bob Carter
+  Next step (2 of 3): price the abandoned cart
+  Log entry (2026-11-11, Bob Carter/claude-code): Reproduced on main.
+  Last log entry (2026-11-12, Bob Carter/claude-code): The discount ends before the cart.
+    The fix is in review.
+  File: .agent-notebook/tasks/task.abandoned-cart-loses-discount.md
+
+Rules of this repository (1). Each is a file in .agent-notebook/rules/ that gives its reason.
+  Do not ship an order until its payment is confirmed
+
+Your rules (1), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
+  Never refund without a receipt
+
+2 links for rules are missing. Run `anb setup` for the link in this repository.
+anb setup links the global notebook's rules into ~/.claude, not into ~/tools/claude, where this session runs.
+To link them there, run `anb setup --global --rules native --claude-config-dir ~/tools/claude`.
+
+Check: 2 errors. Run `anb check`.
+
+agent-notebook: the current task is task.abandoned-cart-loses-discount
+  Title: An abandoned cart loses its discount
+  Assignee: Bob Carter
+  Next step (2 of 3): price the abandoned cart
+  Log entry (2026-11-11, Bob Carter/claude-code): Reproduced on main.
+  Last log entry (2026-11-12, Bob Carter/claude-code): The discount ends before the cart.
+    The fix is in review.
+  File: .agent-notebook/tasks/task.abandoned-cart-loses-discount.md
+
+Rules of this repository (1). Each is a file in .agent-notebook/rules/ that gives its reason.
+  Do not ship an order until its payment is confirmed
+
+Your rules (1), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
+  Never refund without a receipt
+
+3 links for rules are missing. Run `anb setup` for the links in this repository.
+anb setup links the global notebook's rules into ~/.claude, not into ~/tools/claude, where this session runs.
+To link them there, run `anb setup --global --rules native --claude-config-dir ~/tools/claude`.
 
 Check: 2 errors. Run `anb check`.
 
@@ -1335,15 +1412,16 @@ A decision bound to seven lines of code:
 
 ```markdown
 ---
-title: A git call never waits at a password prompt
+title: git never asks for a password
 author: Ada
+agent: claude-code
 created: 2026-12-03
 task: task.check-asks-git-for-renames
 paths:
-  - path: crates/anb/src/git.rs#L29-L35
-    checksum: 0e574e0c0e6a14d3
+  - path: crates/anb/src/git.rs#L216-L222
+    checksum: 0435a486e20de888
 ---
-Every git subprocess runs with `GIT_TERMINAL_PROMPT=0`. A call that would ask for a password fails and counts as no answer.
+anb runs every git command with `GIT_TERMINAL_PROMPT=0`, so a command that would ask for a password fails at once instead of waiting for an answer.
 ```
 
 ## Finding a record
@@ -1395,6 +1473,6 @@ a symlink is not a directory of the notebook
 a symlink is not private metadata
 private metadata needs an internal .gitignore containing only '*'; preserve and inspect the existing file
 
-history was asked and did not answer, so the commit is not named
+git failed to answer a question about the history; the commit is not named
 anb check: 1 annotation
 anb check: 12 annotations

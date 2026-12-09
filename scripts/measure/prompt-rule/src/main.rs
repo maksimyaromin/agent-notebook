@@ -1,5 +1,5 @@
-//! How often a record the prompt rule names is opened without a line in
-//! the same session, on the messages a person typed.
+//! How often a record the prompt rule names is opened by a later tool call
+//! in the same session, on the messages a person typed.
 //!
 //! `prompt-rule [--limit N] [--keys] TRANSCRIPTS REPOSITORY`
 //!
@@ -181,9 +181,9 @@ fn print(measurement: &Measurement) {
             measurement.messages,
             share(count.messages, measurement.messages)
         );
-        println!("  lines printed: {}", count.lines);
+        println!("  lines the rule would print: {}", count.lines);
         println!(
-            "  lines whose record is opened without a line: {} ({})",
+            "  lines whose record a later tool call opened: {} ({})",
             count.opened,
             share(count.opened, count.lines)
         );

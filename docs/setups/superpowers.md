@@ -194,8 +194,8 @@ error[modified]: the bound lines have changed
 9 |     checksum: 1582c6d68885dee6
   |               ^^^^^^^^^^^^^^^^ no lines in the repository have this checksum
   |
-  = note: src/cart.js changed in 1 commit since the decision was written: 5d7026a (Bob Carter, 2026-12-01) Raise shipping to 5.99
-  = help: `git diff 7677fa0 HEAD -- src/cart.js` shows the change
+  = note: src/cart.js changed in 1 commit since the decision was written: 08e6be4 (Bob Carter, 2026-12-01) Raise shipping to 5.99
+  = help: `git diff f5fb39d HEAD -- src/cart.js` shows the change
   = help: if the decision still holds, run `anb bind decision.shipping-is-free-from-a-discounted-cart-total-of-50-00-else-4-99 'src/cart.js#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
 
      Summary 2 records, 1 binding: 1 error, 0 warnings

@@ -84,6 +84,11 @@ pub enum ConfigProblem {
     Ignored {
         key: String,
     },
+    /// A setting only the global notebook's own `config.toml` may set,
+    /// written in any other file.
+    GlobalOnly {
+        key: String,
+    },
     /// Two extended files declare a field differently; the later one applies.
     Redeclared {
         field: String,
@@ -687,7 +692,14 @@ impl Layering {
             SettingsFile::Extended(_) => setting.key != FORMAT_KEY && !setting.global_only,
             SettingsFile::Team => self.global || !setting.global_only,
         };
-        if !allowed {
+        if !allowed && setting.global_only {
+            self.report(
+                file,
+                ConfigProblem::GlobalOnly {
+                    key: key.to_owned(),
+                },
+            );
+        } else if !allowed {
             self.ignore(file, key);
         } else if !(setting.set)(&mut self.config, value) {
             let applies = (setting.current)(&self.config);

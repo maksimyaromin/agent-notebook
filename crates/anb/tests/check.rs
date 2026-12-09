@@ -871,7 +871,7 @@ mod a_git_that_is_slow_or_fails {
         );
         assert!(
             stdout(&checked).contains(
-                "= note: history was asked and did not answer, so the commit is not named\n"
+                "= note: git failed to answer a question about the history; the commit is not named\n"
             ),
             "{}",
             stdout(&checked)

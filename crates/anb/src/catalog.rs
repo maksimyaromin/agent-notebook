@@ -35,7 +35,7 @@ pub const CHECK_ABOUT: &str = "Check every record and binding of the notebook ag
 pub const FIX_HELP: &str = "Apply every repair that needs no judgment, then report what is left";
 pub const OUTPUT_FORMAT_HELP: &str = "The encoding of the report";
 pub const OUTPUT_FILE_HELP: &str =
-    "Write the report to this file, and the full report to standard output";
+    "Write the report to this file and the full report to standard output";
 
 pub const ADD_ABOUT: &str = "Write a new record";
 pub const TYPE_HELP: &str = "The type of the record";
@@ -114,15 +114,14 @@ pub const SETUP_ABOUT: &str =
 pub const SETUP_YES_HELP: &str = "Install the default setup without questions";
 pub const SETUP_AGENT_HELP: &str =
     "Install for this agent in place of the agents found; once for each, `none` for no agent";
-pub const SETUP_LEVEL_HELP: &str =
-    "What a session receives: every text, or the session-start text alone";
+pub const SETUP_LEVEL_HELP: &str = "What a session receives: the session-start and first-touch texts, or the session-start text alone";
 pub const SETUP_RULES_HELP: &str = "How rules reach a session: as a list of titles, loaded by Claude Code itself through links, or not at all";
 pub const SETUP_CI_HELP: &str =
     "Run the check in this forge's CI in place of the forge found; `none` for no CI";
 pub const SETUP_GIT_HOOK_HELP: &str = "Run the check before every push from this clone";
 pub const SETUP_EXTENDS_HELP: &str = "Add a settings file to `extends`";
 pub const SETUP_GLOBAL_HELP: &str = "Create the global notebook; with --rules, link its rules where Claude Code loads them in every project, or remove that link";
-pub const SETUP_CLAUDE_CONFIG_DIR_HELP: &str = "Claude Code's configuration directory, where the link to the global notebook's rules goes, when it is not ~/.claude; recorded for every later setup";
+pub const SETUP_CLAUDE_CONFIG_DIR_HELP: &str = "Claude Code's configuration directory, where the link to the global notebook's rules goes; without this flag, anb uses the one recorded earlier, else ~/.claude";
 pub const SETUP_REMOVE_HELP: &str =
     "Take out every part anb installed, or the parts of the agents named";
 pub const SETUP_CHECK_HELP: &str =
@@ -188,7 +187,7 @@ pub fn annotations(diagnostics: usize) -> String {
 /// The note that stands where a commit would be named, when git failed to
 /// answer a question the check asked of the repository's history.
 pub const HISTORY_UNANSWERED: &str =
-    "history was asked and did not answer, so the commit is not named";
+    "git failed to answer a question about the history; the commit is not named";
 
 /// The detail of the storage error on writing a record's file that is a
 /// symlink.
@@ -979,11 +978,11 @@ fn setup_fact(fact: &SetupFact) -> String {
             fields.join(", ")
         ),
         SetupFact::NotClaudeConfigDir { directory, failure } => format!(
-            "{directory} is not Claude Code's configuration directory: {}; `anb setup --global --claude-config-dir` names the one it is",
+            "{directory} is not Claude Code's configuration directory: {}",
             config_dir_failure(*failure)
         ),
         SetupFact::ConfigDirVariable { value } => format!(
-            "CLAUDE_CONFIG_DIR names {value}, and anb does not follow it; `anb setup --global --claude-config-dir` names the directory anb links into"
+            "CLAUDE_CONFIG_DIR names {value}; `anb setup --global --claude-config-dir` sets the directory anb links into"
         ),
     }
 }
@@ -995,31 +994,34 @@ fn not_claude_config_dir(
     source: ConfigDirSource,
 ) -> Text {
     let named = match source {
-        ConfigDirSource::Flag => format!("--claude-config-dir names {given}"),
+        ConfigDirSource::Flag => "named by --claude-config-dir".to_owned(),
         ConfigDirSource::Setting => {
-            format!("claude-config-dir in ~/{NOTEBOOK_DIR}/config.toml names {given}")
+            format!("named by claude-config-dir in ~/{NOTEBOOK_DIR}/config.toml")
         }
-        ConfigDirSource::Default => {
-            format!("no configuration directory is recorded, so anb uses {given}")
-        }
+        ConfigDirSource::Default => "the default configuration directory".to_owned(),
     };
+    let from_home = given == "~" || given.starts_with("~/");
+    let relative = !from_home && std::path::Path::new(given).is_relative();
     let text = Text::new(format!(
         "{given} is not Claude Code's configuration directory: {}",
         config_dir_failure(failure)
     ))
-    .note(if given == path {
-        named
+    .note(if relative {
+        format!("{named}; the full path is {path}")
     } else {
-        format!("{named}, which is {path}")
-    })
-    .note("Claude Code creates .claude.json there at its first session or at `claude auth status`, which prints the directory it uses as `configDirectory`");
+        named
+    });
+    let record = "run `anb setup --global --rules native --claude-config-dir <DIR>` with the directory `claude auth status` prints as `configDirectory`";
     match source {
-        ConfigDirSource::Setting => text.help(
-            "`anb setup --global --claude-config-dir <DIR>` records another directory",
-        ),
-        ConfigDirSource::Flag | ConfigDirSource::Default => text.help(
-            "start Claude Code once, or name the directory `claude auth status` prints with `anb setup --global --claude-config-dir <DIR>`",
-        ),
+        ConfigDirSource::Flag => text
+            .note("Claude Code creates .claude.json in its configuration directory when it starts")
+            .help("correct the directory; `claude auth status` prints the one Claude Code uses as `configDirectory`"),
+        ConfigDirSource::Setting => text
+            .note("Claude Code creates .claude.json in its configuration directory when it starts")
+            .help(record),
+        ConfigDirSource::Default => text
+            .note("Claude Code creates ~/.claude.json when it starts")
+            .help(format!("start Claude Code once, or {record}")),
     }
 }
 
@@ -1943,14 +1945,21 @@ fn bad_config(file: &SettingsFile, directory: &str, problem: &ConfigProblem) -> 
             form,
             applies,
         } => {
-            let expected = format!("expected {}", setting_form(*form));
+            let refused = match (form, value) {
+                (config::Form::Count { min }, Value::Integer(number))
+                    if *number >= i64::from(*min) =>
+                {
+                    "the number is too large".to_owned()
+                }
+                _ => format!("expected {}", setting_form(*form)),
+            };
             Text::new(format!("{key} cannot be \"{}\"", value_words(value)))
                 .note(match applies {
-                    Some(applies) => format!("{expected}; {} applies", value_words(applies)),
+                    Some(applies) => format!("{refused}; {} applies", value_words(applies)),
                     None if *form == config::Form::Version => {
-                        format!("{expected}; no version is required")
+                        format!("{refused}; no version is required")
                     }
-                    None => expected,
+                    None => refused,
                 })
                 .help("correct the setting")
         }
@@ -1965,6 +1974,10 @@ fn bad_config(file: &SettingsFile, directory: &str, problem: &ConfigProblem) -> 
             Text::new(format!("{key} is ignored in an extended file"))
                 .help(format!("set it in {team}"))
         }
+        ConfigProblem::GlobalOnly { key } => Text::new(format!(
+            "{key} is ignored outside ~/{NOTEBOOK_DIR}/config.toml"
+        ))
+        .help("remove it from this file; `anb setup --global --claude-config-dir <DIR>` sets the directory anb links into"),
         ConfigProblem::Redeclared { field, first } => {
             Text::new(format!("{path} declares {field} differently from {first}"))
                 .note(format!("the declaration in {path} applies"))
@@ -2288,7 +2301,7 @@ fn frontmatter_help(form: Form) -> &'static str {
 fn setting_form(form: config::Form) -> String {
     match form {
         config::Form::Boolean => "true or false".to_owned(),
-        config::Form::Count { min } => format!("a whole number of {min} or more"),
+        config::Form::Count { min } => format!("a whole number, {min} or more"),
         config::Form::OneOf(words) => format!("one of {}", joined(words)),
         config::Form::Paths => "a list of paths inside the repository".to_owned(),
         config::Form::Warnings(codes) => format!("a list of warning codes: {}", joined(codes)),
@@ -2298,7 +2311,7 @@ fn setting_form(form: config::Form) -> String {
         config::Form::Declaration => "a table with `on` and, optionally, `values`".to_owned(),
         config::Form::Types(words) => format!("a list of record types: {}", joined(words)),
         config::Form::Version => "a version such as 0.12.0".to_owned(),
-        config::Form::Directory => "an absolute path, or a path that starts with ~/".to_owned(),
+        config::Form::Directory => "an absolute path or a path that starts with ~/".to_owned(),
         config::Form::Values => "a list of one-line strings".to_owned(),
     }
 }
@@ -2463,29 +2476,7 @@ impl<'a> SessionText<'a> {
         }
         if missing.count > 0 {
             lines.push(String::new());
-            lines.push(if missing.count == 1 {
-                "Run `anb setup`: 1 link for rules is missing.".to_owned()
-            } else {
-                format!(
-                    "Run `anb setup`: {} links for rules are missing.",
-                    number(missing.count)
-                )
-            });
-        }
-        match &missing.global {
-            Some(MissingGlobalLink {
-                config_dir,
-                setup_config_dir: None,
-            }) => lines.push(format!(
-                "The link to your global rules goes in {config_dir}/rules/."
-            )),
-            Some(MissingGlobalLink {
-                config_dir,
-                setup_config_dir: Some(setup_config_dir),
-            }) => lines.push(format!(
-                "This session runs Claude Code from {config_dir}, and anb links your global rules into {setup_config_dir}: `anb setup --global --rules native --claude-config-dir {config_dir}` moves the link here."
-            )),
-            None => {}
+            lines.extend(missing_links(missing));
         }
         if let Some(errors) = session.errors.filter(|errors| *errors > 0) {
             lines.push(String::new());
@@ -2495,6 +2486,48 @@ impl<'a> SessionText<'a> {
             ));
         }
         lines
+    }
+}
+
+/// The lines that name the `missing` links; `missing.count` is at least
+/// one. `anb setup` links the global notebook's rules into the directory it
+/// has recorded, so where the session runs Claude Code from another
+/// directory, the lines name `anb setup` for the links in the repository
+/// alone.
+fn missing_links(missing: &MissingLinks) -> Vec<String> {
+    let counted = if missing.count == 1 {
+        "1 link for rules is missing.".to_owned()
+    } else {
+        format!("{} links for rules are missing.", number(missing.count))
+    };
+    match &missing.global {
+        Some(MissingGlobalLink {
+            config_dir,
+            setup_config_dir: Some(setup_config_dir),
+        }) => {
+            let in_repository = match missing.count - 1 {
+                0 => String::new(),
+                1 => " Run `anb setup` for the link in this repository.".to_owned(),
+                _ => " Run `anb setup` for the links in this repository.".to_owned(),
+            };
+            vec![
+                format!("{counted}{in_repository}"),
+                format!(
+                    "anb setup links the global notebook's rules into {setup_config_dir}, not into {config_dir}, where this session runs."
+                ),
+                format!(
+                    "To link them there, run `anb setup --global --rules native --claude-config-dir {config_dir}`."
+                ),
+            ]
+        }
+        Some(MissingGlobalLink {
+            config_dir,
+            setup_config_dir: None,
+        }) => vec![
+            format!("Run `anb setup`: {counted}"),
+            format!("The link to the global notebook's rules is missing from {config_dir}/rules/."),
+        ],
+        None => vec![format!("Run `anb setup`: {counted}")],
     }
 }
 
@@ -2911,15 +2944,16 @@ A decision bound to seven lines of code:
 
 ```markdown
 ---
-title: A git call never waits at a password prompt
+title: git never asks for a password
 author: Ada
+agent: claude-code
 created: 2026-12-03
 task: task.check-asks-git-for-renames
 paths:
-  - path: crates/anb/src/git.rs#L29-L35
-    checksum: 0e574e0c0e6a14d3
+  - path: crates/anb/src/git.rs#L216-L222
+    checksum: 0435a486e20de888
 ---
-Every git subprocess runs with `GIT_TERMINAL_PROMPT=0`. A call that would ask for a password fails and counts as no answer.
+anb runs every git command with `GIT_TERMINAL_PROMPT=0`, so a command that would ask for a password fails at once instead of waiting for an answer.
 ```
 
 ## Finding a record

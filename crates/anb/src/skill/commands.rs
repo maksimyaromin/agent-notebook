@@ -20,27 +20,27 @@ use anb_core::write::{
 use clap::{Arg, CommandFactory as _};
 use std::fmt::Write as _;
 
-const DECISION: &str = "decision.git-never-prompts";
-const DECISION_FILE: &str = ".agent-notebook/decisions/decision.git-never-prompts.md";
+const DECISION: &str = "decision.git-never-asks-for-a-password";
+const DECISION_FILE: &str = ".agent-notebook/decisions/decision.git-never-asks-for-a-password.md";
 const TASK: &str = "task.check-asks-git-for-renames";
 const TASK_FILE: &str = ".agent-notebook/tasks/task.check-asks-git-for-renames.md";
-const BINDING: &str = "crates/anb/src/git.rs#L29-L35";
-const CHECKSUM: &str = "0e574e0c0e6a14d3";
+const BINDING: &str = "crates/anb/src/git.rs#L216-L222";
+const CHECKSUM: &str = "0435a486e20de888";
 const AUTHOR: &str = "Ada";
 const DATE: &str = "2026-12-03";
 
 /// The decision the examples read, show and check.
 const DECISION_TEXT: &str = "---
-title: A git call never waits at a password prompt
+title: git never asks for a password
 author: Ada
 agent: claude-code
 created: 2026-12-03
 task: task.check-asks-git-for-renames
 paths:
-  - path: crates/anb/src/git.rs#L29-L35
-    checksum: 0e574e0c0e6a14d3
+  - path: crates/anb/src/git.rs#L216-L222
+    checksum: 0435a486e20de888
 ---
-Every git subprocess runs with `GIT_TERMINAL_PROMPT=0`. A call that would ask for a password fails and counts as no answer.
+anb runs every git command with `GIT_TERMINAL_PROMPT=0`, so a command that would ask for a password fails at once instead of waiting for an answer.
 ";
 
 /// The text of `references/commands.md`.
@@ -155,7 +155,7 @@ fn reply(command: &str) -> Option<String> {
         "setup" => ("anb setup --yes", replied(&set_up())),
         "check" => ("anb check", checked()),
         "add" => (
-            "anb add decision \"A git call never waits at a password prompt\" --path crates/anb/src/git.rs#L29-L35",
+            "anb add decision \"git never asks for a password\" --path crates/anb/src/git.rs#L216-L222",
             replied(&Reply::Added {
                 record: name(DECISION),
                 record_type: Type::Decision,
@@ -168,7 +168,7 @@ fn reply(command: &str) -> Option<String> {
             }),
         ),
         "bind" => (
-            "anb bind decision.git-never-prompts crates/anb/src/git.rs#L29-L35",
+            "anb bind decision.git-never-asks-for-a-password crates/anb/src/git.rs#L216-L222",
             replied(&Reply::Bound {
                 record: name(DECISION),
                 binding: decision_binding(),
@@ -177,7 +177,7 @@ fn reply(command: &str) -> Option<String> {
                 )),
             }),
         ),
-        "show" => ("anb show decision.git-never-prompts", shown()),
+        "show" => ("anb show decision.git-never-asks-for-a-password", shown()),
         "list" => ("anb list decisions git", listed()),
         "start" => (
             "anb start check renames",
@@ -298,7 +298,7 @@ fn checked() -> String {
                 id: "4be1a07".to_owned(),
                 author: AUTHOR.to_owned(),
                 date: "2026-12-09".to_owned(),
-                subject: "let git ask for a password in a terminal".to_owned(),
+                subject: "let git ask for a password at a terminal".to_owned(),
             }],
             count: 1,
         }),
@@ -342,7 +342,10 @@ fn shown() -> String {
 
 fn listed() -> String {
     let storage = MemoryStorage::from_files([
-        ("decisions/decision.git-never-prompts.md", DECISION_TEXT),
+        (
+            "decisions/decision.git-never-asks-for-a-password.md",
+            DECISION_TEXT,
+        ),
         (
             "decisions/decision.git-renames-at-fifty-percent.md",
             "---\ntitle: git counts a file as renamed at fifty percent similarity\nauthor: Ada\ncreated: 2026-12-02\n---\n",

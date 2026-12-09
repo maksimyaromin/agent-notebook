@@ -17,8 +17,8 @@ use std::fmt::Write as _;
 
 const NOTEBOOK: &str = ".agent-notebook";
 const SETTINGS: &str = ".agent-notebook/config.toml";
-const DECISION: &str = "decision.git-never-prompts";
-const DECISION_FILE: &str = ".agent-notebook/decisions/decision.git-never-prompts.md";
+const DECISION: &str = "decision.git-never-asks-for-a-password";
+const DECISION_FILE: &str = ".agent-notebook/decisions/decision.git-never-asks-for-a-password.md";
 const RULE: &str = "decision.ship-only-paid-orders";
 const RULE_FILE: &str = ".agent-notebook/rules/decision.ship-only-paid-orders.md";
 const NOTE: &str = "note.git-version-floor";
@@ -26,7 +26,7 @@ const NOTE_FILE: &str = ".agent-notebook/notes/note.git-version-floor.md";
 const TASK: &str = "task.check-asks-git-for-renames";
 const TASK_FILE: &str = ".agent-notebook/tasks/task.check-asks-git-for-renames.md";
 const BOUND_FILE: &str = "crates/anb/src/git.rs";
-const BINDING: &str = "crates/anb/src/git.rs#L29-L35";
+const BINDING: &str = "crates/anb/src/git.rs#L216-L222";
 
 /// The text of `references/messages.md`.
 pub fn render() -> String {
@@ -212,26 +212,26 @@ fn diagnostics() -> Vec<Message> {
             reference: Reference::Supersedes,
             names: vec![
                 name(DECISION),
-                name("decision.git-prompts-in-a-terminal"),
+                name("decision.git-asks-at-a-terminal"),
                 name(DECISION),
             ],
         },
         Message::Superseded {
             record: name(DECISION),
             file: DECISION_FILE.to_owned(),
-            by: name("decision.git-prompts-in-a-terminal"),
+            by: name("decision.git-asks-at-a-terminal"),
         },
         Message::SupersededTwice {
-            record: name("decision.git-prompts-in-a-terminal"),
+            record: name("decision.git-asks-at-a-terminal"),
             at: at(
-                ".agent-notebook/decisions/decision.git-prompts-in-a-terminal.md",
+                ".agent-notebook/decisions/decision.git-asks-at-a-terminal.md",
                 5,
                 13,
                 35,
             ),
             target: name(DECISION),
             also: vec![at(
-                ".agent-notebook/decisions/decision.git-prompts-once.md",
+                ".agent-notebook/decisions/decision.git-asks-once.md",
                 5,
                 13,
                 35,
@@ -257,7 +257,7 @@ fn diagnostics() -> Vec<Message> {
             record: name(DECISION),
             at: at(DECISION_FILE, 7, 5, BINDING.len()),
             path: BOUND_FILE.to_owned(),
-            lines: lines(29, 35),
+            lines: lines(216, 222),
         },
         Message::Moved {
             record: name(DECISION),
@@ -316,7 +316,7 @@ fn diagnostics() -> Vec<Message> {
                 commits: vec![commit(
                     "4be1a07",
                     "2026-12-09",
-                    "let git ask for a password in a terminal",
+                    "let git ask for a password at a terminal",
                 )],
                 count: 1,
             }),
@@ -505,15 +505,15 @@ fn refusals() -> Vec<Message> {
         },
         Message::NoClaudeCode,
         Message::NotClaudeConfigDir {
-            given: "~/.claude-team".to_owned(),
-            path: "/home/alice/.claude-team".to_owned(),
-            failure: ConfigDirFailure::NoClaudeJson,
+            given: "~/tools/claud".to_owned(),
+            path: "/home/alice/tools/claud".to_owned(),
+            failure: ConfigDirFailure::Missing,
             source: ConfigDirSource::Flag,
         },
         Message::NoLinks,
         Message::NoAuthor,
         Message::NoRecord {
-            name: "decision.git-never-prompt".to_owned(),
+            name: "decision.git-never-asks-for-a-pasword".to_owned(),
             nearest: vec![name(DECISION)],
         },
         Message::NameTaken {

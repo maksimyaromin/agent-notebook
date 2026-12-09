@@ -1,6 +1,6 @@
 [package]
 name = "prompt-rule"
-description = "How often the records the prompt rule names are opened without a line in the same session, on messages people typed. Not shipped."
+description = "How often the records the prompt rule names are opened by a later tool call in the same session, on messages people typed. Not shipped."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

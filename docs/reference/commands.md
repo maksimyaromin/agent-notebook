@@ -24,13 +24,13 @@ anb setup [OPTIONS]
 |---|---|
 | `--yes` | Install the default setup without questions |
 | `--agent <AGENT>` | Install for this agent in place of the agents found; once for each, `none` for no agent: `claude-code`, `codex`, `pi`, `agents-md`, `none` |
-| `--level <LEVEL>` | What a session receives: every text, or the session-start text alone: `full`, `session` |
+| `--level <LEVEL>` | What a session receives: the session-start and first-touch texts, or the session-start text alone: `full`, `session` |
 | `--rules <RULES>` | How rules reach a session: as a list of titles, loaded by Claude Code itself through links, or not at all: `list`, `native`, `off` |
 | `--ci <FORGE>` | Run the check in this forge's CI in place of the forge found; `none` for no CI: `github`, `gitlab`, `none` |
 | `--git-hook` | Run the check before every push from this clone |
 | `--extends <FILE>` | Add a settings file to `extends` |
 | `--global` | Create the global notebook; with --rules, link its rules where Claude Code loads them in every project, or remove that link |
-| `--claude-config-dir <DIR>` | Claude Code's configuration directory, where the link to the global notebook's rules goes, when it is not ~/.claude; recorded for every later setup |
+| `--claude-config-dir <DIR>` | Claude Code's configuration directory, where the link to the global notebook's rules goes; without this flag, anb uses the one recorded earlier, else ~/.claude |
 | `--remove` | Take out every part anb installed, or the parts of the agents named |
 | `--check` | List what setup would write, write nothing, and exit 1 when an installed part differs |
 
@@ -63,7 +63,7 @@ anb check [OPTIONS]
 |---|---|
 | `--fix` | Apply every repair that needs no judgment, then report what is left |
 | `--output-format <OUTPUT_FORMAT>` | The encoding of the report: `full`, `concise`, `json`, `sarif`, `github`, `gitlab` |
-| `--output-file <PATH>` | Write the report to this file, and the full report to standard output |
+| `--output-file <PATH>` | Write the report to this file and the full report to standard output |
 | `--global` | Use the global notebook in the home directory |
 
 One reply:
@@ -71,15 +71,15 @@ One reply:
 ```text
 $ anb check
 error[modified]: the bound lines have changed
- --> .agent-notebook/decisions/decision.git-never-prompts.md:8:11
+ --> .agent-notebook/decisions/decision.git-never-asks-for-a-password.md:8:11
   |
 7 | paths:
-8 |   - path: crates/anb/src/git.rs#L29-L35
-  |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ no lines in the repository have this checksum
+8 |   - path: crates/anb/src/git.rs#L216-L222
+  |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ no lines in the repository have this checksum
   |
-  = note: crates/anb/src/git.rs changed in 1 commit since the decision was written: 4be1a07 (Ada, 2026-12-09) let git ask for a password in a terminal
+  = note: crates/anb/src/git.rs changed in 1 commit since the decision was written: 4be1a07 (Ada, 2026-12-09) let git ask for a password at a terminal
   = help: `git diff 3b12d9b HEAD -- crates/anb/src/git.rs` shows the change
-  = help: if the decision still holds, run `anb bind decision.git-never-prompts 'crates/anb/src/git.rs#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
+  = help: if the decision still holds, run `anb bind decision.git-never-asks-for-a-password 'crates/anb/src/git.rs#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
 
      Summary 12 records, 9 bindings: 1 error, 0 warnings
 ```
@@ -114,13 +114,13 @@ anb add [OPTIONS] <TYPE> <TITLE>
 One reply:
 
 ```text
-$ anb add decision "A git call never waits at a password prompt" --path crates/anb/src/git.rs#L29-L35
-       Added decision.git-never-prompts
-             .agent-notebook/decisions/decision.git-never-prompts.md
+$ anb add decision "git never asks for a password" --path crates/anb/src/git.rs#L216-L222
+       Added decision.git-never-asks-for-a-password
+             .agent-notebook/decisions/decision.git-never-asks-for-a-password.md
              author: Ada (git user.name)
              task: task.check-asks-git-for-renames
-       Bound crates/anb/src/git.rs#L29-L35
-             checksum: 0e574e0c0e6a14d3
+       Bound crates/anb/src/git.rs#L216-L222
+             checksum: 0435a486e20de888
 ```
 
 ## anb bind
@@ -142,10 +142,10 @@ anb bind [OPTIONS] <RECORD> [BINDING]...
 One reply:
 
 ```text
-$ anb bind decision.git-never-prompts crates/anb/src/git.rs#L29-L35
-       Bound decision.git-never-prompts
-             path: crates/anb/src/git.rs#L29-L35
-             checksum: 0e574e0c0e6a14d3
+$ anb bind decision.git-never-asks-for-a-password crates/anb/src/git.rs#L216-L222
+       Bound decision.git-never-asks-for-a-password
+             path: crates/anb/src/git.rs#L216-L222
+             checksum: 0435a486e20de888
              replaces checksum: 9b1a52c0de5d7e20
 ```
 
@@ -165,23 +165,23 @@ anb show [OPTIONS] <NAME>
 One reply:
 
 ```text
-$ anb show decision.git-never-prompts
-decision.git-never-prompts
+$ anb show decision.git-never-asks-for-a-password
+decision.git-never-asks-for-a-password
   type: decision
-  file: .agent-notebook/decisions/decision.git-never-prompts.md
-  bound to: crates/anb/src/git.rs#L29-L35
+  file: .agent-notebook/decisions/decision.git-never-asks-for-a-password.md
+  bound to: crates/anb/src/git.rs#L216-L222
 
 ---
-title: A git call never waits at a password prompt
+title: git never asks for a password
 author: Ada
 agent: claude-code
 created: 2026-12-03
 task: task.check-asks-git-for-renames
 paths:
-  - path: crates/anb/src/git.rs#L29-L35
-    checksum: 0e574e0c0e6a14d3
+  - path: crates/anb/src/git.rs#L216-L222
+    checksum: 0435a486e20de888
 ---
-Every git subprocess runs with `GIT_TERMINAL_PROMPT=0`. A call that would ask for a password fails and counts as no answer.
+anb runs every git command with `GIT_TERMINAL_PROMPT=0`, so a command that would ask for a password fails at once instead of waiting for an answer.
 ```
 
 ## anb list
@@ -210,7 +210,7 @@ One reply:
 
 ```text
 $ anb list decisions git
-decision.git-never-prompts  A git call never waits at a password prompt
+decision.git-never-asks-for-a-password  git never asks for a password
 decision.git-renames-at-fifty-percent  git counts a file as renamed at fifty percent similarity
 2 decisions
 ```
@@ -283,7 +283,7 @@ One reply:
 $ anb close --outcome "Done: check names the commit of every rename."
       Closed task.check-asks-git-for-renames
              .agent-notebook/archive/tasks/task.check-asks-git-for-renames.md
-        Kept decision.git-never-prompts
+        Kept decision.git-never-asks-for-a-password
              it names this task and stays in the working set
 ```
 

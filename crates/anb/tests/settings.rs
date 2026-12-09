@@ -953,7 +953,7 @@ mod claude_s_configuration_directory {
             problems(&config),
             vec![(
                 SettingsFile::Team,
-                ConfigProblem::Ignored {
+                ConfigProblem::GlobalOnly {
                     key: "claude-config-dir".to_owned()
                 }
             )]
@@ -974,7 +974,7 @@ mod claude_s_configuration_directory {
             problems(&config),
             vec![(
                 SettingsFile::Local,
-                ConfigProblem::Ignored {
+                ConfigProblem::GlobalOnly {
                     key: "claude-config-dir".to_owned()
                 }
             )]
@@ -992,7 +992,7 @@ mod claude_s_configuration_directory {
             problems(&config),
             vec![(
                 extended("a.toml"),
-                ConfigProblem::Ignored {
+                ConfigProblem::GlobalOnly {
                     key: "claude-config-dir".to_owned()
                 }
             )]

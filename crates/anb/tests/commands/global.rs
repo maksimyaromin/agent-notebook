@@ -184,7 +184,9 @@ fn check_accepts_claude_s_configuration_directory_in_the_global_notebook_alone()
     .unwrap();
     let project = home.anb(&["check"]);
     assert!(
-        stdout(&project).contains("warning[bad-config]: claude-config-dir"),
+        stdout(&project).contains(
+            "warning[bad-config]: claude-config-dir is ignored outside ~/.agent-notebook/config.toml"
+        ),
         "{project:?}"
     );
 }

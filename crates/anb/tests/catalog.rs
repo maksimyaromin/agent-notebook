@@ -133,45 +133,69 @@ fn messages() -> Vec<Message> {
             },
         ),
         bad_config(
+            SettingsFile::Local,
+            ConfigProblem::BadValue {
+                key: "delivery.deadline-ms".to_owned(),
+                value: Value::Integer(0),
+                form: config::Form::Count { min: 1 },
+                applies: Some(Value::Integer(1000)),
+            },
+        ),
+        bad_config(
+            SettingsFile::Local,
+            ConfigProblem::BadValue {
+                key: "messages.max-nearest-names".to_owned(),
+                value: Value::Integer(-1),
+                form: config::Form::Count { min: 0 },
+                applies: Some(Value::Integer(3)),
+            },
+        ),
+        bad_config(
             SettingsFile::Team,
             ConfigProblem::BadValue {
                 key: "session-start.rules-max-characters".to_owned(),
-                value: Value::Integer(-1),
+                value: Value::Integer(50_000_000_000),
                 form: config::Form::Count { min: 0 },
-                applies: None,
+                applies: Some(Value::Integer(10_000)),
             },
         ),
         bad_config(
             SettingsFile::Team,
             ConfigProblem::BadValue {
                 key: "claude-config-dir".to_owned(),
-                value: Value::String("claude-team".to_owned()),
+                value: Value::String("tools/claude".to_owned()),
                 form: config::Form::Directory,
                 applies: None,
             },
         ),
         Message::NotClaudeConfigDir {
-            given: "~/.claude-team".to_owned(),
-            path: "/home/alice/.claude-team".to_owned(),
-            failure: ConfigDirFailure::NoClaudeJson,
+            given: "~/tools/claud".to_owned(),
+            path: "/home/alice/tools/claud".to_owned(),
+            failure: ConfigDirFailure::Missing,
             source: ConfigDirSource::Flag,
         },
         Message::NotClaudeConfigDir {
-            given: "~/.claude-team".to_owned(),
-            path: "/home/alice/.claude-team".to_owned(),
+            given: "tools/claud".to_owned(),
+            path: "/home/alice/tools/claud".to_owned(),
             failure: ConfigDirFailure::Missing,
+            source: ConfigDirSource::Flag,
+        },
+        Message::NotClaudeConfigDir {
+            given: "~/tools/claud".to_owned(),
+            path: "/home/alice/tools/claud".to_owned(),
+            failure: ConfigDirFailure::NotADirectory,
             source: ConfigDirSource::Setting,
         },
         Message::NotClaudeConfigDir {
-            given: "/opt/claude".to_owned(),
-            path: "/opt/claude".to_owned(),
-            failure: ConfigDirFailure::NotADirectory,
+            given: "~".to_owned(),
+            path: "/home/alice".to_owned(),
+            failure: ConfigDirFailure::NoClaudeJson,
             source: ConfigDirSource::Flag,
         },
         Message::NotClaudeConfigDir {
             given: "~/.claude".to_owned(),
             path: "/home/alice/.claude".to_owned(),
-            failure: ConfigDirFailure::Missing,
+            failure: ConfigDirFailure::NoClaudeJson,
             source: ConfigDirSource::Default,
         },
         bad_config(
@@ -190,6 +214,24 @@ fn messages() -> Vec<Message> {
             SettingsFile::Extended(".claude/skills/our-method/anb.toml".to_owned()),
             ConfigProblem::Ignored {
                 key: "format".to_owned(),
+            },
+        ),
+        bad_config(
+            SettingsFile::Team,
+            ConfigProblem::GlobalOnly {
+                key: "claude-config-dir".to_owned(),
+            },
+        ),
+        bad_config(
+            SettingsFile::Extended("team/anb.toml".to_owned()),
+            ConfigProblem::GlobalOnly {
+                key: "claude-config-dir".to_owned(),
+            },
+        ),
+        bad_config(
+            SettingsFile::Local,
+            ConfigProblem::GlobalOnly {
+                key: "claude-config-dir".to_owned(),
             },
         ),
         bad_config(
@@ -1633,14 +1675,28 @@ fn session_texts() -> String {
         catalog::hook_session_start(
             &started,
             ".agent-notebook",
-            &missing(2, Some(("~/.claude", None))),
+            &missing(1, Some(("~/tools/claude", None))),
             None,
             10_000,
         ),
         catalog::hook_session_start(
             &started,
             ".agent-notebook",
-            &missing(1, Some(("~/.claude-team", Some("~/.claude")))),
+            &missing(1, Some(("~/tools/claude", Some("~/.claude")))),
+            None,
+            10_000,
+        ),
+        catalog::hook_session_start(
+            &started,
+            ".agent-notebook",
+            &missing(2, Some(("~/tools/claude", Some("~/.claude")))),
+            None,
+            10_000,
+        ),
+        catalog::hook_session_start(
+            &started,
+            ".agent-notebook",
+            &missing(3, Some(("~/tools/claude", Some("~/.claude")))),
             None,
             10_000,
         ),

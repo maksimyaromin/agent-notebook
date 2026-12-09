@@ -24,15 +24,16 @@ A decision bound to seven lines of code:
 
 ```markdown
 ---
-title: A git call never waits at a password prompt
+title: git never asks for a password
 author: Ada
+agent: claude-code
 created: 2026-12-03
 task: task.check-asks-git-for-renames
 paths:
-  - path: crates/anb/src/git.rs#L29-L35
-    checksum: 0e574e0c0e6a14d3
+  - path: crates/anb/src/git.rs#L216-L222
+    checksum: 0435a486e20de888
 ---
-Every git subprocess runs with `GIT_TERMINAL_PROMPT=0`. A call that would ask for a password fails and counts as no answer.
+anb runs every git command with `GIT_TERMINAL_PROMPT=0`, so a command that would ask for a password fails at once instead of waiting for an answer.
 ```
 
 ## Finding a record

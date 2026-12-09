@@ -95,6 +95,52 @@ fn the_commands_reference_has_a_section_for_every_command() {
     }
 }
 
+/// The add example binds the lines of this repository's
+/// `crates/anb/src/git.rs` that switch git's terminal prompt off, so an edit
+/// that moves or changes those lines fails here. Bind the example again to
+/// the lines as they are: `BINDING` and `CHECKSUM` in
+/// `src/skill/commands.rs`, `BINDING` and the lines of `NoChecksum` in
+/// `src/skill/messages.rs`, and the example decision in `catalog::SKILL`.
+#[test]
+fn the_add_example_shows_the_name_and_the_checksum_anb_writes_for_it() {
+    let repository = Repository::new();
+    repository.anb(&["skill", "skills/anb"]);
+    let commands = repository.read("skills/anb/references/commands.md");
+    let example = commands
+        .lines()
+        .find_map(|line| line.strip_prefix("$ anb add decision \""))
+        .expect("an add example");
+    let (title, binding) = example
+        .split_once("\" --path ")
+        .expect("a title and a binding");
+    repository.write(
+        "crates/anb/src/git.rs",
+        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/git.rs")),
+    );
+    let added = repository.anb(&["add", "decision", title, "--path", binding]);
+    assert_eq!(added.status.code(), Some(0), "{added:?}");
+    let written: Vec<String> = stdout(&added)
+        .lines()
+        .filter(|line| {
+            ["Added ", "checksum: "]
+                .iter()
+                .any(|word| line.trim_start().starts_with(word))
+        })
+        .map(str::to_owned)
+        .collect();
+    assert_eq!(written.len(), 2, "{added:?}");
+    for line in &written {
+        assert!(commands.lines().any(|shown| shown == line), "{line}");
+    }
+    let checksum = written[1].trim_start().trim_start_matches("checksum: ");
+    assert!(
+        repository
+            .read("skills/anb/SKILL.md")
+            .contains(&format!("  - path: {binding}\n    checksum: {checksum}\n")),
+        "SKILL.md shows another binding"
+    );
+}
+
 mod check {
     use super::*;
 
