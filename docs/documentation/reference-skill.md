@@ -16,8 +16,8 @@ Here Alice has set up the webhook service for Claude Code and committed the resu
 ```text
 $ ls .claude/skills/anb .claude/skills/anb/references
 .claude/skills/anb:
-references
 SKILL.md
+references
 
 .claude/skills/anb/references:
 commands.md

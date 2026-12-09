@@ -718,6 +718,8 @@ fn place(message: &Message) -> Place {
         | Message::UncommittedChanges { .. }
         | Message::NoRepository { .. }
         | Message::GitUnanswered { .. }
+        | Message::NoRepositoryForHook { .. }
+        | Message::GitUnansweredForHook { .. }
         | Message::UnfinishedMigration { .. }
         | Message::CopyExists { .. }
         | Message::NoNotebook { .. }

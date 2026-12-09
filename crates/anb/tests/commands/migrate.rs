@@ -133,6 +133,58 @@ mod beside_the_setup_of_0_10 {
         assert!(!repository.exists(".agent-notebook/config.toml"));
     }
 
+    /// 0.10's hook file with a line appended that is not JSON.
+    fn broken_settings() -> String {
+        format!("{CLAUDE_SETTINGS_OF_0_10}x\n")
+    }
+
+    #[test]
+    fn a_hook_file_that_does_not_parse_refuses_the_migration_before_anything_is_written() {
+        let repository = installed_by_0_10(&format!("{TEAM_TEXT}\n{LINE_OF_0_10}"));
+        repository.write(".claude/settings.json", &broken_settings());
+        let before = project_files(&repository);
+        let refusal = json_refusal(&repository.anb(&["--json", "migrate"]));
+        assert_eq!(refusal["code"], "not-managed", "{refusal}");
+        assert_eq!(refusal["file"], ".claude/settings.json", "{refusal}");
+        assert_eq!(project_files(&repository), before);
+    }
+
+    #[test]
+    fn the_dry_run_refuses_an_unparsable_hook_file_the_same_way() {
+        let repository = installed_by_0_10(&format!("{TEAM_TEXT}\n{LINE_OF_0_10}"));
+        repository.write(".claude/settings.json", &broken_settings());
+        let refusal = json_refusal(&repository.anb(&["--json", "migrate", "--dry-run"]));
+        assert_eq!(refusal["code"], "not-managed", "{refusal}");
+        assert_eq!(refusal["file"], ".claude/settings.json", "{refusal}");
+    }
+
+    #[test]
+    fn a_committed_hook_file_that_does_not_parse_is_refused_by_its_own_refusal() {
+        let repository = installed_by_0_10(&format!("{TEAM_TEXT}\n{LINE_OF_0_10}"));
+        repository.write(".claude/settings.json", &broken_settings());
+        repository.commit("Alice Baker", "2026-11-20", "a broken hook file");
+        let before = project_files(&repository);
+        let refusal = json_refusal(&repository.anb(&["--json", "migrate"]));
+        assert_eq!(refusal["code"], "not-managed", "{refusal}");
+        assert_eq!(project_files(&repository), before);
+    }
+
+    #[test]
+    fn once_the_hook_file_is_restored_the_migration_runs() {
+        let repository = installed_by_0_10(&format!("{TEAM_TEXT}\n{LINE_OF_0_10}"));
+        repository.write(".claude/settings.json", &broken_settings());
+        json_refusal(&repository.anb(&["--json", "migrate"]));
+        repository.git(&["restore", ".claude/settings.json"]);
+        let migrated = repository.anb(&["migrate"]);
+        assert_eq!(migrated.status.code(), Some(0), "{migrated:?}");
+        let settings: serde_json::Value =
+            serde_json::from_str(&repository.read(".claude/settings.json")).unwrap();
+        assert_eq!(
+            settings["hooks"]["SessionStart"],
+            serde_json::json!([{ "hooks": [{ "type": "command", "command": "anb hook --agent claude-code" }] }])
+        );
+    }
+
     #[test]
     fn the_refusal_names_the_uncommitted_files_in_the_order_git_lists_them() {
         let repository = installed_by_0_10(&format!("{TEAM_TEXT}\n{LINE_OF_0_10}"));
@@ -191,10 +243,24 @@ mod beside_the_setup_of_0_10 {
                 .find(|part| part["file"] == file)
                 .map(|part| part["action"].clone())
         };
-        let planned = parts(&repository.anb(&["--json", "migrate", "--dry-run"]));
-        assert_eq!(file_of(&planned, "CLAUDE.md"), Some("wrote".into()));
-        let done = parts(&repository.anb(&["--json", "migrate"]));
-        assert_eq!(file_of(&done, "CLAUDE.md"), Some("wrote".into()));
+        // A home directory apart from the repository: where they are one
+        // directory, a reply names the repository's files from `~`.
+        let home = TempDir::new().unwrap();
+        let run = |args: &[&str]| {
+            repository
+                .command(args)
+                .env("HOME", home.path())
+                .output()
+                .unwrap()
+        };
+        let planned = parts(&run(&["--json", "migrate", "--dry-run"]));
+        assert_eq!(
+            file_of(&planned, "CLAUDE.md"),
+            Some("wrote".into()),
+            "{planned}"
+        );
+        let done = parts(&run(&["--json", "migrate"]));
+        assert_eq!(file_of(&done, "CLAUDE.md"), Some("wrote".into()), "{done}");
         assert!(
             repository
                 .read("CLAUDE.md")
@@ -409,6 +475,28 @@ fn notebook_files(repository: &Repository) -> Vec<(std::path::PathBuf, Vec<u8>)>
     files
 }
 
+/// Every file of `repository` outside `.git` with its bytes.
+fn project_files(repository: &Repository) -> Vec<(std::path::PathBuf, Vec<u8>)> {
+    let mut files = Vec::new();
+    let mut directories = vec![repository.root().to_path_buf()];
+    while let Some(directory) = directories.pop() {
+        for entry in fs::read_dir(directory).unwrap() {
+            let path = entry.unwrap().path();
+            if path.file_name().is_some_and(|name| name == ".git") {
+                continue;
+            }
+            if path.is_dir() {
+                directories.push(path);
+            } else {
+                let bytes = fs::read(&path).unwrap();
+                files.push((path, bytes));
+            }
+        }
+    }
+    files.sort();
+    files
+}
+
 /// The JSON refusal of `anb --json migrate`, after checking that it exited 2.
 fn json_refusal(output: &Output) -> serde_json::Value {
     assert_eq!(output.status.code(), Some(2), "{output:?}");
@@ -498,12 +586,10 @@ mod where_git_gives_no_answer {
     fn a_file_name_that_is_not_utf_8_counts_as_an_uncommitted_file() {
         use std::os::unix::ffi::OsStrExt as _;
         let repository = format_1(&[("tasks/task.parse-the-fences.md", OPEN_TASK)]);
-        let name = std::ffi::OsStr::from_bytes(b"notes/caf\xe9.md");
-        fs::write(
-            repository.root().join(".agent-notebook").join(name),
-            "Café.\n",
-        )
-        .unwrap();
+        let notes = repository.root().join(".agent-notebook/notes");
+        fs::create_dir_all(&notes).unwrap();
+        let name = std::ffi::OsStr::from_bytes(b"caf\xe9.md");
+        fs::write(notes.join(name), "Café.\n").unwrap();
         let refusal = json_refusal(&repository.anb(&["--json", "migrate"]));
         assert_eq!(refusal["code"], "uncommitted-changes");
         assert_eq!(refusal["files"].as_array().unwrap().len(), 1, "{refusal}");

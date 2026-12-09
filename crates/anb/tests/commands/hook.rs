@@ -65,12 +65,13 @@ impl Repository {
             .stderr(Stdio::piped())
             .spawn()
             .expect("the binary runs");
-        child
+        // A command that exits without reading its input, as a request for
+        // help does, may close the pipe before the event is written.
+        let _ = child
             .stdin
             .take()
             .unwrap()
-            .write_all(event.to_string().as_bytes())
-            .unwrap();
+            .write_all(event.to_string().as_bytes());
         child.wait_with_output().unwrap()
     }
 }

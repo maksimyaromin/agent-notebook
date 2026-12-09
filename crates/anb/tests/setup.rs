@@ -23,7 +23,16 @@ impl Repository {
         };
         repository.git(&["init", "--quiet", "--initial-branch=main"]);
         repository.git(&["config", "user.name", "Alice Baker"]);
+        repository.git(&["config", "user.email", "alice@example.com"]);
         repository
+    }
+
+    /// A directory with no notebook and no `.git` in it or above it.
+    fn outside_git() -> Self {
+        Repository {
+            dir: TempDir::new().unwrap(),
+            home: TempDir::new().unwrap(),
+        }
     }
 
     fn root(&self) -> &Path {
@@ -1795,6 +1804,125 @@ mod git_hook {
         );
         let pushed = push(&repository);
         assert_eq!(pushed.status.code(), Some(1), "{pushed:?}");
+    }
+
+    const SETUP_FOR_CLAUDE_CODE: [&str; 7] = [
+        "--json",
+        "setup",
+        "--yes",
+        "--agent",
+        "claude-code",
+        "--ci",
+        "none",
+    ];
+
+    /// Runs `command` with `--git-hook`, expects a refusal and answers its
+    /// JSON.
+    fn refused_with_a_hook(command: &mut Command) -> serde_json::Value {
+        let output = command.arg("--git-hook").output().expect("the binary runs");
+        assert_eq!(output.status.code(), Some(2), "{output:?}");
+        serde_json::from_slice(&output.stdout).unwrap()
+    }
+
+    /// Every file of `repository` outside `.git` with its bytes.
+    fn contents(repository: &Repository) -> Vec<(String, Vec<u8>)> {
+        repository
+            .files()
+            .into_iter()
+            .map(|file| {
+                let bytes = fs::read(repository.root().join(&file)).unwrap();
+                (file, bytes)
+            })
+            .collect()
+    }
+
+    fn project_directory(repository: &Repository) -> String {
+        repository
+            .root()
+            .canonicalize()
+            .unwrap()
+            .display()
+            .to_string()
+    }
+
+    #[test]
+    fn refuses_a_hook_outside_a_repository_and_writes_nothing() {
+        let project = Repository::outside_git();
+        let refusal = refused_with_a_hook(&mut project.command(&SETUP_FOR_CLAUDE_CODE));
+        assert_eq!(refusal["code"], "no-repository", "{refusal}");
+        assert_eq!(
+            refusal["directory"],
+            project_directory(&project),
+            "{refusal}"
+        );
+        assert_eq!(fs::read_dir(project.root()).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn refuses_a_hook_after_a_setup_without_one() {
+        let project = Repository::outside_git();
+        project.setup(&SETUP_FOR_CLAUDE_CODE);
+        let before = contents(&project);
+        let refusal = refused_with_a_hook(&mut project.command(&SETUP_FOR_CLAUDE_CODE));
+        assert_eq!(refusal["code"], "no-repository", "{refusal}");
+        assert_eq!(
+            refusal["directory"],
+            project_directory(&project),
+            "{refusal}"
+        );
+        assert_eq!(contents(&project), before);
+    }
+
+    /// A directory holding one program, `git`, that runs `body`.
+    #[cfg(unix)]
+    fn git_that_runs(body: &str) -> TempDir {
+        use std::os::unix::fs::PermissionsExt as _;
+        let programs = TempDir::new().unwrap();
+        let git = programs.path().join("git");
+        fs::write(&git, format!("#!/bin/sh\n{body}\n")).unwrap();
+        fs::set_permissions(&git, fs::Permissions::from_mode(0o755)).unwrap();
+        programs
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn refuses_a_hook_where_git_fails_in_a_repository() {
+        let repository = Repository::new();
+        let line = "fatal: detected dubious ownership in repository";
+        let programs = git_that_runs(&format!("echo '{line}' >&2\nexit 128"));
+        let refusal = refused_with_a_hook(
+            repository
+                .command(&SETUP_FOR_CLAUDE_CODE)
+                .env("PATH", programs.path()),
+        );
+        assert_eq!(refusal["code"], "git-unanswered", "{refusal}");
+        assert_eq!(
+            refusal["directory"],
+            project_directory(&repository),
+            "{refusal}"
+        );
+        assert_eq!(refusal["detail"], line, "{refusal}");
+        assert!(!repository.exists(".git/hooks/pre-push"));
+        assert_eq!(repository.files(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn refuses_a_hook_where_git_does_not_start() {
+        let repository = Repository::new();
+        let no_programs = TempDir::new().unwrap();
+        let refusal = refused_with_a_hook(
+            repository
+                .command(&SETUP_FOR_CLAUDE_CODE)
+                .env("PATH", no_programs.path()),
+        );
+        assert_eq!(refusal["code"], "git-unanswered", "{refusal}");
+        assert!(
+            refusal["detail"]
+                .as_str()
+                .is_some_and(|detail| detail.starts_with("git did not start: ")),
+            "{refusal}"
+        );
+        assert_eq!(repository.files(), Vec::<String>::new());
     }
 }
 

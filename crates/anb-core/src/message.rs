@@ -149,6 +149,21 @@ pub enum Message {
         directory: String,
         detail: Option<String>,
     },
+    /// `anb setup --git-hook` found no `.git` in `directory`, the project
+    /// directory, or above it.
+    #[serde(rename = "no-repository")]
+    NoRepositoryForHook {
+        directory: String,
+    },
+    /// `anb setup --git-hook` found `.git` in `directory`, the project
+    /// directory, or above it, but git did not give the path of the
+    /// pre-push hook: it did not start, or failed. `detail` as for
+    /// `GitUnanswered`.
+    #[serde(rename = "git-unanswered")]
+    GitUnansweredForHook {
+        directory: String,
+        detail: Option<String>,
+    },
     /// `anb migrate` found journals of 0.10 migrations that did not finish
     /// in `directory`, the notebook's directory.
     UnfinishedMigration {

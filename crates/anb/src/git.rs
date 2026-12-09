@@ -48,6 +48,37 @@ pub fn git_path(root: &Path, name: &str) -> Option<PathBuf> {
     Some(PathBuf::from(path.trim()))
 }
 
+/// Where git keeps a file of the git directory, or why it did not say.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GitPath {
+    Found(PathBuf),
+    /// No directory from the root up holds `.git`.
+    NoRepository,
+    /// As [`Uncommitted::Unanswered`]; `detail` is `None` as well when the
+    /// path git printed is not UTF-8.
+    Unanswered {
+        detail: Option<String>,
+    },
+}
+
+/// [`git_path`] for the hook `name`, with the reason when git gives none.
+#[must_use]
+pub fn hook_path(root: &Path, name: &str) -> GitPath {
+    let ran = ran(
+        Command::new("git")
+            .current_dir(root)
+            .args(["rev-parse", "--git-path", name]),
+        String::new(),
+    );
+    match ran.map(String::from_utf8) {
+        Ok(Ok(path)) => GitPath::Found(PathBuf::from(path.trim())),
+        Ok(Err(_)) => GitPath::Unanswered { detail: None },
+        Err(failure) => failed(root, failure, GitPath::NoRepository, |detail| {
+            GitPath::Unanswered { detail }
+        }),
+    }
+}
+
 /// Whether git checks out a link in the repository at `root` as a link:
 /// `core.symlinks` is not false. Git for Windows sets it to false where
 /// the system does not let it make links.
@@ -140,28 +171,39 @@ pub enum Uncommitted {
 /// bytes that are not UTF-8 is read with each such byte replaced.
 #[must_use]
 pub fn uncommitted(root: &Path, paths: &[PathBuf]) -> Uncommitted {
-    let _call = Call::begin();
-    let end = END.lock().ok().and_then(|end| *end);
-    let ran = ran_by(
+    let ran = ran(
         Command::new("git")
             .current_dir(root)
             .args(["status", "--porcelain", "-z", "--untracked-files=all", "--"])
             .args(paths),
         String::new(),
-        end,
     );
-    let failure = match ran {
-        Ok(bytes) => return Uncommitted::Files(status_paths(&bytes)),
-        Err(_) if !crate::fs_storage::in_repository(root) => return Uncommitted::NoRepository,
-        Err(failure) => failure,
-    };
-    Uncommitted::Unanswered {
-        detail: match failure {
-            Failure::NotStarted(error) => Some(catalog::git_did_not_start(&error.to_string())),
-            Failure::Exited { line } => line,
-            Failure::Late => None,
-        },
+    match ran {
+        Ok(bytes) => Uncommitted::Files(status_paths(&bytes)),
+        Err(failure) => failed(root, failure, Uncommitted::NoRepository, |detail| {
+            Uncommitted::Unanswered { detail }
+        }),
     }
+}
+
+/// What a git call at `root` that gave no answer means: `no_repository`
+/// where no directory from `root` up holds `.git`, else `unanswered` with
+/// git's first error line or why git did not start, `None` when git
+/// printed nothing or the end came first.
+fn failed<T>(
+    root: &Path,
+    failure: Failure,
+    no_repository: T,
+    unanswered: impl FnOnce(Option<String>) -> T,
+) -> T {
+    if !crate::fs_storage::in_repository(root) {
+        return no_repository;
+    }
+    unanswered(match failure {
+        Failure::NotStarted(error) => Some(catalog::git_did_not_start(&error.to_string())),
+        Failure::Exited { line } => line,
+        Failure::Late => None,
+    })
 }
 
 /// The paths of `git status --porcelain -z`: each entry is a code of two
@@ -215,6 +257,13 @@ pub(crate) fn answered(command: &mut Command, query: String) -> Option<Vec<u8>> 
     let _call = Call::begin();
     let end = END.lock().ok().and_then(|end| *end);
     answered_by(command, query, end)
+}
+
+/// [`answered`], with the reason of a command that gave no answer.
+fn ran(command: &mut Command, query: String) -> Result<Vec<u8>, Failure> {
+    let _call = Call::begin();
+    let end = END.lock().ok().and_then(|end| *end);
+    ran_by(command, query, end)
 }
 
 /// One git call counted in [`CALLS`] from its start until it returns.

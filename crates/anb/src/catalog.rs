@@ -322,6 +322,16 @@ pub fn text(message: &Message) -> Text {
             text.notes = detail.iter().cloned().collect();
             text
         }
+        Message::NoRepositoryForHook { directory } => {
+            Text::new(format!("{directory} is not in a git repository"))
+                .note("`--git-hook` writes the pre-push hook into the repository's git directory, so setup wrote nothing")
+                .help(NO_REPOSITORY_FOR_HOOK_HELP)
+        }
+        Message::GitUnansweredForHook { directory, detail } => {
+            let mut text = Text::new(format!("setup wrote nothing in {directory} because git could not give the path of the pre-push hook")).help(GIT_UNANSWERED_FOR_HOOK_HELP);
+            text.notes = detail.iter().cloned().collect();
+            text
+        }
         Message::UnfinishedMigration { directory, journals } => {
             let mut text = Text::new(format!(
                 "{directory} holds a migration of 0.10 that did not finish"
@@ -1734,7 +1744,13 @@ pub fn git_did_not_start(reason: &str) -> String {
     format!("git did not start: {reason}")
 }
 
-/// The help of a refusal outside a git repository.
+/// The help of `anb setup --git-hook` refused because git gave no answer.
+const GIT_UNANSWERED_FOR_HOOK_HELP: &str = "run `git status` in the project to see what git reports; once it succeeds, run the same setup again";
+
+/// The help of `anb setup --git-hook` refused outside a git repository.
+const NO_REPOSITORY_FOR_HOOK_HELP: &str = "put the project in a git repository with `git init`, then run the same setup again; or run setup without `--git-hook`";
+
+/// The help of a migration refused outside a git repository.
 const NO_REPOSITORY_HELP: &str = "put the project in a git repository and commit it first, so that git can undo what the migration changes in the committed files";
 
 /// The help of a move refused for references that would break.

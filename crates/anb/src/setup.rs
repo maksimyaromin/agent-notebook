@@ -8,7 +8,7 @@
 mod version_0_10;
 
 use crate::fs_storage::{FsStorage, NOTEBOOK_DIR};
-use crate::git;
+use crate::git::{self, GitPath};
 use crate::harness::{
     self, After, AgentsMd, Change, ClaudeCode, Codex, Directories, Edit, Harness, LinkPlace, Part,
     Pi, Repository,
@@ -599,7 +599,8 @@ pub fn apply(site: &Site, plan: &Plan) -> Result<Reply, Box<Message>> {
 /// # Errors
 /// A notebook of another format; a settings file or an extended file that
 /// does not parse; a part of another tool where anb's goes; `--rules
-/// native` without Claude Code, or where git makes no links.
+/// native` without Claude Code, or where git makes no links; `--git-hook`
+/// outside a git repository, or where git gives no path for the hook.
 pub fn changes(site: &Site, plan: &Plan) -> Result<Setup, Box<Message>> {
     let mut setup = Setup::new(&site.repository);
     setup.found = plan.found.iter().map(|mark| (*mark).to_owned()).collect();
@@ -919,7 +920,8 @@ pub fn global_removal(site: &Site) -> Setup {
 /// nowhere until [`Setup::write`]. The removal of 0.10's parts is planned
 /// first and the installation reads the repository as that removal leaves
 /// it. The notebook's own files are the migration's to write, so no row
-/// names them. No row where 0.10 had installed nothing.
+/// names them. No row where 0.10 had installed nothing. Every refusal
+/// comes from here, so `anb migrate` plans this before it writes anything.
 ///
 /// # Errors
 /// As [`changes`].
@@ -1572,10 +1574,20 @@ const PRE_PUSH_LINE: &str = "anb check || exit 1";
 /// The pre-push hook of this clone, refused where a hook anb did not write
 /// stands.
 fn pre_push_row(site: &Site) -> Result<Row, Box<Message>> {
-    let Some(file) = git::git_path(&site.repository, "hooks/pre-push") else {
-        return Err(Box::new(Message::NoRepository {
-            directory: site.name.clone(),
-        }));
+    let directory = || site.repository.display().to_string();
+    let file = match git::hook_path(&site.repository, "hooks/pre-push") {
+        GitPath::Found(file) => file,
+        GitPath::NoRepository => {
+            return Err(Box::new(Message::NoRepositoryForHook {
+                directory: directory(),
+            }));
+        }
+        GitPath::Unanswered { detail } => {
+            return Err(Box::new(Message::GitUnansweredForHook {
+                directory: directory(),
+                detail,
+            }));
+        }
     };
     let existing = site.read(&file)?;
     if let Some(text) = &existing

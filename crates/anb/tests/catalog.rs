@@ -364,6 +364,17 @@ fn messages() -> Vec<Message> {
             directory: ".agent-notebook".to_owned(),
             detail: None,
         },
+        Message::NoRepositoryForHook {
+            directory: "/home/alice/shop".to_owned(),
+        },
+        Message::GitUnansweredForHook {
+            directory: "/home/alice/shop".to_owned(),
+            detail: Some("fatal: detected dubious ownership in repository at '/home/alice/shop'".to_owned()),
+        },
+        Message::GitUnansweredForHook {
+            directory: "/home/alice/shop".to_owned(),
+            detail: Some("git did not start: No such file or directory (os error 2)".to_owned()),
+        },
         Message::UnfinishedMigration {
             directory: ".agent-notebook".to_owned(),
             journals: vec![".agent-notebook/.migrations.tmp/00000002.json".to_owned()],

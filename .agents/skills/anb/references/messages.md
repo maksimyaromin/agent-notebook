@@ -420,6 +420,13 @@ error[no-repository]: .agent-notebook is not in a git repository
  = help: put the project in a git repository and commit it first, so that git can undo what the migration changes in the committed files
 ```
 
+```text
+error[no-repository]: /home/alice/shop is not in a git repository
+ |
+ = note: `--git-hook` writes the pre-push hook into the repository's git directory, so setup wrote nothing
+ = help: put the project in a git repository with `git init`, then run the same setup again; or run setup without `--git-hook`
+```
+
 ### git-unanswered
 
 ```text
@@ -427,6 +434,13 @@ error[git-unanswered]: migration of .agent-notebook did not start because git co
  |
  = note: fatal: .git/index: index file smaller than expected
  = help: run `git status` in the project to see what git reports; once it succeeds, run `anb migrate` again
+```
+
+```text
+error[git-unanswered]: setup wrote nothing in /home/alice/shop because git could not give the path of the pre-push hook
+ |
+ = note: fatal: detected dubious ownership in repository at '/home/alice/shop'
+ = help: run `git status` in the project to see what git reports; once it succeeds, run the same setup again
 ```
 
 ### unfinished-migration

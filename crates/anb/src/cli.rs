@@ -1353,6 +1353,7 @@ fn run_migrate(start: &Origin, args: &MigrateArgs, json: bool) -> Result<ExitCod
     let location = find_notebook(start, args.global)?;
     let mut storage = FsStorage::new(location.directory.clone());
     ensure_migratable(&storage, &location)?;
+    let parts = installed_parts(&location, args.global)?;
     let unreadable = |error| unreadable(&location.root, error);
     let store = if args.global {
         None
@@ -1398,8 +1399,8 @@ fn run_migrate(start: &Origin, args: &MigrateArgs, json: bool) -> Result<ExitCod
         })
         .map_err(unreadable)
     };
-    // A refusal of the installed parts follows the reply of the records,
-    // which a real run has written by then.
+    // A file of the installed parts that cannot be written is refused
+    // after the reply of the records, which are written by then.
     let reply = |planned: &migrate::Plan, parts: Result<Vec<SetupFile>, Refusal>| {
         let (parts, refusal) = match parts {
             Ok(parts) => (parts, None),
@@ -1420,15 +1421,13 @@ fn run_migrate(start: &Origin, args: &MigrateArgs, json: bool) -> Result<ExitCod
             None => printed,
         }
     };
-    let parts = installed_parts(&location, args.global);
     if args.dry_run {
         let planned = plan(&storage, personal.as_ref())?;
-        return reply(&planned, parts.map(|parts| parts.files()));
+        return reply(&planned, Ok(parts.files()));
     }
     let begun = migrate::begun(&storage).map_err(unreadable)?;
     if !begun {
-        let rewritten = parts.as_ref().map(setup::Setup::paths).unwrap_or_default();
-        undoable(&location, copy.as_ref(), &rewritten)?;
+        undoable(&location, copy.as_ref(), &parts.paths())?;
     }
     let _lock = lock(&location)?;
     if let (Some((path, name)), false) = (&copy, begun) {
@@ -1449,7 +1448,7 @@ fn run_migrate(start: &Origin, args: &MigrateArgs, json: bool) -> Result<ExitCod
     )
     .map_err(|error| unwritable(&location.root, error))?;
     remove_directories(&location.directory, store.as_deref(), &planned);
-    reply(&planned, parts.and_then(written))
+    reply(&planned, written(parts))
 }
 
 fn written(parts: setup::Setup) -> Result<Vec<SetupFile>, Refusal> {

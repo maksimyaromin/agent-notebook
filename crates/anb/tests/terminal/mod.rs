@@ -7,6 +7,7 @@ use portable_pty::{Child, CommandBuilder, MasterPty, PtySize, native_pty_system}
 use std::io::{Read, Write};
 use std::num::NonZeroU16;
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tempfile::TempDir;
@@ -23,6 +24,8 @@ const DEADLINE: Duration = Duration::from_secs(60);
 pub struct Terminal {
     columns: u16,
     output: Arc<Mutex<Vec<u8>>>,
+    /// Set once the reader has reached the end of the terminal's output.
+    read_to_end: Arc<AtomicBool>,
     input: Box<dyn Write + Send>,
     child: Box<dyn Child + Send + Sync>,
     master: Box<dyn MasterPty + Send>,
@@ -54,6 +57,10 @@ impl Terminal {
         command.cwd(directory);
         command.env("HOME", home.path());
         command.env("TERM", "xterm-256color");
+        // Outside macOS the prompt library draws its marks in Unicode only
+        // where LANG ends in UTF-8, and in ASCII otherwise, so the expected
+        // screens hold only under a UTF-8 LANG.
+        command.env("LANG", "C.UTF-8");
         command.env("GIT_CONFIG_NOSYSTEM", "1");
         command.env_remove("ANB_NOTEBOOK");
         command.env_remove("CLICOLOR_FORCE");
@@ -69,6 +76,8 @@ impl Terminal {
         let output = Arc::new(Mutex::new(Vec::new()));
         let mut reader = pair.master.try_clone_reader().unwrap();
         let sink = Arc::clone(&output);
+        let read_to_end = Arc::new(AtomicBool::new(false));
+        let end = Arc::clone(&read_to_end);
         std::thread::spawn(move || {
             let mut buffer = [0; 4096];
             while let Ok(read) = reader.read(&mut buffer) {
@@ -77,10 +86,12 @@ impl Terminal {
                 }
                 sink.lock().unwrap().extend_from_slice(&buffer[..read]);
             }
+            end.store(true, Ordering::SeqCst);
         });
         Terminal {
             columns,
             output,
+            read_to_end,
             input: pair.master.take_writer().unwrap(),
             child,
             master: pair.master,
@@ -153,12 +164,20 @@ impl Terminal {
             .is_some_and(|termios| termios.local_flags.bits() & libc::ICANON == 0)
     }
 
-    /// Waits for the process to end and answers with its exit code.
+    /// Waits for the process to end and for every byte it wrote to be
+    /// read, so that the screen is its last, and answers with its exit
+    /// code. The child exits before the reader has drained the terminal,
+    /// so the exit alone does not mean the screen is complete.
     pub fn exit_code(&mut self) -> u32 {
-        match poll(|| self.child.try_wait().unwrap()) {
-            Some(status) => status.exit_code(),
-            None => panic!("the program never exited; the screen:\n{}", self.screen()),
-        }
+        let Some(status) = poll(|| self.child.try_wait().unwrap()) else {
+            panic!("the program never exited; the screen:\n{}", self.screen());
+        };
+        assert!(
+            poll(|| self.read_to_end.load(Ordering::SeqCst).then_some(())).is_some(),
+            "the terminal's output never ended; the screen:\n{}",
+            self.screen()
+        );
+        status.exit_code()
     }
 }
 

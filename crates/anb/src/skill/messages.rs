@@ -480,9 +480,20 @@ fn refusals() -> Vec<Message> {
         Message::NoRepository {
             directory: NOTEBOOK.to_owned(),
         },
+        Message::NoRepositoryForHook {
+            directory: "/home/alice/shop".to_owned(),
+        },
         Message::GitUnanswered {
             directory: NOTEBOOK.to_owned(),
             detail: Some("fatal: .git/index: index file smaller than expected".to_owned()),
+        },
+        Message::GitUnansweredForHook {
+            directory: "/home/alice/shop".to_owned(),
+            // git's documented wording for a repository another user owns;
+            // a run on one account cannot produce it to copy from.
+            detail: Some(
+                "fatal: detected dubious ownership in repository at '/home/alice/shop'".to_owned(),
+            ),
         },
         Message::UnfinishedMigration {
             directory: NOTEBOOK.to_owned(),

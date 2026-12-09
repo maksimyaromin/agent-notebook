@@ -210,6 +210,21 @@ error[git-unanswered]: migration of .agent-notebook did not start because git co
  |
  = help: run `git status` in the project to see what git reports; once it succeeds, run `anb migrate` again
 
+error[no-repository]: /home/alice/shop is not in a git repository
+ |
+ = note: `--git-hook` writes the pre-push hook into the repository's git directory, so setup wrote nothing
+ = help: put the project in a git repository with `git init`, then run the same setup again; or run setup without `--git-hook`
+
+error[git-unanswered]: setup wrote nothing in /home/alice/shop because git could not give the path of the pre-push hook
+ |
+ = note: fatal: detected dubious ownership in repository at '/home/alice/shop'
+ = help: run `git status` in the project to see what git reports; once it succeeds, run the same setup again
+
+error[git-unanswered]: setup wrote nothing in /home/alice/shop because git could not give the path of the pre-push hook
+ |
+ = note: git did not start: No such file or directory (os error 2)
+ = help: run `git status` in the project to see what git reports; once it succeeds, run the same setup again
+
 error[unfinished-migration]: .agent-notebook holds a migration of 0.10 that did not finish
  |
  = note: .agent-notebook/.migrations.tmp/00000002.json
@@ -747,7 +762,7 @@ error[duplicate-name]: a record named decision.emails-are-in-english exists
  = note: ~/.agent-notebook/archive/decisions/decision.emails-are-in-english.md
  = help: keep the record where it is
 
-     Summary 19,526 records, 1 binding: 109 errors, 23 warnings
+     Summary 19,526 records, 1 binding: 112 errors, 23 warnings
              6 errors can be fixed with `anb check --fix`
 
        Fixed decision.order-delete-keeps-invoices
@@ -800,6 +815,9 @@ error[uncommitted-changes] migration would change files that have uncommitted ch
 error[no-repository] .agent-notebook is not in a git repository
 error[git-unanswered] migration of .agent-notebook did not start because git could not check whether the files the migration changes are committed
 error[git-unanswered] migration of .agent-notebook did not start because git could not check whether the files the migration changes are committed
+error[no-repository] /home/alice/shop is not in a git repository
+error[git-unanswered] setup wrote nothing in /home/alice/shop because git could not give the path of the pre-push hook
+error[git-unanswered] setup wrote nothing in /home/alice/shop because git could not give the path of the pre-push hook
 error[unfinished-migration] .agent-notebook holds a migration of 0.10 that did not finish
 error[copy-exists] ~/.agent-notebook.format-1 exists already
 error[no-notebook] no notebook here
@@ -888,7 +906,7 @@ error[project-reference] decision.emails-are-in-english refers to 2 records of t
 error[project-reference] 1 record of this project refers to decision.emails-are-in-english
 error[project-reference] 2 records of the global notebook refer to decision.emails-are-in-english
 error[duplicate-name] a record named decision.emails-are-in-english exists
-     Summary 19,526 records, 1 binding: 109 errors, 23 warnings
+     Summary 19,526 records, 1 binding: 112 errors, 23 warnings
              6 errors can be fixed with `anb check --fix`
 
 warning[bad-config]: delivery.rules cannot be "lists"

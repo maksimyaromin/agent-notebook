@@ -72,7 +72,10 @@ rendered="documentation/commands.md documentation/messages.md"
 # log entry by the clock, so the date of the run is printed as the
 # fixture's day, and a git filter commits a record with the fixture's day
 # in place of the date of the run; without it, a hash a page shows would
-# change every day.
+# change every day. The commands run under the locale C.UTF-8, which keeps
+# the arrows and box characters a page prints and sorts by code point, as
+# GitHub's runners do: `ls` lists SKILL.md before references there, and in
+# the order of the machine's own language elsewhere.
 day=2026-12-01
 transcript() {
   run="$tmp/runs/$1"
@@ -102,7 +105,7 @@ play() {
   fi
   (
     cd "$2"
-    export PATH="$tmp/bin:$PATH" HOME="$3" STEPS="$4" TZ=UTC NO_COLOR=1 GIT_CONFIG_NOSYSTEM=1
+    export PATH="$tmp/bin:$PATH" HOME="$3" STEPS="$4" TZ=UTC LC_ALL=C.UTF-8 NO_COLOR=1 GIT_CONFIG_NOSYSTEM=1
     export GIT_AUTHOR_DATE="${day}T09:00:00Z" GIT_COMMITTER_DATE="${day}T09:00:00Z"
     unset ANB_NOTEBOOK ANB_AUTHOR ANB_AGENT ANB_SESSION CODEX_THREAD_ID CLAUDE_ENV_FILE CLICOLOR_FORCE
     git init --quiet --initial-branch=main
