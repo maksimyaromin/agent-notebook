@@ -27,7 +27,7 @@ Every agent gets the same records. `CLAUDE.md` and Claude Code's rule files serv
 
 A record arrives when it applies. A line in `CLAUDE.md` is in every session whether the work touches it or not. A rule that names no path is listed by title when a session starts, and a rule or decision bound to a file is named the first time in a session the agent works with that file. Claude Code's rule files do the second for Claude Code alone; the notebook does it for every agent that has its hooks.
 
-The agent writes the records itself, at the steps your instruction in `CLAUDE.md` or `AGENTS.md` names, such as a principle the team agrees on or a design a plan picks. [Tell your agent when to write](../index.md#let-your-process-write-records) shows such an instruction, and [Decide what stays](../daily-work/decide-what-stays.md) covers which records are worth keeping.
+The agent writes the records itself, at the steps your instruction in `CLAUDE.md` or `AGENTS.md` names, such as a principle the team agrees on or a design a plan picks. [Let your process write records](../index.md#let-your-process-write-records) shows such an instruction, and [Decide what stays](../daily-work/decide-what-stays.md) covers which records are worth keeping.
 
 A decision is checked against its code. It is bound to the lines that carry it out, and when those lines change, `anb check` fails and names the decision until someone binds it again, edits it, supersedes it or archives it. A line in `CLAUDE.md` or in a memory has nothing to be compared with, so it can describe code that changed a month ago and nothing fails. [Bindings](../documentation/bindings.md) says exactly what a binding claims, and [When a check fails](../daily-work/when-a-check-fails.md) what to do when it fails.
 

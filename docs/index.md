@@ -16,11 +16,11 @@ hero:
 
 <!-- fixture: webhook-delivery -->
 
-A team that works with coding agents decides things all day, in plans, in reviews and in the sessions themselves. agent-notebook is one notebook for what it decides, shared by everyone on the team and every agent they use. What one session decided comes to the next one when its work needs it, whoever runs it, in [Claude Code](https://code.claude.com/docs/en/overview), [Codex](https://github.com/openai/codex) or [Pi](https://github.com/earendil-works/pi). Your agent writes the notebook as it works, at the steps you named for it once, such as a plan that picks a design.
+Your team already has a way of working: a short design before the code, a review, conventions said aloud, or a method such as [Spec Kit](https://github.com/github/spec-kit). agent-notebook keeps what your team decides in one notebook for the whole team and every agent it uses. You add one paragraph to your agent's instructions that names the steps of your work it should write down, such as a design that picks an option, and from then on your agent records the team's rules and decisions as it works. Every teammate's session gets them when its work needs them, in [Claude Code](https://code.claude.com/docs/en/overview), [Codex](https://github.com/openai/codex) or [Pi](https://github.com/earendil-works/pi).
 
 A decision about a piece of code can't go stale without anyone noticing. When someone changes the code it's about, a check fails and names the decision, and it keeps failing until someone says whether the decision still holds.
 
-Claude Code keeps an auto memory of what you tell it, and Codex can keep memories of its own. Each of those belongs to one agent and stays on one machine. A rule your Claude Code session recorded in the notebook comes to your teammate's Codex session.
+Claude Code's auto memory and the memories Codex can keep each stay with one agent on one machine. A rule your Claude Code session recorded in the notebook comes to your teammate's Codex session.
 
 ## Start
 
@@ -37,11 +37,62 @@ Setup finds the agents the repository uses and shows every file before it writes
 
 The examples run on a small webhook delivery service. It posts a product's events to its customers' URLs and retries the attempts that fail.
 
+### Let your process write records
+
+The service's team writes a short design before the code and states its conventions aloud, and its `CLAUDE.md` says so:
+
+```markdown
+## How we work
+
+Before the code we write a short design in `docs/design/` that names the options and picks one. Once the code exists, what the design picked is recorded as a decision bound to the lines that carry it out (`anb add decision "<decision>" --body "<why, and what was turned down>" --path <file>#L<first>-L<last>`). A convention someone states for the whole team is recorded as a rule (`anb add rule "<rule>" --body "<its text and its reason>"`), so it reaches every session.
+```
+
+We asked Claude Code for one change, without a word about the notebook:
+
+```text
+Honour Retry-After on 429 and 503 responses: when the header is there, the next attempt waits the time it names, never more than one day, instead of following the backoff. Decide what you need to yourself and ask me nothing. Run the tests.
+```
+
+A second message added a convention: no dependency for anything Node.js already ships. When the session ended, the working tree held this:
+
+<!-- run: printf '\n## How we work\n\nBefore the code we write a short design in `docs/design/` that names the options and picks one. Once the code exists, what the design picked is recorded as a decision bound to the lines that carry it out (`anb add decision "<decision>" --body "<why, and what was turned down>" --path <file>#L<first>-L<last>`). A convention someone states for the whole team is recorded as a rule (`anb add rule "<rule>" --body "<its text and its reason>"`), so it reaches every session.\n' >> CLAUDE.md && git add CLAUDE.md && git commit -qm "Say how we work" -->
+
+<!-- run: git apply "$STEPS/retry-after.patch" && mkdir -p docs/design && printf '%s\n' '# Honour Retry-After' '' 'Options:' '1. Ignore the header and keep the fixed backoff (status quo).' '2. Use the header as a minimum, `max(header, backoff)`.' '3. On 429 and 503 with the header, wait exactly what it names, capped at one day. **Picked.**' '' 'Option 3 is what the receiver asked for. Both forms are accepted, delta-seconds and HTTP date. A date in the past means no wait. An unparseable header falls back to the backoff. The header on any other status is ignored. The attempt limit is unchanged: Retry-After changes when the next attempt runs, never how many there are.' > docs/design/retry-after.md && anb bind decision.every-failed-attempt-is-retried-except-a-410 'src/retry.ts#L6-L16' && anb add decision "Retry-After on a 429 or 503 sets the next attempt time" --body "When the header is present on a 429 or 503, the next attempt waits exactly the time it names (delta-seconds or HTTP date), capped at one day, instead of the backoff. An unparseable header falls back to the backoff, other statuses ignore it, and the attempt limit is unchanged. Turned down: ignoring the header, and using it only as a minimum over the backoff. See docs/design/retry-after.md." --path 'src/retry.ts#L10-L13' --path 'src/retry.ts#L18-L23' && anb add rule "Add no dependency for anything Node.js already ships" --body "Use Node.js built-ins (node:crypto, fetch, node:test and so on) instead of adding a package for something the runtime already provides. Fewer dependencies means less supply-chain risk and less to upgrade." -->
+
+<!-- output -->
+```text
+$ git status --short
+ M .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md
+ M src/deliver.ts
+ M src/retry.ts
+ M test/retry.test.ts
+?? .agent-notebook/decisions/decision.retry-after-on-a-429-or-503-sets-the-next-attempt-time.md
+?? .agent-notebook/rules/rule.add-no-dependency-for-anything-node-js-already-ships.md
+?? docs/
+```
+
+The design in `docs/design/` names its pick, and the new decision records it, bound to the lines that carry it out. The modified decision is one the service already had. The change rewrote its lines, so the check failed on it. The decision still holds, so the agent bound it to the new lines. A method such as Spec Kit works the same way, as [Recipes](recipes/index.md) shows.
+
+### Get a decision when you touch its code
+
+The agent doesn't have to know a decision exists. The first time a session works with a file, it gets the rules and decisions bound to that file, so a later session that opens `src/retry.ts` gets the design's pick and the service's older decision:
+
+<!-- run: git add --all && git commit -qm "Honour Retry-After on 429 and 503 responses" -->
+
+<!-- output -->
+```text
+$ anb context src/retry.ts
+agent-notebook: 2 records are bound to src/retry.ts
+  decision  decision.every-failed-attempt-is-retried-except-a-410: Every failed attempt is retried except a 410
+  decision  decision.retry-after-on-a-429-or-503-sets-the-next-attempt-time: Retry-After on a 429 or 503 sets the next attempt time
+Read them before you change what they describe: .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md, .agent-notebook/decisions/decision.retry-after-on-a-429-or-503-sets-the-next-attempt-time.md
+```
+
+A session that never works with that file gets the decision only by looking it up, so bind a decision to every place that carries it out.
+
 ### Stop a change that leaves a decision behind
 
-The service retries a 404 on purpose: customers' endpoints answer 404 for minutes while they deploy. The team recorded that as a decision bound to the lines that make the choice. Imke Thornapple wasn't there when they decided it. On a branch, she makes the service disable an endpoint that keeps answering 404, commits, and runs the check:
-
-<!-- run: git apply "$STEPS/retry-after.patch" && anb bind decision.every-failed-attempt-is-retried-except-a-410 'src/retry.ts#L6-L16' && anb add rule "Every behaviour has a test run by node --test" --body "A change to what the service does comes with a test beside the code, and node --test runs every test." && anb add rule "No dependencies beyond Node.js" --body "The service uses only Node.js and its standard library, so nothing it runs comes from a package registry." && anb add decision "Retry-After is honoured only on 429 and 503, and never for more than one day" --path 'src/retry.ts#L10-L13' --body "Only 429 and 503 carry a Retry-After that means wait. The wait is capped at one day, so an endpoint that asks for a week still gets its next attempt tomorrow." && git add --all && git commit -qm "Honour Retry-After on 429 and 503 responses" -->
+The service retries a 404 on purpose: customers' endpoints answer 404 for minutes while they deploy. On a branch, Imke Thornapple makes the service disable an endpoint that keeps answering 404, commits, and runs the check:
 
 <!-- run: git switch -qc disable-on-404 && awk 'NR == 9 { print "  if (status === 404 && attempt >= 4) return { kind: \"disable\" };" } { print }' src/retry.ts > retry.ts.new && mv retry.ts.new src/retry.ts && git -c user.name="Imke Thornapple" -c user.email=imke@example.com commit -qam "Disable an endpoint that keeps answering 404" -->
 
@@ -55,57 +106,18 @@ error[modified]: the bound lines have changed
 7 |     checksum: 1f181b76c3de9ce4
   |               ^^^^^^^^^^^^^^^^ no lines in the repository have this checksum
   |
-  = note: src/retry.ts changed in 1 commit since the decision was written: 0fe81a5 (Imke Thornapple, 2026-12-01) Disable an endpoint that keeps answering 404
-  = help: `git diff 4bbdcf5 HEAD -- src/retry.ts` shows the change
+  = note: src/retry.ts changed in 1 commit since the decision was written: 10a94d0 (Imke Thornapple, 2026-12-01) Disable an endpoint that keeps answering 404
+  = help: `git diff bdd4085 HEAD -- src/retry.ts` shows the change
   = help: if the decision still holds, run `anb bind decision.every-failed-attempt-is-retried-except-a-410 'src/retry.ts#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
 
-     Summary 7 records, 4 bindings: 1 error, 0 warnings
+     Summary 6 records, 5 bindings: 1 error, 0 warnings
 ```
 
 The branch now has to answer. If the decision still holds, `anb bind` moves it to the new lines; if the team has changed its mind, the decision is edited, superseded or archived. Either way the answer is a change to the decision's file, and the reviewer reads it in the same pull request as the code. Lines that only shift or are indented together still pass; any other edit inside them, a reformat included, takes one `anb bind` to confirm. The check calls no model, so it gives the same answer on your machine, in a pre-push hook and in CI.
 
-### Get a decision when you touch its code
-
-The agent doesn't have to know the decision exists. The first time in a session it works with a file, the session gets the rules and decisions bound to that file. For `src/retry.ts` that's two decisions:
-
-<!-- run: git switch -q main -->
-
-<!-- output -->
-```text
-$ anb context src/retry.ts
-agent-notebook: 2 records are bound to src/retry.ts
-  decision  decision.every-failed-attempt-is-retried-except-a-410: Every failed attempt is retried except a 410
-  decision  decision.retry-after-is-honoured-only-on-429-and-503-and-never-for-more: Retry-After is honoured only on 429 and 503, and never for more than one day
-Read them before you change what they describe: .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md, .agent-notebook/decisions/decision.retry-after-is-honoured-only-on-429-and-503-and-never-for-more.md
-```
-
-A decision comes with its file, so a session that never works with that file gets it only by looking it up. That's why it pays to bind a decision to every place that carries it out.
-
-### Let your process write records
-
-Nobody typed the second decision above. The service's team plans with [Spec Kit](https://github.com/github/spec-kit), and its `CLAUDE.md` tells Claude Code which of Spec Kit's results to record:
-
-```markdown
-Each article of `.specify/memory/constitution.md` is also a rule of the notebook (`anb add rule "<article>" --body "<its text>"`), so it reaches every session. What `plan.md` and `research.md` decide is written as a decision bound to the code that carries it out, once that code exists (`anb add decision "<decision>" --path <file>#L<first>-L<last>`).
-```
-
-When we ran Spec Kit's commands with that paragraph, Claude Code wrote two rules from the constitution, and recorded the Retry-After decision once it had written the code. [Measurements](sources/measurements.md#runs-on-a-webhook-service) has the recorded runs. A rule that covers the whole repository is listed at the start of every session, so every teammate's session now starts like this:
-
-<!-- output -->
-```text
-$ anb context
-agent-notebook: no current task
-
-Rules of this repository (2). Each is a file in .agent-notebook/rules/ that gives its reason.
-  Every behaviour has a test run by node --test
-  No dependencies beyond Node.js
-```
-
-[Your own process](recipes/index.md#start-with-your-own-process) works the same way: name the step, such as a review that turns an approach down, and the record it becomes.
-
 ### Pick up a change in another agent, on another machine
 
-Alice Baker started the replay of failed deliveries on a branch, and her agent logged where she stopped. A teammate clones the branch, and their session opens on her task:
+Alice Baker started the replay of failed deliveries on a branch, and her agent logged where she stopped. A teammate clones the branch, and their session starts with her task:
 
 <!-- run: git switch -q main && git switch -qc replay-failed-deliveries && anb start replay && anb log "A replay sends the stored body as it is, so the signature still holds. Next: decide whether it keeps the webhook-id that receivers deduplicate on." && git commit -qam "Start the replay of failed deliveries" && git clone -q --branch replay-failed-deliveries . ../teammate -->
 
@@ -117,9 +129,8 @@ agent-notebook: the current task is task.let-a-customer-replay-failed-deliveries
   Last log entry (2026-12-01, Alice Baker): A replay sends the stored body as it is, so the signature still holds. Next: decide whether it keeps the webhook-id that receivers deduplicate on.
   File: .agent-notebook/tasks/task.let-a-customer-replay-failed-deliveries-from-the-dashboard.md
 
-Rules of this repository (2). Each is a file in .agent-notebook/rules/ that gives its reason.
-  Every behaviour has a test run by node --test
-  No dependencies beyond Node.js
+Rules of this repository (1). Each is a file in .agent-notebook/rules/ that gives its reason.
+  Add no dependency for anything Node.js already ships
 ```
 
 Nobody told the teammate's agent which task to take. The task names its branch.
