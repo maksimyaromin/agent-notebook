@@ -1,14 +1,11 @@
 ---
-id: task.atlas-alignment
-type: task
-state: closed
 title: Check atlas guidance against the author method and graph contract
-by: Maksim Yaromin
-via: codex
-link: note note.report-check-atlas-guidance-against-the
+author: Maksim Yaromin
+agent: codex
 created: 2026-09-06
-updated: 2026-09-06
 closed: 2026-09-06
+links:
+  - note.report-check-atlas-guidance-against-the
 ---
 
 Review the atlas skill and its references. Preserve working presentation guidance. Correct only inconsistencies with the author method, graph JSON and safe application of review comments; verify concrete failing scenarios before edits.

@@ -1,962 +1,1190 @@
-//! The record model: the four types, their per-type vocabularies, and the
-//! Task state machine.
+//! A format 2 record: a frontmatter of fields, then a Markdown body.
 //!
-//! Types follow the persistence rule — how a record may change, not what it
-//! is about: a Task closes through its workflow, a Decision dies
-//! only by supersession or retirement, a Note is corrected in place, a
-//! Question closes like a Task. This module judges one record at a time;
-//! rules that need a second record live in the notebook.
+//! A record that is printed without a change is the text it was read from,
+//! byte for byte.
 
-use crate::finding::{Finding, FindingCode};
-use crate::grammar::{self, RecordFile, Residence};
-use crate::resolve::path_stem;
+use crate::binding::Item;
+use crate::message::{Form, Message, Span};
+use serde::Serialize;
+use std::fmt::{self, Write as _};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RecordType {
+const FENCE: &str = "---";
+
+/// The four types of record. A record's type is the directory it is filed
+/// in, which may differ from the word its name begins with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Type {
     Task,
+    Rule,
     Decision,
     Note,
-    Question,
 }
 
-/// The directory history moves into, under the notebook root. Every type's
-/// archive is a directory inside it.
-pub const ARCHIVE_DIR: &str = "archive";
+impl Type {
+    pub const ALL: [Type; 4] = [Type::Task, Type::Rule, Type::Decision, Type::Note];
 
-impl RecordType {
-    pub const ALL: [RecordType; 4] = [
-        RecordType::Task,
-        RecordType::Decision,
-        RecordType::Note,
-        RecordType::Question,
+    /// The word of each type, in the order of [`Type::ALL`].
+    pub const WORDS: [&'static str; 4] = [
+        Type::Task.word(),
+        Type::Rule.word(),
+        Type::Decision.word(),
+        Type::Note.word(),
     ];
 
     #[must_use]
-    pub fn from_word(word: &str) -> Option<Self> {
-        Self::ALL
-            .into_iter()
-            .find(|record_type| record_type.word() == word)
-    }
-
-    #[must_use]
-    pub fn word(self) -> &'static str {
+    pub const fn word(self) -> &'static str {
         match self {
-            RecordType::Task => "task",
-            RecordType::Decision => "decision",
-            RecordType::Note => "note",
-            RecordType::Question => "question",
+            Type::Task => "task",
+            Type::Rule => "rule",
+            Type::Decision => "decision",
+            Type::Note => "note",
         }
-    }
-
-    /// The live directory under the notebook root, e.g. `tasks`.
-    #[must_use]
-    pub fn directory(self) -> &'static str {
-        match self {
-            RecordType::Task => "tasks",
-            RecordType::Decision => "decisions",
-            RecordType::Note => "notes",
-            RecordType::Question => "questions",
-        }
-    }
-
-    #[must_use]
-    pub fn initial_state(self) -> &'static str {
-        match self {
-            RecordType::Task | RecordType::Question => "open",
-            RecordType::Decision | RecordType::Note => "active",
-        }
-    }
-
-    #[must_use]
-    pub fn states(self) -> &'static [&'static str] {
-        match self {
-            RecordType::Task => &["open", "active", "review", "closed"],
-            RecordType::Decision => &["active", "superseded", "retired"],
-            RecordType::Note => &["active", "retired"],
-            RecordType::Question => &["open", "closed"],
-        }
-    }
-
-    /// The states in which a record still binds: an open piece of work, a
-    /// standing rule, current knowledge, an unanswered doubt.
-    #[must_use]
-    pub fn live_states(self) -> &'static [&'static str] {
-        match self {
-            RecordType::Task => &["open", "active", "review"],
-            RecordType::Decision | RecordType::Note => &["active"],
-            RecordType::Question => &["open"],
-        }
-    }
-
-    /// The kind words this type allows; `None` for a type that carries no
-    /// `kind` in this format version.
-    #[must_use]
-    pub fn kinds(self) -> Option<&'static [&'static str]> {
-        match self {
-            RecordType::Decision => Some(&["rule", "shape", "drift"]),
-            RecordType::Note => Some(&["fact", "term", "guide", "idea", "model", "spec"]),
-            RecordType::Task | RecordType::Question => None,
-        }
-    }
-
-    /// Every kind word any type allows, in type order: what a narrowing by
-    /// kind may name.
-    pub fn kind_words() -> impl Iterator<Item = &'static str> {
-        RecordType::ALL
-            .into_iter()
-            .filter_map(RecordType::kinds)
-            .flatten()
-            .copied()
     }
 }
 
-/// The Task workflow states: `open → active → review → closed`, review
-/// optional, reopen explicit; a close by reason reaches `closed` from any
-/// live state.
+/// The words a name begins with: the four types, and `question`. A notebook
+/// of the older format had questions, and `anb migrate` files them as notes
+/// that keep their names.
+pub const TYPE_WORDS: [&str; 5] = ["task", "rule", "decision", "note", "question"];
+
+/// Whether `text` is one tag: a word of lowercase letters, digits and
+/// hyphens.
+#[must_use]
+pub fn is_tag(text: &str) -> bool {
+    is_slug(text)
+}
+
+fn is_slug(text: &str) -> bool {
+    !text.is_empty()
+        && text.chars().all(|character| {
+            character.is_ascii_lowercase() || character.is_ascii_digit() || character == '-'
+        })
+}
+
+/// A place in a record's file, before the notebook knows where the file
+/// is: line and column from 1, column and length in characters.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TaskState {
-    Open,
-    Active,
-    Review,
-    Closed,
+pub struct Position {
+    pub line: usize,
+    pub column: usize,
+    pub length: usize,
 }
 
-impl TaskState {
+impl Position {
+    /// The span of this position in `file`, a path from the repository root.
     #[must_use]
-    pub fn from_word(word: &str) -> Option<Self> {
-        match word {
-            "open" => Some(TaskState::Open),
-            "active" => Some(TaskState::Active),
-            "review" => Some(TaskState::Review),
-            "closed" => Some(TaskState::Closed),
-            _ => None,
+    pub fn in_file(self, file: &str) -> Span {
+        Span {
+            file: file.to_owned(),
+            line: self.line,
+            column: self.column,
+            length: self.length,
         }
     }
+}
 
+/// The messages a record's text gives before the notebook knows the file
+/// it came from. They are read only by naming that file.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Unplaced(Vec<Message>);
+
+impl Unplaced {
+    /// The messages, each naming `file`, a path from the repository root.
     #[must_use]
-    pub fn word(self) -> &'static str {
-        match self {
-            TaskState::Open => "open",
-            TaskState::Active => "active",
-            TaskState::Review => "review",
-            TaskState::Closed => "closed",
+    pub fn place(self, file: &str) -> Vec<Message> {
+        let mut messages = self.0;
+        for message in &mut messages {
+            match message {
+                Message::BadFrontmatter { at, .. }
+                | Message::BadValue { at, .. }
+                | Message::UnknownField { at, .. } => file.clone_into(&mut at.file),
+                Message::NoFrontmatter { file: unknown, .. }
+                | Message::MissingField { file: unknown, .. } => file.clone_into(unknown),
+                _ => {}
+            }
         }
+        messages
     }
+}
 
-    /// Decide what `action` comes to from this state, before any byte moves.
-    /// An invalid transition answers with the actions this state does allow,
-    /// so no caller has to learn the state machine.
+/// The path a message names until [`Unplaced::place`] names the file.
+const UNPLACED: &str = "";
+
+/// The text is not `<word>.<slug>` with one of the words of [`TYPE_WORDS`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NotAName;
+
+/// A record's name: the type it was created as, a dot, and a slug.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
+#[serde(transparent)]
+pub struct Name(String);
+
+impl Name {
+    /// Reads a name from its text.
     ///
     /// # Errors
-    /// The valid actions from this state, when `action` is not among them.
-    pub(crate) fn transition(self, action: TaskAction) -> Result<Transition, Vec<TaskAction>> {
-        if action.already_state() == self {
-            return Ok(Transition::Already);
+    /// [`NotAName`] when the text is not `<word>.<slug>` with one of the
+    /// words of [`TYPE_WORDS`] and a slug of lowercase letters, digits and
+    /// hyphens.
+    pub fn parse(text: &str) -> Result<Self, NotAName> {
+        let well_formed = text
+            .split_once('.')
+            .is_some_and(|(word, slug)| TYPE_WORDS.contains(&word) && is_slug(slug));
+        if !well_formed {
+            return Err(NotAName);
         }
-        if action.sources().contains(&self) {
-            return Ok(Transition::Move {
-                from: self,
-                to: action.target(),
-            });
-        }
-        Err(TaskAction::ALL
-            .into_iter()
-            .filter(|action| action.sources().contains(&self))
-            .collect())
+        Ok(Self(text.to_owned()))
     }
-}
 
-/// The Task transitions, named as an agent asks for them. `start` also
-/// takes a Task back from review. `CloseWithReason` is `close --reason`:
-/// the Task ends without work, so it may end from `open`, where a completed
-/// close is refused.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum TaskAction {
-    Start,
-    Submit,
-    Close,
-    Reopen,
-    CloseWithReason,
-}
-
-impl TaskAction {
-    pub(crate) const ALL: [TaskAction; 5] = [
-        TaskAction::Start,
-        TaskAction::Submit,
-        TaskAction::Close,
-        TaskAction::Reopen,
-        TaskAction::CloseWithReason,
-    ];
-
-    /// The move as the agent types it, which is also the key its retry
-    /// shape is filed under.
     #[must_use]
-    pub(crate) fn word(self) -> &'static str {
-        match self {
-            TaskAction::Start => "start",
-            TaskAction::Submit => "submit",
-            TaskAction::Close => "close",
-            TaskAction::Reopen => "reopen",
-            TaskAction::CloseWithReason => "close --reason",
-        }
-    }
-
-    fn target(self) -> TaskState {
-        match self {
-            TaskAction::Start => TaskState::Active,
-            TaskAction::Submit => TaskState::Review,
-            TaskAction::Close | TaskAction::CloseWithReason => TaskState::Closed,
-            TaskAction::Reopen => TaskState::Open,
-        }
-    }
-
-    /// The state that proves this action already happened, making its replay
-    /// safe.
-    fn already_state(self) -> TaskState {
-        match self {
-            TaskAction::Start => TaskState::Active,
-            TaskAction::Submit => TaskState::Review,
-            TaskAction::Close | TaskAction::CloseWithReason => TaskState::Closed,
-            TaskAction::Reopen => TaskState::Open,
-        }
-    }
-
-    fn sources(self) -> &'static [TaskState] {
-        match self {
-            TaskAction::Start => &[TaskState::Open, TaskState::Review],
-            TaskAction::Submit => &[TaskState::Active],
-            TaskAction::Close => &[TaskState::Active, TaskState::Review],
-            TaskAction::Reopen => &[TaskState::Closed],
-            TaskAction::CloseWithReason => &[TaskState::Open, TaskState::Active, TaskState::Review],
-        }
+    pub fn as_str(&self) -> &str {
+        &self.0
     }
 }
 
-/// What a transition request comes to: a state move, or a replay that must
-/// change no byte (`already: true` at the reply).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Transition {
-    Move { from: TaskState, to: TaskState },
-    Already,
+impl fmt::Display for Name {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.0)
+    }
 }
 
-/// One parsed record: the file, where it sits, and every finding the record
-/// alone can produce — lexical, placement, and semantic.
+/// One entry of a task's log: `- <date> <author>[/<agent>]: <text>`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Entry {
+    pub date: String,
+    pub author: String,
+    pub agent: Option<String>,
+    /// The text, with its continuation lines joined by line breaks.
+    pub text: String,
+}
+
+/// A task-list item of a body: `- [ ] text` or `- [x] text`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Step {
+    pub done: bool,
+    pub text: String,
+}
+
+#[derive(Debug, Clone)]
+enum Value {
+    Scalar(String),
+    List(Vec<(Item, Position)>),
+}
+
+#[derive(Debug, Clone)]
+struct Field {
+    key: String,
+    key_at: Position,
+    value: Value,
+    value_at: Position,
+    /// The field's lines as they stand in the file, items included.
+    raw: String,
+    /// Where each item of a list stands, in the order of its items.
+    layout: Vec<ItemLayout>,
+}
+
+/// The lines of one item of a list as the file writes them.
+#[derive(Debug, Clone)]
+struct ItemLayout {
+    /// The item's bytes within the field's raw text.
+    lines: std::ops::Range<usize>,
+    /// The spaces before its `-`.
+    indent: usize,
+    /// The place of each value: the string, or each value of a mapping.
+    values: Vec<Position>,
+}
+
+#[derive(Debug, Clone)]
 pub struct Record {
-    path: String,
-    file: RecordFile,
-    findings: Vec<Finding>,
+    name: Name,
+    open_fence: String,
+    fields: Vec<Field>,
+    close_fence: String,
+    body: String,
 }
 
 impl Record {
-    /// Parse `text` as the record at the notebook-relative `path`.
-    #[must_use]
-    pub fn parse(path: &str, text: &str) -> Self {
-        let file = RecordFile::parse(text);
-        let mut findings = file.findings().to_vec();
-        findings.extend(file.placement_findings(path));
-        findings.extend(semantic_findings(&file));
-        findings.extend(residence_finding(path, &file));
-        Record {
-            path: path.to_owned(),
-            file,
-            findings,
+    /// Reads a record from the text of its file.
+    ///
+    /// # Errors
+    /// Every message the text alone gives, to be placed in the record's file.
+    pub fn parse(name: Name, text: &str) -> Result<Self, Unplaced> {
+        let frontmatter =
+            Frontmatter::read(&name, text).map_err(|message| Unplaced(vec![*message]))?;
+        let mut messages = frontmatter.messages;
+        messages.extend(check_fields(&name, &frontmatter.fields));
+        if !messages.is_empty() {
+            return Err(Unplaced(messages));
         }
+        Ok(Self {
+            name,
+            open_fence: frontmatter.open_fence,
+            fields: frontmatter.fields,
+            close_fence: frontmatter.close_fence,
+            body: frontmatter.body,
+        })
     }
 
-    /// The record at `path` whose bytes could not cross the Storage seam:
-    /// no envelope and no body, carrying only the `not-utf8` finding, so the
-    /// file stays visible as invalid instead of aborting the command that
-    /// met it. Having no envelope, it is a record no verb can splice.
-    #[must_use]
-    pub fn unreadable(path: &str) -> Self {
-        Record {
-            path: path.to_owned(),
-            file: RecordFile::parse(""),
-            findings: vec![not_utf8_finding()],
-        }
-    }
-
-    #[must_use]
-    pub fn path(&self) -> &str {
-        &self.path
-    }
-
-    #[must_use]
-    pub fn file(&self) -> &RecordFile {
-        &self.file
-    }
-
-    /// Surrender the file for mutation; the findings die with the view, as
-    /// they describe the bytes before the splice.
-    #[must_use]
-    pub(crate) fn into_file(self) -> RecordFile {
-        self.file
-    }
-
-    #[must_use]
-    pub fn findings(&self) -> &[Finding] {
-        &self.findings
-    }
-
-    /// The well-formed ids a Task waits on. A malformed target is a
-    /// finding `check` names, never an edge.
-    pub(crate) fn blocked_by(&self) -> impl Iterator<Item = &str> {
-        self.file
-            .field_values("blocked-by")
-            .filter(|target| grammar::id_error(target).is_none())
-    }
-
-    #[must_use]
-    pub fn error_findings(&self) -> Vec<Finding> {
-        self.findings
-            .iter()
-            .filter(|finding| finding.is_error())
-            .cloned()
-            .collect()
-    }
-
-    #[must_use]
-    pub fn has_errors(&self) -> bool {
-        self.findings.iter().any(Finding::is_error)
-    }
-
-    #[must_use]
-    pub fn id(&self) -> Option<&str> {
-        self.file.field("id")
-    }
-
-    #[must_use]
-    pub fn record_type(&self) -> Option<RecordType> {
-        RecordType::from_word(self.file.field("type")?)
-    }
-
-    /// The raw state word; each caller types it against its record type.
-    #[must_use]
-    pub fn state(&self) -> Option<&str> {
-        self.file.field("state")
-    }
-
-    /// Whether the record still binds: its state is among its type's live
-    /// states.
-    #[must_use]
-    pub fn is_live(&self) -> bool {
-        match (self.record_type(), self.state()) {
-            (Some(record_type), Some(state)) => record_type.live_states().contains(&state),
-            _ => false,
-        }
-    }
-
-    /// The Origin: the record this one was born from (`from`).
-    #[must_use]
-    pub fn origin(&self) -> Option<&str> {
-        self.file.field("from")
-    }
-
-    /// The Task this record is bound to (`task`): it leaves for the archive
-    /// with that Task and returns with it. A line no binding can hold, on a
-    /// type that is never bound or naming no Task, is a finding `check`
-    /// names, never a binding.
-    #[must_use]
-    pub fn task(&self) -> Option<&str> {
-        binding(self.record_type()?, &self.file)
-    }
-
-    #[must_use]
-    pub fn supersedes(&self) -> Option<&str> {
-        self.file.field("supersedes")
-    }
-
-    #[must_use]
-    pub fn superseded_by(&self) -> Option<&str> {
-        self.file.field("superseded-by")
-    }
-
-    #[must_use]
-    pub fn resolved_by(&self) -> Option<&str> {
-        self.file.field("resolved-by")
-    }
-
-    /// Who holds the Task: written by `start` or `add --taken-by`,
-    /// corrected by `edit --taken-by`.
-    #[must_use]
-    pub fn taken_by(&self) -> Option<&str> {
-        self.file.field("taken-by")
-    }
-
-    /// The records this one links, each with the kind its `link` line
-    /// gives the relation: the edges a link draws, from the end that
-    /// carries them. A link naming anything but a record id draws none,
-    /// and neither does one naming this record: a relation has two ends.
-    pub(crate) fn linked_records(&self) -> impl Iterator<Item = (&str, &str)> {
-        let own = path_stem(&self.path);
-        self.file
-            .field_values("link")
-            .filter_map(linked_edge)
-            .filter(move |(_, target)| *target != own)
-    }
-
-    /// Whose the record is: who holds a Task, who wrote anything else. Work
-    /// belongs to its holder and authorship is a separate fact, so a Task
-    /// nobody holds is nobody's, however many people wrote or planned it.
-    #[must_use]
-    pub fn belongs_to(&self) -> Option<&str> {
-        if self.record_type() == Some(RecordType::Task) {
-            self.taken_by()
-        } else {
-            self.file.field("by")
-        }
-    }
-
-    /// Whom the record is addressed to: written by `add --to`,
-    /// `submit --to` and `edit --to`, erased by `edit --clear to`.
-    #[must_use]
-    pub fn addressee(&self) -> Option<&str> {
-        self.file.field("to")
-    }
-
-    /// Whom the record waits on: its addressee, while it waits at all — a
-    /// Task in review, an open Question. A settled record waits on nobody,
-    /// whatever name it still carries, and a Task not yet submitted waits
-    /// on nobody either: its addressee is whom the next `submit` hands it
-    /// to.
-    #[must_use]
-    pub fn waits_on(&self) -> Option<&str> {
-        let waiting = match self.record_type()? {
-            RecordType::Task => self.state() == Some(TaskState::Review.word()),
-            RecordType::Question => self.state() == Some("open"),
-            RecordType::Decision | RecordType::Note => false,
-        };
-        waiting.then(|| self.addressee()).flatten()
-    }
-
-    /// Whether the record is `name`'s: theirs by [`Record::belongs_to`], or
-    /// waiting on them. One person's work is what they hold, what they
-    /// wrote, and what waits on them.
-    #[must_use]
-    pub fn concerns(&self, name: &str) -> bool {
-        self.belongs_to() == Some(name) || self.waits_on() == Some(name)
-    }
-
-    #[must_use]
-    pub fn hold(&self) -> Option<&str> {
-        self.file.field("hold")
-    }
-
-    #[must_use]
-    pub fn hold_until(&self) -> Option<&str> {
-        self.file.field("hold-until")
-    }
-}
-
-/// The finding a file that is not UTF-8 carries, wherever a read meets one.
-pub(crate) fn not_utf8_finding() -> Finding {
-    Finding::for_file(
-        FindingCode::NotUtf8,
-        "the file is not valid UTF-8".to_owned(),
-    )
-}
-
-/// The types a record bound to a Task can be: the knowledge and the doubts
-/// a piece of work produces. Work is related to work by `from` and
-/// `blocked-by` instead.
-pub(crate) const BINDABLE: &[RecordType] =
-    &[RecordType::Decision, RecordType::Note, RecordType::Question];
-
-/// Fields legal only on some types; elsewhere they are orphans.
-const TYPE_BOUND_FIELDS: &[(&str, &[RecordType])] = &[
-    ("task", BINDABLE),
-    ("taken-by", &[RecordType::Task]),
-    ("to", &[RecordType::Task, RecordType::Question]),
-    ("priority", &[RecordType::Task]),
-    ("hold", &[RecordType::Task]),
-    ("hold-until", &[RecordType::Task]),
-    ("blocked-by", &[RecordType::Task]),
-    ("resolved-by", &[RecordType::Question]),
-    ("reason", &[RecordType::Task, RecordType::Question]),
-];
-
-/// The record model's pass over one parsed file: per-type state and kind
-/// vocabularies, field applicability, and the structural-close guarantees
-/// one record can carry alone.
-fn semantic_findings(file: &RecordFile) -> Vec<Finding> {
-    let Some(record_type) = file.field("type").and_then(RecordType::from_word) else {
-        return Vec::new();
-    };
-    let mut findings = Vec::new();
-    check_state(record_type, file, &mut findings);
-    check_kind(record_type, file, &mut findings);
-    check_type_bound_fields(record_type, file, &mut findings);
-    check_hold_pairing(record_type, file, &mut findings);
-    check_resolution(record_type, file, &mut findings);
-    check_dependencies(record_type, file, &mut findings);
-    check_binding(record_type, file, &mut findings);
-    findings
-}
-
-/// The state word says whether a record still binds; its directory says
-/// whether it is history. The two may disagree only as a named finding.
-///
-/// Reading is not the axis — the archive is history, and history is meant
-/// to be readable. Moving is: a verb that acts on an existing record
-/// resolves its id against the live directory and refuses an archived one.
-/// So a record that binds from inside the archive cannot be settled,
-/// corrected, or filed until `restore` brings it back, while a settled
-/// record still in the working set is one command from its home. That gap
-/// is the whole severity split.
-fn residence_finding(path: &str, file: &RecordFile) -> Option<Finding> {
-    let type_word = file.field("type")?;
-    let record_type = RecordType::from_word(type_word)?;
-    let (state, line) = file.field_entry("state")?;
-    if !record_type.states().contains(&state) {
-        return None;
-    }
-    let binds = record_type.live_states().contains(&state);
-    let directory = record_type.directory();
-    match (binds, grammar::residence(path, type_word)?) {
-        // A bound record leaves with its Task in whatever state it stands,
-        // so whether it may bind from the archive depends on where its Task
-        // is: a second record, and `check`'s to judge.
-        (true, Residence::Archive) if binding(record_type, file).is_some() => None,
-        (true, Residence::Archive) => Some(Finding::located(
-            line,
-            FindingCode::ArchivedLiveRecord,
-            format!(
-                "state: `{state}` still binds, but the file sits in `archive/{directory}/` — every verb that would move it on refuses an archived id"
-            ),
-        )),
-        (false, Residence::Live) => Some(Finding::located(
-            line,
-            FindingCode::UnarchivedSettledRecord,
-            format!("state: `{state}` is settled, but the file still sits in `{directory}/`"),
-        )),
-        _ => None,
-    }
-}
-
-fn check_state(record_type: RecordType, file: &RecordFile, findings: &mut Vec<Finding>) {
-    let Some((value, line)) = file.field_entry("state") else {
-        return;
-    };
-    if is_flagged_by_grammar(value) || record_type.states().contains(&value) {
-        return;
-    }
-    let message = format!(
-        "state: `{value}` is not one of {} for a {}",
-        record_type.states().join(", "),
-        record_type.word()
-    );
-    findings.push(Finding::located(line, FindingCode::BadValue, message));
-}
-
-fn check_kind(record_type: RecordType, file: &RecordFile, findings: &mut Vec<Finding>) {
-    let Some((value, line)) = file.field_entry("kind") else {
-        return;
-    };
-    let Some(kinds) = record_type.kinds() else {
-        let message = format!("kind: a {} carries no kind", record_type.word());
-        findings.push(Finding::located(line, FindingCode::UnknownField, message));
-        return;
-    };
-    if is_flagged_by_grammar(value) || kinds.contains(&value) {
-        return;
-    }
-    let message = format!(
-        "kind: `{value}` is not one of {} for a {}",
-        kinds.join(", "),
-        record_type.word()
-    );
-    findings.push(Finding::located(line, FindingCode::BadValue, message));
-}
-
-/// The grammar already rejects a value that is not one lowercase word;
-/// naming the enum on top of that would flag one defect twice.
-fn is_flagged_by_grammar(value: &str) -> bool {
-    !grammar::is_lower_word(value)
-}
-
-fn check_type_bound_fields(
-    record_type: RecordType,
-    file: &RecordFile,
-    findings: &mut Vec<Finding>,
-) {
-    for (key, applies_to) in TYPE_BOUND_FIELDS {
-        if applies_to.contains(&record_type) {
-            continue;
-        }
-        if let Some((_, line)) = file.field_entry(key) {
-            let message = format!("{key}: does not apply to a {}", record_type.word());
-            findings.push(Finding::located(line, FindingCode::OrphanField, message));
-        }
-    }
-}
-
-/// On a non-Task the whole field is already an orphan; naming the missing
-/// pair too would report one defect twice.
-fn check_hold_pairing(record_type: RecordType, file: &RecordFile, findings: &mut Vec<Finding>) {
-    if record_type != RecordType::Task {
-        return;
-    }
-    if let Some((_, line)) = file.field_entry("hold-until")
-        && file.field_entry("hold").is_none()
-    {
-        let message = "hold-until: legal only beside `hold`".to_owned();
-        findings.push(Finding::located(line, FindingCode::OrphanField, message));
-    }
-}
-
-/// A dependency edge names what must close first, so it can only point at a
-/// Task — the self-describing id prefix lets one record judge that alone.
-/// A Task waiting on itself is named here rather than with the longer
-/// cycles, so the mutation gate holds it: `unblock` runs over a finding on
-/// a `blocked-by` line, so the edge that freezes the record is also the
-/// one the record can still have erased.
-fn check_dependencies(record_type: RecordType, file: &RecordFile, findings: &mut Vec<Finding>) {
-    if record_type != RecordType::Task {
-        return;
-    }
-    for (target, line) in file.field_entries("blocked-by") {
-        if grammar::id_error(target).is_some() {
-            continue;
-        }
-        if !target.starts_with("task.") {
-            let message = format!("blocked-by: a task waits on a task, not `{target}`");
-            findings.push(Finding::located(line, FindingCode::BadValue, message));
-        } else if file.field("id") == Some(target) {
-            let message = format!("blocked-by: `{target}` waits on itself");
-            findings.push(Finding::located(line, FindingCode::BlockCycle, message));
-        }
-    }
-}
-
-/// The Task a file of `record_type` is bound to, when its `task` line can
-/// hold a binding at all: on a Decision that is no rule, a Note or a
-/// Question, naming a well-formed Task id.
-fn binding(record_type: RecordType, file: &RecordFile) -> Option<&str> {
-    let target = file.field("task")?;
-    let bindable = BINDABLE.contains(&record_type)
-        && !(record_type == RecordType::Decision && file.field("kind") == Some("rule"));
-    (bindable && grammar::id_error(target).is_none() && target.starts_with("task."))
-        .then_some(target)
-}
-
-/// A binding names a Task and is carried by no rule, since a rule applies
-/// whatever the work. On a type
-/// that cannot be bound the whole field is an orphan, named once there.
-fn check_binding(record_type: RecordType, file: &RecordFile, findings: &mut Vec<Finding>) {
-    let Some((target, line)) = file.field_entry("task") else {
-        return;
-    };
-    if !BINDABLE.contains(&record_type) || grammar::id_error(target).is_some() {
-        return;
-    }
-    if !target.starts_with("task.") {
-        let message = format!("task: a record is bound to a task, not `{target}`");
-        findings.push(Finding::located(line, FindingCode::BadValue, message));
-    } else if record_type == RecordType::Decision && file.field("kind") == Some("rule") {
-        let message = "task: a rule is standing knowledge and is bound to no task".to_owned();
-        findings.push(Finding::located(line, FindingCode::BadValue, message));
-    }
-}
-
-/// A closed Question names what settled it: the Decision or Task it
-/// resolved into, or the reason it closed without one. A reason on a record
-/// that is not closed contradicts its own state. Whether a named resolver
-/// exists is the notebook's to verify.
-fn check_resolution(record_type: RecordType, file: &RecordFile, findings: &mut Vec<Finding>) {
-    if let Some((target, line)) = file.field_entry("resolved-by")
-        && grammar::id_error(target).is_none()
-        && let Some(target_type) = target
-            .split_once('.')
-            .and_then(|(word, _)| RecordType::from_word(word))
-        && !matches!(target_type, RecordType::Decision | RecordType::Task)
-    {
-        let message = format!(
-            "resolved-by: a question resolves into a decision or a task, not a {}",
-            target_type.word()
+    /// A new record of the three required fields and `body`. The other
+    /// fields are set afterwards, each in its place.
+    ///
+    /// # Errors
+    /// The messages the record would give with these values.
+    pub fn new(
+        name: Name,
+        title: &str,
+        author: &str,
+        created: &str,
+        body: &str,
+    ) -> Result<Self, Unplaced> {
+        let text = format!(
+            "{FENCE}\ntitle: {}\nauthor: {}\ncreated: {}\n{FENCE}\n{body}",
+            encode(title),
+            encode(author),
+            encode(created)
         );
-        findings.push(Finding::located(line, FindingCode::BadValue, message));
+        Self::parse(name, &text)
     }
-    let Some((state, line)) = file.field_entry("state") else {
-        return;
-    };
-    if state != "closed" {
-        if let Some((_, reason_line)) = file.field_entry("reason") {
-            let message = format!("reason: only a closed record carries one, this one is {state}");
-            findings.push(Finding::located(
-                reason_line,
-                FindingCode::BadValue,
-                message,
-            ));
+
+    /// The text of the file.
+    #[must_use]
+    pub fn print(&self) -> String {
+        let mut text = self.open_fence.clone();
+        for field in &self.fields {
+            text.push_str(&field.raw);
         }
-        return;
-    }
-    if record_type == RecordType::Question
-        && file.field_entry("resolved-by").is_none()
-        && file.field_entry("reason").is_none()
-    {
-        let message = "state: `closed` needs `resolved-by` or `reason`".to_owned();
-        findings.push(Finding::located(line, FindingCode::MissingField, message));
-    }
-}
-
-/// The envelope keys whose values point at other records.
-pub(crate) const REF_KEYS: [&str; 6] = [
-    "from",
-    "task",
-    "supersedes",
-    "superseded-by",
-    "resolved-by",
-    "blocked-by",
-];
-
-/// The record a `link` line points at, if it points at one at all.
-///
-/// A link is `<kind> <target>`, and its target is a pull request, a commit,
-/// a path, or — since a close may carry its report as a Note — a record id.
-/// Only the id-shaped target names a record; nothing else can be resolved,
-/// and nothing else may be mistaken for a reference.
-pub(crate) fn linked_record(link: &str) -> Option<&str> {
-    linked_edge(link).map(|(_, target)| target)
-}
-
-/// The kind and the record a `link` line relates this record to, under
-/// the rule of [`linked_record`].
-fn linked_edge(link: &str) -> Option<(&str, &str)> {
-    let (kind, target) = grammar::split_link(link)?;
-    grammar::id_error(target)
-        .is_none()
-        .then_some((kind, target))
-}
-
-/// The finding a reference into nothing deserves: one condition, one code,
-/// on every surface.
-pub(crate) fn dangling_finding(key: &str, target: &str, line: Option<usize>) -> Finding {
-    Finding::located(
-        line,
-        FindingCode::DanglingRef,
-        format!("{key}: `{target}` names no record"),
-    )
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn record_text(field_lines: &[&str], body: &str) -> String {
-        let mut text = String::from("---\n");
-        for line in field_lines {
-            text.push_str(line);
-            text.push('\n');
-        }
-        text.push_str("---\n");
-        text.push_str(body);
+        text.push_str(&self.close_fence);
+        text.push_str(&self.body);
         text
     }
 
-    /// A question in its filed home: state and residence agree there, so a
-    /// resolution finding is the only one these cases can produce.
-    fn archived_question(state_line: &str, extra: &[&str]) -> Record {
-        let mut lines = vec![
-            "id: question.demo",
-            "type: question",
-            state_line,
-            "title: A demo question",
-            "created: 2026-08-24",
-        ];
-        lines.extend_from_slice(extra);
-        Record::parse(
-            "archive/questions/question.demo.md",
-            &record_text(&lines, ""),
-        )
+    /// Sets a field of one value. Only the lines of that field change.
+    ///
+    /// # Errors
+    /// The messages the record would give with the value, and then the
+    /// record is unchanged.
+    pub fn set(&mut self, key: &str, value: &str) -> Result<(), Unplaced> {
+        let line_end = self.line_end();
+        self.replace(key, &format!("{key}: {}{line_end}", encode(value)))
     }
 
-    fn codes(record: &Record) -> Vec<FindingCode> {
-        record
-            .findings()
+    /// Sets a list field, `paths` or `links`. Only the lines of that field
+    /// change.
+    ///
+    /// # Errors
+    /// The messages the record would give with the items, and then the
+    /// record is unchanged.
+    pub fn set_items(&mut self, key: &str, items: &[Item]) -> Result<(), Unplaced> {
+        let line_end = self.line_end();
+        let mut lines = format!("{key}:{line_end}");
+        for item in items {
+            lines.push_str(&item_lines(item, 2, line_end));
+        }
+        self.replace(key, &lines)
+    }
+
+    /// Sets the item at `index` of a list field. Only the lines of that
+    /// item change, written at the item's own indentation.
+    ///
+    /// # Errors
+    /// The messages the record would give with the item, and then the
+    /// record is unchanged.
+    ///
+    /// # Panics
+    /// When the field has no item at `index`.
+    pub fn set_item(&mut self, key: &str, index: usize, item: &Item) -> Result<(), Unplaced> {
+        let line_end = self.line_end();
+        let field = self.field(key).expect("the field holds the item");
+        let layout = &field.layout[index];
+        let mut lines = field.raw[..layout.lines.start].to_owned();
+        lines.push_str(&item_lines(item, layout.indent, line_end));
+        lines.push_str(&field.raw[layout.lines.end..]);
+        self.replace(key, &lines)
+    }
+
+    /// Removes the field `key` and its lines; a record without it is
+    /// unchanged.
+    ///
+    /// # Errors
+    /// The messages the record would give without the field, and then the
+    /// record is unchanged.
+    pub fn remove(&mut self, key: &str) -> Result<(), Unplaced> {
+        let mut text = self.open_fence.clone();
+        for field in self.fields.iter().filter(|field| field.key != key) {
+            text.push_str(&field.raw);
+        }
+        text.push_str(&self.close_fence);
+        text.push_str(&self.body);
+        *self = Self::parse(self.name.clone(), &text)?;
+        Ok(())
+    }
+
+    /// Adds `item` after the last item of a list field, at that item's
+    /// indentation. Only the new item's lines are added.
+    ///
+    /// # Errors
+    /// The messages the record would give with the item, and then the
+    /// record is unchanged.
+    pub fn add_item(&mut self, key: &str, item: &Item) -> Result<(), Unplaced> {
+        let line_end = self.line_end();
+        let Some((field, last)) = self
+            .field(key)
+            .and_then(|field| field.layout.last().map(|last| (field, last)))
+        else {
+            return self.set_items(key, std::slice::from_ref(item));
+        };
+        let mut lines = field.raw[..last.lines.end].to_owned();
+        lines.push_str(&item_lines(item, last.indent, line_end));
+        lines.push_str(&field.raw[last.lines.end..]);
+        self.replace(key, &lines)
+    }
+
+    /// Removes the item at `index` of a list field, and the field with its
+    /// last item. Only the item's lines are removed.
+    ///
+    /// # Errors
+    /// The messages the record would give without the item, and then the
+    /// record is unchanged.
+    ///
+    /// # Panics
+    /// When the field has no item at `index`.
+    pub fn remove_item(&mut self, key: &str, index: usize) -> Result<(), Unplaced> {
+        let field = self.field(key).expect("the field holds the item");
+        if field.layout.len() == 1 {
+            return self.remove(key);
+        }
+        let layout = &field.layout[index];
+        let mut lines = field.raw[..layout.lines.start].to_owned();
+        lines.push_str(&field.raw[layout.lines.end..]);
+        self.replace(key, &lines)
+    }
+
+    /// The place of the value `name` of the mapping at `index` of a list
+    /// field; for a string item, the place of the string.
+    #[must_use]
+    pub fn item_value_at(&self, key: &str, index: usize, name: &str) -> Option<Position> {
+        let field = self.field(key)?;
+        let layout = field.layout.get(index)?;
+        match &self.list(key).get(index)?.0 {
+            Item::String(_) => layout.values.first().copied(),
+            Item::Mapping(pairs) => {
+                let pair = pairs.iter().position(|(pair, _)| pair == name)?;
+                layout.values.get(pair).copied()
+            }
+        }
+    }
+
+    /// Puts `lines` in place of the field `key`, or where the field
+    /// belongs when the record lacks it, and reads the result.
+    fn replace(&mut self, key: &str, lines: &str) -> Result<(), Unplaced> {
+        let mut fields = self
+            .fields
             .iter()
-            .map(|finding| finding.code)
+            .map(|field| (field.key.as_str(), field.raw.as_str()))
+            .collect::<Vec<_>>();
+        if let Some(index) = fields.iter().position(|(existing, _)| *existing == key) {
+            fields[index].1 = lines;
+        } else {
+            let at = fields
+                .iter()
+                .rposition(|(existing, _)| rank(existing) <= rank(key))
+                .map_or(0, |index| index + 1);
+            fields.insert(at, (key, lines));
+        }
+        let mut text = self.open_fence.clone();
+        text.extend(fields.iter().map(|(_, raw)| *raw));
+        text.push_str(&self.close_fence);
+        text.push_str(&self.body);
+        *self = Self::parse(self.name.clone(), &text)?;
+        Ok(())
+    }
+
+    /// The line ending the frontmatter is written with.
+    fn line_end(&self) -> &'static str {
+        if self.open_fence.ends_with("\r\n") {
+            "\r\n"
+        } else {
+            "\n"
+        }
+    }
+
+    #[must_use]
+    pub fn name(&self) -> &Name {
+        &self.name
+    }
+
+    #[must_use]
+    pub fn title(&self) -> &str {
+        self.scalar("title").unwrap_or_default()
+    }
+
+    #[must_use]
+    pub fn author(&self) -> &str {
+        self.scalar("author").unwrap_or_default()
+    }
+
+    #[must_use]
+    pub fn agent(&self) -> Option<&str> {
+        self.scalar("agent")
+    }
+
+    /// The date the record was written, `YYYY-MM-DD`.
+    #[must_use]
+    pub fn created(&self) -> &str {
+        self.scalar("created").unwrap_or_default()
+    }
+
+    #[must_use]
+    pub fn tags(&self) -> Vec<&str> {
+        self.scalar("tags")
+            .map(|tags| tags.split(',').map(str::trim).collect())
+            .unwrap_or_default()
+    }
+
+    /// The task this record came from; on a task, its parent task.
+    #[must_use]
+    pub fn task(&self) -> Option<Name> {
+        self.scalar("task").map(|task| Name(task.to_owned()))
+    }
+
+    #[must_use]
+    pub fn supersedes(&self) -> Option<Name> {
+        self.scalar("supersedes")
+            .map(|record| Name(record.to_owned()))
+    }
+
+    /// The items of `paths`, each with the place it is written.
+    #[must_use]
+    pub fn paths(&self) -> &[(Item, Position)] {
+        self.list("paths")
+    }
+
+    /// The items of `links`, each with the place it is written.
+    #[must_use]
+    pub fn links(&self) -> Vec<(&str, Position)> {
+        self.list("links")
+            .iter()
+            .filter_map(|(item, at)| match item {
+                Item::String(link) => Some((link.as_str(), *at)),
+                Item::Mapping(_) => None,
+            })
             .collect()
     }
 
-    #[test]
-    fn every_record_type_parses_clean_with_its_initial_state() {
-        for record_type in RecordType::ALL {
-            let word = record_type.word();
-            let lines = [
-                format!("id: {word}.demo"),
-                format!("type: {word}"),
-                format!("state: {}", record_type.initial_state()),
-                "title: A demo record".to_owned(),
-                "created: 2026-08-24".to_owned(),
-            ];
-            let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
-            let path = format!("{}/{word}.demo.md", record_type.directory());
-            let record = Record::parse(&path, &record_text(&lines, ""));
-            assert_eq!(record.findings(), &[], "{word} must parse clean");
+    #[must_use]
+    pub fn assignee(&self) -> Option<&str> {
+        self.scalar("assignee")
+    }
+
+    #[must_use]
+    pub fn branch(&self) -> Option<&str> {
+        self.scalar("branch")
+    }
+
+    /// The fields that are not built in, in file order: the fields a team
+    /// declares in its settings, and any field nobody declared.
+    #[must_use]
+    pub fn declared_fields(&self) -> Vec<(&str, &str)> {
+        self.fields
+            .iter()
+            .filter(|field| !BUILT_IN_FIELDS.contains(&field.key.as_str()))
+            .filter_map(|field| match &field.value {
+                Value::Scalar(value) => Some((field.key.as_str(), value.as_str())),
+                Value::List(_) => None,
+            })
+            .collect()
+    }
+
+    /// The log: the run of dated list items that ends the body, blank
+    /// lines between them allowed.
+    #[must_use]
+    pub fn log(&self) -> Vec<Entry> {
+        let mut log: Vec<Entry> = Vec::new();
+        let mut continues = false;
+        for line in self.body.lines() {
+            if let Some(entry) = read_entry(line) {
+                log.push(entry);
+                continues = true;
+            } else if let (true, Some(continuation), Some(entry)) = (
+                continues,
+                line.strip_prefix("  ")
+                    .filter(|rest| !rest.trim().is_empty()),
+                log.last_mut(),
+            ) {
+                entry.text.push('\n');
+                entry.text.push_str(continuation);
+            } else if line.trim().is_empty() {
+                continues = false;
+            } else {
+                log.clear();
+                continues = false;
+            }
+        }
+        log
+    }
+
+    /// The task-list items of the body, in order. An item inside a fenced
+    /// code block is a quotation and no step.
+    #[must_use]
+    pub fn steps(&self) -> Vec<Step> {
+        let mut fence: Option<usize> = None;
+        let mut steps = Vec::new();
+        for line in self.body.lines() {
+            let indented = line.trim_start();
+            let rest = indented.trim_start_matches('`');
+            let run = indented.len() - rest.len();
+            match fence {
+                Some(opener) if run >= opener && rest.trim().is_empty() => fence = None,
+                Some(_) => {}
+                None if run >= FENCE_RUN => fence = Some(run),
+                None => steps.extend(read_step(line)),
+            }
+        }
+        steps
+    }
+
+    /// Everything after the frontmatter, as written.
+    #[must_use]
+    pub fn body(&self) -> &str {
+        &self.body
+    }
+
+    /// The line of the file the body begins on.
+    #[must_use]
+    pub fn body_line(&self) -> usize {
+        let frontmatter = self.open_fence.matches('\n').count()
+            + self
+                .fields
+                .iter()
+                .map(|field| field.raw.matches('\n').count())
+                .sum::<usize>()
+            + self.close_fence.matches('\n').count();
+        frontmatter + 1
+    }
+
+    /// The place of `length` characters at byte `offset` of the body.
+    #[must_use]
+    pub fn body_position(&self, offset: usize, length: usize) -> Position {
+        let before = &self.body[..offset];
+        let line_start = before.rfind('\n').map_or(0, |newline| newline + 1);
+        Position {
+            line: self.body_line() + before.matches('\n').count(),
+            column: before[line_start..].chars().count() + 1,
+            length,
         }
     }
 
-    #[test]
-    fn a_word_outside_its_types_vocabulary_names_the_whole_set() {
-        for (fields, valid) in [
-            (["state: active", "kind: law"], "rule, shape, drift"),
-            (
-                ["state: cancelled", "kind: rule"],
-                "active, superseded, retired",
-            ),
-        ] {
-            let mut lines = vec!["id: decision.demo", "type: decision"];
-            lines.extend(fields);
-            lines.extend(["title: A demo decision", "created: 2026-08-24"]);
-            let record = Record::parse("decisions/decision.demo.md", &record_text(&lines, ""));
-            assert_eq!(codes(&record), vec![FindingCode::BadValue], "{fields:?}");
-            assert!(
-                record.findings()[0].message.contains(valid),
-                "{fields:?} must name `{valid}`: {}",
-                record.findings()[0].message
-            );
+    /// The key of every field, in file order, with the place it is written.
+    #[must_use]
+    pub fn keys(&self) -> Vec<(&str, Position)> {
+        self.fields
+            .iter()
+            .map(|field| (field.key.as_str(), field.key_at))
+            .collect()
+    }
+
+    /// The place of the value of the field `key`.
+    #[must_use]
+    pub fn value_at(&self, key: &str) -> Option<Position> {
+        self.field(key).map(|field| field.value_at)
+    }
+
+    fn field(&self, key: &str) -> Option<&Field> {
+        self.fields.iter().find(|field| field.key == key)
+    }
+
+    fn scalar(&self, key: &str) -> Option<&str> {
+        match &self.field(key)?.value {
+            Value::Scalar(value) => Some(value),
+            Value::List(_) => None,
         }
     }
 
-    #[test]
-    fn a_field_orphaned_twice_over_is_named_once() {
-        let record = Record::parse(
-            "notes/note.demo.md",
-            &record_text(
-                &[
-                    "id: note.demo",
-                    "type: note",
-                    "state: active",
-                    "title: A note with an unpaired task date",
-                    "hold-until: 2026-09-10",
-                    "created: 2026-08-24",
-                ],
-                "",
-            ),
-        );
-        assert_eq!(codes(&record), vec![FindingCode::OrphanField]);
+    fn list(&self, key: &str) -> &[(Item, Position)] {
+        match self.field(key).map(|field| &field.value) {
+            Some(Value::List(items)) => items,
+            _ => &[],
+        }
     }
+}
 
-    #[test]
-    fn a_question_resolved_into_a_type_no_question_settles_into_is_a_bad_value() {
-        let record = archived_question("state: closed", &["resolved-by: note.a-fact"]);
-        assert_eq!(codes(&record), vec![FindingCode::BadValue]);
-        assert!(
-            record.findings()[0].message.contains("decision or a task"),
-            "the message names where a question may resolve: {}",
-            record.findings()[0].message
-        );
-    }
+/// The value of one field of a file [`compose`] writes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FieldValue {
+    /// One line. `written` is the text another file gave the value, kept
+    /// when a reader takes it back as the same value.
+    Line {
+        value: String,
+        written: Option<String>,
+    },
+    /// The items of `paths` or `links`.
+    Items(Vec<Item>),
+}
 
-    #[test]
-    fn a_closed_question_naming_neither_resolver_nor_reason_misses_a_field() {
-        let record = archived_question("state: closed", &[]);
-        assert_eq!(codes(&record), vec![FindingCode::MissingField]);
-    }
-
-    #[test]
-    fn a_reason_on_a_record_that_is_not_closed_is_a_bad_value() {
-        let record = archived_question("state: open", &["reason: moot"]);
-        assert!(
-            codes(&record).contains(&FindingCode::BadValue),
-            "{:?}",
-            codes(&record)
-        );
-    }
-
-    fn record_at(directory: &str, record_type: RecordType, state: &str) -> Record {
-        let word = record_type.word();
-        let id = format!("{word}.demo");
-        let lines = [
-            format!("id: {id}"),
-            format!("type: {word}"),
-            format!("state: {state}"),
-            "title: A demo record".to_owned(),
-            "created: 2026-08-24".to_owned(),
-        ];
-        let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
-        Record::parse(&format!("{directory}/{id}.md"), &record_text(&lines, ""))
-    }
-
-    #[test]
-    fn every_binding_state_is_one_of_its_types_states() {
-        for record_type in RecordType::ALL {
-            for live in record_type.live_states() {
-                assert!(
-                    record_type.states().contains(live),
-                    "{live} binds for a {} but is not one of its states",
-                    record_type.word()
-                );
+/// The text of a record file: `fields` in the order a new field is
+/// written, fields of the same place in the order given, then `body`.
+#[must_use]
+pub fn compose(fields: &[(String, FieldValue)], body: &str) -> String {
+    let mut ordered: Vec<&(String, FieldValue)> = fields.iter().collect();
+    ordered.sort_by_key(|(key, _)| rank(key));
+    let mut text = format!("{FENCE}\n");
+    for (key, value) in ordered {
+        match value {
+            FieldValue::Line { value, written } => {
+                let line = written
+                    .as_deref()
+                    .filter(|written| decoded(written).as_deref() == Some(value))
+                    .map_or_else(|| encode(value), str::to_owned);
+                let _ = writeln!(text, "{key}: {line}");
+            }
+            FieldValue::Items(items) => {
+                let _ = writeln!(text, "{key}:");
+                for item in items {
+                    text.push_str(&item_lines(item, 2, "\n"));
+                }
             }
         }
     }
+    text.push_str(FENCE);
+    text.push('\n');
+    text.push_str(body);
+    text
+}
 
-    #[test]
-    fn a_state_and_a_home_that_agree_leave_the_residence_axis_silent() {
-        for record_type in RecordType::ALL {
-            for state in record_type.states() {
-                let binds = record_type.live_states().contains(state);
-                let directory = record_type.directory();
-                let home = if binds {
-                    directory.to_owned()
-                } else {
-                    format!("archive/{directory}")
-                };
-                let record = record_at(&home, record_type, state);
-                assert!(
-                    !record.findings().iter().any(|finding| matches!(
-                        finding.code,
-                        FindingCode::ArchivedLiveRecord | FindingCode::UnarchivedSettledRecord
-                    )),
-                    "{state} in {home}/ must not disagree: {:?}",
-                    record.findings()
-                );
+/// The built-in fields in the order a new field is written.
+pub const BUILT_IN_FIELDS: [&str; 11] = [
+    "title",
+    "author",
+    "agent",
+    "assignee",
+    "created",
+    "branch",
+    "task",
+    "supersedes",
+    "tags",
+    "paths",
+    "links",
+];
+
+struct Frontmatter {
+    open_fence: String,
+    fields: Vec<Field>,
+    close_fence: String,
+    body: String,
+    /// What the scan found wrong and read past.
+    messages: Vec<Message>,
+}
+
+/// One line of the file: its number, its text without the line ending, and
+/// its bytes as written.
+struct Line<'a> {
+    number: usize,
+    content: &'a str,
+    raw: &'a str,
+}
+
+impl Line<'_> {
+    /// The span of `part`, a slice of this line's content.
+    fn span(&self, part: &str) -> Position {
+        let start = part.as_ptr() as usize - self.content.as_ptr() as usize;
+        let column = self.content[..start].chars().count() + 1;
+        Position {
+            line: self.number,
+            column,
+            length: part.chars().count(),
+        }
+    }
+}
+
+impl Frontmatter {
+    fn read(name: &Name, text: &str) -> Result<Self, Box<Message>> {
+        let mut lines = text
+            .split_inclusive('\n')
+            .enumerate()
+            .map(|(index, raw)| Line {
+                number: index + 1,
+                content: raw.trim_end_matches('\n').trim_end_matches('\r'),
+                raw,
+            })
+            .peekable();
+        let Some(open) = lines.next().filter(|line| line.content == FENCE) else {
+            return Err(Box::new(Message::NoFrontmatter {
+                record: name.clone(),
+                file: UNPLACED.to_owned(),
+            }));
+        };
+        let mut scan = Scan {
+            name,
+            messages: Vec::new(),
+            offset: open.raw.len(),
+        };
+        let mut fields = Vec::new();
+        while let Some(line) = lines.next() {
+            scan.offset += line.raw.len();
+            if line.content == FENCE {
+                return Ok(Self {
+                    open_fence: open.raw.to_owned(),
+                    fields,
+                    close_fence: line.raw.to_owned(),
+                    body: text[scan.offset..].to_owned(),
+                    messages: scan.messages,
+                });
             }
+            let Some((key, value)) = scan.field_line(&line) else {
+                return Err(Box::new(scan.bad(line.span(line.content), Form::Field)));
+            };
+            let mut field = Field {
+                key: key.to_owned(),
+                key_at: line.span(key),
+                value: Value::Scalar(String::new()),
+                value_at: line.span(value),
+                raw: line.raw.to_owned(),
+                layout: Vec::new(),
+            };
+            if !value.is_empty() {
+                field.value = Value::Scalar(scan.decode(&line, value));
+            } else if lines
+                .peek()
+                .is_some_and(|next| split_item(next.content).is_some())
+            {
+                let (items, layout) = scan.items(&mut lines, &mut field.raw);
+                field.value = Value::List(items);
+                field.layout = layout;
+            } else if LISTS.contains(&key) {
+                field.value = Value::List(Vec::new());
+            }
+            while let Some(next) = lines.next_if(|next| next.content.starts_with([' ', '\t'])) {
+                scan.offset += next.raw.len();
+                field.raw.push_str(next.raw);
+                scan.report(next.span(next.content.trim_start()), Form::OneLine);
+            }
+            fields.push(field);
+        }
+        Err(Box::new(scan.bad(
+            Position {
+                line: 1,
+                column: 1,
+                length: FENCE.len(),
+            },
+            Form::Field,
+        )))
+    }
+}
+
+/// The state of one pass over a frontmatter.
+struct Scan<'a> {
+    name: &'a Name,
+    messages: Vec<Message>,
+    /// The byte offset of the first line not yet read.
+    offset: usize,
+}
+
+impl Scan<'_> {
+    fn bad(&self, at: Position, form: Form) -> Message {
+        Message::BadFrontmatter {
+            record: self.name.clone(),
+            at: at.in_file(UNPLACED),
+            form,
         }
     }
 
-    #[test]
-    fn every_state_in_the_wrong_home_is_named_by_its_direction() {
-        for record_type in RecordType::ALL {
-            for state in record_type.states() {
-                let binds = record_type.live_states().contains(state);
-                let directory = record_type.directory();
-                let wrong = if binds {
-                    format!("archive/{directory}")
-                } else {
-                    directory.to_owned()
-                };
-                let expected = if binds {
-                    FindingCode::ArchivedLiveRecord
-                } else {
-                    FindingCode::UnarchivedSettledRecord
-                };
-                let record = record_at(&wrong, record_type, state);
-                assert!(
-                    codes(&record).contains(&expected),
-                    "{state} in {wrong}/ must be named {expected}: {:?}",
-                    record.findings()
-                );
+    fn report(&mut self, at: Position, form: Form) {
+        self.messages.push(self.bad(at, form));
+    }
+
+    /// `key: value` or `key:`. A key outside the field grammar is reported
+    /// and read on, so that the rest of the record is checked too.
+    fn field_line<'l>(&mut self, line: &Line<'l>) -> Option<(&'l str, &'l str)> {
+        let (key, value) = split_field(line.content)?;
+        if !is_field_name(key) {
+            let normalized = key.to_ascii_lowercase().replace('_', "-");
+            self.messages.push(Message::UnknownField {
+                record: self.name.clone(),
+                at: line.span(key).in_file(UNPLACED),
+                field: key.to_owned(),
+                near: BUILT_IN_FIELDS
+                    .iter()
+                    .find(|field| **field == normalized)
+                    .map(|field| (*field).to_owned()),
+                settings: None,
+            });
+        }
+        Some((key, value))
+    }
+
+    fn items<'l>(
+        &mut self,
+        lines: &mut std::iter::Peekable<impl Iterator<Item = Line<'l>>>,
+        raw: &mut String,
+    ) -> (Vec<(Item, Position)>, Vec<ItemLayout>) {
+        let mut items = Vec::new();
+        let mut layout = Vec::new();
+        while let Some(line) = lines.next_if(|next| split_item(next.content).is_some()) {
+            let Some((indent, text)) = split_item(line.content) else {
+                break;
+            };
+            self.offset += line.raw.len();
+            let start = raw.len();
+            raw.push_str(line.raw);
+            let at = line.span(text);
+            let Some((key, value)) = split_field(text).filter(|(key, _)| is_field_name(key)) else {
+                items.push((Item::String(self.decode(&line, text)), at));
+                layout.push(ItemLayout {
+                    lines: start..raw.len(),
+                    indent,
+                    values: vec![at],
+                });
+                continue;
+            };
+            let mut values = vec![line.span(value)];
+            let mut pairs = vec![(key.to_owned(), self.decode(&line, value))];
+            let continuation = " ".repeat(indent + 2);
+            while let Some(next) = lines.next_if(|next| {
+                next.content
+                    .strip_prefix(&continuation)
+                    .and_then(split_field)
+                    .is_some_and(|(key, _)| is_field_name(key))
+            }) {
+                self.offset += next.raw.len();
+                raw.push_str(next.raw);
+                if let Some((key, value)) = next
+                    .content
+                    .strip_prefix(&continuation)
+                    .and_then(split_field)
+                {
+                    values.push(next.span(value));
+                    pairs.push((key.to_owned(), self.decode(&next, value)));
+                }
+            }
+            items.push((Item::Mapping(pairs), at));
+            layout.push(ItemLayout {
+                lines: start..raw.len(),
+                indent,
+                values,
+            });
+        }
+        (items, layout)
+    }
+
+    /// The value a YAML reader takes from `value`. A plain value a YAML
+    /// reader would read as something else is reported.
+    fn decode(&mut self, line: &Line, value: &str) -> String {
+        decoded(value).unwrap_or_else(|| {
+            self.report(line.span(value), Form::Quoted);
+            value.to_owned()
+        })
+    }
+}
+
+/// The value a YAML reader takes from `written`: a plain scalar, a
+/// double-quoted one with escapes, or a single-quoted one; `None` for a
+/// plain value a YAML reader would read as something else.
+fn decoded(written: &str) -> Option<String> {
+    if written.starts_with('"') {
+        serde_json::from_str::<String>(written).ok()
+    } else if let Some(inner) = written.strip_prefix('\'') {
+        inner
+            .strip_suffix('\'')
+            .filter(|inner| !inner.replace("''", "").contains('\''))
+            .map(|inner| inner.replace("''", "'"))
+    } else {
+        reads_as_written(written).then(|| written.to_owned())
+    }
+}
+
+/// A fence opens at a line-leading run of this many backticks or more, and
+/// closes at a line-leading run at least as long.
+const FENCE_RUN: usize = 3;
+
+/// `- [ ] text` or `- [x] text`, at any indentation.
+fn read_step(line: &str) -> Option<Step> {
+    let item = line.trim_start().strip_prefix("- [")?;
+    let (mark, text) = item.split_once("] ")?;
+    let done = match mark {
+        " " => false,
+        "x" | "X" => true,
+        _ => return None,
+    };
+    Some(Step {
+        done,
+        text: text.to_owned(),
+    })
+}
+
+/// `- <date> <author>[/<agent>]: <text>`.
+fn read_entry(line: &str) -> Option<Entry> {
+    let item = line.strip_prefix("- ")?;
+    let (date, rest) = item.split_at_checked(10)?;
+    let (who, text) = rest.strip_prefix(' ')?.split_once(": ")?;
+    if !is_date(date) {
+        return None;
+    }
+    let (author, agent) = match who.rsplit_once('/') {
+        Some((author, agent)) => (author, Some(agent.to_owned())),
+        None => (who, None),
+    };
+    (!author.is_empty()).then(|| Entry {
+        date: date.to_owned(),
+        author: author.to_owned(),
+        agent,
+        text: text.to_owned(),
+    })
+}
+
+/// Where a field goes when it is added: built-in fields in the order of
+/// [`BUILT_IN_FIELDS`], declared fields after `tags` and before `paths`.
+fn rank(key: &str) -> usize {
+    let position = |field: &str| {
+        BUILT_IN_FIELDS
+            .iter()
+            .position(|built_in| *built_in == field)
+    };
+    position(key).map_or_else(
+        || position("tags").map_or(0, |tags| tags * 2 + 1),
+        |index| index * 2,
+    )
+}
+
+/// `value` as YAML reads it back: bare when YAML reads it as this text,
+/// otherwise in double quotes with every character YAML does not print
+/// escaped.
+fn encode(value: &str) -> String {
+    if !value.is_empty()
+        && value.trim() == value
+        && reads_as_written(value)
+        && !reads_as_typed(value)
+    {
+        return value.to_owned();
+    }
+    let mut quoted = String::from('"');
+    for character in value.chars() {
+        match character {
+            '"' => quoted.push_str("\\\""),
+            '\\' => quoted.push_str("\\\\"),
+            '\n' => quoted.push_str("\\n"),
+            '\t' => quoted.push_str("\\t"),
+            _ if character.is_control()
+                || matches!(
+                    character,
+                    '\u{2028}' | '\u{2029}' | '\u{feff}' | '\u{fffe}' | '\u{ffff}'
+                ) =>
+            {
+                let _ = write!(quoted, "\\u{:04x}", u32::from(character));
+            }
+            _ => quoted.push(character),
+        }
+    }
+    quoted.push('"');
+    quoted
+}
+
+/// The lines of `item` as a list writes it, its `-` after `indent` spaces.
+fn item_lines(item: &Item, indent: usize, line_end: &str) -> String {
+    let mark = format!("{}- ", " ".repeat(indent));
+    let continuation = " ".repeat(indent + 2);
+    let mut lines = String::new();
+    match item {
+        Item::String(text) => {
+            let _ = write!(lines, "{mark}{}{line_end}", encode(text));
+        }
+        Item::Mapping(pairs) => {
+            for (index, (key, value)) in pairs.iter().enumerate() {
+                let start = if index == 0 { &mark } else { &continuation };
+                let _ = write!(lines, "{start}{key}: {}{line_end}", encode(value));
             }
         }
     }
+    lines
+}
 
-    #[test]
-    fn a_malformed_state_is_flagged_once_not_twice() {
-        let record = Record::parse(
-            "tasks/task.demo.md",
-            &record_text(
-                &[
-                    "id: task.demo",
-                    "type: task",
-                    "state: Open",
-                    "title: A demo task",
-                    "created: 2026-08-24",
-                ],
-                "",
-            ),
-        );
-        assert_eq!(codes(&record), vec![FindingCode::BadValue]);
+/// The fields whose value is a list.
+const LISTS: [&str; 2] = ["paths", "links"];
+
+/// The fields every record must have.
+const REQUIRED: [&str; 3] = ["title", "author", "created"];
+
+fn check_fields(name: &Name, fields: &[Field]) -> Vec<Message> {
+    let mut messages = Vec::new();
+    for (index, field) in fields.iter().enumerate() {
+        if fields[..index]
+            .iter()
+            .any(|earlier| earlier.key == field.key)
+        {
+            messages.push(Message::BadFrontmatter {
+                record: name.clone(),
+                at: field.key_at.in_file(UNPLACED),
+                form: Form::UniqueField,
+            });
+            continue;
+        }
+        messages.extend(check_shape(name, field));
     }
+    for required in REQUIRED {
+        if !fields.iter().any(|field| field.key == required) {
+            messages.push(Message::MissingField {
+                record: name.clone(),
+                file: UNPLACED.to_owned(),
+                field: required.to_owned(),
+            });
+        }
+    }
+    messages
+}
+
+/// The message for a field whose value does not have the shape or the form
+/// of its key, if any.
+fn check_shape(name: &Name, field: &Field) -> Option<Message> {
+    let bad_frontmatter = |at: Position, form| Message::BadFrontmatter {
+        record: name.clone(),
+        at: at.in_file(UNPLACED),
+        form,
+    };
+    match (&field.value, LISTS.contains(&field.key.as_str())) {
+        (Value::Scalar(_), true) => Some(bad_frontmatter(field.value_at, Form::List)),
+        (Value::List(items), false) => items
+            .first()
+            .map(|(_, at)| bad_frontmatter(*at, Form::OneLine)),
+        (Value::List(items), true) if field.key == "links" => items
+            .iter()
+            .find(|(item, _)| matches!(item, Item::Mapping(_)))
+            .map(|(_, at)| bad_frontmatter(*at, Form::BareString)),
+        (Value::List(_), true) => None,
+        (Value::Scalar(value), false) => Some(value_form(&field.key, value))
+            .filter(|form| !has_form(value, *form))
+            .map(|form| Message::BadValue {
+                record: name.clone(),
+                at: field.value_at.in_file(UNPLACED),
+                field: field.key.clone(),
+                value: value.clone(),
+                form,
+                values: Vec::new(),
+                settings: None,
+            }),
+    }
+}
+
+/// The form `value` must have under `key`: every value, built in or
+/// declared, fits on one line, and a built-in field has a form of its own.
+fn value_form(key: &str, value: &str) -> Form {
+    if value.contains(['\n', '\r']) {
+        return Form::OneLine;
+    }
+    match key {
+        "title" | "author" | "agent" | "assignee" | "branch" => Form::Text,
+        "created" => Form::Date,
+        "tags" => Form::Tags,
+        "task" | "supersedes" => Form::Name,
+        _ => Form::OneLine,
+    }
+}
+
+fn has_form(value: &str, form: Form) -> bool {
+    match form {
+        Form::OneLine => !value.contains(['\n', '\r']),
+        Form::Text => !value.is_empty(),
+        Form::Date => is_date(value),
+        Form::Tags => value.split(',').map(str::trim).all(is_slug),
+        Form::Name => Name::parse(value).is_ok(),
+        _ => true,
+    }
+}
+
+/// `YYYY-MM-DD`, a day the calendar has.
+fn is_date(value: &str) -> bool {
+    let parts: Vec<&str> = value.split('-').collect();
+    let [year, month, day] = parts[..] else {
+        return false;
+    };
+    let digits =
+        |part: &str, length| part.len() == length && part.bytes().all(|byte| byte.is_ascii_digit());
+    if !(digits(year, 4) && digits(month, 2) && digits(day, 2)) {
+        return false;
+    }
+    let (Ok(year), Ok(month), Ok(day)) = (
+        year.parse::<u32>(),
+        month.parse::<u32>(),
+        day.parse::<u32>(),
+    ) else {
+        return false;
+    };
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let days = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => return false,
+    };
+    (1..=days).contains(&day)
+}
+
+/// Whether a YAML reader takes this unquoted value as the same text: it
+/// does not begin with an indicator, and holds no `: ` and no ` #`.
+fn reads_as_written(value: &str) -> bool {
+    let indicator = value.starts_with([
+        '[', ']', '{', '}', ',', '&', '*', '!', '|', '>', '\'', '"', '%', '@', '`', '#',
+    ]) || ["-", "?", ":"].iter().any(|mark| {
+        value == *mark
+            || value.starts_with(&format!("{mark} "))
+            || value.starts_with(&format!("{mark}\t"))
+    });
+    !indicator
+        && !value.contains(": ")
+        && !value.contains(":\t")
+        && !value.ends_with(':')
+        && !value.contains(" #")
+        && !value.contains("\t#")
+        && !value.chars().any(char::is_control)
+}
+
+/// Whether YAML reads this bare value as a null, a boolean or a number
+/// rather than as text.
+fn reads_as_typed(value: &str) -> bool {
+    let lowercase = value.to_ascii_lowercase();
+    let unsigned = lowercase.trim_start_matches(['+', '-']);
+    matches!(
+        lowercase.as_str(),
+        "~" | "null" | "true" | "false" | "yes" | "no" | "y" | "n" | "on" | "off"
+    ) || [".inf", ".nan", "0x", "0o"]
+        .iter()
+        .any(|mark| unsigned.starts_with(mark))
+        || value.parse::<f64>().is_ok()
+}
+
+fn is_field_name(key: &str) -> bool {
+    let mut characters = key.chars();
+    characters
+        .next()
+        .is_some_and(|first| first.is_ascii_lowercase())
+        && characters.all(|character| {
+            character.is_ascii_lowercase() || character.is_ascii_digit() || character == '-'
+        })
+}
+
+/// `key: value` or `key:`: the text before the first colon that a space,
+/// a tab or the end of the line follows, and the value after it.
+fn split_field(content: &str) -> Option<(&str, &str)> {
+    if content.starts_with([' ', '\t', '-', '#']) {
+        return None;
+    }
+    let mut search = 0;
+    while let Some(colon) = content[search..].find(':').map(|at| at + search) {
+        let rest = &content[colon + 1..];
+        if rest.is_empty() || rest.starts_with([' ', '\t']) {
+            let key = &content[..colon];
+            return (!key.is_empty() && !key.contains(char::is_whitespace))
+                .then(|| (key, rest.trim_matches([' ', '\t'])));
+        }
+        search = colon + 1;
+    }
+    None
+}
+
+/// `  - text`: the item's indentation and its text.
+fn split_item(content: &str) -> Option<(usize, &str)> {
+    let rest = content.trim_start_matches(' ');
+    let indent = content.len() - rest.len();
+    rest.strip_prefix("- ")
+        .map(|item| (indent, item.trim_end_matches([' ', '\t'])))
 }

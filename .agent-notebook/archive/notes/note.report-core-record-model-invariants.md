@@ -1,13 +1,9 @@
 ---
-id: note.report-core-record-model-invariants
-type: note
-state: retired
-title: Report: Core: record model + invariants
-by: Maksim Yaromin
-via: claude-code
-from: task.core-record-model-invariants
+title: "Report: Core: record model + invariants"
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-08-29
-updated: 2026-08-29
+task: task.core-record-model-invariants
 ---
 
 # c2 — Core: record model + invariants — completion report

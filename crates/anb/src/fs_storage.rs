@@ -12,9 +12,9 @@
 //! for a file it did not write, and following one would let a link
 //! committed to a project decide what a later reader's `show` prints.
 
-use anb_core::{ARCHIVE_DIR, RecordType, Storage, StorageError};
+use crate::catalog;
+use anb_core::{Storage, StorageError};
 use sha2::{Digest, Sha256};
-use std::ffi::OsStr;
 use std::fmt::Write as _;
 use std::fs;
 use std::io::{ErrorKind, Write as _};
@@ -50,154 +50,40 @@ pub fn personal_root(project: &Path, user: &Path) -> Result<PathBuf, StorageErro
 #[must_use]
 pub fn project_anchor(start: &Path) -> &Path {
     for dir in start.ancestors() {
-        if dir.join(NOTEBOOK_DIR).is_dir() || dir.join(".git").exists() {
+        if dir.join(NOTEBOOK_DIR).is_dir() || holds_git(dir) {
             return dir;
         }
     }
     start
 }
 
-/// Where the notebook lives when nobody names one: `.agent-notebook` in the
-/// project `start` belongs to. At the repository root it appears on first
-/// write; outside any repository, `start` itself hosts it.
+/// Whether `start` or a directory above it holds `.git`, the directory of
+/// a repository or the file that points a worktree at one.
 #[must_use]
-pub fn resolve_root(start: &Path) -> PathBuf {
-    project_anchor(start).join(NOTEBOOK_DIR)
+pub fn in_repository(start: &Path) -> bool {
+    start.ancestors().any(holds_git)
 }
 
-/// The notebook root for this call: the one the flags name, else the one
-/// the environment names, else [`resolve_root`]'s default. A notebook may
-/// sit beside the code and be committed with it, hide in a git-ignored
-/// corner, or live outside the repository altogether.
-///
-/// `--notebook` and `--global` name a root two ways and share the flag
-/// rung, so a call using both is refused rather than ranked. `--global`
-/// names the user's own notebook, `NOTEBOOK_DIR` in `home`, which is the
-/// same directory a call made from the home directory would find.
-///
-/// A named path anchors differently from `from_env`, because they are typed
-/// at different moments: a flag arrives with a known working directory and
-/// is read from there, while `ANB_NOTEBOOK` is exported once and outlives
-/// every `cd`, so it is read from the project. Anchoring the variable on
-/// the working directory would make one export mean a different notebook in
-/// every directory. `home` is exported the same way, and is required
-/// absolute for the same reason.
-///
-/// # Errors
-/// The reason, when both flags name a root, or when `--global` has no
-/// absolute home to name one in.
-pub fn notebook_root(
-    start: &Path,
-    named: Option<&Path>,
-    global: bool,
-    home: Option<&Path>,
-    from_env: Option<&OsStr>,
-) -> Result<PathBuf, String> {
-    if global {
-        if named.is_some() {
-            return Err("notebook: pass exactly one of --notebook <path>, --global".to_owned());
-        }
-        return user_root(home);
-    }
-    if let Some(named) = named {
-        return Ok(start.join(named));
-    }
-    Ok(match from_env.filter(|chosen| !chosen.is_empty()) {
-        Some(chosen) => project_anchor(start).join(chosen),
-        None => resolve_root(start),
-    })
+fn holds_git(dir: &Path) -> bool {
+    dir.join(".git").exists()
 }
 
 /// The user's own notebook root inside `home`: the notebook `--global`
-/// names, and the one Recall may include as an explicit personal audience.
-///
-/// # Errors
-/// The reason, when there is no absolute home to name one in.
-pub fn user_root(home: Option<&Path>) -> Result<PathBuf, String> {
-    let Some(home) = home else {
-        return Err(
-            "notebook: --global names a notebook in the home directory, and this run knows no home"
-                .to_owned(),
-        );
-    };
-    if !home.is_absolute() {
-        return Err(format!(
-            "notebook: the home directory is not an absolute path: {}",
-            home.display()
-        ));
-    }
-    Ok(home.join(NOTEBOOK_DIR))
-}
-
-/// Why `root` cannot hold a notebook, when it cannot. A path that names a
-/// file is not a directory to put records in, and the first write's "File
-/// exists" would be a true error about the wrong thing.
+/// names. `None` without a home, or with one that is not an absolute
+/// path.
 #[must_use]
-pub fn unusable_root(root: &Path) -> Option<String> {
-    if root.exists() && !root.is_dir() {
-        return Some(format!(
-            "notebook: {} is a file, not a notebook directory",
-            root.display()
-        ));
-    }
-    record_directories()
-        .chain(std::iter::once(".migrations.tmp".to_owned()))
-        .chain(std::iter::once(crate::session::DIRECTORY.to_owned()))
-        .map(|relative| root.join(relative))
-        .find(|directory| is_symlink(directory))
-        .map(|directory| {
-            format!(
-                "notebook: {} is a link, not a notebook directory",
-                directory.display()
-            )
-        })
+pub fn user_root(home: Option<&Path>) -> Option<PathBuf> {
+    home.filter(|home| home.is_absolute())
+        .map(|home| home.join(NOTEBOOK_DIR))
 }
-
-/// Every directory under the root that a record's path passes through.
-///
-/// The seam refuses a record that is a symlink, but it walks a directory
-/// without asking: a `tasks` linked elsewhere and committed to a project
-/// would have every listing read files the notebook never wrote, and every
-/// write land outside it. The set is the notebook's own and settled, so
-/// proving it costs one `lstat` each and no reading at all.
-fn record_directories() -> impl Iterator<Item = String> {
-    std::iter::once(ARCHIVE_DIR.to_owned()).chain(RecordType::ALL.into_iter().flat_map(|of| {
-        let directory = of.directory();
-        [directory.to_owned(), format!("{ARCHIVE_DIR}/{directory}")]
-    }))
-}
-
-/// Name this run's leavings in the notebook's own ignore file: the lock a
-/// writer takes and the temp file an interrupted write leaves behind belong
-/// to a machine, not to the project's history.
-///
-/// A notebook that already states its own rules keeps them, and a root that
-/// refuses the file works exactly as well — only git sees the difference.
-pub fn ignore_leavings(root: &Path) {
-    let _ = fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(root.join(".gitignore"))
-        .and_then(|mut file| std::io::Write::write_all(&mut file, ignored_names().as_bytes()));
-}
-
-/// The lock file's name in the notebook root. It carries no `.md` suffix
-/// and sits outside every type directory, so no listing, query, or check
-/// can mistake it for a record.
-pub const LOCK_FILE: &str = ".lock";
 
 /// The suffix on the temp file [`FsStorage::write`] renames from.
 const TEMP_SUFFIX: &str = "tmp";
 
-/// What a notebook committed with its project must not carry: the two
-/// names a run leaves behind, each written by the code above it.
-fn ignored_names() -> String {
-    format!("# A run's leavings, not the project's history.\n{LOCK_FILE}\n*.{TEMP_SUFFIX}\n")
-}
-
 pub const NOTEBOOK_ENV: &str = "ANB_NOTEBOOK";
 
-const NOTEBOOK_DIR: &str = ".agent-notebook";
+/// The notebook's directory in the project.
+pub const NOTEBOOK_DIR: &str = ".agent-notebook";
 
 pub struct FsStorage {
     root: PathBuf,
@@ -222,6 +108,16 @@ impl FsStorage {
         }
     }
 
+    /// The first directory of `path`, from the root down, that is a
+    /// symlink. The filesystem follows a link anywhere in a path, so a check
+    /// of the file alone would let a linked directory decide what is read
+    /// and written.
+    fn linked_directory<'p>(&self, path: &'p str) -> Option<&'p str> {
+        path.match_indices('/')
+            .map(|(end, _)| &path[..end])
+            .find(|directory| is_symlink(&self.absolute(directory)))
+    }
+
     fn ignore_private_directory(&self, path: &str) -> Result<(), StorageError> {
         let Some(directory) = private_directory(path) else {
             return Ok(());
@@ -233,21 +129,30 @@ impl FsStorage {
         let ignore = format!("{directory}/.gitignore");
         match self.read(&ignore) {
             Ok(content) if matches!(content.as_str(), "*" | "*\n") => Ok(()),
-            Ok(_) => Err(self.failed(&ignore, &std::io::Error::new(
-                ErrorKind::InvalidInput,
-                "private metadata needs an internal .gitignore containing only '*'; preserve and inspect the existing file",
-            ))),
+            Ok(_) => Err(self.failed(
+                &ignore,
+                &std::io::Error::new(ErrorKind::InvalidInput, catalog::PRIVATE_IGNORE_FILE),
+            )),
             Err(StorageError::NotFound { .. }) => self.write_atomically(&ignore, "*\n"),
             Err(error) => Err(error),
         }
     }
 
     fn write_atomically(&self, path: &str, content: &str) -> Result<(), StorageError> {
+        if let Some(link) = self.linked_directory(path) {
+            return Err(self.failed(
+                link,
+                &std::io::Error::new(ErrorKind::InvalidInput, catalog::SYMLINK_NOT_A_DIRECTORY),
+            ));
+        }
         let target = self.absolute(path);
         if is_symlink(&target) {
             return Err(self.failed(path, &symlink_refused()));
         }
         let directory = target.parent().expect("a joined path has a parent");
+        if path.starts_with("local/") {
+            create_local_directory(&self.root).map_err(|error| self.failed(path, &error))?;
+        }
         create_directory_tree(directory).map_err(|error| self.failed(path, &error))?;
         let permissions = match fs::metadata(&target) {
             Ok(metadata) => Some(metadata.permissions()),
@@ -271,6 +176,9 @@ impl FsStorage {
 
 impl Storage for FsStorage {
     fn list(&self, dir: &str) -> Result<Vec<String>, StorageError> {
+        if self.linked_directory(&format!("{dir}/")).is_some() {
+            return Ok(Vec::new());
+        }
         let entries = match fs::read_dir(self.absolute(dir)) {
             Ok(entries) => entries,
             Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
@@ -283,7 +191,7 @@ impl Storage for FsStorage {
             if private && is_symlink(&entry.path()) {
                 return Err(StorageError::Io {
                     path: entry.path().display().to_string(),
-                    detail: "a symlink is not private metadata".to_owned(),
+                    detail: catalog::SYMLINK_NOT_PRIVATE.to_owned(),
                 });
             }
             if !names_a_file(&entry) {
@@ -301,7 +209,7 @@ impl Storage for FsStorage {
 
     fn read(&self, path: &str) -> Result<String, StorageError> {
         let absolute = self.absolute(path);
-        if is_symlink(&absolute) {
+        if self.linked_directory(path).is_some() || is_symlink(&absolute) {
             if private_directory(path).is_some() {
                 return Err(self.failed(path, &symlink_refused()));
             }
@@ -329,6 +237,11 @@ impl Storage for FsStorage {
     }
 
     fn remove(&mut self, path: &str) -> Result<(), StorageError> {
+        if self.linked_directory(path).is_some() {
+            return Err(StorageError::NotFound {
+                path: path.to_owned(),
+            });
+        }
         match fs::remove_file(self.absolute(path)) {
             Ok(()) => Ok(()),
             Err(error) if error.kind() == ErrorKind::NotFound => Err(StorageError::NotFound {
@@ -341,6 +254,9 @@ impl Storage for FsStorage {
     /// The filesystem answers this from the inode, so an id's existence
     /// costs a `stat` rather than the record it names.
     fn exists(&self, path: &str) -> Result<bool, StorageError> {
+        if self.linked_directory(path).is_some() {
+            return Ok(false);
+        }
         match fs::symlink_metadata(self.absolute(path)) {
             Ok(found) => Ok(found.is_file()),
             Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
@@ -371,7 +287,7 @@ fn is_symlink(path: &Path) -> bool {
 }
 
 fn symlink_refused() -> std::io::Error {
-    std::io::Error::new(ErrorKind::InvalidInput, "a symlink is not a record")
+    std::io::Error::new(ErrorKind::InvalidInput, catalog::SYMLINK_NOT_A_RECORD)
 }
 
 /// A temporary file owned by one write. Error unwinding removes it unless
@@ -413,6 +329,34 @@ impl Pending {
                 Err(error) => return Err(error),
             }
         }
+    }
+}
+
+/// The notebook's directory for one machine, which git never tracks.
+const LOCAL: &str = "local";
+
+/// Creates `local/` in the notebook at `notebook` when it is missing,
+/// with a `.gitignore` of `*`, so that git leaves everything under it
+/// untracked even where the notebook's own `.gitignore` is missing. A
+/// `.gitignore` already there is left as it is.
+///
+/// # Errors
+/// The error of creating the directory or writing its `.gitignore`.
+pub(crate) fn create_local_directory(notebook: &Path) -> std::io::Result<()> {
+    let local = notebook.join(LOCAL);
+    create_directory_tree(&local)?;
+    match fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(local.join(".gitignore"))
+    {
+        Ok(mut ignore) => {
+            ignore.write_all(b"*\n")?;
+            ignore.sync_all()?;
+            sync_directory(&local)
+        }
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => Ok(()),
+        Err(error) => Err(error),
     }
 }
 

@@ -1,16 +1,13 @@
 ---
-id: task.cli-decide-note-ask-answer
-type: task
-state: closed
-title: CLI: decide / note / ask / answer
-by: Maksim Yaromin
-via: claude-code
-tags: cli
-link: note note.report-cli-decide-note-ask-answer
-blocked-by: task.core-record-model-invariants
+title: "CLI: decide / note / ask / answer"
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-08-24
-updated: 2026-08-29
+tags: cli
+blocked-by: task.core-record-model-invariants
 closed: 2026-08-29
+links:
+  - note.report-cli-decide-note-ask-answer
 ---
 
 Conflicting Decision requires the supersedes flag; routing is the only way a Question closes; Terms supported.

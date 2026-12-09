@@ -1,17 +1,13 @@
 ---
-id: task.core-grammar-parser-renderer
-type: task
-state: closed
-title: Core: grammar parser + renderer
-by: Maksim Yaromin
-via: claude-code
-tags: core
-link: note note.report-core-grammar-parser-renderer
-blocked-by: task.spike-storage-format
-blocked-by: task.rust-scaffold
+title: "Core: grammar parser + renderer"
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-08-24
-updated: 2026-08-26
+tags: core
+blocked-by: task.spike-storage-format, task.rust-scaffold
 closed: 2026-08-26
+links:
+  - note.report-core-grammar-parser-renderer
 ---
 
 render(parse(x)) === x on untouched input; normalize idempotent; negative corpus green - every almost-valid file yields a named Check finding, never a silent drop.

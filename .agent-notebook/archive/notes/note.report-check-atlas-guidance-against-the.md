@@ -1,12 +1,8 @@
 ---
-id: note.report-check-atlas-guidance-against-the
-type: note
-state: retired
-title: Report: Check atlas guidance against the author method and graph contract
-by: Maksim Yaromin
-from: task.atlas-alignment
+title: "Report: Check atlas guidance against the author method and graph contract"
+author: Maksim Yaromin
 created: 2026-09-06
-updated: 2026-09-06
+task: task.atlas-alignment
 ---
 
 # Align atlas review with the author method

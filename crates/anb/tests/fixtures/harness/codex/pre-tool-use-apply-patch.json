@@ -1,0 +1,14 @@
+{
+  "session_id": "01a2412c-7dcb-7091-8624-9dd8119cd250",
+  "turn_id": "01a2412c-81d4-7253-bfdf-0745a63f3ec6",
+  "transcript_path": null,
+  "cwd": "/home/user/my-project",
+  "hook_event_name": "PreToolUse",
+  "model": "model",
+  "permission_mode": "bypassPermissions",
+  "tool_name": "apply_patch",
+  "tool_input": {
+    "command": "*** Begin Patch\n*** Add File: src/coupon.ts\n+export const COUPON_PREFIX = \"SHOP\";\n*** Update File: src/cart.ts\n@@\n-export const MAX_ITEMS = 50;\n+export const MAX_ITEMS = 60;\n*** Update File: src/orders.ts\n*** Move to: src/orders/index.ts\n@@\n export const ORDER_PREFIX = \"ORD\";\n*** Delete File: src/legacy.ts\n*** End Patch"
+  },
+  "tool_use_id": "exec-4cdcbc78-3733-41e8-ad6f-10e17a0d7ef3"
+}

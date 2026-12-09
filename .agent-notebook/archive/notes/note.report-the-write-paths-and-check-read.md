@@ -1,12 +1,8 @@
 ---
-id: note.report-the-write-paths-and-check-read
-type: note
-state: retired
-title: Report: The write paths and check read the user's notebook too
-by: Maksim Yaromin
-from: task.write-paths-and-check-read-the-global-root
+title: "Report: The write paths and check read the user's notebook too"
+author: Maksim Yaromin
 created: 2026-09-05
-updated: 2026-09-05
+task: task.write-paths-and-check-read-the-global-root
 ---
 
 # The write paths and check read the user's notebook too (2026-09-05)

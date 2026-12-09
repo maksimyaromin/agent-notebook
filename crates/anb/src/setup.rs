@@ -1,1127 +1,1612 @@
-//! `setup`: wire an agent's session start to the notebook, in the project.
-//!
-//! Instruction markers, hook commands and skill frontmatter identify the
-//! files setup may update. The setup receipt remembers instruction files
-//! after a project removes their markers, so an upgrade preserves the
-//! project's replacement. Project workflow extensions remain user-owned.
+//! `anb setup`: what a repository already uses, and anb's own parts in
+//! the files of those tools. Each part is recognised by its mark, so
+//! nothing records what was installed: the hook entries by their command,
+//! the instruction block by its markers, a skill and the pre-push hook by
+//! a `managed-by: anb` line, a link by its name and target, a CI file by
+//! its name.
 
-use crate::skill;
-use anb_core::{NotebookError, Storage, StorageError};
-use serde_json::{Map, Value, json};
+mod version_0_10;
+
+use crate::fs_storage::{FsStorage, NOTEBOOK_DIR};
+use crate::git::{self, GitPath};
+use crate::harness::{
+    self, After, AgentsMd, Change, ClaudeCode, Codex, Directories, Edit, Harness, LinkPlace, Part,
+    Pi, Repository,
+};
+use crate::settings;
+use crate::skill::Skill;
+use crate::update;
+use crate::working_tree::WorkingTree;
+use anb_core::config::{
+    ConfigProblem, Content, Delivery, FORMAT, RulesDelivery, SettingsFile, Value,
+};
+use anb_core::message::{ConfigDirFailure, ConfigDirSource, Message};
+use anb_core::record::{Name, Record};
+use anb_core::tree::MemoryTree;
+use anb_core::write::{Reply, SetupAction, SetupFact, SetupFile};
+use semver::Version;
 use std::fs;
-use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-const BEGIN: &str = "<!-- anb:begin -->";
-const END: &str = "<!-- anb:end -->";
-
-/// A marked discovery paragraph for agents that have not loaded the skill.
-pub const SNIPPET: &str = "<!-- anb:begin -->Project working memory lives in .agent-notebook/: plain Markdown containing decisions, domain knowledge and unfinished work. Read the files directly when anb is unavailable; no skill is needed for reading. With anb installed, start with `anb recall` for work and context, or `anb --help` for commands. Project workflow extensions belong in .agents/anb.md.<!-- anb:end -->";
-
-/// The command both hosts run at session start; also the marker by which
-/// setup recognises its own hook group among others.
-pub const HOOK_COMMAND: &str = "anb hook";
-const LEGACY_HOOK_COMMAND: &str = "anb status --hook";
-
-/// Host-side ceiling on session-start context collection, including lock waits.
-const HOOK_TIMEOUT_SECONDS: u64 = 15;
-
-const AGENTS_FILE: &str = "AGENTS.md";
-const CLAUDE_FILE: &str = "CLAUDE.md";
-const CLAUDE_SETTINGS: &str = ".claude/settings.json";
-const CODEX_HOOKS: &str = ".codex/hooks.json";
-const CLAUDE_SKILLS: &str = ".claude/skills";
-const SHARED_SKILLS: &str = ".agents/skills";
-const RECEIPT_FILE: &str = ".anb-setup.json";
-
-/// The instruction file an agent reads its one line from.
+/// An agent setup installs into.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Instructions {
-    /// `CLAUDE.md`, or `AGENTS.md` when `CLAUDE.md` links or imports it.
-    Claude,
-    /// `AGENTS.md`, the file of the agents.md convention.
-    Agents,
+pub enum Agent {
+    ClaudeCode,
+    Codex,
+    Pi,
+    /// An agent that reads `AGENTS.md` and runs no hooks.
+    AgentsMd,
 }
 
-/// One agent setup can wire: what it reads instructions from, where its
-/// host runs a session-start hook, where it looks for skills.
-#[derive(Debug)]
-pub struct Agent {
-    pub name: &'static str,
-    instructions: Instructions,
-    hook: Option<&'static str>,
-    skills: &'static str,
-}
+impl Agent {
+    pub const ALL: [Agent; 4] = [Agent::ClaudeCode, Agent::Codex, Agent::Pi, Agent::AgentsMd];
 
-/// Every agent setup knows. Codex and the agents.md convention share the
-/// instruction file and the skills directory; only Codex runs a project
-/// hook, so a tool that follows the convention alone is named apart.
-pub const AGENTS: [Agent; 3] = [
-    Agent {
-        name: "claude-code",
-        instructions: Instructions::Claude,
-        hook: Some(CLAUDE_SETTINGS),
-        skills: CLAUDE_SKILLS,
-    },
-    Agent {
-        name: "codex",
-        instructions: Instructions::Agents,
-        hook: Some(CODEX_HOOKS),
-        skills: SHARED_SKILLS,
-    },
-    Agent {
-        name: "agents-md",
-        instructions: Instructions::Agents,
-        hook: None,
-        skills: SHARED_SKILLS,
-    },
-];
-
-/// The agent names as `--agent` takes them, in the order setup lists them.
-#[must_use]
-pub fn agent_names() -> Vec<&'static str> {
-    AGENTS.iter().map(|agent| agent.name).collect()
-}
-
-/// What Codex asks of a project hook before it runs it, printed so a
-/// silent first session is not mistaken for a broken install.
-pub const CODEX_NOTICE: &str =
-    "Codex runs a project hook after you review it: run /hooks in Codex from this directory";
-
-/// What setup did to one file.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Outcome {
-    Written,
-    Already,
-    Removed,
-    Absent,
-    /// `CLAUDE.md` already imports `AGENTS.md`, so the snippet there reaches
-    /// Claude Code through the import.
-    Imports,
-    /// `CLAUDE.md` is a link to `AGENTS.md`: one file, one line.
-    Links,
-    /// The file is a link to somewhere else. Writing through it would edit a
-    /// file the project does not own, so setup leaves it as it found it.
-    Linked,
-    /// A skill or instruction file the project has taken over.
-    Yours,
-    /// A file or directory an agent not named reads too: removal takes it
-    /// out only when every agent that reads it is named.
-    Shared,
-}
-
-impl Outcome {
-    #[must_use]
-    pub fn word(self) -> &'static str {
+    fn harness(self) -> &'static dyn Harness {
         match self {
-            Outcome::Written => "written",
-            Outcome::Already => "already",
-            Outcome::Removed => "removed",
-            Outcome::Absent => "absent",
-            Outcome::Imports => "imports AGENTS.md",
-            Outcome::Links => "links AGENTS.md",
-            Outcome::Linked => "a link, left alone",
-            Outcome::Yours => "yours, left alone",
-            Outcome::Shared => "read by an agent not named, kept",
+            Agent::ClaudeCode => &ClaudeCode,
+            Agent::Codex => &Codex,
+            Agent::Pi => &Pi,
+            Agent::AgentsMd => &AgentsMd,
+        }
+    }
+
+    /// Where the agent finds the reference skill, from the repository root.
+    fn skill(self) -> Option<&'static str> {
+        match self {
+            Agent::ClaudeCode => Some(".claude/skills/anb"),
+            Agent::Codex | Agent::Pi => Some(".agents/skills/anb"),
+            Agent::AgentsMd => None,
         }
     }
 }
 
-#[derive(Debug, PartialEq, Eq)]
-pub struct Wired {
-    pub path: String,
-    pub outcome: Outcome,
+/// A forge whose CI runs `anb check`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Forge {
+    Github,
+    Gitlab,
 }
 
-/// The reply: every file setup looked at, the agents it left alone, and the
-/// notice a host's own trust step earns.
-#[derive(Debug, PartialEq, Eq)]
-pub struct SetUp {
-    pub removed: bool,
-    pub files: Vec<Wired>,
-    /// The agents not named, so the choice is on record in the log.
-    pub skipped: Vec<&'static str>,
-    pub notice: Option<&'static str>,
+impl Forge {
+    fn file(self) -> &'static str {
+        match self {
+            Forge::Github => ".github/workflows/agent-notebook.yml",
+            Forge::Gitlab => ".gitlab/agent-notebook.yml",
+        }
+    }
+
+    /// The job, which runs the check of the anb that wrote it, so that CI
+    /// and the people who ran setup check alike. It fetches every commit,
+    /// because the check reads a shallower clone as having no history and
+    /// then names no commit that changed bound lines.
+    fn job(self) -> String {
+        let version = env!("CARGO_PKG_VERSION");
+        match self {
+            Forge::Github => format!(
+                "name: agent-notebook\non: [pull_request]\njobs:\n  check:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          fetch-depth: 0\n      - run: npx --yes @supolka/agent-notebook@{version} check --output-format github\n"
+            ),
+            Forge::Gitlab => format!(
+                "agent-notebook:\n  image: node:lts\n  variables:\n    GIT_DEPTH: \"0\"\n  script:\n    - npx --yes @supolka/agent-notebook@{version} check --output-format gitlab --output-file gl-code-quality-report.json\n  artifacts:\n    when: always\n    reports:\n      codequality: gl-code-quality-report.json\n"
+            ),
+        }
+    }
 }
 
-/// One file's part of a run, decided before any file changes: what setup
-/// reports for it, and the write it still owes.
-struct Planned {
-    wired: Wired,
-    pending: Option<Pending>,
+/// The starting point `--level` writes into the settings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Level {
+    Full,
+    Session,
 }
 
-enum Pending {
-    Text(PathBuf, String),
-    Settings(PathBuf, Value),
-    Delete(PathBuf),
-    /// A file under a host's directory: the file goes, and so does every
-    /// directory this leaves empty, up to and including that one.
-    DeleteUnder(PathBuf, PathBuf),
+/// What a repository already uses, each with what it was found by.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Found {
+    pub agents: Vec<Agent>,
+    pub forges: Vec<Forge>,
+    agent_marks: Vec<&'static str>,
+    forge_marks: Vec<&'static str>,
 }
 
-/// Install into, or remove from, the project at `project`, for the agents
-/// `named` and no other: a file two of them share is planned once. Every
-/// file is read and judged before the first is written, so a refusal
-/// leaves the project exactly as it was.
+impl Found {
+    /// Each agent found, with the file or directory it was found by.
+    pub fn agents_by_mark(&self) -> impl Iterator<Item = (&'static str, Agent)> {
+        self.agent_marks
+            .iter()
+            .copied()
+            .zip(self.agents.iter().copied())
+    }
+
+    /// Each forge found, with the file or directory it was found by.
+    pub fn forges_by_mark(&self) -> impl Iterator<Item = (&'static str, Forge)> {
+        self.forge_marks
+            .iter()
+            .copied()
+            .zip(self.forges.iter().copied())
+    }
+}
+
+/// The agents and the forges the repository at `site` already uses. Once
+/// the notebook has its settings, a forge is one whose job setup installed,
+/// so a run of setup leaves out a job the team declined.
+#[must_use]
+pub fn found(site: &Site) -> Found {
+    let repository = site.repository.as_path();
+    let has = |path: &str| repository.join(path).exists();
+    let directory = |path: &str| repository.join(path).is_dir();
+    let mut found = Found {
+        agents: Vec::new(),
+        forges: Vec::new(),
+        agent_marks: Vec::new(),
+        forge_marks: Vec::new(),
+    };
+    let mut agent = |agent, mark| {
+        found.agents.push(agent);
+        found.agent_marks.push(mark);
+    };
+    if directory(".claude") {
+        agent(Agent::ClaudeCode, ".claude/");
+    } else if has("CLAUDE.md") {
+        agent(Agent::ClaudeCode, "CLAUDE.md");
+    }
+    if directory(".codex") {
+        agent(Agent::Codex, ".codex/");
+    }
+    if directory(".pi") {
+        agent(Agent::Pi, ".pi/");
+    }
+    if found.agents.is_empty() && has("AGENTS.md") {
+        found.agents.push(Agent::AgentsMd);
+        found.agent_marks.push("AGENTS.md");
+    }
+    let marks = if site.notebook.join(SETTINGS).is_file() {
+        [Forge::Github, Forge::Gitlab].map(|forge| (forge, has(forge.file()), forge.file()))
+    } else {
+        [
+            (
+                Forge::Github,
+                directory(".github/workflows"),
+                ".github/workflows/",
+            ),
+            (Forge::Gitlab, has(".gitlab-ci.yml"), ".gitlab-ci.yml"),
+        ]
+    };
+    for (forge, _, mark) in marks.into_iter().filter(|(_, present, _)| *present) {
+        found.forges.push(forge);
+        found.forge_marks.push(mark);
+    }
+    found
+}
+
+/// What the command line asks for; an option left `None` takes what was
+/// found, or the settings as they stand.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Options {
+    pub agents: Option<Vec<Agent>>,
+    pub level: Option<Level>,
+    pub rules: Option<RulesDelivery>,
+    pub forges: Option<Vec<Forge>>,
+    pub git_hook: bool,
+    pub extends: Vec<String>,
+}
+
+/// A setup decided: what it installs, for which agents and forges.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Plan {
+    pub agents: Vec<Agent>,
+    pub level: Option<Level>,
+    pub rules: Option<RulesDelivery>,
+    pub forges: Vec<Forge>,
+    pub git_hook: bool,
+    pub extends: Vec<String>,
+    /// What was found and taken, as it was found.
+    pub found: Vec<&'static str>,
+    /// Nothing was found and nothing named for an agent or a forge.
+    pub found_nothing: bool,
+}
+
+/// The setup `options` ask for in a repository where `found` was
+/// found: each option replaces what was found for its own part.
+#[must_use]
+pub fn plan(found: &Found, options: Options) -> Plan {
+    let mut marks = Vec::new();
+    let named_agents = options.agents.is_some();
+    let agents = options.agents.unwrap_or_else(|| {
+        marks.extend(&found.agent_marks);
+        found.agents.clone()
+    });
+    let named_forges = options.forges.is_some();
+    let forges = options.forges.unwrap_or_else(|| {
+        marks.extend(&found.forge_marks);
+        found.forges.clone()
+    });
+    Plan {
+        found_nothing: marks.is_empty()
+            && agents.is_empty()
+            && forges.is_empty()
+            && !named_agents
+            && !named_forges,
+        agents,
+        level: options.level,
+        rules: options.rules,
+        forges,
+        git_hook: options.git_hook,
+        extends: options.extends,
+        found: marks,
+    }
+}
+
+/// Where setup works: a repository, its notebook, the home directory and
+/// Claude Code's configuration directory in it.
+pub struct Site {
+    pub repository: PathBuf,
+    pub notebook: PathBuf,
+    /// The notebook's directory as messages name it.
+    pub name: String,
+    pub home: Option<PathBuf>,
+    /// `None` without a home directory.
+    pub claude_config_dir: Option<ConfigDir>,
+}
+
+impl Site {
+    fn directories(&self) -> Directories<'_> {
+        self.directories_at(self.claude_config_dir.as_ref())
+    }
+
+    fn directories_at<'a>(&'a self, config_dir: Option<&'a ConfigDir>) -> Directories<'a> {
+        Directories {
+            repository: &self.repository,
+            notebook: &self.notebook,
+            home: self.home.as_deref(),
+            config_dir: config_dir.map(|config_dir| config_dir.path.as_path()),
+        }
+    }
+
+    /// `file`, from the repository root or absolute, as a reply names it:
+    /// from `~` inside the home directory, which is the repository of
+    /// `anb setup --global`.
+    fn shown(&self, file: &Path) -> String {
+        let whole = if file.is_absolute() || self.home.as_ref() != Some(&self.repository) {
+            file.to_path_buf()
+        } else {
+            self.repository.join(file)
+        };
+        if let Some(home) = &self.home
+            && let Ok(inside) = whole.strip_prefix(home)
+        {
+            return format!("~/{}", harness::shown(inside));
+        }
+        harness::shown(file)
+    }
+
+    fn read(&self, file: &Path) -> Result<Option<String>, Box<Message>> {
+        harness::read(&self.repository.join(file), &self.shown(file))
+    }
+}
+
+/// Claude Code's configuration directory, which receives the link to the
+/// global notebook's rules.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConfigDir {
+    /// Absolute, with `.` and `..` resolved.
+    pub path: PathBuf,
+    /// As `source` wrote it.
+    pub given: String,
+    pub source: ConfigDirSource,
+}
+
+impl ConfigDir {
+    /// The directory `--claude-config-dir` names as `given`, from the home
+    /// directory when it starts with `~/`, else from `working`.
+    #[must_use]
+    pub fn named(given: &Path, home: &Path, working: &Path) -> ConfigDir {
+        let text = given.to_string_lossy();
+        ConfigDir {
+            path: harness::normalize(&working.join(expanded(&text, home))),
+            given: text.into_owned(),
+            source: ConfigDirSource::Flag,
+        }
+    }
+
+    /// The directory the global notebook's settings in `home` record,
+    /// else `~/.claude`. A value the settings do not take counts as none;
+    /// `anb check --global` reports it.
+    #[must_use]
+    pub fn recorded(home: &Path) -> ConfigDir {
+        let storage = FsStorage::new(home.join(NOTEBOOK_DIR));
+        let name = format!("~/{NOTEBOOK_DIR}");
+        match settings::load(&storage, &MemoryTree::new(), &name, true).claude_config_dir {
+            Some(given) => ConfigDir {
+                path: harness::normalize(&expanded(&given, home)),
+                given,
+                source: ConfigDirSource::Setting,
+            },
+            None => ConfigDir {
+                path: home.join(DEFAULT_CONFIG_DIR),
+                given: format!("~/{DEFAULT_CONFIG_DIR}"),
+                source: ConfigDirSource::Default,
+            },
+        }
+    }
+
+    /// Why the directory is not Claude Code's configuration directory:
+    /// such a directory holds the `.claude.json` Claude Code creates when
+    /// it first starts there. Without `CLAUDE_CONFIG_DIR` Claude Code
+    /// keeps that file beside `~/.claude` instead, and creates `~/.claude`
+    /// itself.
+    #[must_use]
+    pub fn failure(&self, home: &Path) -> Option<ConfigDirFailure> {
+        let beside = self.path == home.join(DEFAULT_CONFIG_DIR) && home.join(CLAUDE_JSON).is_file();
+        match fs::metadata(&self.path) {
+            Err(_) if beside => None,
+            Err(_) => Some(ConfigDirFailure::Missing),
+            Ok(metadata) if !metadata.is_dir() => Some(ConfigDirFailure::NotADirectory),
+            Ok(_) if beside || self.path.join(CLAUDE_JSON).is_file() => None,
+            Ok(_) => Some(ConfigDirFailure::NoClaudeJson),
+        }
+    }
+
+    fn refusal(&self, failure: ConfigDirFailure) -> Box<Message> {
+        Box::new(Message::NotClaudeConfigDir {
+            given: self.given.clone(),
+            path: harness::shown(&self.path),
+            failure,
+            source: self.source,
+        })
+    }
+
+    /// The value `claude-config-dir` records for this directory: from `~/`
+    /// inside `home`, else absolute; `None` for `~/.claude`, which is the
+    /// default.
+    fn setting(&self, home: &Path) -> Option<String> {
+        let canonical = |path: &Path| path.canonicalize().ok();
+        let inside = self
+            .path
+            .strip_prefix(home)
+            .map(Path::to_path_buf)
+            .ok()
+            .or_else(|| {
+                let (path, home) = (canonical(&self.path)?, canonical(home)?);
+                path.strip_prefix(home).map(Path::to_path_buf).ok()
+            });
+        match inside {
+            Some(inside) if inside == Path::new(DEFAULT_CONFIG_DIR) => None,
+            Some(inside) => Some(format!("~/{}", harness::shown(&inside))),
+            None => Some(harness::shown(&self.path)),
+        }
+    }
+}
+
+/// Claude Code's configuration directory without `CLAUDE_CONFIG_DIR`, in
+/// the home directory.
+const DEFAULT_CONFIG_DIR: &str = ".claude";
+const CLAUDE_JSON: &str = ".claude.json";
+const CLAUDE_CONFIG_DIR_KEY: &str = "claude-config-dir";
+
+fn expanded(text: &str, home: &Path) -> PathBuf {
+    match text.strip_prefix("~/") {
+        Some(rest) => home.join(rest),
+        None if text == "~" => home.to_path_buf(),
+        None => PathBuf::from(text),
+    }
+}
+
+/// What a setup does to each file, read from the files and written nowhere
+/// until [`Setup::write`].
+pub struct Setup {
+    root: PathBuf,
+    found: Vec<String>,
+    found_nothing: bool,
+    rows: Vec<Row>,
+}
+
+/// One line of the reply: a file, or a skill's directory, with the changes
+/// that make it so.
+struct Row {
+    file: String,
+    target: Option<String>,
+    action: SetupAction,
+    facts: Vec<SetupFact>,
+    /// anb's part was there before.
+    present: bool,
+    changes: Vec<Change>,
+    executable: bool,
+    /// Directories to remove when the changes leave them empty, deepest
+    /// first.
+    emptied: Vec<PathBuf>,
+}
+
+impl Row {
+    fn new(file: String, action: SetupAction, present: bool, changes: Vec<Change>) -> Row {
+        Row {
+            file,
+            target: None,
+            action,
+            facts: Vec::new(),
+            present,
+            changes,
+            executable: false,
+            emptied: Vec::new(),
+        }
+    }
+
+    /// The row of one change a harness reported.
+    fn of(site: &Site, change: Change) -> Row {
+        let action = match (change.edit, &change.after) {
+            (Edit::Wrote, After::Link(_)) => SetupAction::Linked,
+            (Edit::Wrote, _) => SetupAction::Wrote,
+            (Edit::Removed, _) => SetupAction::Removed,
+            (Edit::Unchanged, _) => SetupAction::Unchanged,
+        };
+        let mut row = Row::new(site.shown(&change.file), action, change.present, Vec::new());
+        row.target = match &change.after {
+            After::Link(pointer) => Some(site.shown(pointer)),
+            _ => None,
+        };
+        let stays = !matches!(change.after, After::Deleted | After::Unlinked);
+        row.facts = match (&change.part, action) {
+            (Part::Imports(file), _) => vec![SetupFact::Imports {
+                file: (*file).to_owned(),
+            }],
+            (Part::HookEntries { events, .. }, SetupAction::Removed) if !stays => {
+                vec![SetupFact::OnlyHookEntries {
+                    events: events.clone(),
+                }]
+            }
+            (Part::HookEntries { events, .. }, SetupAction::Removed) => {
+                vec![SetupFact::HookEntries {
+                    events: events.clone(),
+                }]
+            }
+            (Part::HookEntries { events, replaced }, SetupAction::Wrote) => {
+                std::iter::once(SetupFact::HookEntries {
+                    events: events.clone(),
+                })
+                .chain(
+                    replaced
+                        .iter()
+                        .map(|entry| SetupFact::EarlierEntryReplaced {
+                            command: entry.command.clone(),
+                            events: entry.events.clone(),
+                        }),
+                )
+                .collect()
+            }
+            (Part::Block, SetupAction::Wrote) => vec![SetupFact::Block],
+            (Part::Block, SetupAction::Removed) if stays => vec![SetupFact::Block],
+            _ => Vec::new(),
+        };
+        row.changes.push(change);
+        row
+    }
+
+    fn shown(&self) -> bool {
+        self.action != SetupAction::Unchanged || self.present || !self.facts.is_empty()
+    }
+}
+
+impl Setup {
+    /// A setup that changes nothing in the repository at `root`.
+    #[must_use]
+    pub fn new(root: &Path) -> Setup {
+        Setup {
+            root: root.to_path_buf(),
+            found: Vec::new(),
+            found_nothing: false,
+            rows: Vec::new(),
+        }
+    }
+
+    /// Adds `row`; a file already among the rows moves to this place, so
+    /// that a file several agents share is named once, after the last.
+    fn push(&mut self, row: Row) {
+        self.rows.retain(|earlier| earlier.file != row.file);
+        self.rows.push(row);
+    }
+
+    /// The reply: what the setup did, or with `check` what it would do.
+    #[must_use]
+    pub fn reply(&self, check: bool) -> Reply {
+        Reply::SetUp {
+            found: self.found.clone(),
+            found_nothing: self.found_nothing,
+            files: self.files(),
+            check,
+        }
+    }
+
+    /// A line of the reply for each file.
+    #[must_use]
+    pub fn files(&self) -> Vec<SetupFile> {
+        self.rows
+            .iter()
+            .filter(|row| row.shown())
+            .map(|row| SetupFile {
+                file: row.file.clone(),
+                action: row.action,
+                target: row.target.clone(),
+                facts: row.facts.clone(),
+            })
+            .collect()
+    }
+
+    /// Each file inside the repository that the setup writes or removes,
+    /// from the repository root, outside git's own directory.
+    #[must_use]
+    pub fn paths(&self) -> Vec<PathBuf> {
+        self.rows
+            .iter()
+            .flat_map(|row| &row.changes)
+            .filter(|change| change.after != After::Same)
+            .map(|change| &change.file)
+            .filter(|file| file.is_relative() && !file.starts_with(".git"))
+            .cloned()
+            .collect()
+    }
+
+    /// A diagnostic for each installed part that the setup would change.
+    #[must_use]
+    pub fn differing(&self) -> Vec<Message> {
+        self.rows
+            .iter()
+            .filter(|row| row.present && row.action != SetupAction::Unchanged)
+            .map(|row| Message::SetupDiffers {
+                file: row.file.clone(),
+            })
+            .collect()
+    }
+
+    /// Writes every change, then answers with the reply.
+    ///
+    /// # Errors
+    /// The first file that cannot be written; those before it are written.
+    pub fn write(self) -> Result<Reply, Box<Message>> {
+        for row in &self.rows {
+            harness::write(&self.root, &row.changes)?;
+            if row.executable {
+                for change in &row.changes {
+                    executable(&self.root.join(&change.file));
+                }
+            }
+            for directory in &row.emptied {
+                let _ = fs::remove_dir(self.root.join(directory));
+            }
+        }
+        Ok(self.reply(false))
+    }
+}
+
+#[cfg(unix)]
+fn executable(path: &Path) {
+    use std::os::unix::fs::PermissionsExt as _;
+    let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o755));
+}
+
+#[cfg(not(unix))]
+fn executable(_path: &Path) {}
+
+/// Applies `plan` at `site` and answers with what it did.
 ///
 /// # Errors
-/// [`NotebookError::InvalidArgument`] when no agent is named or a name is
-/// not one setup knows, when a settings file is not JSON or an instruction
-/// file carries a stray marker — setup rewrites nothing it cannot read
-/// back — or a storage failure on any read or write.
-pub fn apply(project: &Path, remove: bool, named: &[String]) -> Result<SetUp, NotebookError> {
-    let chosen = chosen_agents(named)?;
-    let receipt = read_receipt(project)?;
-    let mut instructions = receipt.clone().unwrap_or_default();
-    let is_chosen = |agent: &Agent| chosen.iter().any(|it| it.name == agent.name);
-    let reads_agents = |agent: &Agent| {
-        agent.instructions == Instructions::Agents
-            || (agent.instructions == Instructions::Claude && reads_agents_file(project))
-    };
-    // A removal takes a shared file out only when every agent that reads
-    // it is named: the file is as much the unnamed agent's.
-    let all_readers_named =
-        |reads: &dyn Fn(&Agent) -> bool| AGENTS.iter().filter(|agent| reads(agent)).all(is_chosen);
-    let was_installed = |file: &str| {
-        instructions.iter().any(|name| name == file)
-            || chosen.iter().any(|agent| {
-                let reads = if file == AGENTS_FILE {
-                    reads_agents(agent)
-                } else {
-                    agent.instructions == Instructions::Claude && !reads_agents(agent)
-                };
-                reads && project.join(agent.skills).join("anb/SKILL.md").is_file()
-            })
-    };
+/// As [`changes`], and a file that cannot be written.
+pub fn apply(site: &Site, plan: &Plan) -> Result<Reply, Box<Message>> {
+    changes(site, plan)?.write()
+}
 
-    let mut plans = Vec::new();
-    if chosen.iter().any(|agent| reads_agents(agent)) {
-        if remove && !all_readers_named(&reads_agents) {
-            plans.push(left_alone(AGENTS_FILE, Outcome::Shared));
-        } else {
-            plans.push(plan_snippet(
-                project,
-                AGENTS_FILE,
-                remove,
-                was_installed(AGENTS_FILE),
-            )?);
+/// What applying `plan` at `site` changes. Every refusal comes from here,
+/// so a refused setup writes nothing.
+///
+/// # Errors
+/// A notebook of another format; a settings file or an extended file that
+/// does not parse; a part of another tool where anb's goes; `--rules
+/// native` without Claude Code, or where git makes no links; `--git-hook`
+/// outside a git repository, or where git gives no path for the hook.
+pub fn changes(site: &Site, plan: &Plan) -> Result<Setup, Box<Message>> {
+    let mut setup = Setup::new(&site.repository);
+    setup.found = plan.found.iter().map(|mark| (*mark).to_owned()).collect();
+    setup.found_nothing = plan.found_nothing;
+    let (settings, delivery) = settings_row(site, plan)?;
+    setup.push(settings);
+    setup.push(gitignore_row(site)?);
+    let repository = Repository::on_disk(&site.repository);
+    install(site, &repository, plan, &delivery, &mut setup)?;
+    Ok(setup)
+}
+
+/// Adds to `setup` what installing anb's parts for `plan` changes, beside
+/// the notebook's own files, with `delivery` as the settings give it. The
+/// agents' files are read from `repository`.
+fn install(
+    site: &Site,
+    repository: &Repository,
+    plan: &Plan,
+    delivery: &Delivery,
+    setup: &mut Setup,
+) -> Result<(), Box<Message>> {
+    for agent in &plan.agents {
+        let mut changes = agent.harness().installation(repository, delivery)?;
+        let rest = changes.split_off(1);
+        for change in changes {
+            setup.push(Row::of(site, change));
+        }
+        if let Some(directory) = agent.skill() {
+            setup.push(skill_row(site, directory)?);
+        }
+        for change in rest {
+            setup.push(Row::of(site, change));
         }
     }
-    if chosen
+    for agent in Agent::ALL
         .iter()
-        .any(|agent| agent.instructions == Instructions::Claude)
+        .filter(|agent| !plan.agents.contains(agent))
     {
-        plans.push(plan_claude_file(
-            project,
-            remove,
-            was_installed(CLAUDE_FILE),
-        )?);
-    }
-    for hook in distinct(chosen.iter().filter_map(|agent| agent.hook)) {
-        plans.push(plan_hook(project, hook, remove)?);
-    }
-    for host in distinct(chosen.iter().map(|agent| agent.skills)) {
-        if remove && !all_readers_named(&|agent: &Agent| agent.skills == host) {
-            plans.push(left_alone(host, Outcome::Shared));
-            continue;
-        }
-        for skill in skill::installable() {
-            let dir = format!("{host}/{}", skill.name);
-            for (file, text) in &skill.files {
-                plans.push(plan_skill_file(project, &dir, file, text, remove)?);
+        for change in agent.harness().stale_removal(repository)? {
+            if change.edit != Edit::Unchanged {
+                setup.push(Row::of(site, change));
             }
         }
     }
-    let mut files = Vec::new();
-    for Planned { wired, pending } in plans {
-        if let Some(pending) = pending {
-            perform(pending)?;
-        }
-        // A later file failure must not erase a completed instruction's ownership history.
-        if remember_instruction(&wired, remove, &mut instructions) {
-            write_receipt(project, &instructions)?;
-        }
-        files.push(wired);
+    rule_link_rows(site, plan, delivery.rules, setup)?;
+    for forge in &plan.forges {
+        setup.push(job_row(site, *forge)?);
     }
-    if receipt.is_some() || !instructions.is_empty() {
-        let outcome = if receipt.as_ref() == Some(&instructions) {
-            Outcome::Already
-        } else if instructions.is_empty() {
-            Outcome::Removed
-        } else {
-            Outcome::Written
-        };
-        files.push(Wired {
-            path: RECEIPT_FILE.to_owned(),
-            outcome,
-        });
+    if plan.git_hook {
+        setup.push(pre_push_row(site)?);
     }
-    let codex_written = files
-        .iter()
-        .any(|wired| wired.path == CODEX_HOOKS && wired.outcome == Outcome::Written);
-    Ok(SetUp {
-        removed: remove,
-        files,
-        skipped: AGENTS
-            .iter()
-            .filter(|agent| !chosen.iter().any(|it| it.name == agent.name))
-            .map(|agent| agent.name)
-            .collect(),
-        notice: codex_written.then_some(CODEX_NOTICE),
-    })
-}
-
-fn read_receipt(project: &Path) -> Result<Option<Vec<String>>, NotebookError> {
-    let path = project.join(RECEIPT_FILE);
-    if is_link(&path) {
-        return Err(NotebookError::InvalidArgument {
-            reason: format!("setup: {RECEIPT_FILE} is a link. Move it aside before running setup"),
-        });
-    }
-    let Some(text) = read_text(&path)? else {
-        return Ok(None);
-    };
-    let invalid = || NotebookError::InvalidArgument {
-        reason: format!(
-            "setup: {RECEIPT_FILE} must contain an instructions array naming AGENTS.md or CLAUDE.md. Correct the receipt before running setup"
-        ),
-    };
-    let receipt: Value = serde_json::from_str(&text).map_err(|_| invalid())?;
-    let instructions: Vec<String> =
-        serde_json::from_value(receipt.get("instructions").cloned().ok_or_else(invalid)?)
-            .map_err(|_| invalid())?;
-    if instructions
-        .iter()
-        .any(|file| !matches!(file.as_str(), AGENTS_FILE | CLAUDE_FILE))
-    {
-        return Err(invalid());
-    }
-    Ok(Some(instructions))
-}
-
-fn remember_instruction(wired: &Wired, remove: bool, instructions: &mut Vec<String>) -> bool {
-    if !matches!(wired.path.as_str(), AGENTS_FILE | CLAUDE_FILE) {
-        return false;
-    }
-    if remove && matches!(wired.outcome, Outcome::Removed | Outcome::Absent) {
-        let before = instructions.len();
-        instructions.retain(|file| file != &wired.path);
-        return before != instructions.len();
-    }
-    if matches!(
-        wired.outcome,
-        Outcome::Written | Outcome::Already | Outcome::Yours
-    ) && !instructions.contains(&wired.path)
-    {
-        instructions.push(wired.path.clone());
-        instructions.sort();
-        return true;
-    }
-    false
-}
-
-fn write_receipt(project: &Path, instructions: &[String]) -> Result<(), NotebookError> {
-    let path = project.join(RECEIPT_FILE);
-    if instructions.is_empty() {
-        return fs::remove_file(&path).map_err(|error| io_failure(&path, &error));
-    }
-    let mut text = serde_json::to_string_pretty(&json!({ "instructions": instructions }))
-        .expect("JSON values always serialise");
-    text.push('\n');
-    crate::fs_storage::FsStorage::new(project.to_owned())
-        .write(RECEIPT_FILE, &text)
-        .map_err(NotebookError::Storage)
-}
-
-/// The agents `named`, each once, in setup's own order. Nothing is written
-/// for an agent nobody named: the files of a tool the project does not run
-/// read as noise at best and as a commitment at worst.
-fn chosen_agents(named: &[String]) -> Result<Vec<&'static Agent>, NotebookError> {
-    let known = || agent_names().join(", ");
-    if named.is_empty() {
-        return Err(NotebookError::InvalidArgument {
-            reason: format!(
-                "setup: name the agents to wire with --agent, one of {}",
-                known()
-            ),
-        });
-    }
-    if let Some(unknown) = named
-        .iter()
-        .find(|name| !AGENTS.iter().any(|agent| agent.name == name.as_str()))
-    {
-        return Err(NotebookError::InvalidArgument {
-            reason: format!("setup: `{unknown}` is not an agent; one of {}", known()),
-        });
-    }
-    Ok(AGENTS
-        .iter()
-        .filter(|agent| named.iter().any(|name| name == agent.name))
-        .collect())
-}
-
-/// Each value once, in first-seen order.
-fn distinct<'a>(values: impl Iterator<Item = &'a str>) -> Vec<&'a str> {
-    let mut seen = Vec::new();
-    for value in values {
-        if !seen.contains(&value) {
-            seen.push(value);
-        }
-    }
-    seen
-}
-
-/// Whether Claude Code reaches `AGENTS.md` through its own file: a
-/// `CLAUDE.md` that is a link to it or imports it.
-fn reads_agents_file(project: &Path) -> bool {
-    let path = project.join(CLAUDE_FILE);
-    if is_link(&path) {
-        return links_agents_file(project, &path);
-    }
-    read_text(&path)
-        .ok()
-        .flatten()
-        .is_some_and(|text| imports_agents_file(&text))
-}
-
-/// A skill file: written where absent or stale, left alone once the user
-/// has made it theirs by dropping the mark.
-fn plan_skill_file(
-    project: &Path,
-    dir: &str,
-    file: &str,
-    rendered: &str,
-    remove: bool,
-) -> Result<Planned, NotebookError> {
-    let shown = format!("{dir}/{file}");
-    let path = project.join(dir).join(file);
-    ensure_local_parent(project, &path)?;
-    if is_link(&path) {
-        return Ok(left_alone(shown, Outcome::Linked));
-    }
-    let existing = read_text(&path)?;
-    if existing
-        .as_deref()
-        .is_some_and(|text| !skill::is_managed(text))
-    {
-        return Ok(left_alone(shown, Outcome::Yours));
-    }
-    let (outcome, pending) = match (remove, existing) {
-        (true, Some(_)) => (
-            Outcome::Removed,
-            Some(Pending::DeleteUnder(path, host_root(project, dir))),
-        ),
-        (true, None) => (Outcome::Absent, None),
-        (false, Some(text)) if text == rendered => (Outcome::Already, None),
-        (false, _) => (
-            Outcome::Written,
-            Some(Pending::Text(path, rendered.to_owned())),
-        ),
-    };
-    Ok(Planned {
-        wired: Wired {
-            path: shown,
-            outcome,
-        },
-        pending,
-    })
-}
-
-fn perform(pending: Pending) -> Result<(), NotebookError> {
-    match pending {
-        Pending::Text(path, text) => write_text(&path, &text),
-        Pending::Settings(path, settings) => write_settings(&path, &settings),
-        Pending::Delete(path) => fs::remove_file(&path).map_err(|error| io_failure(&path, &error)),
-        Pending::DeleteUnder(path, root) => {
-            fs::remove_file(&path).map_err(|error| io_failure(&path, &error))?;
-            remove_emptied_dirs(&path, &root);
-            Ok(())
-        }
-    }
-}
-
-fn plan_snippet(
-    project: &Path,
-    file: &'static str,
-    remove: bool,
-    was_installed: bool,
-) -> Result<Planned, NotebookError> {
-    let path = project.join(file);
-    if is_link(&path) {
-        return Ok(left_alone(file, Outcome::Linked));
-    }
-    let text = read_text(&path)?.unwrap_or_default();
-    if bounded_line(&text, file)?.is_none() && was_installed {
-        return Ok(left_alone(file, Outcome::Yours));
-    }
-    let (outcome, pending) = if remove {
-        match snippet_removed(&text, file)? {
-            Some(rest) if rest.trim().is_empty() => (Outcome::Removed, Some(Pending::Delete(path))),
-            Some(rest) => (Outcome::Removed, Some(Pending::Text(path, rest))),
-            None => (Outcome::Absent, None),
-        }
-    } else {
-        match snippet_applied(&text, file)? {
-            Some(patched) => (Outcome::Written, Some(Pending::Text(path, patched))),
-            None => (Outcome::Already, None),
-        }
-    };
-    Ok(Planned {
-        wired: Wired {
-            path: file.to_owned(),
-            outcome,
-        },
-        pending,
-    })
-}
-
-/// Claude Code reads `CLAUDE.md`, not `AGENTS.md`. A `CLAUDE.md` that links
-/// or imports `AGENTS.md` already carries the snippet through it, and a
-/// second copy would reach Claude twice; any other one gets its own line.
-fn plan_claude_file(
-    project: &Path,
-    remove: bool,
-    was_installed: bool,
-) -> Result<Planned, NotebookError> {
-    let path = project.join(CLAUDE_FILE);
-    if is_link(&path) {
-        let outcome = if links_agents_file(project, &path) {
-            Outcome::Links
-        } else {
-            Outcome::Linked
-        };
-        return Ok(left_alone(CLAUDE_FILE, outcome));
-    }
-    if read_text(&path)?.is_some_and(|text| imports_agents_file(&text)) {
-        return Ok(left_alone(CLAUDE_FILE, Outcome::Imports));
-    }
-    plan_snippet(project, CLAUDE_FILE, remove, was_installed)
-}
-
-fn left_alone(file: impl Into<String>, outcome: Outcome) -> Planned {
-    Planned {
-        wired: Wired {
-            path: file.into(),
-            outcome,
-        },
-        pending: None,
-    }
-}
-
-fn is_link(path: &Path) -> bool {
-    fs::symlink_metadata(path).is_ok_and(|metadata| metadata.file_type().is_symlink())
-}
-
-fn ensure_local_parent(project: &Path, path: &Path) -> Result<(), NotebookError> {
-    for parent in path
-        .ancestors()
-        .skip(1)
-        .take_while(|parent| *parent != project)
-    {
-        match fs::symlink_metadata(parent) {
-            Ok(metadata) if metadata.file_type().is_symlink() => {
-                return Err(NotebookError::InvalidArgument {
-                    reason: format!(
-                        "setup: {} is a linked directory; use a project-owned directory before running setup",
-                        parent.strip_prefix(project).unwrap_or(parent).display()
-                    ),
-                });
-            }
-            Ok(_) => {}
-            Err(error) if error.kind() == ErrorKind::NotFound => {}
-            Err(error) => return Err(io_failure(parent, &error)),
-        }
+    for row in atlas_rows(site)? {
+        setup.push(row);
     }
     Ok(())
 }
 
-fn links_agents_file(project: &Path, claude: &Path) -> bool {
-    let (Ok(claude), Ok(agents)) = (
-        fs::canonicalize(claude),
-        fs::canonicalize(project.join(AGENTS_FILE)),
-    ) else {
-        return false;
-    };
-    claude == agents
-}
-
-/// Whether `CLAUDE.md` pulls `AGENTS.md` in: an `@AGENTS.md` import on a line
-/// of its own, the shape Claude Code's own docs give.
-fn imports_agents_file(text: &str) -> bool {
-    text.lines()
-        .any(|line| matches!(line.trim(), "@AGENTS.md" | "@./AGENTS.md"))
-}
-
-fn plan_hook(project: &Path, file: &'static str, remove: bool) -> Result<Planned, NotebookError> {
-    let path = project.join(file);
-    ensure_local_parent(project, &path)?;
-    if is_link(&path) {
-        return Ok(left_alone(file, Outcome::Linked));
-    }
-    let settings = read_settings(&path, file)?;
-    let (outcome, pending) = if remove {
-        match hook_removed(settings) {
-            Some(rest) if rest.as_object().is_some_and(Map::is_empty) => (
-                Outcome::Removed,
-                Some(Pending::DeleteUnder(path, host_root(project, file))),
-            ),
-            Some(rest) => (Outcome::Removed, Some(Pending::Settings(path, rest))),
-            None => (Outcome::Absent, None),
-        }
-    } else {
-        match hook_applied(settings) {
-            Some(patched) => (Outcome::Written, Some(Pending::Settings(path, patched))),
-            None => (Outcome::Already, None),
-        }
-    };
-    Ok(Planned {
-        wired: Wired {
-            path: file.to_owned(),
-            outcome,
-        },
-        pending,
-    })
-}
-
-/// `text` with the snippet in place: the bounded line replaced where one
-/// stands, appended where none does. `None` when the text already carries
-/// this very line.
+/// What `anb setup --remove` takes out: the parts of `agents`, or with
+/// `None` every part anb owns in the repository. A file or a skill an
+/// agent that stays installed shares with one removed stays.
 ///
 /// # Errors
-/// [`NotebookError::InvalidArgument`] on a stray marker in `file`.
-pub fn snippet_applied(text: &str, file: &str) -> Result<Option<String>, NotebookError> {
-    if let Some((start, end)) = bounded_line(text, file)? {
-        if &text[start..end] == SNIPPET {
-            return Ok(None);
+/// A file that cannot be read, or whose block anb cannot find whole.
+pub fn removal(site: &Site, agents: Option<&[Agent]>) -> Result<Setup, Box<Message>> {
+    let removed = agents.unwrap_or(&Agent::ALL);
+    let repository = Repository::on_disk(&site.repository);
+    let mut kept: Vec<PathBuf> = Vec::new();
+    for agent in installed(site)? {
+        if removed.contains(&agent) {
+            continue;
         }
-        return Ok(Some(format!("{}{SNIPPET}{}", &text[..start], &text[end..])));
+        kept.extend(
+            agent
+                .harness()
+                .removal(&repository)?
+                .into_iter()
+                .filter(|change| change.part == Part::Block)
+                .map(|change| change.file),
+        );
+        kept.extend(agent.skill().map(PathBuf::from));
     }
-    let mut patched = text.to_owned();
-    // CommonMark reads a non-blank line right after a list item or a
-    // paragraph as a continuation of it, so the snippet stands behind a
-    // blank line of its own.
-    while !patched.is_empty() && !patched.ends_with("\n\n") {
-        patched.push('\n');
+    let mut setup = Setup::new(&site.repository);
+    for agent in removed {
+        for change in agent.harness().removal(&repository)? {
+            if !kept.contains(&change.file) {
+                setup.push(Row::of(site, change));
+            }
+        }
+        if let Some(directory) = agent
+            .skill()
+            .filter(|directory| !kept.contains(&directory.into()))
+        {
+            setup.push(skill_removal_row(site, directory, &[])?);
+        }
     }
-    patched.push_str(SNIPPET);
-    patched.push('\n');
-    Ok(Some(patched))
+    let all = agents.is_none();
+    if all || removed.contains(&Agent::ClaudeCode) {
+        let directories = site.directories();
+        for change in ClaudeCode.unlinking(&directories, LinkPlace::Project) {
+            setup.push(Row::of(site, change));
+        }
+        setup.extend(exclude_row(site, false)?);
+    }
+    if all {
+        for forge in [Forge::Github, Forge::Gitlab] {
+            let file = Path::new(forge.file());
+            if site.read(file)?.is_some() {
+                setup.push(deletion(site, file));
+            }
+        }
+        if let Some(file) = git::git_path(&site.repository, "hooks/pre-push")
+            && site
+                .read(&file)?
+                .is_some_and(|text| managed_pre_push(&text))
+        {
+            setup.push(deletion(site, &file));
+        }
+        for row in atlas_rows(site)? {
+            setup.push(row);
+        }
+    }
+    setup.rows.retain(|row| row.action == SetupAction::Removed);
+    for row in &mut setup.rows {
+        row.emptied = parents(&row.changes);
+    }
+    if site.notebook.is_dir() {
+        setup.push(Row::new(
+            format!("{}/", site.name),
+            SetupAction::Kept,
+            false,
+            Vec::new(),
+        ));
+    }
+    if all || removed.contains(&Agent::ClaudeCode) {
+        for change in ClaudeCode.unlinking(&site.directories(), LinkPlace::Home) {
+            let mut row = Row::new(
+                site.shown(&change.file),
+                SetupAction::Kept,
+                false,
+                Vec::new(),
+            );
+            if let Part::Link { target } = &change.part {
+                row.target = Some(site.shown(target));
+            }
+            setup.push(with_variable(site, row));
+        }
+    }
+    Ok(setup)
 }
 
-/// `text` without the bounded line, its own newline included; `None` when
-/// there is none to remove.
+/// The directories above each file `changes` delete, deepest first, from
+/// the repository root and never inside git's own directory: a removal
+/// takes out the directories it empties, as `git rm` does.
+fn parents(changes: &[Change]) -> Vec<PathBuf> {
+    let mut directories: Vec<PathBuf> = changes
+        .iter()
+        .filter(|change| matches!(change.after, After::Deleted | After::Unlinked))
+        .flat_map(|change| change.file.ancestors().skip(1))
+        .filter(|directory| {
+            directory.is_relative()
+                && !directory.as_os_str().is_empty()
+                && !directory.starts_with(".git")
+        })
+        .map(Path::to_path_buf)
+        .collect();
+    directories.sort_by(|a, b| {
+        b.components()
+            .count()
+            .cmp(&a.components().count())
+            .then_with(|| a.cmp(b))
+    });
+    directories.dedup();
+    directories
+}
+
+impl Setup {
+    fn extend(&mut self, row: Option<Row>) {
+        if let Some(row) = row {
+            self.push(row);
+        }
+    }
+}
+
+/// `anb setup --global`: the global notebook, and with `rules` the link
+/// that hands its rules to Claude Code in every project of the machine.
+/// `site` has the home directory as its repository, and Claude Code's
+/// configuration directory as `--claude-config-dir` names it or the
+/// settings record it. A directory the flag names is recorded, and the
+/// link moves there from the directory recorded before.
 ///
 /// # Errors
-/// [`NotebookError::InvalidArgument`] on a stray marker in `file`.
-pub fn snippet_removed(text: &str, file: &str) -> Result<Option<String>, NotebookError> {
-    let Some((start, end)) = bounded_line(text, file)? else {
-        return Ok(None);
+/// Something anb did not write stands where the link goes; the
+/// configuration directory is not one while `rules` links into it or the
+/// flag names it; the global notebook's settings do not parse.
+pub fn global(site: &Site, rules: Option<RulesDelivery>) -> Result<Setup, Box<Message>> {
+    let (Some(home), Some(config_dir)) = (&site.home, &site.claude_config_dir) else {
+        return Ok(Setup::new(&site.repository));
     };
-    let end = if text[end..].starts_with('\n') {
-        end + 1
-    } else {
-        end
+    let named = config_dir.source == ConfigDirSource::Flag;
+    if (named || rules == Some(RulesDelivery::Native))
+        && let Some(failure) = config_dir.failure(home)
+    {
+        return Err(config_dir.refusal(failure));
+    }
+    let mut setup = Setup::new(&site.repository);
+    setup.extend(global_settings_row(site, named.then_some(config_dir))?);
+    let before = ConfigDir::recorded(home);
+    let moved = named && before.path != config_dir.path;
+    let at = site.directories();
+    let at_before = site.directories_at(Some(&before));
+    let link_stood_before = moved
+        && ClaudeCode
+            .rule_links(&at_before)
+            .is_some_and(|links| links.global == Some(true));
+    if moved && (rules.is_some() || link_stood_before) {
+        for change in ClaudeCode.unlinking(&at_before, LinkPlace::Home) {
+            setup.push(link_row(site, change, LinkPlace::Home));
+        }
+    }
+    let rows = match rules {
+        Some(RulesDelivery::Native) => ClaudeCode
+            .linking(&at, LinkPlace::Home)?
+            .into_iter()
+            .map(|change| link_row(site, change, LinkPlace::Home))
+            .collect(),
+        Some(_) => ClaudeCode
+            .unlinking(&at, LinkPlace::Home)
+            .into_iter()
+            .map(|change| Row::of(site, change))
+            .collect(),
+        None if link_stood_before => ClaudeCode
+            .linking(&at, LinkPlace::Home)?
+            .into_iter()
+            .map(|change| link_row(site, change, LinkPlace::Home))
+            .collect(),
+        None => Vec::new(),
     };
-    let (before, after) = (&text[..start], &text[end..]);
-    let before = if after.is_empty() || after.starts_with('\n') {
-        without_paragraph_break(before)
-    } else {
-        before
-    };
-    Ok(Some(format!("{before}{after}")))
+    for row in rows {
+        setup.push(with_variable(site, row));
+    }
+    Ok(setup)
 }
 
-/// `before` without the blank line that ends it, when one does. Setup put
-/// that break ahead of an appended snippet where the guide ended on one
-/// newline, and removal cannot tell that guide from one that ended on a
-/// blank line of its own: the first comes back as it was, the second
-/// ending on one newline.
-fn without_paragraph_break(before: &str) -> &str {
-    before
-        .strip_suffix('\n')
-        .filter(|kept| kept.ends_with('\n'))
-        .unwrap_or(before)
-}
-
-/// The byte range of the marker-bounded segment, begin marker to the end of
-/// the end marker. A marker standing without its pair is refused: patching
-/// around it would leave two openings, and guessing which line the writer
-/// meant is not setup's to do.
-fn bounded_line(text: &str, file: &str) -> Result<Option<(usize, usize)>, NotebookError> {
-    let stray = || NotebookError::InvalidArgument {
-        reason: format!(
-            "setup: {file} has an anb marker without its pair. Restore the missing marker or remove that line"
-        ),
-    };
-    let Some(start) = text.find(BEGIN) else {
-        return if text.contains(END) {
-            Err(stray())
-        } else {
-            Ok(None)
-        };
-    };
-    let end = text[start..].find(END).ok_or_else(stray)?;
-    Ok(Some((start, start + end + END.len())))
-}
-
-/// Install the native hook or replace an exact legacy command in place.
-#[must_use]
-pub fn hook_applied(settings: Value) -> Option<Value> {
-    let mut root = into_object(settings);
-    let hooks = root
-        .entry("hooks")
-        .or_insert_with(|| Value::Object(Map::new()));
-    let hooks = object_mut(hooks);
-    let groups = hooks
-        .entry("SessionStart")
-        .or_insert_with(|| Value::Array(Vec::new()));
-    let groups = array_mut(groups);
-    let mut upgraded = false;
-    for group in groups.iter_mut() {
-        if let Some(hooks) = group.get_mut("hooks").and_then(Value::as_array_mut) {
-            for hook in hooks {
-                if hook
-                    .get("command")
-                    .and_then(Value::as_str)
-                    .is_some_and(|command| command.trim() == LEGACY_HOOK_COMMAND)
+/// The global notebook's settings file: written when it is missing, and
+/// with `named` the configuration directory recorded in it.
+fn global_settings_row(
+    site: &Site,
+    named: Option<&ConfigDir>,
+) -> Result<Option<Row>, Box<Message>> {
+    let file = PathBuf::from(&site.name).join(SETTINGS);
+    let existing = site.read(&file)?;
+    if existing.is_none() && has_entries(&site.notebook) {
+        return Err(Box::new(Message::GlobalOlderFormat));
+    }
+    let text = existing.as_deref().unwrap_or(NEW_SETTINGS);
+    let mut document: toml_edit::DocumentMut =
+        text.parse().map_err(|error: toml_edit::TomlError| {
+            let line = error
+                .span()
+                .map_or(1, |span| text[..span.start].matches('\n').count() + 1);
+            Box::new(Message::BadConfig {
+                file: SettingsFile::Team,
+                directory: site.name.clone(),
+                problem: Box::new(ConfigProblem::Malformed { line }),
+            })
+        })?;
+    let mut facts = Vec::new();
+    if let (Some(named), Some(home)) = (named, &site.home) {
+        match named.setting(home) {
+            Some(value) => {
+                let item = toml_edit::value(value.as_str());
+                if document
+                    .get(CLAUDE_CONFIG_DIR_KEY)
+                    .and_then(toml_edit::Item::as_str)
+                    != Some(value.as_str())
                 {
-                    hook["command"] = json!(HOOK_COMMAND);
-                    upgraded = true;
+                    facts.push(SetupFact::Setting {
+                        key: CLAUDE_CONFIG_DIR_KEY.to_owned(),
+                        value: item.to_string().trim().to_owned(),
+                    });
+                }
+                document.insert(CLAUDE_CONFIG_DIR_KEY, item);
+            }
+            None => {
+                if document.remove(CLAUDE_CONFIG_DIR_KEY).is_some() {
+                    facts.push(SetupFact::SettingRemoved {
+                        key: CLAUDE_CONFIG_DIR_KEY.to_owned(),
+                    });
                 }
             }
         }
     }
-    if groups.iter().any(runs_the_hook) {
-        return upgraded.then_some(Value::Object(root));
+    let after = document.to_string();
+    if existing.as_deref() == Some(after.as_str()) {
+        return Ok(None);
     }
-    groups.push(json!({
-        "hooks": [{"type": "command", "command": HOOK_COMMAND, "timeout": HOOK_TIMEOUT_SECONDS}]
-    }));
-    Some(Value::Object(root))
+    let mut row = written(site, &file, after, existing.is_some());
+    row.facts = facts;
+    Ok(Some(row))
 }
 
-/// `settings` with setup's hook taken out of every `SessionStart` group and
-/// the containers it leaves empty removed; `None` when no group runs it.
+/// `anb setup --global --remove`: the link that hands the global
+/// notebook's rules to Claude Code in every project of the machine. The
+/// global notebook stays.
 #[must_use]
-pub fn hook_removed(settings: Value) -> Option<Value> {
-    let mut root = into_object(settings);
-    let groups = root
-        .get_mut("hooks")
-        .and_then(Value::as_object_mut)
-        .and_then(|hooks| hooks.get_mut("SessionStart"))
-        .and_then(Value::as_array_mut)?;
-    if !groups.iter().any(runs_the_hook) {
+pub fn global_removal(site: &Site) -> Setup {
+    let mut setup = Setup::new(&site.repository);
+    for change in ClaudeCode.unlinking(&site.directories(), LinkPlace::Home) {
+        setup.push(with_variable(site, link_row(site, change, LinkPlace::Home)));
+    }
+    setup
+}
+
+/// For `anb migrate`: anb's parts of 0.10 rewritten as setup writes
+/// them, for the agents that had them, and nothing for any other, written
+/// nowhere until [`Setup::write`]. The removal of 0.10's parts is planned
+/// first and the installation reads the repository as that removal leaves
+/// it. The notebook's own files are the migration's to write, so no row
+/// names them. No row where 0.10 had installed nothing. Every refusal
+/// comes from here, so `anb migrate` plans this before it writes anything.
+///
+/// # Errors
+/// As [`changes`].
+pub fn migration(site: &Site) -> Result<Setup, Box<Message>> {
+    let mut setup = Setup::new(&site.repository);
+    let agents = version_0_10::installed(site)?;
+    if agents.is_empty() {
+        return Ok(setup);
+    }
+    let cleanup = version_0_10::removal(site)?;
+    let repository = Repository::on_disk(&site.repository).with(&cleanup);
+    let plan = Plan {
+        agents,
+        level: None,
+        rules: None,
+        forges: Vec::new(),
+        git_hook: false,
+        extends: Vec::new(),
+        found: Vec::new(),
+        found_nothing: false,
+    };
+    let settings = PathBuf::from(&site.name).join(SETTINGS);
+    let text = site
+        .read(&settings)?
+        .unwrap_or_else(|| NEW_SETTINGS.to_owned());
+    let delivery = settings::team(
+        &text,
+        &WorkingTree::open(site.repository.clone()),
+        &site.name,
+    )
+    .delivery;
+    install(site, &repository, &plan, &delivery, &mut setup)?;
+    for change in cleanup.into_iter().rev() {
+        let file = site.shown(&change.file);
+        match setup.rows.iter_mut().find(|later| later.file == file) {
+            Some(later) => {
+                if change.part == Part::Block {
+                    later.facts.push(SetupFact::EarlierLineRemoved);
+                }
+                later.changes.insert(0, change);
+            }
+            None => setup.rows.insert(0, Row::of(site, change)),
+        }
+    }
+    Ok(setup)
+}
+
+/// The agents whose own parts are in the repository: Claude Code's hook
+/// entries, skill or block in its own file, Codex's hook entries, Pi's
+/// extension. The block in `AGENTS.md` names no agent by itself.
+fn installed(site: &Site) -> Result<Vec<Agent>, Box<Message>> {
+    let repository = Repository::on_disk(&site.repository);
+    let mut agents = Vec::new();
+    for agent in [Agent::ClaudeCode, Agent::Codex, Agent::Pi] {
+        let own = agent
+            .harness()
+            .removal(&repository)?
+            .into_iter()
+            .any(|change| {
+                change.present
+                    && (change.part != Part::Block || change.file != Path::new("AGENTS.md"))
+            });
+        let skill = agent == Agent::ClaudeCode
+            && agent
+                .skill()
+                .is_some_and(|directory| managed_skill(site, directory));
+        if own || skill {
+            agents.push(agent);
+        }
+    }
+    Ok(agents)
+}
+
+const SETTINGS: &str = "config.toml";
+const NEW_SETTINGS: &str = "format = 2\n";
+
+/// The row of the team's settings file with the keys the options name,
+/// and the delivery those settings give.
+fn settings_row(site: &Site, plan: &Plan) -> Result<(Row, Delivery), Box<Message>> {
+    let file = PathBuf::from(&site.name).join(SETTINGS);
+    let existing = site.read(&file)?;
+    if existing.is_none() && has_entries(&site.notebook) {
+        return Err(Box::new(Message::OlderFormat));
+    }
+    let mut document = settings_document(site, existing.as_deref().unwrap_or(NEW_SETTINGS))?;
+    let tree = WorkingTree::open(site.repository.clone());
+    let mut facts: Vec<SetupFact> = raise_min_version(&mut document).into_iter().collect();
+    facts.extend(level_settings(&mut document, plan.level));
+    if let Some(rules) = plan.rules {
+        let word = match rules {
+            RulesDelivery::List => "list",
+            RulesDelivery::Native => "native",
+            RulesDelivery::Off => "off",
+        };
+        set_delivery(&mut document, RULES, toml_edit::value(word));
+        facts.push(SetupFact::Setting {
+            key: format!("{DELIVERY}.{RULES}"),
+            value: format!("\"{word}\""),
+        });
+    }
+    for path in &plan.extends {
+        let refused = |problem| {
+            Box::new(Message::BadConfig {
+                file: SettingsFile::Extended(path.clone()),
+                directory: site.name.clone(),
+                problem: Box::new(problem),
+            })
+        };
+        let table = match settings::extended(&tree, path) {
+            Content::Table { table, .. } => table,
+            Content::Malformed { line } => return Err(refused(ConfigProblem::Malformed { line })),
+            Content::Missing | Content::Unreadable => return Err(refused(ConfigProblem::Missing)),
+        };
+        let extends = document[EXTENDS].or_insert(toml_edit::value(toml_edit::Array::new()));
+        if let Some(list) = extends.as_array_mut()
+            && !list.iter().any(|item| item.as_str() == Some(path))
+        {
+            list.push(path.as_str());
+            facts.push(SetupFact::Setting {
+                key: EXTENDS.to_owned(),
+                value: list.to_string().trim().to_owned(),
+            });
+            if let Some(Value::Table(fields)) = table.get(FIELDS)
+                && !fields.is_empty()
+            {
+                facts.push(SetupFact::FieldsDeclared {
+                    fields: fields.keys().cloned().collect(),
+                });
+            }
+        }
+    }
+    let after = document.to_string();
+    let delivery = settings::team(&after, &tree, &site.name).delivery;
+    let row = if existing.as_deref() == Some(after.as_str()) {
+        Row::new(site.shown(&file), SetupAction::Unchanged, true, Vec::new())
+    } else {
+        let mut row = written(site, &file, after, existing.is_some());
+        row.facts = facts;
+        row
+    };
+    Ok((row, delivery))
+}
+
+/// The team's settings `text`, refused unless it parses and names this
+/// format.
+fn settings_document(site: &Site, text: &str) -> Result<toml_edit::DocumentMut, Box<Message>> {
+    let document: toml_edit::DocumentMut =
+        text.parse().map_err(|error: toml_edit::TomlError| {
+            let line = error
+                .span()
+                .map_or(1, |span| text[..span.start].matches('\n').count() + 1);
+            Box::new(Message::BadConfig {
+                file: SettingsFile::Team,
+                directory: site.name.clone(),
+                problem: Box::new(ConfigProblem::Malformed { line }),
+            })
+        })?;
+    match document.get("format").and_then(toml_edit::Item::as_integer) {
+        Some(format) if format > i64::from(FORMAT) => Err(Box::new(Message::NewerFormat {
+            format: u32::try_from(format).unwrap_or(u32::MAX),
+        })),
+        Some(format) if format == i64::from(FORMAT) => Ok(document),
+        _ => Err(Box::new(Message::OlderFormat)),
+    }
+}
+
+/// Whether the directory `notebook` holds anything. A notebook that holds
+/// something and no `config.toml` is one 0.10 wrote, since every notebook
+/// of format 2 has `config.toml` from its first `setup` or `migrate`.
+fn has_entries(notebook: &Path) -> bool {
+    fs::read_dir(notebook).is_ok_and(|mut entries| entries.next().is_some())
+}
+
+/// Sets `min-version` in `document` to this anb's version where it is
+/// missing, older or not a version. A newer one never reaches here: a
+/// setup by an older anb is refused before it plans anything.
+fn raise_min_version(document: &mut toml_edit::DocumentMut) -> Option<SetupFact> {
+    let version = update::version();
+    let was = document.get(MIN_VERSION).map(|item| {
+        item.as_str()
+            .map_or_else(|| item.to_string(), str::to_owned)
+    });
+    if was.as_deref().and_then(|was| Version::parse(was).ok()) == Some(version.clone()) {
         return None;
     }
-    for group in groups.iter_mut() {
-        if let Some(hooks) = group.get_mut("hooks").and_then(Value::as_array_mut) {
-            hooks.retain(|hook| !is_the_hook(hook));
-        }
-    }
-    groups.retain(|group| {
-        group
-            .get("hooks")
-            .and_then(Value::as_array)
-            .is_none_or(|hooks| !hooks.is_empty())
-    });
-    prune_empty(&mut root);
-    Some(Value::Object(root))
-}
-
-fn runs_the_hook(group: &Value) -> bool {
-    group
-        .get("hooks")
-        .and_then(Value::as_array)
-        .is_some_and(|hooks| hooks.iter().any(is_the_hook))
-}
-
-/// Arguments or shell operators make a command user-owned. A separate
-/// timeout setting does not change command ownership.
-fn is_the_hook(hook: &Value) -> bool {
-    hook.get("command")
-        .and_then(Value::as_str)
-        .is_some_and(|command| matches!(command.trim(), HOOK_COMMAND | LEGACY_HOOK_COMMAND))
-}
-
-/// Drop `hooks.SessionStart` when it emptied, and `hooks` after it: a key
-/// setup added and left empty would be setup's leftover.
-fn prune_empty(root: &mut Map<String, Value>) {
-    let hooks_empty = root
-        .get_mut("hooks")
-        .and_then(Value::as_object_mut)
-        .map(|hooks| {
-            if hooks
-                .get("SessionStart")
-                .and_then(Value::as_array)
-                .is_some_and(Vec::is_empty)
-            {
-                hooks.remove("SessionStart");
-            }
-            hooks.is_empty()
-        });
-    if hooks_empty == Some(true) {
-        root.remove("hooks");
-    }
-}
-
-fn into_object(value: Value) -> Map<String, Value> {
-    match value {
-        Value::Object(map) => map,
-        _ => Map::new(),
-    }
-}
-
-fn object_mut(value: &mut Value) -> &mut Map<String, Value> {
-    if !value.is_object() {
-        *value = Value::Object(Map::new());
-    }
-    value.as_object_mut().expect("just made an object")
-}
-
-fn array_mut(value: &mut Value) -> &mut Vec<Value> {
-    if !value.is_array() {
-        *value = Value::Array(Vec::new());
-    }
-    value.as_array_mut().expect("just made an array")
-}
-
-fn read_text(path: &Path) -> Result<Option<String>, NotebookError> {
-    match fs::read_to_string(path) {
-        Ok(text) => Ok(Some(text)),
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(io_failure(path, &error)),
-    }
-}
-
-/// A settings file as JSON, an empty object when there is no file. A file
-/// that is not JSON is refused: setup patches a document it can read back,
-/// never one it would have to guess at.
-fn read_settings(path: &Path, file: &str) -> Result<Value, NotebookError> {
-    let Some(text) = read_text(path)? else {
-        return Ok(Value::Object(Map::new()));
-    };
-    if text.trim().is_empty() {
-        return Ok(Value::Object(Map::new()));
-    }
-    let settings: Value =
-        serde_json::from_str(&text).map_err(|error| NotebookError::InvalidArgument {
-            reason: format!(
-                "setup: {file} is not JSON ({error}). Correct the file or move it aside"
-            ),
-        })?;
-    let containers_valid = settings.is_object()
-        && settings.get("hooks").is_none_or(|hooks| {
-            hooks.is_object() && hooks.get("SessionStart").is_none_or(Value::is_array)
-        });
-    if !containers_valid {
-        return Err(NotebookError::InvalidArgument {
-            reason: format!(
-                "setup: {file} must be an object, with hooks as an object and hooks.SessionStart as an array when present; correct those settings before running setup"
-            ),
-        });
-    }
-    Ok(settings)
-}
-
-/// The directory a host's files live under, `.codex` for `.codex/hooks.json`:
-/// what removal may take out once it stands empty, since a host directory
-/// holding nothing else was setup's alone.
-fn host_root(project: &Path, file: &str) -> PathBuf {
-    project.join(file.split_once('/').map_or(file, |(top, _)| top))
-}
-
-/// A directory setup emptied is setup's leftover; one holding anything else
-/// stays, and nothing above `root` is ever touched.
-fn remove_emptied_dirs(file: &Path, root: &Path) {
-    let mut dir = file.parent();
-    while let Some(emptied) = dir.filter(|dir| dir.starts_with(root)) {
-        if fs::remove_dir(emptied).is_err() || emptied == root {
-            return;
-        }
-        dir = emptied.parent();
-    }
-}
-
-fn write_text(path: &Path, text: &str) -> Result<(), NotebookError> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| io_failure(parent, &error))?;
-    }
-    fs::write(path, text).map_err(|error| io_failure(path, &error))
-}
-
-fn write_settings(path: &Path, settings: &Value) -> Result<(), NotebookError> {
-    let mut text = serde_json::to_string_pretty(settings).expect("JSON values always serialise");
-    text.push('\n');
-    write_text(path, &text)
-}
-
-fn io_failure(path: &Path, error: &std::io::Error) -> NotebookError {
-    NotebookError::Storage(StorageError::Io {
-        path: PathBuf::from(path).display().to_string(),
-        detail: error.to_string(),
+    document.insert(MIN_VERSION, toml_edit::value(version.to_string()));
+    Some(SetupFact::MinVersion {
+        version: version.to_string(),
+        was,
     })
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn an_exact_legacy_hook_upgrades_in_place_and_keeps_other_entries() {
-        let before = json!({"permissions":{"allow":["Bash(ls)"]},"hooks":{"SessionStart":[{"matcher":"startup","hooks":[{"type":"command","command":"anb status --hook","timeout":5},{"type":"command","command":"other-tool prime"}]}]}});
-        let mut expected = before.clone();
-        expected["hooks"]["SessionStart"][0]["hooks"][0]["command"] = json!("anb hook");
-        assert_eq!(hook_applied(before), Some(expected.clone()));
-        assert_eq!(hook_applied(expected), None);
+/// Writes the starting point `level` into `document`: `session` switches
+/// the first touch off, `full` removes that key. Both remove the prompt's
+/// key, which is off by default.
+fn level_settings(document: &mut toml_edit::DocumentMut, level: Option<Level>) -> Vec<SetupFact> {
+    let Some(level) = level else {
+        return Vec::new();
+    };
+    let removed = |key: &str| SetupFact::SettingRemoved {
+        key: format!("{DELIVERY}.{key}"),
+    };
+    let mut facts = Vec::new();
+    match level {
+        Level::Session => {
+            set_delivery(document, FIRST_TOUCH, toml_edit::value(false));
+            facts.push(SetupFact::Setting {
+                key: format!("{DELIVERY}.{FIRST_TOUCH}"),
+                value: "false".to_owned(),
+            });
+        }
+        Level::Full if remove_setting(document, FIRST_TOUCH) => facts.push(removed(FIRST_TOUCH)),
+        Level::Full => {}
     }
+    if remove_setting(document, PROMPT) {
+        facts.push(removed(PROMPT));
+    }
+    facts
+}
 
-    #[test]
-    fn custom_hook_commands_are_neither_rewritten_nor_removed() {
-        for command in [
-            "anb status --hook --budget 800",
-            "anb hook --custom",
-            "anb hooker",
-            "anb status --hook && other-tool prime",
-        ] {
-            let before = json!({"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":command}]}]}});
-            assert_eq!(hook_removed(before.clone()), None, "{command}");
-            let installed = hook_applied(before.clone()).unwrap();
-            assert_eq!(
-                installed["hooks"]["SessionStart"][0],
-                before["hooks"]["SessionStart"][0]
-            );
-            assert_eq!(
-                installed["hooks"]["SessionStart"].as_array().unwrap().len(),
-                2
-            );
-            assert_eq!(hook_removed(installed), Some(before));
+/// The level the team's settings at `site` hold while the prompt is unset
+/// or `false`: `full` where the first touch is unset, `session` where it
+/// is `false`. Any other mix is `None`, which no level writes.
+#[must_use]
+pub fn level(site: &Site) -> Option<Level> {
+    let file = PathBuf::from(&site.name).join(SETTINGS);
+    let text = site.read(&file).ok()?.unwrap_or_default();
+    let document: toml_edit::DocumentMut = text.parse().ok()?;
+    let value = |key: &str| {
+        document
+            .get(DELIVERY)
+            .and_then(|delivery| delivery.get(key))
+            .map(toml_edit::Item::as_bool)
+    };
+    match (value(FIRST_TOUCH), value(PROMPT)) {
+        (None, None | Some(Some(false))) => Some(Level::Full),
+        (Some(Some(false)), None | Some(Some(false))) => Some(Level::Session),
+        _ => None,
+    }
+}
+
+const MIN_VERSION: &str = "min-version";
+const DELIVERY: &str = "delivery";
+const FIRST_TOUCH: &str = "first-touch";
+const PROMPT: &str = "prompt";
+const RULES: &str = "rules";
+const EXTENDS: &str = "extends";
+const FIELDS: &str = "fields";
+
+/// Sets `delivery.<key>`, in a `[delivery]` table where the file has
+/// none.
+fn set_delivery(document: &mut toml_edit::DocumentMut, key: &str, value: toml_edit::Item) {
+    let delivery = document.entry(DELIVERY).or_insert(toml_edit::table());
+    if let Some(table) = delivery.as_table_like_mut() {
+        table.insert(key, value);
+    }
+}
+
+/// Removes `delivery.<key>`, and the `delivery` table when it is left
+/// empty. Whether the key was there.
+fn remove_setting(document: &mut toml_edit::DocumentMut, key: &str) -> bool {
+    let Some(delivery) = document
+        .get_mut(DELIVERY)
+        .and_then(toml_edit::Item::as_table_like_mut)
+    else {
+        return false;
+    };
+    let removed = delivery.remove(key).is_some();
+    if delivery.is_empty() {
+        document.remove(DELIVERY);
+    }
+    removed
+}
+
+/// The notebook's `.gitignore`, written when it is missing.
+fn gitignore_row(site: &Site) -> Result<Row, Box<Message>> {
+    let file = PathBuf::from(&site.name).join(".gitignore");
+    Ok(match site.read(&file)? {
+        Some(_) => Row::new(site.shown(&file), SetupAction::Unchanged, true, Vec::new()),
+        None => written(site, &file, "local/\n".to_owned(), false),
+    })
+}
+
+/// The row of `file` written whole with `text`.
+fn written(site: &Site, file: &Path, text: String, present: bool) -> Row {
+    Row::new(
+        site.shown(file),
+        SetupAction::Wrote,
+        present,
+        vec![Change {
+            file: file.to_path_buf(),
+            edit: Edit::Wrote,
+            present,
+            part: Part::File,
+            after: After::Text(text),
+        }],
+    )
+}
+
+/// The row of `file` removed whole.
+fn deletion(site: &Site, file: &Path) -> Row {
+    Row::new(
+        site.shown(file),
+        SetupAction::Removed,
+        true,
+        vec![Change {
+            file: file.to_path_buf(),
+            edit: Edit::Removed,
+            present: true,
+            part: Part::File,
+            after: After::Deleted,
+        }],
+    )
+}
+
+/// Whether `text` has the line `managed-by: anb` in its frontmatter.
+fn managed(text: &str) -> bool {
+    let Some(rest) = text.strip_prefix("---\n") else {
+        return false;
+    };
+    rest.lines()
+        .take_while(|line| *line != "---")
+        .any(|line| line.trim() == "managed-by: anb")
+}
+
+fn managed_skill(site: &Site, directory: &str) -> bool {
+    fs::read_to_string(site.repository.join(directory).join("SKILL.md"))
+        .is_ok_and(|text| managed(&text))
+}
+
+/// The reference skill in `directory`, written where it is anb's or
+/// missing. A file of the skill of 0.10 that the skill no longer has is
+/// removed.
+fn skill_row(site: &Site, directory: &str) -> Result<Row, Box<Message>> {
+    let root = Path::new(directory);
+    let present = match site.read(&root.join("SKILL.md"))? {
+        Some(text) if !managed(&text) => {
+            return Err(Box::new(Message::SkillNotManaged {
+                directory: format!("{directory}/"),
+            }));
+        }
+        existing => existing.is_some(),
+    };
+    let mut changes = Vec::new();
+    for (file, text) in Skill::render().files() {
+        let path = root.join(file);
+        if site.read(&path)?.as_deref() != Some(text) {
+            changes.push(Change {
+                file: path,
+                edit: Edit::Wrote,
+                present,
+                part: Part::File,
+                after: After::Text(text.to_owned()),
+            });
         }
     }
-
-    #[test]
-    fn setup_refuses_wrong_json_container_types_without_replacing_them() {
-        for settings in [
-            r#"["keep"]"#,
-            r#"{"hooks":["keep"]}"#,
-            r#"{"hooks":{"SessionStart":"keep"}}"#,
-        ] {
-            let project = tempfile::TempDir::new().unwrap();
-            fs::create_dir(project.path().join(".claude")).unwrap();
-            fs::write(project.path().join(CLAUDE_SETTINGS), settings).unwrap();
-            assert!(
-                apply(project.path(), false, &["claude-code".to_owned()]).is_err(),
-                "{settings}"
-            );
-            assert_eq!(
-                fs::read_to_string(project.path().join(CLAUDE_SETTINGS)).unwrap(),
-                settings
-            );
-            assert!(!project.path().join(CLAUDE_FILE).exists());
-            assert!(!project.path().join(RECEIPT_FILE).exists());
+    for file in version_0_10::SKILL_FILES {
+        let path = root.join(file);
+        if present && site.read(&path)?.is_some() {
+            changes.push(Change {
+                file: path,
+                edit: Edit::Removed,
+                present,
+                part: Part::File,
+                after: After::Deleted,
+            });
         }
     }
+    let action = if changes.is_empty() {
+        SetupAction::Unchanged
+    } else {
+        SetupAction::Wrote
+    };
+    Ok(Row::new(format!("{directory}/"), action, present, changes))
+}
 
-    #[cfg(unix)]
-    #[test]
-    fn setup_refuses_linked_parent_directories_before_any_write_or_removal() {
-        for (agent, directory) in [
-            ("claude-code", ".claude"),
-            ("agents-md", ".agents/skills"),
-            ("agents-md", ".agents/skills/anb/references"),
-        ] {
-            for remove in [false, true] {
-                let project = tempfile::TempDir::new().unwrap();
-                let outside = tempfile::TempDir::new().unwrap();
-                let settings = r#"{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"anb status --hook"}]}]}}"#;
-                fs::write(outside.path().join("settings.json"), settings).unwrap();
-                let link = project.path().join(directory);
-                fs::create_dir_all(link.parent().unwrap()).unwrap();
-                std::os::unix::fs::symlink(outside.path(), &link).unwrap();
-                let agents = if agent == "agents-md" {
-                    vec![agent.to_owned(), "codex".to_owned()]
-                } else {
-                    vec![agent.to_owned()]
+/// The removal of the skill in `directory` when it is anb's: the files
+/// `files` names, or with none the reference skill's, then the directory
+/// where nothing else is left in it.
+fn skill_removal_row(site: &Site, directory: &str, files: &[&str]) -> Result<Row, Box<Message>> {
+    let root = Path::new(directory);
+    let mut row = Row::new(
+        format!("{directory}/"),
+        SetupAction::Unchanged,
+        false,
+        Vec::new(),
+    );
+    if !managed_skill(site, directory) {
+        return Ok(row);
+    }
+    let skill = Skill::render();
+    let mut names: Vec<&str> = if files.is_empty() {
+        skill.files().map(|(file, _)| file).collect()
+    } else {
+        files.to_vec()
+    };
+    names.extend(version_0_10::SKILL_FILES);
+    for file in names {
+        let path = root.join(file);
+        if site.read(&path)?.is_some() {
+            row.changes.push(Change {
+                file: path,
+                edit: Edit::Removed,
+                present: true,
+                part: Part::File,
+                after: After::Deleted,
+            });
+        }
+    }
+    row.action = SetupAction::Removed;
+    row.present = true;
+    row.emptied = vec![root.join("references"), root.to_path_buf()];
+    Ok(row)
+}
+
+/// The removal of the atlas skill of 0.10 wherever it is anb's.
+fn atlas_rows(site: &Site) -> Result<Vec<Row>, Box<Message>> {
+    let mut rows = Vec::new();
+    for directory in version_0_10::ATLAS_DIRECTORIES {
+        let row = skill_removal_row(site, directory, &version_0_10::ATLAS_FILES)?;
+        if row.action == SetupAction::Removed {
+            rows.push(row);
+        }
+    }
+    Ok(rows)
+}
+
+/// The links that hand the rule directories to Claude Code, written with
+/// `delivery.rules = "native"`, taken out when `--rules` names another
+/// value; and the line that keeps the link to personal rules out of git.
+fn rule_link_rows(
+    site: &Site,
+    plan: &Plan,
+    rules: RulesDelivery,
+    setup: &mut Setup,
+) -> Result<(), Box<Message>> {
+    let directories = site.directories();
+    match (plan.rules, rules) {
+        (Some(RulesDelivery::List | RulesDelivery::Off), _) => {
+            for change in ClaudeCode.unlinking(&directories, LinkPlace::Project) {
+                setup.push(Row::of(site, change));
+            }
+            setup.extend(exclude_row(site, false)?);
+        }
+        (_, RulesDelivery::Native) => {
+            let claude = plan.agents.contains(&Agent::ClaudeCode)
+                || installed(site)?.contains(&Agent::ClaudeCode);
+            if !claude {
+                return match plan.rules {
+                    Some(_) => Err(Box::new(Message::NoClaudeCode)),
+                    None => Ok(()),
                 };
-                assert!(
-                    apply(project.path(), remove, &agents).is_err(),
-                    "{directory}, remove={remove}"
-                );
-                assert_eq!(
-                    fs::read_to_string(outside.path().join("settings.json")).unwrap(),
-                    settings
-                );
-                assert_eq!(fs::read_dir(outside.path()).unwrap().count(), 1);
-                assert!(!project.path().join("AGENTS.md").exists());
-                assert!(!project.path().join("CLAUDE.md").exists());
-                assert!(!project.path().join(RECEIPT_FILE).exists());
+            }
+            if !git::makes_links(&site.repository) {
+                return Err(Box::new(Message::NoLinks));
+            }
+            for change in ClaudeCode.linking(&directories, LinkPlace::Project)? {
+                setup.push(link_row(site, change, LinkPlace::Project));
+            }
+            setup.extend(exclude_row(site, true)?);
+            let failure = site
+                .claude_config_dir
+                .as_ref()
+                .zip(site.home.as_deref())
+                .and_then(|(config_dir, home)| config_dir.failure(home));
+            for change in ClaudeCode.linking(&directories, LinkPlace::Home)? {
+                let row = match failure {
+                    Some(failure) => skipped_row(site, &change, failure),
+                    None => link_row(site, change, LinkPlace::Home),
+                };
+                setup.push(with_variable(site, row));
             }
         }
+        _ => {}
     }
+    Ok(())
+}
 
-    #[test]
-    fn the_snippet_is_appended_once_and_patched_in_place() {
-        let fresh = snippet_applied("", "AGENTS.md").unwrap().unwrap();
-        assert_eq!(fresh, format!("{SNIPPET}\n"));
-        assert_eq!(
-            snippet_applied(&fresh, "AGENTS.md").unwrap(),
-            None,
-            "a second run changes nothing"
-        );
-
-        let stale = "# Guide\n<!-- anb:begin -->an older wording<!-- anb:end -->\nmore\n";
-        assert_eq!(
-            snippet_applied(stale, "AGENTS.md").unwrap().unwrap(),
-            format!("# Guide\n{SNIPPET}\nmore\n"),
-            "an older line between the markers is replaced where it stands"
-        );
-        assert_eq!(
-            snippet_applied("# Guide without a final newline", "AGENTS.md")
-                .unwrap()
-                .unwrap(),
-            format!("# Guide without a final newline\n\n{SNIPPET}\n")
-        );
-    }
-
-    #[test]
-    fn a_snippet_appended_after_a_list_item_is_a_paragraph_of_its_own() {
-        let ends_with_a_list = "# Guide\n- one paragraph or list item is one physical line\n";
-        let patched = snippet_applied(ends_with_a_list, "AGENTS.md")
-            .unwrap()
-            .unwrap();
-        assert_eq!(patched, format!("{ends_with_a_list}\n{SNIPPET}\n"));
-        assert_eq!(snippet_applied(&patched, "AGENTS.md").unwrap(), None);
-    }
-
-    #[test]
-    fn a_guide_already_ending_on_a_blank_line_gets_no_second_one() {
-        let ends_blank = "# Guide\n\nRead the docs.\n\n";
-        assert_eq!(
-            snippet_applied(ends_blank, "AGENTS.md").unwrap().unwrap(),
-            format!("{ends_blank}{SNIPPET}\n")
-        );
-    }
-
-    #[test]
-    fn a_guide_ending_on_a_newline_reads_as_it_did_after_a_round_trip() {
-        let guide = "# Guide\n- one paragraph or list item is one physical line\n";
-        let patched = snippet_applied(guide, "AGENTS.md").unwrap().unwrap();
-        assert_eq!(
-            snippet_removed(&patched, "AGENTS.md").unwrap().unwrap(),
-            guide
-        );
-    }
-
-    #[test]
-    fn a_guide_without_a_final_newline_gains_one_over_a_round_trip() {
-        let patched = snippet_applied("# Guide", "AGENTS.md").unwrap().unwrap();
-        assert_eq!(
-            snippet_removed(&patched, "AGENTS.md").unwrap().unwrap(),
-            "# Guide\n"
-        );
-    }
-
-    #[test]
-    fn a_guide_ending_on_blank_lines_comes_back_one_blank_line_shorter() {
-        for (guide, after) in [
-            ("# Guide\n\n", "# Guide\n"),
-            ("# Guide\n\n\n", "# Guide\n\n"),
-        ] {
-            let patched = snippet_applied(guide, "AGENTS.md").unwrap().unwrap();
-            assert_eq!(
-                snippet_removed(&patched, "AGENTS.md").unwrap().unwrap(),
-                after,
-                "{guide:?}"
-            );
-        }
-    }
-
-    #[test]
-    fn a_snippet_placed_between_two_paragraphs_leaves_one_break_behind() {
-        let mid_file = format!("# Guide\n\n{SNIPPET}\n\nmore\n");
-        assert_eq!(
-            snippet_removed(&mid_file, "AGENTS.md").unwrap().unwrap(),
-            "# Guide\n\nmore\n"
-        );
-        let followed_by_text = format!("# Guide\n\n{SNIPPET}\nmore\n");
-        assert_eq!(
-            snippet_removed(&followed_by_text, "AGENTS.md")
-                .unwrap()
-                .unwrap(),
-            "# Guide\n\nmore\n",
-            "the break ahead of the snippet was the guide's own"
-        );
-    }
-
-    #[test]
-    fn a_marker_without_its_pair_is_refused_not_patched_around() {
-        for stray in [
-            "# Guide\n<!-- anb:begin -->half a line\n",
-            "# Guide\nsome text<!-- anb:end -->\n",
-        ] {
-            let error = snippet_applied(stray, "AGENTS.md").unwrap_err();
-            assert!(
-                matches!(error, NotebookError::InvalidArgument { .. }),
-                "{stray}"
-            );
-            assert!(snippet_removed(stray, "AGENTS.md").is_err(), "{stray}");
-        }
-    }
-
-    #[test]
-    fn removing_the_snippet_takes_its_line_and_nothing_else() {
-        let text = format!("# Guide\n{SNIPPET}\nmore\n");
-        assert_eq!(
-            snippet_removed(&text, "AGENTS.md").unwrap().unwrap(),
-            "# Guide\nmore\n"
-        );
-        assert_eq!(snippet_removed("# Guide\n", "AGENTS.md").unwrap(), None);
-    }
-
-    #[test]
-    fn the_hook_joins_other_tools_groups_and_leaves_when_removed() {
-        let theirs = json!({
-            "permissions": {"allow": ["Bash(ls)"]},
-            "hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "other-tool prime"}]}]}
+/// The row of the link `change` would write into Claude Code's
+/// configuration directory, which setup leaves out because the directory
+/// is not one: a teammate who does not use Claude Code gets no `~/.claude`.
+fn skipped_row(site: &Site, change: &Change, failure: ConfigDirFailure) -> Row {
+    let mut row = Row::new(
+        site.shown(&change.file),
+        SetupAction::Skipped,
+        false,
+        Vec::new(),
+    );
+    if let Some(config_dir) = &site.claude_config_dir {
+        row.facts.push(SetupFact::NotClaudeConfigDir {
+            directory: site.shown(&config_dir.path),
+            failure,
         });
-        let with_ours = hook_applied(theirs.clone()).unwrap();
-        let groups = with_ours["hooks"]["SessionStart"].as_array().unwrap();
-        assert_eq!(groups.len(), 2, "our group is added beside theirs");
-        assert_eq!(groups[1]["hooks"][0]["command"], json!(HOOK_COMMAND));
-        assert_eq!(
-            hook_applied(with_ours.clone()),
-            None,
-            "a second run changes nothing"
-        );
-
-        assert_eq!(
-            hook_removed(with_ours).unwrap(),
-            theirs,
-            "removal leaves the other tool's group and the rest of the file as they were"
-        );
     }
+    row
+}
 
-    #[test]
-    fn removing_the_only_hook_leaves_no_empty_container_behind() {
-        let ours = hook_applied(json!({})).unwrap();
-        assert_eq!(hook_removed(ours).unwrap(), json!({}));
-        assert_eq!(hook_removed(json!({"model": "default"})), None);
+/// `row`, of the link in Claude Code's configuration directory, with the
+/// fact that `CLAUDE_CONFIG_DIR` names another directory. Setup never links
+/// where the variable points; this fact is the one place it is read.
+fn with_variable(site: &Site, mut row: Row) -> Row {
+    let value = std::env::var(CLAUDE_CONFIG_DIR_VARIABLE).unwrap_or_default();
+    let (Some(home), Some(config_dir), Ok(working)) = (
+        site.home.as_deref(),
+        site.claude_config_dir.as_ref(),
+        std::env::current_dir(),
+    ) else {
+        return row;
+    };
+    if !value.is_empty()
+        && ConfigDir::named(Path::new(&value), home, &working).path != config_dir.path
+    {
+        row.facts.push(SetupFact::ConfigDirVariable { value });
     }
+    row
+}
 
-    #[test]
-    fn a_hand_tuned_timeout_keeps_the_group_ours() {
-        let tuned = json!({"hooks": {"SessionStart": [{"hooks": [
-            {"type": "command", "command": HOOK_COMMAND, "timeout": 5}
-        ]}]}});
-        assert_eq!(hook_applied(tuned.clone()), None);
-        assert_eq!(hook_removed(tuned).unwrap(), json!({}));
+const CLAUDE_CONFIG_DIR_VARIABLE: &str = "CLAUDE_CONFIG_DIR";
+
+/// The row of a link at `place`, with the rules behind it when it is
+/// written.
+fn link_row(site: &Site, change: Change, place: LinkPlace) -> Row {
+    let Part::Link { target } = &change.part else {
+        return Row::of(site, change);
+    };
+    let target = target.clone();
+    let personal = target.ends_with("local/rules");
+    let mut row = Row::of(site, change);
+    if row.action == SetupAction::Linked {
+        row.facts = rule_facts(&target, personal, place == LinkPlace::Home);
     }
+    row
+}
 
-    #[test]
-    fn a_claude_file_that_imports_the_agents_file_is_recognised() {
-        assert!(imports_agents_file(
-            "@AGENTS.md\n\n## Claude Code\nUse plan mode.\n"
+/// What Claude Code loads from the rules in `directory`: the rules that
+/// name no path in every session, with the characters of their files, and
+/// those that name one with the files they name.
+fn rule_facts(directory: &Path, personal: bool, home: bool) -> Vec<SetupFact> {
+    let (mut without, mut characters, mut with) = (0, 0, 0);
+    for entry in fs::read_dir(directory).into_iter().flatten().flatten() {
+        let path = entry.path();
+        let (Some(stem), Some("md")) = (
+            path.file_stem().and_then(|stem| stem.to_str()),
+            path.extension().and_then(|extension| extension.to_str()),
+        ) else {
+            continue;
+        };
+        let (Ok(name), Ok(text)) = (Name::parse(stem), fs::read_to_string(&path)) else {
+            continue;
+        };
+        let Ok(record) = Record::parse(name, &text) else {
+            continue;
+        };
+        if record.paths().is_empty() {
+            without += 1;
+            characters += text.chars().count();
+        } else {
+            with += 1;
+        }
+    }
+    let mut facts = Vec::new();
+    if without > 0 {
+        facts.push(SetupFact::RulesWithoutPaths {
+            count: without,
+            characters,
+            home,
+        });
+    }
+    if with > 0 {
+        facts.push(SetupFact::RulesWithPaths { count: with });
+    }
+    if facts.is_empty() {
+        facts.push(SetupFact::NoRules { personal });
+    }
+    facts
+}
+
+/// The line of `.git/info/exclude` that keeps this machine's link to
+/// personal rules out of git, added with `add`, else taken out. `None`
+/// without git.
+fn exclude_row(site: &Site, add: bool) -> Result<Option<Row>, Box<Message>> {
+    let Some(file) = git::git_path(&site.repository, "info/exclude") else {
+        return Ok(None);
+    };
+    let existing = site.read(&file)?.unwrap_or_default();
+    let present = existing.lines().any(|line| line.trim() == EXCLUDED);
+    let text = match (add, present) {
+        (true, false) if existing.is_empty() || existing.ends_with('\n') => {
+            format!("{existing}{EXCLUDED}\n")
+        }
+        (true, false) => format!("{existing}\n{EXCLUDED}\n"),
+        (false, true) => existing
+            .split_inclusive('\n')
+            .filter(|line| line.trim() != EXCLUDED)
+            .collect(),
+        _ => {
+            return Ok(Some(Row::new(
+                site.shown(&file),
+                SetupAction::Unchanged,
+                present,
+                Vec::new(),
+            )));
+        }
+    };
+    let mut row = written(site, &file, text, present);
+    row.facts = vec![SetupFact::Line {
+        line: EXCLUDED.to_owned(),
+    }];
+    if !add {
+        row.action = SetupAction::Removed;
+    }
+    Ok(Some(row))
+}
+
+/// The link to the notebook's personal rules, from the repository root.
+const EXCLUDED: &str = "/.claude/rules/agent-notebook-local";
+
+/// The CI job of `forge`, which is anb's by its name.
+fn job_row(site: &Site, forge: Forge) -> Result<Row, Box<Message>> {
+    let file = Path::new(forge.file());
+    let job = forge.job();
+    let existing = site.read(file)?;
+    let mut row = if existing.as_deref() == Some(job.as_str()) {
+        Row::new(site.shown(file), SetupAction::Unchanged, true, Vec::new())
+    } else {
+        written(site, file, job, existing.is_some())
+    };
+    if forge == Forge::Gitlab {
+        row.facts.push(SetupFact::Include {
+            line: format!("include: {}", forge.file()),
+        });
+    }
+    Ok(row)
+}
+
+/// The line by which the pre-push hook is anb's.
+const PRE_PUSH_MARK: &str = "# managed-by: anb";
+
+/// The hook git runs before a push: the check, whose exit code of 1 on an
+/// error stops the push.
+const PRE_PUSH: &str = "#!/bin/sh\n# managed-by: anb\nexec anb check\n";
+
+fn managed_pre_push(text: &str) -> bool {
+    text.lines().any(|line| line.trim() == PRE_PUSH_MARK)
+}
+
+/// What a hook anb did not write needs to run the check as well.
+const PRE_PUSH_LINE: &str = "anb check || exit 1";
+
+/// The pre-push hook of this clone, refused where a hook anb did not write
+/// stands.
+fn pre_push_row(site: &Site) -> Result<Row, Box<Message>> {
+    let directory = || site.repository.display().to_string();
+    let file = match git::hook_path(&site.repository, "hooks/pre-push") {
+        GitPath::Found(file) => file,
+        GitPath::NoRepository => {
+            return Err(Box::new(Message::NoRepositoryForHook {
+                directory: directory(),
+            }));
+        }
+        GitPath::Failed { detail } => {
+            return Err(Box::new(Message::GitFailed {
+                directory: directory(),
+                detail,
+            }));
+        }
+    };
+    let existing = site.read(&file)?;
+    if let Some(text) = &existing
+        && !managed_pre_push(text)
+    {
+        return Err(Box::new(Message::NotManaged {
+            file: site.shown(&file),
+            entry: PRE_PUSH_LINE.to_owned(),
+        }));
+    }
+    if existing.as_deref() == Some(PRE_PUSH) {
+        return Ok(Row::new(
+            site.shown(&file),
+            SetupAction::Unchanged,
+            true,
+            Vec::new(),
         ));
-        assert!(!imports_agents_file("See `@AGENTS.md` for the guide.\n"));
     }
+    let mut row = written(site, &file, PRE_PUSH.to_owned(), existing.is_some());
+    row.executable = true;
+    Ok(row)
 }

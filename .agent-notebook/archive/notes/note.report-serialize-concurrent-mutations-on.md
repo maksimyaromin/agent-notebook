@@ -1,12 +1,8 @@
 ---
-id: note.report-serialize-concurrent-mutations-on
-type: note
-state: retired
-title: Report: Serialize concurrent mutations on a notebook lock
-by: Maksim Yaromin
-from: task.serialize-concurrent-mutations-on-a
+title: "Report: Serialize concurrent mutations on a notebook lock"
+author: Maksim Yaromin
 created: 2026-08-30
-updated: 2026-08-30
+task: task.serialize-concurrent-mutations-on-a
 ---
 
 # Serializing concurrent mutations on a notebook lock

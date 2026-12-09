@@ -1,15 +1,12 @@
 ---
-id: task.cli-help-and-reply-texts-pass-the
-type: task
-state: closed
 title: CLI help and reply texts read as plain prose, so the commands reference reads well
-by: Maksim Yaromin
-from: task.skills
-tags: cli
-link: note note.report-cli-help-and-reply-texts-pass-the
+author: Maksim Yaromin
 created: 2026-09-05
-updated: 2026-09-05
+task: task.skills
+tags: cli
 closed: 2026-09-05
+links:
+  - note.report-cli-help-and-reply-texts-pass-the
 ---
 
 Maintainer ruling (2026-09-05): skills must read pleasantly for a human, so every skill text follows the plain-prose rules (no em or en dashes, no bold-header bullets, no forced triples, plain sentences). The commands reference is rendered from the clap help strings, which lean on em dashes as parentheticals, and the worked session shows the replies as printed. Sweep the help strings and, where a reply's prose carries the same tells, the reply texts, without changing any word the vocabulary decision settled; regenerate the skill and its committed copy.

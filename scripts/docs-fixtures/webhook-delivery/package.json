@@ -1,0 +1,6 @@
+{
+  "name": "outbound-webhooks",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test" }
+}

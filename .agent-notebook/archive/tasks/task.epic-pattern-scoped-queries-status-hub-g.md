@@ -1,18 +1,13 @@
 ---
-id: task.epic-pattern-scoped-queries-status-hub-g
-type: task
-state: closed
-title: Epic pattern: scoped queries + Status hub grouping
-by: Maksim Yaromin
-via: claude-code
-tags: cli
-link: sha bfb0b40
-blocked-by: task.core-dependency-graph
-blocked-by: task.cli-task-cycle
-blocked-by: task.core-status-budget
+title: "Epic pattern: scoped queries + Status hub grouping"
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-08-29
-updated: 2026-08-29
+tags: cli
+blocked-by: task.core-dependency-graph, task.cli-task-cycle, task.core-status-budget
 closed: 2026-08-29
+links:
+  - bfb0b40
 ---
 
 Design: Epic = hub Task: children carry from:<hub>, the hub is blocked-by its children. Deliver the query surface the pattern needs: ready --for <id> and list --for <id> (transitive from-scope), Status/overview grouping by hub (closed/total, next ready, hubs awaiting acceptance), and the resolution recipe for 'continue <epic>' (hub by slug/search -> active task in scope -> top of scoped ready -> start) in the generated skill. No format change: the model already carries both edges.

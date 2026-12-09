@@ -3,19 +3,18 @@
 //! logic lives in the Core; the shell owns what the Core must not touch —
 //! the filesystem, the identity it acts under, and the clock.
 
+pub mod catalog;
 pub mod cli;
 pub mod fs_storage;
 pub mod git;
-pub mod hook;
-pub mod identity;
-pub mod json;
-pub mod lock;
-pub mod recall;
-pub mod reconcile;
-pub mod recovery;
-pub mod reply;
-pub mod scope;
-pub mod session;
+pub mod harness;
+pub mod install;
+pub mod prompter;
+pub mod report;
+pub mod settings;
 pub mod setup;
 pub mod skill;
-pub mod text;
+pub mod state;
+pub mod update;
+pub mod wizard;
+pub mod working_tree;

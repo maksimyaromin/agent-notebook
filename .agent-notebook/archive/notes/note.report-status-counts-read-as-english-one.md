@@ -1,12 +1,8 @@
 ---
-id: note.report-status-counts-read-as-english-one
-type: note
-state: retired
-title: Report: Status counts read as English: one task, two tasks
-by: Maksim Yaromin
-from: task.status-counts-read-as-english-one-task
+title: "Report: Status counts read as English: one task, two tasks"
+author: Maksim Yaromin
 created: 2026-09-05
-updated: 2026-09-05
+task: task.status-counts-read-as-english-one-task
 ---
 
 # Counts read as English (2026-09-05)

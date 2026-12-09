@@ -1,60 +1,67 @@
 # Working in this repository
 
-agent-notebook keeps a project's working memory as typed records in plain files: Tasks, Decisions, Notes and Questions under `.agent-notebook/`, one Markdown file each. Anyone can read the files; agents make changes through the CLI named `anb`. The notebook connects current work to shared knowledge and external sources without replacing a team's ticket system or documentation. The Core is a Rust library behind a storage trait; the command line handles host integration and encoding.
+agent-notebook puts a team's rules and decisions into a coding agent's session when they apply. It keeps them, with tasks and notes, as records under `.agent-notebook/`, one Markdown file each, checked against the code they describe, and `anb` is its command. The core library in `crates/anb-core` is a Rust library behind a storage trait, and `crates/anb` is the command line around it. Using the tool is the subject of [the documentation](./docs/index.md), and the [README](./README.md) is its short form.
 
-This file is for whoever changes that code, human or agent, and follows the [AGENTS.md](https://agents.md/) format so that any tool looking for one finds it. `CLAUDE.md` links it. Using the tool is the subject of [the book](./docs/index.md); the [README](./README.md) is its short form.
+This file is for whoever changes that code, human or agent. `CLAUDE.md` is a link to it.
 
 ## Verifying a change
 
 ```sh
-./scripts/check.sh              # what CI runs: format, clippy, tests, doctests, rustdoc, the renderings
+./scripts/check.sh              # what CI runs: format, clippy, tests, doctests, rustdoc, the renderings, the setup, the notebook
 pnpm install && pnpm docs:check # the docs job: the site builds, every page reachable, every link resolves
 ```
 
-`rust-toolchain.toml` pins the Rust toolchain and `.nvmrc` the Node version; rustup and pnpm pick them up. Two committed trees are renderings of the binary and the gate fails when they drift: `anb skill .agents/skills/anb` regenerates the skill, `./scripts/docs-reference.sh` the two reference pages under `docs/reference/`.
+`rust-toolchain.toml` pins the Rust toolchain and `.nvmrc` the Node version; rustup and pnpm pick them up. Three committed trees are renderings of the binary, and `./scripts/check.sh` fails when they drift: `anb skill .agents/skills/anb` and `anb skill .claude/skills/anb` regenerate the skill, and `./scripts/docs-reference.sh` renders the two lookup pages and every output block of a page that names a fixture.
 
-## The notebook
+## Conventions
 
-This repository keeps its working memory in `.agent-notebook/` and changes it only through the tool, never by editing the files:
+Each convention is a rule in `.agent-notebook/rules/`. A rule without paths applies to every change and arrives when a session starts. A rule with paths arrives when a file it names is first read or changed, so a session working on the documentation never reads the release rule.
 
-```sh
-cargo run --quiet -- recall     # session focus, current work and standing rules
-cargo run --quiet -- ready      # what can start now
-cargo run --quiet -- --help     # every command
-```
+| Rule | Explained on |
+|---|---|
+| [Changes reach main by pull request, in conventional commits](./.agent-notebook/rules/rule.changes-reach-main-by-pull-request.md) | [Change agent-notebook](./docs/contributing/change-agent-notebook.md#commit-and-pull-request) |
+| [Committed text is written for a stranger](./.agent-notebook/rules/rule.committed-text-is-written-for-a-stranger.md) | the rule itself |
+| [Every text anb prints and every page of the documentation is plain engineering English](./.agent-notebook/rules/rule.plain-engineering-english.md) | [Change agent-notebook](./docs/contributing/change-agent-notebook.md#tests) |
+| [Every text anb prints comes from the catalog](./.agent-notebook/rules/rule.every-text-comes-from-the-catalog.md) | [Change agent-notebook](./docs/contributing/change-agent-notebook.md#tests) |
+| [A test specifies one behaviour through the interface its callers use](./.agent-notebook/rules/rule.a-test-specifies-one-behaviour.md) | [Change agent-notebook](./docs/contributing/change-agent-notebook.md#tests) |
+| [A comment states a fact a stranger can check](./.agent-notebook/rules/rule.a-comment-states-a-fact.md) | the rule itself |
+| [A Markdown paragraph or list item is one physical line](./.agent-notebook/rules/rule.a-markdown-paragraph-is-one-line.md) | the rule itself |
+| [Rendered files are regenerated from the binary, never edited](./.agent-notebook/rules/rule.rendered-files-are-regenerated.md) | [Change agent-notebook](./docs/contributing/change-agent-notebook.md#text-that-moves-with-code) |
+| [A page of the documentation is in the sidebar, and its output blocks are generated](./.agent-notebook/rules/rule.a-page-is-in-the-sidebar.md) | [Change agent-notebook](./docs/contributing/change-agent-notebook.md#text-that-moves-with-code) |
+| [A change to what anb does updates the documentation in the same pull request](./.agent-notebook/rules/rule.a-change-updates-the-documentation.md) | [Change agent-notebook](./docs/contributing/change-agent-notebook.md#text-that-moves-with-code) |
+| [anb-core reads and writes only through its traits](./.agent-notebook/rules/rule.anb-core-reads-and-writes-only-through-its-traits.md) | [Change agent-notebook](./docs/contributing/change-agent-notebook.md#where-behaviour-belongs) |
+| [A release moves every package to one version and tags it with the date](./.agent-notebook/rules/rule.a-release-moves-every-package-to-one-version.md) | [Release a version](./docs/contributing/release-a-version.md) |
 
-`cargo install --path crates/anb` puts `anb` on the path so the prefix can go. Follow the shipped skill, [`.agents/skills/anb/SKILL.md`](./.agents/skills/anb/SKILL.md). Open with Recall and resume the user's named Task or the session's remembered focus. Several Tasks can be active; the first row is not an instruction to switch work. Use separate session ids for parallel conversations and respect another session's claim.
+## Notebook of this repository
 
-Record the useful difference: a finding, a decision, a remaining uncertainty or a next step that another session would otherwise lose. Keep routine progress on the Task with `comment`; create a Note, Decision or Question when it deserves an independent lifetime. Close work with a short outcome and relevant evidence using `--body` or `--body-file`. Answer Questions when they settle, hold blocked work with a reason, and archive records when they leave the current scope. Archiving a Task archives only the records bound to it with `--task`. Leave `anb check` green, and commit notebook changes only when the user authorizes commits.
+The decisions in `.agent-notebook/decisions/` are bound to the lines that carry them out: when those lines change, `./scripts/check.sh` fails until someone reads the decision and confirms it, edits it or replaces it.
 
-Shared project meaning belongs in the project notebook. Personal practices belong in `--personal` for this project or `--global` across projects; neither audience silently supplies missing shared records. Team workflow extensions belong in `.agents/anb.md`, separate from the generated skill. A friction met with the tool itself is a finding: a comment on the Task it burdens, or a Task or Question born `--from` it when follow-up work is needed.
+The notebook is set up for Claude Code with `anb setup --agent claude-code --rules native --ci none`. The hooks in `.claude/settings.json` bring the current task and the decisions, and Claude Code loads the rule files itself through the link `.claude/rules/agent-notebook`. Any other agent gets the same texts from `anb context` and `anb context <path>`, as the block at the end of this file says. CI runs the check through `./scripts/check.sh`, with the binary built from the same commit and the whole history fetched, so a failing binding names the commit that changed its lines.
+
+The hooks and the block run `anb` from the path, and it has to be at least the version that `min-version` in `.agent-notebook/config.toml` names. `cargo install --path crates/anb --locked` installs the build of this checkout. `cargo run --quiet -- <command>` runs it without installing, which is how a change to anb is tried on this notebook first.
+
+Records are written with the command, so that names, authors, dates and checksums stay right. A session resumes the current task that the session-start text names, and `anb start <task>` makes another task current in this working tree. Progress goes into the task's log with `anb log`, and a task ends with `anb close --outcome`. A decision about code is written with `anb add decision --path '<file>#L<first>-L<last>'`. A friction met with the tool itself is a finding: a log entry on the task it burdens, or a task of its own. A personal practice goes under `local/` with `anb add --local`, or into the global notebook with `--global`, and never stands in for a shared record.
 
 ## Layout
 
 | Path | What it holds |
 |---|---|
-| `crates/anb-core` | the record model and grammar, notebook operations, memory queries, Status, Debt and check; no filesystem, git or network of its own |
-| `crates/anb` | the command line: clap, filesystem storage, one structured TOON/JSON projection, recovery, locking, sessions, hooks, setup and skill generation |
-| `.agents/skills/` | the two skills the tool installs into projects: `anb`, rendered from the binary, and `anb-atlas`, written by hand |
-| `docs/`, `apps/docs` | the book and the Astro Starlight app that serves it; `tools/docs/check.mjs` is the docs check |
+| `crates/anb-core` | the record and its grammar, bindings and their checksum, the notebook, check, the context a session receives, the writing commands, settings, and the migration from format 1 |
+| `crates/anb` | the command line: clap, the catalog of every printed text, the reports, filesystem storage, git, the harness adapters and hooks, setup and its wizard, update, and skill generation |
+| `.agents/skills/anb` | the reference skill the tool installs into projects, rendered from the binary |
+| `docs/`, `apps/docs` | the documentation and the [Astro Starlight](https://starlight.astro.build/) app that serves it; `tools/docs/check.mjs` is the docs check |
 | `packages/` | the npm shim package and one package per platform; `scripts/release/` the release tooling |
-| `.agent-notebook/` | this project's own notebook |
-
-## Conventions
-
-| Rule | Where it is owned |
-|---|---|
-| A test specifies one observable behaviour through the interface callers use; expected values come from the promise, never from running the code. | [Development](./docs/contributing/development.md) |
-| A comment states a fact a stranger can check; a comment that restates the code, records a decision's history or defends it is deleted. | [Development](./docs/contributing/development.md) |
-| Every text the tool prints, every skill it renders and every page of the book is plain engineering English: one word per concept across every surface, sentence-case headings, no dash as a connective in prose. The reply shapes are a contract of their own. | [Development](./docs/contributing/development.md), [Replies](./docs/reference/replies.md) |
-| Committed text is self-contained: it never points at a file outside this repository, and it states a constraint rather than citing where it was decided. | this file |
-| Code, comments, commit messages and docs are in English. In prose the project is agent-notebook; `anb` is the command, the crate names, the `ANB_` variables and the record ids. | this file |
-| A commit message is a [conventional commit](https://www.conventionalcommits.org/en/v1.0.0/). A commit names its author and nobody else: no agent attribution, no `Co-Authored-By`, no `Generated with`, in any commit message or pull request text. | this file |
-| main moves only by pull request with a green CI check, never by direct push. | this file |
-| A markdown paragraph or list item is one physical line, however long; editors soft-wrap, hard wraps corrupt diffs. | this file |
-| A new page under `docs/` joins `apps/docs/src/sidebar.js`; the docs check fails a page the sidebar misses and an entry that names no page. | [Development](./docs/contributing/development.md) |
-| A behaviour change edits the page nearest that behaviour in the same pull request, and regenerates the skill and the reference pages when a command or a reply moved. | this file |
+| `scripts/measure/` | the programs behind the numbers on the measurements page; nothing there is shipped |
+| `.agent-notebook/` | this repository's notebook |
+| `.claude/` | what `anb setup` wrote for Claude Code: the hook entries, the reference skill and the link to the rules; anything else in it belongs to one machine and is ignored |
 
 ## Reading order
 
-[What it is](./docs/start/what-it-is.md) explains the product's boundaries. [Records and files](./docs/reference/records.md) is the model the Core enforces, and [Replies](./docs/reference/replies.md) the contract every command keeps. [Development](./docs/contributing/development.md) is the workspace and the gate. The notebook itself records the project's reasoning: `cargo run --quiet -- list --all --team` lists current records, `list --type decision --kind rule --team` selects standing rules, and `list --archive --all --team` includes archived work. Use `show <id> --all` to read a record's full context and outcome.
+[agent-notebook](./docs/index.md) explains what the tool is for. [Records](./docs/documentation/records.md) and [Bindings](./docs/documentation/bindings.md) are the model the Core enforces, and [Messages](./docs/documentation/messages.md) lists every diagnostic and refusal a command prints. [Change agent-notebook](./docs/contributing/change-agent-notebook.md) is the workspace and the gate. `anb list rules` and `anb list decisions` list the standing knowledge, `anb list --archive` adds ended work with its outcomes, and `anb show <name>` prints one record whole, with the records that name it.
+
+<!-- agent-notebook:begin -->
+This repository keeps what the team knows in `.agent-notebook/`, one Markdown file per record: `rules/`, `decisions/`, `notes/` and `tasks/`. `archive/` holds records that have ended.
+Before you decide how something should work, look for a record: `anb list <text>` searches names and titles, and the files are plain Markdown.
+If no line beginning `agent-notebook:` was printed when this session started, run `anb context` now, and run `anb context <path>` before you change a file.
+`anb --help` lists the commands.
+<!-- agent-notebook:end -->

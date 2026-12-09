@@ -1,12 +1,8 @@
 ---
-id: note.report-milestone-cli-complete
-type: note
-state: retired
-title: Report: Milestone: CLI complete
-by: Maksim Yaromin
-from: task.milestone-cli-complete
+title: "Report: Milestone: CLI complete"
+author: Maksim Yaromin
 created: 2026-08-29
-updated: 2026-08-29
+task: task.milestone-cli-complete
 ---
 
 # Milestone: CLI complete

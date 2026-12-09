@@ -1,5 +1,11 @@
 .tmp/
-.claude/
+# .claude/ holds what anb setup writes for Claude Code, committed, and one machine's own files, ignored
+/.claude/*
+!/.claude/settings.json
+!/.claude/rules/
+!/.claude/skills/
+/.claude/skills/*
+!/.claude/skills/anb/
 /target/
 *.pending-snap
 

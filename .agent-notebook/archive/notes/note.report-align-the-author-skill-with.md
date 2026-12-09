@@ -1,12 +1,8 @@
 ---
-id: note.report-align-the-author-skill-with
-type: note
-state: retired
-title: Report: Align the author skill with writing-skills structure
-by: Maksim Yaromin
-from: task.skill-structure
+title: "Report: Align the author skill with writing-skills structure"
+author: Maksim Yaromin
 created: 2026-09-06
-updated: 2026-09-06
+task: task.skill-structure
 ---
 
 # Align the author skill with writing-skills structure

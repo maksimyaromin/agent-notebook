@@ -1,12 +1,8 @@
 ---
-id: note.report-edit-link-unlink
-type: note
-state: retired
-title: Report: edit declares and erases a link
-by: Maksim Yaromin
-from: task.edit-link-unlink
+title: "Report: edit declares and erases a link"
+author: Maksim Yaromin
 created: 2026-09-06
-updated: 2026-09-06
+task: task.edit-link-unlink
 ---
 
 

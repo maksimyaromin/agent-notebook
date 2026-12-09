@@ -1,12 +1,8 @@
 ---
-id: note.report-setup-appends-its-snippet-as-its
-type: note
-state: retired
-title: Report: setup appends its snippet as its own paragraph
-by: Maksim Yaromin
-from: task.setup-snippet-paragraph
+title: "Report: setup appends its snippet as its own paragraph"
+author: Maksim Yaromin
 created: 2026-09-06
-updated: 2026-09-06
+task: task.setup-snippet-paragraph
 ---
 
 

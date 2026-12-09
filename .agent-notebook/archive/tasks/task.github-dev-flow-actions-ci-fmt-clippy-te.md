@@ -1,16 +1,13 @@
 ---
-id: task.github-dev-flow-actions-ci-fmt-clippy-te
-type: task
-state: closed
-title: GitHub dev-flow: Actions CI (fmt + clippy + tests)
-by: Maksim Yaromin
-via: claude-code
-tags: dist
-link: note note.report-github-dev-flow-actions-ci-fmt
-blocked-by: task.milestone-cli-complete
+title: "GitHub dev-flow: Actions CI (fmt + clippy + tests)"
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-08-29
-updated: 2026-08-31
+tags: dist
+blocked-by: task.milestone-cli-complete
 closed: 2026-08-31
+links:
+  - note.report-github-dev-flow-actions-ci-fmt
 ---
 
 GitHub Actions workflow running scripts/check.sh verbatim (fmt --check, clippy -D warnings, tests, doctests) on push/PR. Deferred; tracked here so the skill CI drift check and the release gate cannot land without it.

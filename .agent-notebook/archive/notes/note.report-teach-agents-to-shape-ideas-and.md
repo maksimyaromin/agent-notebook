@@ -1,12 +1,8 @@
 ---
-id: note.report-teach-agents-to-shape-ideas-and
-type: note
-state: retired
-title: Report: Teach agents to shape ideas and maintain a development domain model
-by: Maksim Yaromin
-from: task.author-method
+title: "Report: Teach agents to shape ideas and maintain a development domain model"
+author: Maksim Yaromin
 created: 2026-09-06
-updated: 2026-09-06
+task: task.author-method
 ---
 
 # Teach agents to shape ideas and maintain a development domain model

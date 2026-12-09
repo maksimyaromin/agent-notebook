@@ -1,13 +1,9 @@
 ---
-id: note.report-core-dependency-graph
-type: note
-state: retired
-title: Report: Core: dependency graph
-by: Maksim Yaromin
-via: claude-code
-from: task.core-dependency-graph
+title: "Report: Core: dependency graph"
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-08-29
-updated: 2026-08-29
+task: task.core-dependency-graph
 ---
 
 # c3 — Core: dependency graph (closed 2026-08-27)

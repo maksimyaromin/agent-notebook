@@ -1,0 +1,9 @@
+{
+  "session_id": "01a2412c-7dcb-7091-8624-9dd8119cd250",
+  "transcript_path": null,
+  "cwd": "/home/user/my-project",
+  "hook_event_name": "SessionStart",
+  "model": "model",
+  "permission_mode": "bypassPermissions",
+  "source": "compact"
+}

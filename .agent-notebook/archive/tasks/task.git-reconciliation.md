@@ -1,16 +1,13 @@
 ---
-id: task.git-reconciliation
-type: task
-state: closed
 title: Git reconciliation
-by: Maksim Yaromin
-via: claude-code
-tags: core
-link: sha 4b3e0ce
-blocked-by: task.core-status-budget
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-08-29
-updated: 2026-08-29
+tags: core
+blocked-by: task.core-status-budget
 closed: 2026-08-29
+links:
+  - 4b3e0ce
 ---
 
 On Status, the working tree and git log outrank Records; divergence is repaired and reported.

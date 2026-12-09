@@ -1,12 +1,8 @@
 ---
-id: note.report-ruleset-on-main-prs-only-required
-type: note
-state: retired
-title: Report: Ruleset on main: PRs only, required check, once the plan allows it
-by: Maksim Yaromin
-from: task.main-ruleset-when-plan-allows
+title: "Report: Ruleset on main: PRs only, required check, once the plan allows it"
+author: Maksim Yaromin
 created: 2026-09-06
-updated: 2026-09-06
+task: task.main-ruleset-when-plan-allows
 ---
 
 # Ruleset on main

@@ -1,13 +1,9 @@
 ---
-id: note.report-cli-task-cycle
-type: note
-state: retired
-title: Report: CLI: task cycle
-by: Maksim Yaromin
-via: claude-code
-from: task.cli-task-cycle
+title: "Report: CLI: task cycle"
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-08-29
-updated: 2026-08-29
+task: task.cli-task-cycle
 ---
 
 # l1 — CLI: task cycle — report

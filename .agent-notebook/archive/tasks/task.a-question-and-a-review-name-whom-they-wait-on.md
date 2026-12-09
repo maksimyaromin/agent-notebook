@@ -1,17 +1,14 @@
 ---
-id: task.a-question-and-a-review-name-whom-they-wait-on
-type: task
-state: closed
 title: A Question and a review name whom they wait on
-by: Maksim Yaromin
-via: claude-code
-taken-by: Maksim Yaromin
-link: issue https://github.com/maksimyaromin/agent-notebook/issues/79
-link: note note.report-a-question-and-a-review-name-whom-they-wait-on
-priority: 1
+author: Maksim Yaromin
+agent: claude-code
+assignee: Maksim Yaromin
 created: 2026-09-08
-updated: 2026-09-08
+priority: 1
 closed: 2026-09-08
+links:
+  - https://github.com/maksimyaromin/agent-notebook/issues/79
+  - note.report-a-question-and-a-review-name-whom-they-wait-on
 ---
 
 A to field on a Task or a Question names whom it waits on: add question --to, submit --to, edit --to and --clear to write it. A narrowed Status lists the Questions and reviews addressed to the reader beside their own, the review and questions tables carry a to column, list --to narrows by addressee, and JSON rows carry to beside by and taken-by. The smallest hand-off: the notebook is working memory, not a channel, so the skill mentions it in one sentence and teaches no workflow around it.

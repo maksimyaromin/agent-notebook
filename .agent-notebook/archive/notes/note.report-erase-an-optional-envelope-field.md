@@ -1,12 +1,8 @@
 ---
-id: note.report-erase-an-optional-envelope-field
-type: note
-state: retired
-title: Report: Erase an optional envelope field through the CLI
-by: Maksim Yaromin
-from: task.erase-an-optional-envelope-field-through
+title: "Report: Erase an optional envelope field through the CLI"
+author: Maksim Yaromin
 created: 2026-08-30
-updated: 2026-08-30
+task: task.erase-an-optional-envelope-field-through
 ---
 
 # A record nothing could repair

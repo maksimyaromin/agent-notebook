@@ -1,12 +1,8 @@
 ---
-id: note.report-agents-md-rewritten-for-a-public
-type: note
-state: retired
-title: Report: AGENTS.md rewritten for a public repository, free of local dependencies
-by: Maksim Yaromin
-from: task.agents-md-rewritten-for-a-public
+title: "Report: AGENTS.md rewritten for a public repository, free of local dependencies"
+author: Maksim Yaromin
 created: 2026-09-05
-updated: 2026-09-05
+task: task.agents-md-rewritten-for-a-public
 ---
 
 # AGENTS.md for a public repository (2026-09-05)

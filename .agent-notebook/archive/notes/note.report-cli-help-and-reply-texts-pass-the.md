@@ -1,12 +1,8 @@
 ---
-id: note.report-cli-help-and-reply-texts-pass-the
-type: note
-state: retired
-title: Report: CLI help and reply texts read as plain prose, so the commands reference reads well
-by: Maksim Yaromin
-from: task.cli-help-and-reply-texts-pass-the
+title: "Report: CLI help and reply texts read as plain prose, so the commands reference reads well"
+author: Maksim Yaromin
 created: 2026-09-05
-updated: 2026-09-05
+task: task.cli-help-and-reply-texts-pass-the
 ---
 
 # Help strings read well (2026-09-05)

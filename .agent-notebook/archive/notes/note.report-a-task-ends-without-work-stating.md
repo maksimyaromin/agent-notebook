@@ -1,12 +1,8 @@
 ---
-id: note.report-a-task-ends-without-work-stating
-type: note
-state: retired
-title: Report: A Task ends without work, stating why
-by: Maksim Yaromin
-from: task.close-drop-ends-a-task-without-work
+title: "Report: A Task ends without work, stating why"
+author: Maksim Yaromin
 created: 2026-09-05
-updated: 2026-09-05
+task: task.close-drop-ends-a-task-without-work
 ---
 
 # A Task ends without work, stating why (2026-09-05)

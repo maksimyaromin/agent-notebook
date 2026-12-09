@@ -1,16 +1,11 @@
 ---
-id: task.global-notebook
-type: task
-state: closed
 title: Global Notebook (hub)
-by: Maksim Yaromin
-via: claude-code
-from: task.anb-v1
-tags: epic
-blocked-by: task.global-root-and-flags
-blocked-by: task.global-shadow-surfacing
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-08-29
-updated: 2026-08-31
+task: task.anb-v1
+tags: epic
+blocked-by: task.global-root-and-flags, task.global-shadow-surfacing
 closed: 2026-08-31
 ---
 

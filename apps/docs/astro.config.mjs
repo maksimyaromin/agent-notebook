@@ -12,7 +12,7 @@ const repository = 'https://github.com/maksimyaromin/agent-notebook'
 
 /**
  * Adds the link rewriter to the Markdown pipeline Astro assembled, so a link
- * written as a path on disk (`../reference/records.md`, which GitHub
+ * written as a path on disk (`../documentation/records.md`, which GitHub
  * renders) becomes the route the site serves.
  *
  * @see https://docs.astro.build/en/reference/configuration-reference/#markdownprocessor
@@ -31,6 +31,29 @@ const linkRewriting = {
   },
 }
 
+/**
+ * Keeps two or three hyphens in prose as typed. The Markdown processor sets
+ * `--` as an en dash and `---` as an em dash by default, and an option
+ * named in plain text, such as `node --test` in a rule's title or a flag in
+ * a help line rendered onto a lookup page, would then copy as a command that
+ * does not run. Curly quotes and the ellipsis stay as the processor sets them.
+ *
+ * @see https://docs.astro.build/en/reference/configuration-reference/#markdownprocessor
+ * @type {import('astro').AstroIntegration}
+ */
+const plainDashes = {
+  name: 'plain-dashes',
+  hooks: {
+    'astro:config:setup': ({ config }) => {
+      const { options } = /** @type {{ options: { features: Record<string, unknown> } }} */ (
+        config.markdown.processor
+      )
+
+      options.features.smartPunctuation = { dashes: false }
+    },
+  },
+}
+
 /** @param {string} slug */
 const pageUrl = (slug) => new URL(`/${slug}/`, site).href
 
@@ -43,13 +66,28 @@ export default defineConfig({
   integrations: [
     mermaid({ theme: 'neutral', autoTheme: true }),
     linkRewriting,
+    plainDashes,
     starlight({
       // Starlight runs its own Markdown transforms only on files under the
-      // collection directory it expects; the book lives in `docs/` instead.
+      // collection directory it expects; the documentation lives in `docs/`
+      // instead.
       markdown: { processedDirs: ['../../docs'] },
+      // A wrapped part of a line keeps the line's indent plus 2 columns, so a
+      // wrapped diagnostic or annotation reads as a continuation of its line.
+      // A Markdown paragraph gets no extra indent, or it would read as a list
+      // item. The copy button still copies the original lines.
+      expressiveCode: {
+        defaultProps: {
+          wrap: true,
+          preserveIndent: true,
+          hangingIndent: 2,
+          overridesByLang: { 'markdown,md': { hangingIndent: 0 } },
+        },
+      },
+      customCss: ['./src/styles/content.css'],
       title: 'agent-notebook',
       description:
-        'A dependable CLI for agent working memory, with skills you can make your own.',
+        'One notebook for a team and all its coding agents: the agents write the team\'s rules and decisions as they work, and a decision fails the check when the code it is about changes.',
       logo: { src: './src/assets/mark.svg', replacesTitle: false },
       // Starlight emits one link for the file named here. The rest are the
       // fallbacks it does not emit: a raster icon for the browsers that take
@@ -69,29 +107,29 @@ export default defineConfig({
         starlightLlmsTxt({
           projectName: 'agent-notebook',
           description:
-            'agent-notebook gives coding agents a deterministic CLI for working memory. Skills define the workflow and can be rewritten or replaced; sharing the Markdown records through git is optional.',
+            'agent-notebook is one notebook for the rules and decisions you make as you work, shared by everyone who works in a repository and every coding agent they use. Your agent writes it at the steps of your process that an instruction in CLAUDE.md or AGENTS.md names, and a decision about a piece of code fails anb check when that code changes, until someone says whether it still holds.',
           details:
-            'Tasks, Decisions, Notes and Questions have explicit lifecycles and relationships. Commands check changes and report results or refusals in bounded text or JSON. The supplied skills cover session handoffs and interactive maps. Notebook location, git sharing and personal knowledge across projects are configurable choices.',
+            'A rule that names no path is listed by title when a session starts, and the rules and decisions bound to a file arrive the first time in a session the agent works with that file: reads or changes it with its file tools, points a search tool at it, or names it in a shell command. In Claude Code and Codex the hooks that anb setup installs print these texts, and in Pi its extension does. Codex runs the hooks once a person has reviewed them, and Pi loads the extension once the project is trusted. An agent without hooks gets the same texts from anb context and anb context <path>. A session that starts on a task\'s branch opens on the task and its last log entry, on any clone. When the lines under a decision change, anb check fails and names the decision until someone binds it again, edits it, supersedes it or archives it; lines that only shift or are indented together still pass. The check calls no model and no network.',
           optionalLinks: [
             {
               label: 'Commands',
-              url: pageUrl('reference/commands'),
+              url: pageUrl('documentation/commands'),
               description: 'Every command with its arguments and flags, rendered from the binary.',
             },
             {
-              label: 'Records and files',
-              url: pageUrl('reference/records'),
-              description: 'The four record types, their states, the envelope keys and the file format.',
+              label: 'Records',
+              url: pageUrl('documentation/records'),
+              description: 'The directory tree, the four record types, their fields, names, links and bindings.',
             },
             {
-              label: 'Replies',
-              url: pageUrl('reference/replies'),
-              description: 'The reply contract: ok lines, tables, bounds, JSON, refusals and try lines.',
+              label: 'Messages',
+              url: pageUrl('documentation/messages'),
+              description: 'Every reply, diagnostic and refusal the tool prints, rendered from the binary.',
             },
             {
-              label: 'Refusals and findings',
-              url: pageUrl('reference/refusals'),
-              description: 'Every refusal code with its example and repair, and the check findings by severity.',
+              label: 'Settings',
+              url: pageUrl('documentation/settings'),
+              description: 'Every setting with its default and the source of the default.',
             },
           ],
         }),

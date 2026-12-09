@@ -1,0 +1,13 @@
+[package]
+name = "checksum-strictness"
+description = "How often the checksum reports a change that is whitespace only. Not shipped."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+anb-core.workspace = true
+
+[lints]
+workspace = true

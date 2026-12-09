@@ -1,12 +1,8 @@
 ---
-id: note.report-npm-distribution
-type: note
-state: retired
-title: Report: npm distribution
-by: Maksim Yaromin
-from: task.npm-distribution
+title: "Report: npm distribution"
+author: Maksim Yaromin
 created: 2026-09-05
-updated: 2026-09-05
+task: task.npm-distribution
 ---
 
 # npm distribution (2026-09-05)

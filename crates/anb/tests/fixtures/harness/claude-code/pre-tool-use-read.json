@@ -1,0 +1,16 @@
+{
+  "session_id": "b77fd00e-f5d4-442b-94a4-13fef619cba2",
+  "transcript_path": "/home/user/.claude/projects/-home-user-my-project/b77fd00e-f5d4-442b-94a4-13fef619cba2.jsonl",
+  "cwd": "/home/user/my-project",
+  "prompt_id": "3e709a68-5348-4404-80a8-0a27fbe74caf",
+  "permission_mode": "bypassPermissions",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Read",
+  "tool_input": {
+    "file_path": "/home/user/my-project/src/cart.ts"
+  },
+  "tool_use_id": "toolu_01KmPwzzuwpPa5ZwfbDgebwR"
+}

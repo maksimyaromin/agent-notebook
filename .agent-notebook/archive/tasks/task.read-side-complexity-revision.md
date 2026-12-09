@@ -1,17 +1,14 @@
 ---
-id: task.read-side-complexity-revision
-type: task
-state: closed
 title: Status is where the work continues; reads narrow by kind, tag and identity; the read side gets a complexity revision
-by: Maksim Yaromin
-via: claude-code
-taken-by: Maksim Yaromin
-link: issue https://github.com/maksimyaromin/agent-notebook/issues/71
-link: note note.report-read-side-complexity-revision
-priority: 1
+author: Maksim Yaromin
+agent: claude-code
+assignee: Maksim Yaromin
 created: 2026-09-08
-updated: 2026-09-08
+priority: 1
 closed: 2026-09-08
+links:
+  - https://github.com/maksimyaromin/agent-notebook/issues/71
+  - note.report-read-side-complexity-revision
 ---
 
 Issue 71: a team on one notebook needs Status to be the work (Tasks by state, open Questions, own first under the team scope, only the caller's under --mine or config scope: mine), one listing surface narrowed the same way everywhere (--type, --kind, --tag, --for, --by, --mine, --team, --match, --archive), and a complexity revision of the read side before another flag is added: an inventory, a decision per duplicate, one narrowing rule.

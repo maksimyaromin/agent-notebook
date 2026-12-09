@@ -1,9 +1,9 @@
 [workspace]
 resolver = "3"
-members = ["crates/anb-core", "crates/anb"]
+members = ["crates/anb-core", "crates/anb", "scripts/measure/checksum-strictness", "scripts/measure/effect", "scripts/measure/latency", "scripts/measure/prompt-rule", "scripts/measure/rule-limit"]
 
 [workspace.package]
-version = "0.10.1"
+version = "0.30.0"
 edition = "2024"
 rust-version = "1.98"
 
@@ -12,6 +12,8 @@ anb-core = { path = "crates/anb-core" }
 clap = { version = "4.6", default-features = false, features = ["derive", "std", "help", "usage", "error-context", "suggestions"] }
 jiff = "0.2"
 sha2 = "0.11"
+globset = { version = "0.4", default-features = false }
+semver = { version = "1.0.28", features = ["serde"] }
 serde = { version = "1.0", features = ["derive"] }
 # preserve_order lands reply keys in insertion order, so `ok` leads every object.
 serde_json = { version = "1.0", features = ["preserve_order"] }

@@ -1,0 +1,15 @@
+# The checksum of a range of lines, as defined for format 2.
+# Columns: the file in this directory, the first and the last line of the range (numbered from 1), the checksum.
+git.rs.txt	29	35	0e574e0c0e6a14d3
+indented-spaces.txt	1	7	0e574e0c0e6a14d3
+indented-tab.txt	1	7	0e574e0c0e6a14d3
+crlf.txt	1	7	0e574e0c0e6a14d3
+shifted.txt	3	9	0e574e0c0e6a14d3
+five-seconds.txt	1	7	0ac859eabf68986d
+one-line-indented.txt	1	7	04ca0fd0e7383111
+double-space-before-equals.txt	1	7	1d88b55b8ed39a82
+second-blank-line.txt	1	8	15e4004c36904239
+mixed-indentation.txt	1	2	0a9544d5e0d19b2f
+mixed-indentation-shifted.txt	1	2	1890bf870e9d2e0f
+mixed-indentation-foo.txt	1	2	0d0067c84bf046f0
+mixed-indentation-foo-reindented.txt	1	2	0d0067c84bf046f0

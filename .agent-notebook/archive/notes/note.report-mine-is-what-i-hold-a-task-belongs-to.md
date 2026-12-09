@@ -1,12 +1,8 @@
 ---
-id: note.report-mine-is-what-i-hold-a-task-belongs-to
-type: note
-state: retired
-title: Report: Mine is what I hold: a Task belongs to who holds it, hand-over at creation, and the pool as one read
-by: Maksim Yaromin
-from: task.mine-is-what-i-hold-a-task-belongs-to
+title: "Report: Mine is what I hold: a Task belongs to who holds it, hand-over at creation, and the pool as one read"
+author: Maksim Yaromin
 created: 2026-09-08
-updated: 2026-09-08
+task: task.mine-is-what-i-hold-a-task-belongs-to
 ---
 
 # Report: mine is what I hold

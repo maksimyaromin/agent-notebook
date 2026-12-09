@@ -1,14 +1,11 @@
 ---
-id: task.release-2026-09-06-1
-type: task
-state: closed
 title: Release v2026.09.06.1 with the packages at 0.2.0
-by: Maksim Yaromin
-link: note note.report-release-v2026-09-06-1-with-the
-priority: 0
+author: Maksim Yaromin
 created: 2026-09-06
-updated: 2026-09-06
+priority: 0
 closed: 2026-09-06
+links:
+  - note.report-release-v2026-09-06-1-with-the
 ---
 
 The second release of the day: the author method and the new Note kinds ship, so the packages move to 0.2.0. The release tag takes the same-day counter, the first tag of that shape.

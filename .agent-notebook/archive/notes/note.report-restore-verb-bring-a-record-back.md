@@ -1,12 +1,8 @@
 ---
-id: note.report-restore-verb-bring-a-record-back
-type: note
-state: retired
-title: Report: Restore verb: bring a record back out of the archive
-by: Maksim Yaromin
-from: task.restore-verb-bring-a-record-back-out-of
+title: "Report: Restore verb: bring a record back out of the archive"
+author: Maksim Yaromin
 created: 2026-08-31
-updated: 2026-08-31
+task: task.restore-verb-bring-a-record-back-out-of
 ---
 
 # Report: Restore verb — bring a record back out of the archive

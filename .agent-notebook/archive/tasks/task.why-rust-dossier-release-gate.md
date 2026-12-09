@@ -1,18 +1,13 @@
 ---
-id: task.why-rust-dossier-release-gate
-type: task
-state: closed
 title: Why-Rust dossier (release gate)
-by: Maksim Yaromin
-via: claude-code
-tags: gate
-link: note note.report-why-rust-dossier-release-gate
-blocked-by: task.milestone-self-host-switch
-blocked-by: task.milestone-cli-complete
-blocked-by: task.skills
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-08-29
-updated: 2026-09-05
+tags: gate
+blocked-by: task.milestone-self-host-switch, task.milestone-cli-complete, task.skills
 closed: 2026-09-05
+links:
+  - note.report-why-rust-dossier-release-gate
 ---
 
 Standing ticket: collect candidate answers to 'why Rust'. Closes by recording 3-5 clear, unambiguous answers before first public release. 'For fun' / 'maintainer's call' is not an admissible answer — answers must stand on technical or product merit.

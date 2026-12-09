@@ -1,16 +1,10 @@
 ---
-id: decision.a-task-is-taken-never-assigned-start
-type: decision
-state: superseded
-kind: shape
-title: A Task is taken, never assigned: start records who took it
-by: Maksim Yaromin
-via: claude-code
-tags: identity, tasks
-supersedes: decision.a-task-is-held-by-its-assignee-written
-superseded-by: decision.a-task-belongs-to-who-holds-it-mine-is
+title: "A Task is taken, never assigned: start records who took it"
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-09-08
-updated: 2026-09-08
+supersedes: decision.a-task-is-held-by-its-assignee-written
+tags: identity, tasks
 ---
 
 

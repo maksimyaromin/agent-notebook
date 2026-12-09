@@ -1,12 +1,8 @@
 ---
-id: note.report-the-cli-s-vocabulary-judged-term
-type: note
-state: retired
-title: Report: The CLI's vocabulary, judged term by term
-by: Maksim Yaromin
-from: task.the-cli-s-vocabulary-judged-term-by-term
+title: "Report: The CLI's vocabulary, judged term by term"
+author: Maksim Yaromin
 created: 2026-09-05
-updated: 2026-09-05
+task: task.the-cli-s-vocabulary-judged-term-by-term
 ---
 
 # The CLI's vocabulary, judged term by term (2026-09-05)

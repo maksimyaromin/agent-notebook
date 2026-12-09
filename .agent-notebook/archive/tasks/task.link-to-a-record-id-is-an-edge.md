@@ -1,17 +1,14 @@
 ---
-id: task.link-to-a-record-id-is-an-edge
-type: task
-state: closed
 title: A link to a record id is an edge the tool walks
-by: Maksim Yaromin
-via: claude-code
-taken-by: Maksim Yaromin
-link: issue https://github.com/maksimyaromin/agent-notebook/issues/64
-link: note note.report-link-to-a-record-id-is-an-edge
-priority: 1
+author: Maksim Yaromin
+agent: claude-code
+assignee: Maksim Yaromin
 created: 2026-09-08
-updated: 2026-09-08
+priority: 1
 closed: 2026-09-08
+links:
+  - https://github.com/maksimyaromin/agent-notebook/issues/64
+  - note.report-link-to-a-record-id-is-an-edge
 ---
 
 A link whose target is a record id forms an edge carrying the link's kind, from the record that carries the link into the record it names. show lists the incoming ones as linked-by, graph draws them with the link's kind as the edge kind, list --for and graph --for reach the records that link the hub, --focus walks them, and --match finds a record by its link lines. The skill mentions the relationship where relations are taught and teaches no workflow around it.

@@ -1,12 +1,8 @@
 ---
-id: note.report-write-the-readme-and-book-for
-type: note
-state: retired
-title: Report: Write the README and book for engineers
-by: Maksim Yaromin
-from: task.write-the-readme-and-book-for-engineers
+title: "Report: Write the README and book for engineers"
+author: Maksim Yaromin
 created: 2026-09-05
-updated: 2026-09-05
+task: task.write-the-readme-and-book-for-engineers
 ---
 
 # README and documentation editorial revision

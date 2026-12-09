@@ -1,13 +1,9 @@
 ---
-id: note.report-milestone-self-host-switch
-type: note
-state: retired
-title: Report: Milestone: self-host switch
-by: Maksim Yaromin
-via: claude-code
-from: task.milestone-self-host-switch
+title: "Report: Milestone: self-host switch"
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-08-29
-updated: 2026-08-29
+task: task.milestone-self-host-switch
 ---
 
 # m1 — Milestone: self-host switch (2026-08-29)

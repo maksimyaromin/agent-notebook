@@ -1,13 +1,9 @@
 ---
-id: note.report-spike-record-model
-type: note
-state: retired
-title: Report: Spike: record model
-by: Maksim Yaromin
-via: claude-code
-from: task.spike-record-model
+title: "Report: Spike: record model"
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-08-29
-updated: 2026-08-29
+task: task.spike-record-model
 ---
 
 # s2 — Spike: record model — report

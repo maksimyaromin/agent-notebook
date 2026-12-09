@@ -1,12 +1,8 @@
 ---
-id: note.report-close-the-behaviours-the-test
-type: note
-state: retired
-title: Report: Close the behaviours the test audit proved unguarded
-by: Maksim Yaromin
-from: task.close-the-behaviours-the-test-audit
+title: "Report: Close the behaviours the test audit proved unguarded"
+author: Maksim Yaromin
 created: 2026-09-02
-updated: 2026-09-05
+task: task.close-the-behaviours-the-test-audit
 ---
 
 # Report: closing the behaviours the test audit proved unguarded

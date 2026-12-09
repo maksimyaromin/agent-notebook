@@ -1,13 +1,10 @@
 ---
-id: task.readme-site-links
-type: task
-state: closed
 title: Link README to the documentation site
-by: Maksim Yaromin
-link: report README.md
+author: Maksim Yaromin
 created: 2026-09-05
-updated: 2026-09-05
 closed: 2026-09-05
+links:
+  - README.md
 ---
 
 Replace README documentation file links with the configured public site URLs and verify the routes against the local site output.

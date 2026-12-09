@@ -1,0 +1,1617 @@
+---
+source: crates/anb/tests/catalog.rs
+expression: "format!(\"{}\\n{}\\n{}\\n{}\\n{help}\\n\\n{}\\n\\n{}\\n\\n{}\\n\\n{}\\n\\n{}\",\nrendered(&report, Format::Full), rendered(&report, Format::Concise),\nrendered(&clean, Format::Full), replies(), wizard_texts(), session_texts(),\ncatalog::SKILL, storage_details(), ci_texts(),)"
+---
+       Fixed decision.order-delete-keeps-invoices
+             src/orders/order-api.ts -> src/orders/order-management.ts
+       Fixed decision.git-answers-in-one-second
+             checksum: 0e574e0c0e6a14d3
+       Fixed decision.payment-fallback-order
+             archived: superseded by decision.payment-falls-back-by-price
+warning[bad-config]: delivery.rules cannot be "lists"
+--> .agent-notebook/config.toml
+ = note: expected one of list, native and off; list applies
+ = help: correct the setting
+
+warning[bad-config]: delivery.deadline-ms cannot be "0"
+--> .agent-notebook/local/config.toml
+ = note: expected a whole number, 1 or more; 1000 applies
+ = help: correct the setting
+
+warning[bad-config]: messages.max-nearest-names cannot be "-1"
+--> .agent-notebook/local/config.toml
+ = note: expected a whole number, 0 or more; 3 applies
+ = help: correct the setting
+
+warning[bad-config]: session-start.rules-max-characters cannot be "50000000000"
+--> .agent-notebook/config.toml
+ = note: the number is too large; 10000 applies
+ = help: correct the setting
+
+warning[bad-config]: claude-config-dir cannot be "tools/claude"
+--> .agent-notebook/config.toml
+ = note: expected an absolute path or a path that starts with ~/
+ = help: correct the setting
+
+error[not-claude-config-dir]: ~/tools/claud is not Claude Code's configuration directory: it does not exist
+ |
+ = note: named by --claude-config-dir
+ = note: Claude Code creates .claude.json in its configuration directory when it starts
+ = help: correct the directory; `claude auth status` prints the one Claude Code uses as `configDirectory`
+
+error[not-claude-config-dir]: tools/claud is not Claude Code's configuration directory: it does not exist
+ |
+ = note: named by --claude-config-dir; the full path is /home/alice/tools/claud
+ = note: Claude Code creates .claude.json in its configuration directory when it starts
+ = help: correct the directory; `claude auth status` prints the one Claude Code uses as `configDirectory`
+
+error[not-claude-config-dir]: ~/tools/claud is not Claude Code's configuration directory: it is not a directory
+ |
+ = note: named by claude-config-dir in ~/.agent-notebook/config.toml
+ = note: Claude Code creates .claude.json in its configuration directory when it starts
+ = help: run `anb setup --global --rules native --claude-config-dir <DIR>` with the directory `claude auth status` prints as `configDirectory`
+
+error[not-claude-config-dir]: ~ is not Claude Code's configuration directory: it holds no .claude.json
+ |
+ = note: named by --claude-config-dir
+ = note: Claude Code creates .claude.json in its configuration directory when it starts
+ = help: correct the directory; `claude auth status` prints the one Claude Code uses as `configDirectory`
+
+error[not-claude-config-dir]: ~/.claude is not Claude Code's configuration directory: it holds no .claude.json
+ |
+ = note: the default configuration directory
+ = note: Claude Code creates ~/.claude.json when it starts
+ = help: start Claude Code once, or run `anb setup --global --rules native --claude-config-dir <DIR>` with the directory `claude auth status` prints as `configDirectory`
+
+warning[bad-config]: prompt.max-record is not a setting
+--> .agent-notebook/config.toml
+ = help: correct the setting
+
+warning[bad-config]: delivery.rules is set by the team and is ignored in local/config.toml
+--> .agent-notebook/local/config.toml
+ = help: set it in .agent-notebook/config.toml
+
+warning[bad-config]: format is ignored in an extended file
+--> .claude/skills/our-method/anb.toml
+ = help: set it in .agent-notebook/config.toml
+
+warning[bad-config]: claude-config-dir is ignored outside ~/.agent-notebook/config.toml
+--> .agent-notebook/config.toml
+ = help: remove it from this file; `anb setup --global --claude-config-dir <DIR>` sets the directory anb links into
+
+warning[bad-config]: claude-config-dir is ignored outside ~/.agent-notebook/config.toml
+--> team/anb.toml
+ = help: remove it from this file; `anb setup --global --claude-config-dir <DIR>` sets the directory anb links into
+
+warning[bad-config]: claude-config-dir is ignored outside ~/.agent-notebook/config.toml
+--> .agent-notebook/local/config.toml
+ = help: remove it from this file; `anb setup --global --claude-config-dir <DIR>` sets the directory anb links into
+
+warning[bad-config]: .claude/skills/review/anb.toml declares priority differently from .claude/skills/our-method/anb.toml
+--> .claude/skills/review/anb.toml
+ = note: the declaration in .claude/skills/review/anb.toml applies
+ = help: declare the field the same way in both files, or once in .agent-notebook/config.toml
+
+warning[bad-config]: .claude/skills/our-method/anb.toml is not found
+--> .claude/skills/our-method/anb.toml
+ = note: extends in .agent-notebook/config.toml names it
+ = help: correct the path in extends, or add the file
+
+warning[bad-config]: .agent-notebook/config.toml is not valid TOML
+--> .agent-notebook/config.toml:3
+ = note: reading stopped at line 3; no setting of this file applies
+ = help: correct the file
+
+warning[bad-config]: .agent-notebook/local/config.toml cannot be read
+--> .agent-notebook/local/config.toml
+ = help: make the file readable, then run the command again
+
+error[newer-format]: this notebook is format 3; this anb writes format 2
+ |
+ = help: install a newer anb
+
+error[version-too-old]: this notebook requires anb 0.12.0 or newer; running anb 0.11.4
+--> .agent-notebook/config.toml:2
+ = help: run `anb update 0.12.0`
+
+error[version-too-old]: this notebook requires anb 0.12.0 or newer; running anb 0.11.4
+--> .agent-notebook/config.toml:2
+ = help: install `@supolka/agent-notebook@0.12.0` with your package manager
+
+warning[version-too-old]: this notebook requires anb 0.12.0 or newer; running anb 0.11.4
+--> .agent-notebook/config.toml:2
+ = note: check results may differ with a newer anb
+ = help: run `anb update 0.12.0`, then repeat the check
+
+warning[version-too-old]: this notebook requires anb 0.12.0 or newer; running anb 0.11.4
+--> .agent-notebook/config.toml:2
+ = note: check results may differ with a newer anb
+ = help: install `@supolka/agent-notebook@0.12.0` with your package manager, then repeat the check
+
+warning[version-too-old]: this notebook requires anb 0.12.0 or newer; running anb 0.11.4
+ |
+ = help: run `anb update 0.12.0`
+
+warning[version-too-old]: this notebook requires anb 0.12.0 or newer; running anb 0.11.4
+ |
+ = help: install `@supolka/agent-notebook@0.12.0` with your package manager
+
+error[no-consent]: anb update requires `--yes` without a terminal or with `--json`
+ |
+ = help: run it at a terminal to be asked, or add `--yes` with a person's consent
+
+error[unknown-install]: anb update does not recognize this install
+ |
+ = note: this anb is /Users/bob/src/agent-notebook/target/release/anb
+ = help: install `@supolka/agent-notebook@0.12.0` with your package manager
+
+error[unsupported-update]: anb update does not update cached installs
+ |
+ = note: this anb is /home/alice/.bun/install/cache/.bunx-1000/@supolka/agent-notebook@0.10.0/node_modules/@supolka/agent-notebook-linux-arm64/bin/anb
+ = help: run `bunx --package @supolka/agent-notebook@0.12.0 anb`
+
+error[unsupported-update]: anb update does not update installs pinned by a lockfile
+--> /home/alice/shop/pnpm-lock.yaml
+ = note: this anb is /home/alice/shop/node_modules/.pnpm/@supolka+agent-notebook-linux-arm64@0.10.0/node_modules/@supolka/agent-notebook-linux-arm64/bin/anb
+ = help: install `@supolka/agent-notebook@0.12.0` with your package manager in /home/alice/shop
+
+error[unsupported-update]: anb update does not change mise configuration
+ |
+ = note: this anb is /home/alice/.local/share/mise/installs/npm-supolka-agent-notebook/0.10.0/node_modules/.mise/@supolka+agent-notebook-linux-arm64@0.10.0/node_modules/@supolka/agent-notebook-linux-arm64/bin/anb
+ = help: set the version of `@supolka/agent-notebook` to `0.12.0` in your mise configuration
+
+error[update-failed]: `pnpm add --global @supolka/agent-notebook@0.12.0` exited with code 1
+
+error[update-failed]: `pnpm add --global @supolka/agent-notebook@0.12.0` did not start
+ |
+ = note: No such file or directory (os error 2)
+
+error[update-failed]: `pnpm add --global @supolka/agent-notebook@0.12.0` was stopped before it exited
+
+error[shadowed]: `/usr/local/bin/anb --version` does not print anb 0.12.0
+ |
+ = note: /usr/local/bin/anb is the first anb on PATH
+
+warning[bad-config]: min-version cannot be "0.12"
+--> .agent-notebook/config.toml
+ = note: expected a version such as 0.12.0; no version is required
+ = help: correct the setting
+
+error[older-format]: this notebook is format 1
+ |
+ = help: `anb migrate --dry-run` shows what migration changes
+
+error[older-format]: this notebook is format 1
+ |
+ = help: `anb migrate --global --dry-run` shows what migration changes
+
+error[current-format]: this notebook is format 2 already
+ |
+ = help: `anb check` checks the notebook
+
+error[uncommitted-changes]: migration would change files that have uncommitted changes
+ |
+ = note: .agent-notebook/tasks/task.low-stock-warning.md
+ = note: .agent-notebook/tasks/task.price-every-item.md
+ = note: .agent-notebook/notes/note.cart-total.md
+ = note: and 2 more files
+ = help: commit these files first, so that git can undo what the migration changes in them
+
+error[no-repository]: .agent-notebook is not in a git repository
+ |
+ = help: put the project in a git repository and commit it first, so that git can undo what the migration changes in the committed files
+
+error[git-failed]: migration of .agent-notebook did not start because git failed, so anb cannot tell whether the files the migration changes are committed
+ |
+ = note: fatal: .git/index: index file smaller than expected
+ = help: run `git status` in the project to see what git reports; once it succeeds, run `anb migrate` again
+
+error[git-failed]: migration of .agent-notebook did not start because git failed, so anb cannot tell whether the files the migration changes are committed
+ |
+ = help: run `git status` in the project to see what git reports; once it succeeds, run `anb migrate` again
+
+error[no-repository]: /home/alice/shop is not in a git repository
+ |
+ = note: `--git-hook` writes the pre-push hook into the repository's git directory, so setup wrote nothing
+ = help: put the project in a git repository with `git init`, then run the same setup again; or run setup without `--git-hook`
+
+error[git-failed]: git failed in /home/alice/shop, so this command did nothing
+ |
+ = note: fatal: .git/index: index file smaller than expected
+ = help: run `git status` in the project to see what git reports; once it succeeds, run the command again
+
+error[git-failed]: git failed in /home/alice/shop, so this command did nothing
+ |
+ = note: git did not start: No such file or directory (os error 2)
+ = help: run `git status` in the project to see what git reports; once it succeeds, run the command again
+
+error[git-failed]: git failed in /home/alice/shop, so this command did nothing
+ |
+ = help: run `git status` in the project to see what git reports; once it succeeds, run the command again
+
+warning[git-failed-reading]: git failed in /home/alice/shop, so this answer was built from every file under it, ignored files included, and names no commit
+ |
+ = note: fatal: .git/index: index file smaller than expected
+ = help: run `git status` in the project to see what git reports; once it succeeds, run the command again
+
+warning[git-failed-reading]: git failed in /home/alice/shop, so this answer was built from every file under it, ignored files included, and names no commit
+ |
+ = note: git did not start: No such file or directory (os error 2)
+ = help: run `git status` in the project to see what git reports; once it succeeds, run the command again
+
+error[unfinished-migration]: .agent-notebook holds a migration of 0.10 that did not finish
+ |
+ = note: .agent-notebook/.migrations.tmp/00000002.json
+ = help: finish it with 0.10's `anb migrate`, which reads its journal, then migrate again
+
+error[copy-exists]: ~/.agent-notebook.format-1 exists already
+ |
+ = help: the migration copies the global notebook there before it writes; move the earlier copy aside
+
+error[no-notebook]: no notebook here
+ |
+ = note: looked for .agent-notebook in /home/dev/project and above
+ = help: `anb setup` creates one
+
+error[no-notebook]: no notebook here
+ |
+ = note: looked for /home/dev/project/project-notes
+ = help: `anb setup` creates one
+
+error[unreadable]: .agent-notebook/notes/note.cart-total.md cannot be read
+--> .agent-notebook/notes/note.cart-total.md
+ = note: Permission denied (os error 13)
+ = help: make the file readable, then run the command again
+
+error[unwritable]: reports/gl-code-quality-report.json cannot be written
+--> reports/gl-code-quality-report.json
+ = note: No such file or directory (os error 2)
+ = help: name a file in a directory that exists and can be written
+
+error[not-managed]: .claude/settings.json is not valid JSON
+ |
+ = help: add this by hand: {"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"anb hook --agent claude-code"}]}]}}
+
+error[not-managed]: the hooks in .claude/settings.json are not in the shape the harness documents
+ |
+ = help: add this by hand: {"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"anb hook --agent claude-code"}]}]}}
+
+error[skill-differs]: .claude/skills/anb/SKILL.md differs from what anb skill writes
+ |
+ = help: `anb skill .claude/skills/anb` writes it
+
+error[not-managed]: .claude/rules/agent-notebook exists and anb did not write it
+ |
+ = help: add this by hand: .claude/rules/agent-notebook -> ../../.agent-notebook/rules; or move the file away and run the command again
+
+error[unclosed-block]: AGENTS.md has the line <!-- agent-notebook:begin --> and no end line after it
+ |
+ = help: add the line <!-- agent-notebook:end --> where the block ends, or remove the line <!-- agent-notebook:begin -->, then run the command again
+
+error[no-frontmatter]: .agent-notebook/notes/note.cart-total.md does not begin with a frontmatter block
+--> .agent-notebook/notes/note.cart-total.md
+ = help: a record begins with a line of three hyphens, its fields, and a second line of three hyphens
+
+error[bad-frontmatter]: the frontmatter is not a list of fields
+ --> .agent-notebook/notes/note.cart-total.md:2:8
+  |
+2 | line 02 of the record, long enough to underline any part of it that a sample names
+  |        ^^^^^^^^^^^^^^^^^^^^ expected a value in double quotes
+  |
+  = help: write the value in double quotes
+
+error[bad-name]: .agent-notebook/notes/Cart Total.md is not named <word>.<slug>.md
+--> .agent-notebook/notes/Cart Total.md
+ = help: rename the file; a name is lowercase letters, digits and hyphens after one dot
+
+error[duplicate-name]: two records are named note.cart-total
+--> .agent-notebook/notes/note.cart-total.md
+ = note: .agent-notebook/notes/note.cart-total.md
+ = note: .agent-notebook/archive/notes/note.cart-total.md
+ = help: rename one; a name is unique across the working set, the archive and local
+
+error[local-reference]: a committed record refers to note.my-draft, which exists only under local/
+ --> .agent-notebook/notes/note.cart-total.md:6:5
+  |
+6 | line 06 of the record, long enough to underline any part of it that a sample names
+  |     ^^^^^^^^^^^^^
+  |
+  = help: add the target to the shared notebook, or remove the reference
+
+error[missing-field]: the record has no author
+--> .agent-notebook/notes/note.cart-total.md
+ = help: add the field; `anb add` writes it
+
+error[bad-value]: created cannot be "03.11.2026"
+ --> .agent-notebook/notes/note.cart-total.md:4:10
+  |
+4 | line 04 of the record, long enough to underline any part of it that a sample names
+  |          ^^^^^^^^^^ expected a date as YYYY-MM-DD
+  |
+  = help: correct the value
+
+error[bad-value]: priority cannot be "urgent"
+ --> .agent-notebook/tasks/task.abandoned-cart-loses-discount.md:9:11
+  |
+9 | line 09 of the record, long enough to underline any part of it that a sample names
+  |           ^^^^^^ expected one of 1, 2 and 3
+  |
+  = help: use one of these values, or add this one to the values of [fields.priority] in .agent-notebook/config.toml
+
+error[unknown-field]: `priorty` is not a field
+ --> .agent-notebook/tasks/task.abandoned-cart-loses-discount.md:9:1
+  |
+9 | line 09 of the record, long enough to underline any part of it that a sample names
+  | ^^^^^^^ neither built in nor declared in config.toml
+  |
+  = help: a declared field has a similar name: `priority`
+
+error[unknown-field]: `titel` is not a field
+ --> .agent-notebook/tasks/task.abandoned-cart-loses-discount.md:3:1
+  |
+3 | line 03 of the record, long enough to underline any part of it that a sample names
+  | ^^^^^^ neither built in nor declared in config.toml
+  |
+  = help: a built-in field has a similar name: `title`
+
+error[unknown-field]: `estimate` is not a field
+  --> .agent-notebook/tasks/task.abandoned-cart-loses-discount.md:10:1
+   |
+10 | line 10 of the record, long enough to underline any part of it that a sample names
+   | ^^^^^^^^ neither built in nor declared in config.toml
+   |
+   = help: declare it under [fields.estimate] in .agent-notebook/config.toml
+
+error[misplaced-field]: a note has no branch field
+ --> .agent-notebook/notes/note.cart-total.md:5:1
+  |
+5 | line 05 of the record, long enough to underline any part of it that a sample names
+  | ^^^^^^
+  |
+  = help: remove it
+
+error[misplaced-field]: a note has no priority field
+ --> .agent-notebook/notes/note.cart-total.md:5:1
+  |
+5 | line 05 of the record, long enough to underline any part of it that a sample names
+  | ^^^^^^^^
+  |
+  = note: priority is declared for task
+  = help: remove it, or declare it for this type in config.toml
+
+error[missing-record]: no record is named task.check-asks-git-for-renames
+ --> .agent-notebook/decisions/decision.git-answers-in-one-second.md:6:7
+  |
+6 | line 06 of the record, long enough to underline any part of it that a sample names
+  |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: correct the name, or remove the reference
+
+warning[missing-mention]: the body mentions note.order-ledger, and no record has that name
+ --> .agent-notebook/notes/note.cart-total.md:7:14
+  |
+7 | line 07 of the record, long enough to underline any part of it that a sample names
+  |              ^^^^^^^^^^^^^^^^^
+  |
+  = help: correct the name, or put it in backticks if it is a quotation
+
+warning[missing-link]: the linked path does not exist
+ --> .agent-notebook/notes/note.cart-total.md:6:5
+  |
+6 | line 06 of the record, long enough to underline any part of it that a sample names
+  |     ^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: correct the path, or remove the link
+
+error[cycle]: task forms a cycle
+ --> .agent-notebook/tasks/task.abandoned-cart-loses-discount.md:5:7
+  |
+5 | line 05 of the record, long enough to underline any part of it that a sample names
+  |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: task.abandoned-cart-loses-discount -> task.price-every-item -> task.abandoned-cart-loses-discount
+  = help: remove one of these references
+
+error[superseded]: the record is superseded by decision.payment-falls-back-by-price and is still in the working set
+--> .agent-notebook/decisions/decision.payment-fallback-order.md
+ = help: `anb check --fix` archives it
+
+error[superseded-twice]: decision.payment-fallback-order is superseded by two records
+ --> .agent-notebook/decisions/decision.payment-falls-back-by-price.md:6:13
+  |
+6 | line 06 of the record, long enough to underline any part of it that a sample names
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+ ::: .agent-notebook/decisions/decision.payment-falls-back-by-latency.md:6:13
+  |
+6 | line 06 of the record, long enough to underline any part of it that a sample names
+  |             ---------------------------- superseded here as well
+  |
+  = help: decide between them, then write one decision that supersedes both, or archive one
+
+error[bad-binding]: this is not a binding
+ --> .agent-notebook/notes/note.cart-total.md:7:5
+  |
+7 | line 07 of the record, long enough to underline any part of it that a sample names
+  |     ^^^^^^^^^^^^ expected a path or a pattern, or a mapping with `path` and `checksum`
+  |
+  = help: `anb bind` writes a binding
+
+error[bad-binding]: the pattern ends in a slash
+ --> .agent-notebook/notes/note.cart-total.md:7:5
+  |
+7 | line 07 of the record, long enough to underline any part of it that a sample names
+  |     ^^^^^^^^^^^^^^^ a directory is written src/cart/**
+  |
+  = help: `anb check --fix` rewrites it
+
+error[bad-binding]: a URL is not a binding
+ --> .agent-notebook/notes/note.cart-total.md:7:5
+  |
+7 | line 07 of the record, long enough to underline any part of it that a sample names
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ a URL belongs in links
+  |
+  = help: move it to links
+
+error[rule-with-lines]: a rule is bound to lines
+ --> .agent-notebook/rules/decision.order-delete-keeps-invoices.md:7:13
+  |
+7 | line 07 of the record, long enough to underline any part of it that a sample names
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ a rule's paths are patterns
+  |
+  = help: bind the rule to the file, or write the statement as a decision
+
+error[no-checksum]: the binding has no checksum
+ --> .agent-notebook/decisions/decision.git-answers-in-one-second.md:8:5
+  |
+8 | line 08 of the record, long enough to underline any part of it that a sample names
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ lines without a checksum
+  |
+  = help: `anb check --fix` computes it and writes `path` and `checksum`
+
+error[moved]: the bound file was renamed
+ --> .agent-notebook/rules/decision.order-delete-keeps-invoices.md:7:5
+  |
+7 | line 07 of the record, long enough to underline any part of it that a sample names
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ now src/orders/order-management.ts
+  |
+  = note: renamed in 5b1f3c8a2 (Alice Baker, 2026-10-26), 70% similar
+  = help: `anb check --fix` rewrites the path; read the rule first if the rename changed what it covers
+
+error[moved]: the bound directory was renamed
+ --> .agent-notebook/notes/note.cart-total.md:7:5
+  |
+7 | line 07 of the record, long enough to underline any part of it that a sample names
+  |     ^^^^^^^^^^^^^^^^^^ now src/billing/**
+  |
+  = note: renamed in 5b1f3c8a2 (Alice Baker, 2026-10-26), 70% similar
+  = help: `anb check --fix` rewrites the path; read the note first if the rename changed what it covers
+
+error[moved]: the bound lines are in another file
+ --> .agent-notebook/decisions/decision.git-answers-in-one-second.md:8:11
+  |
+8 | line 08 of the record, long enough to underline any part of it that a sample names
+  |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ now crates/anb/src/process.rs#L1-L7
+  |
+  = help: `anb check --fix` rewrites the binding
+
+error[moved]: the bound lines are in 5 files
+ --> .agent-notebook/decisions/decision.git-answers-in-one-second.md:8:11
+  |
+8 | line 08 of the record, long enough to underline any part of it that a sample names
+  |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: crates/anb/src/hook.rs#L10-L16
+  = note: crates/anb/src/process.rs#L1-L7
+  = note: crates/anb/src/setup.rs#L40-L46
+  = note: and 2 more places
+  = help: `anb bind decision.git-answers-in-one-second '<file>#L<first>-L<last>' --replace crates/anb/src/git.rs#L29-L35` names the right one
+
+error[modified]: the bound lines have changed
+ --> .agent-notebook/decisions/decision.git-answers-in-one-second.md:9:15
+  |
+8 | line 08 of the record, long enough to underline any part of it that a sample names
+9 | line 09 of the record, long enough to underline any part of it that a sample names
+  |               ^^^^^^^^^^^^^^^^ no lines in the repository have this checksum
+  |
+  = note: crates/anb/src/git.rs changed in 1 commit since the decision was written: 4be1a07 (Alice Baker, 2026-12-09) raise the git deadline to five seconds
+  = help: `git diff 9c41d2e HEAD -- crates/anb/src/git.rs` shows the change
+  = help: if the decision still holds, run `anb bind decision.git-answers-in-one-second 'crates/anb/src/git.rs#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
+
+error[modified]: the bound lines have changed, and their file was renamed
+ --> .agent-notebook/decisions/decision.git-answers-in-one-second.md:9:15
+  |
+8 | line 08 of the record, long enough to underline any part of it that a sample names
+9 | line 09 of the record, long enough to underline any part of it that a sample names
+  |               ^^^^^^^^^^^^^^^^ now in crates/anb/src/process.rs; no lines have this checksum
+  |
+  = note: renamed in 51c0e2a
+  = note: crates/anb/src/process.rs changed in 5 commits since the decision was written: 4be1a07 (Alice Baker, 2026-12-09) raise the git deadline to five seconds; 51c0e2a (Alice Baker, 2026-12-05) rename git.rs; 3f1aa20 (Bob Carter, 2026-12-04) poll every millisecond; and 2 more commits
+  = help: `git diff 9c41d2e HEAD -- crates/anb/src/process.rs` shows the change
+  = help: if the decision still holds, run `anb bind decision.git-answers-in-one-second 'crates/anb/src/process.rs#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
+
+error[modified]: the bound lines have changed
+ --> .agent-notebook/decisions/decision.git-answers-in-one-second.md:9:15
+  |
+8 | line 08 of the record, long enough to underline any part of it that a sample names
+9 | line 09 of the record, long enough to underline any part of it that a sample names
+  |               ^^^^^^^^^^^^^^^^ no lines in the repository have this checksum
+  |
+  = note: history is not available here, so the commit is not named
+  = help: if the decision still holds, run `anb bind decision.git-answers-in-one-second 'crates/anb/src/git.rs#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
+
+error[deleted]: the bound file no longer exists
+ --> .agent-notebook/notes/note.cart-total.md:7:5
+  |
+7 | line 07 of the record, long enough to underline any part of it that a sample names
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ deleted in 7d02c1e (Bob Carter, 2026-11-20)
+  |
+  = help: bind the note to the code that replaced the file, or archive the note
+
+error[deleted]: the bound file no longer exists
+ --> .agent-notebook/notes/note.cart-total.md:7:5
+  |
+7 | line 07 of the record, long enough to underline any part of it that a sample names
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: history is not available here, so the commit is not named
+  = help: bind the note to the code that replaced the file, or archive the note
+
+error[deleted]: the pattern matches no file
+ --> .agent-notebook/rules/decision.order-delete-keeps-invoices.md:7:5
+  |
+7 | line 07 of the record, long enough to underline any part of it that a sample names
+  |     ^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: correct the pattern, or archive the rule
+
+error[rules-over-limit]: the titles of the rules without paths total 4,212 characters; the limit is 4,000
+--> .agent-notebook/rules/
+ = note: 68 rules have no paths, so every session lists all of them
+ = help: bind a rule to the paths it concerns, archive a rule that no longer applies, or raise session-start.rules-max-characters in .agent-notebook/config.toml
+
+error[rules-over-limit]: the titles of the rules without paths total 4,212 characters; the limit is 4,000
+--> .agent-notebook/rules/
+ = note: 1 rule has no paths, so every session lists it
+ = help: bind a rule to the paths it concerns, archive a rule that no longer applies, or raise session-start.rules-max-characters in .agent-notebook/config.toml
+
+warning[shared-branch]: task.price-every-item names the branch fix/abandoned-cart-discount as well
+ --> .agent-notebook/tasks/task.abandoned-cart-loses-discount.md:7:9
+  |
+7 | line 07 of the record, long enough to underline any part of it that a sample names
+  |         ^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: a session on this branch cannot tell which task is current; remove the branch from one
+
+error[no-author]: no author
+ |
+ = note: git user.name is not set and ANB_AUTHOR is empty
+ = help: run `git config user.name "<your name>"`
+
+error[no-record]: no record is named decision.git-answers-in-one-seconds
+ |
+ = note: decision.git-answers-in-one-second
+ = note: decision.git-asks-for-renames
+ = note: note.git-history
+ = help: `anb list <text>` finds records
+
+error[duplicate-name]: a record named note.cart-total exists
+ |
+ = note: .agent-notebook/notes/note.cart-total.md
+ = help: choose another title, or pass --name
+
+error[archived]: decision.payment-fallback-order is in the archive
+ |
+ = note: .agent-notebook/archive/decisions/decision.payment-fallback-order.md
+ = help: `anb restore decision.payment-fallback-order` brings it back to the working set
+
+error[not-a-task]: note.cart-total is a note
+ |
+ = help: this command takes a task
+
+error[no-paths]: a task has no paths
+ |
+ = help: name the code with --link; the task's branch and commits say what it changed
+
+error[undeclared-field]: `priority` is not a declared field
+ |
+ = note: the declared fields for a task: blocked-by and hold
+ = help: declare it under [fields.priority] in .agent-notebook/config.toml
+
+error[undeclared-field]: `priority` is not a declared field
+ |
+ = note: no field is declared for a note
+ = help: declare it under [fields.priority] in ~/.agent-notebook/config.toml
+
+error[no-path]: src/constants.ts does not exist
+ |
+ = help: a path is written from the root of the repository
+
+error[no-match]: the pattern src/shop/** matches no file
+ |
+ = help: correct the pattern; it is matched against the files git lists
+
+error[outside]: ../elsewhere.rs is outside the repository
+ |
+ = help: bind a file of the repository, written from its root
+
+error[outside]: .agent-notebook/config.toml is inside .agent-notebook/
+ |
+ = help: a record names another record in links
+
+error[bad-range]: crates/anb/src/git.rs has 122 lines; the range is L120-L125
+ |
+ = help: bind lines the file has
+
+error[bad-range]: lines 4-6 of src/lib.rs are blank
+ |
+ = help: bind lines that hold text
+
+error[ambiguous-lines]: lines 1-1 of src/lib.rs occur 2 times in the file
+ |
+ = help: bind a wider range
+
+error[not-text]: anb cannot bind lines of assets/logo.png
+ |
+ = note: it contains a zero byte
+ = help: bind the file without lines
+
+error[rule-with-lines]: a rule is bound to patterns, and this binding has lines
+ |
+ = help: bind the rule to the file, or add a decision
+
+error[ambiguous-binding]: decision.git-answers-in-one-second has 2 failing bindings to crates/anb/src/git.rs
+ |
+ = note: crates/anb/src/git.rs#L29-L35
+ = note: crates/anb/src/git.rs#L40-L41
+ = help: pass --replace with the lines of the one to replace
+
+error[ambiguous-binding]: decision.git-answers-in-one-second has 2 bindings to crates/anb/src/git.rs
+ |
+ = note: crates/anb/src/git.rs#L29-L35
+ = note: crates/anb/src/git.rs#L40-L41
+ = help: name the binding with its lines
+
+error[no-binding]: decision.git-answers-in-one-second is not bound to crates/anb/src/lib.rs
+ |
+ = note: crates/anb/src/git.rs#L29-L35
+ = help: `anb show decision.git-answers-in-one-second` prints its bindings
+
+error[bad-binding]: a URL is not a binding
+ |
+ = help: pass it with --link
+
+error[bad-binding]: crates/anb/src/git.rs#Lx is not a binding
+ |
+ = help: pass a path or a pattern, and #L<first>-L<last> after a path for lines
+
+error[bad-name]: "???" gives no name
+ |
+ = help: pass --name with lowercase letters, digits and hyphens
+
+error[bad-value]: tags cannot be "billing,cart"
+ |
+ = note: expected one word of lowercase letters, digits and hyphens
+ = help: pass each tag with its own --tag
+
+error[no-task]: no current task
+ |
+ = help: `anb start <task>` sets it, or pass --task
+
+error[ambiguous-task]: 2 open tasks name the branch fix/cart
+ |
+ = note: task.abandoned-cart-loses-discount
+ = note: task.price-rounding
+ = help: run `anb start` with one of these names
+
+error[ambiguous-task]: 2 open tasks match "stock warning"
+ |
+ = note: task.low-stock-warning-follows-the-current-stock: The low stock warning follows the current stock alone
+ = note: task.stock-warning-email-per-warehouse: The stock warning email is sent per warehouse
+ = help: run `anb start` with one of these names
+
+error[closed-task]: task.abandoned-cart-loses-discount is closed
+ |
+ = note: .agent-notebook/archive/tasks/task.abandoned-cart-loses-discount.md
+ = help: `anb show task.abandoned-cart-loses-discount` prints it; `anb restore task.abandoned-cart-loses-discount` reopens it
+
+error[not-archived]: decision.order-delete-keeps-invoices is not in the archive
+ |
+ = note: .agent-notebook/rules/decision.order-delete-keeps-invoices.md
+ = help: `anb show decision.order-delete-keeps-invoices` prints it
+
+error[no-outcome]: a task is closed with an outcome
+ |
+ = help: pass --outcome "<how it ended>"
+
+error[local-reference]: 2 committed records refer to decision.search-vendor-shortlist
+ |
+ = note: task.choose-a-search-vendor names it in links
+ = note: decision.search-index-is-rebuilt-nightly mentions it in its body
+ = help: move those records in the same command, or remove the references
+
+error[local-reference]: note.vendor-quote-for-search refers to task.compare-search-vendors, which exists only under local/
+ |
+ = help: move both: `anb move note.vendor-quote-for-search task.compare-search-vendors --shared`
+
+error[local-reference]: note.vendor-quote-for-search refers to 2 records that exist only under local/
+ |
+ = note: task.compare-search-vendors
+ = note: note.vendor-contacts
+ = help: move them together: `anb move note.vendor-quote-for-search task.compare-search-vendors note.vendor-contacts --shared`
+
+error[local-reference]: note.vendor-quote-for-search refers to a file under local/
+ |
+ = note: .agent-notebook/local/files/task.compare-search-vendors/quote.pdf
+ = help: remove the reference; a committed record cannot refer to a file under local/
+
+error[project-reference]: decision.prices-follow-the-supplier is bound to paths of this repository
+ |
+ = note: src/cart/cart-total.ts
+ = help: the global notebook stands in no repository; keep the record here, or remove its paths first
+
+error[project-reference]: decision.emails-are-in-english refers to task.translate-the-emails, a record of this project
+ |
+ = help: move those records in the same command, or remove the references
+
+error[project-reference]: decision.emails-are-in-english refers to 2 records of the global notebook
+ |
+ = note: note.email-style
+ = note: decision.emails-in-any-language
+ = help: move those records in the same command, or remove the references
+
+error[project-reference]: 1 record of this project refers to decision.emails-are-in-english
+ |
+ = note: task.translate-the-emails names it in task
+ = help: move those records in the same command, or remove the references
+
+error[project-reference]: 2 records of the global notebook refer to decision.emails-are-in-english
+ |
+ = note: note.email-style names it in links
+ = note: decision.emails-in-any-language names it in supersedes
+ = help: move those records in the same command, or remove the references
+
+error[duplicate-name]: a record named decision.emails-are-in-english exists
+ |
+ = note: ~/.agent-notebook/archive/decisions/decision.emails-are-in-english.md
+ = help: keep the record where it is
+
+     Summary 19,526 records, 1 binding: 113 errors, 25 warnings
+             6 errors can be fixed with `anb check --fix`
+
+       Fixed decision.order-delete-keeps-invoices
+             src/orders/order-api.ts -> src/orders/order-management.ts
+       Fixed decision.git-answers-in-one-second
+             checksum: 0e574e0c0e6a14d3
+       Fixed decision.payment-fallback-order
+             archived: superseded by decision.payment-falls-back-by-price
+.agent-notebook/config.toml: warning[bad-config] delivery.rules cannot be "lists"
+.agent-notebook/local/config.toml: warning[bad-config] delivery.deadline-ms cannot be "0"
+.agent-notebook/local/config.toml: warning[bad-config] messages.max-nearest-names cannot be "-1"
+.agent-notebook/config.toml: warning[bad-config] session-start.rules-max-characters cannot be "50000000000"
+.agent-notebook/config.toml: warning[bad-config] claude-config-dir cannot be "tools/claude"
+error[not-claude-config-dir] ~/tools/claud is not Claude Code's configuration directory: it does not exist
+error[not-claude-config-dir] tools/claud is not Claude Code's configuration directory: it does not exist
+error[not-claude-config-dir] ~/tools/claud is not Claude Code's configuration directory: it is not a directory
+error[not-claude-config-dir] ~ is not Claude Code's configuration directory: it holds no .claude.json
+error[not-claude-config-dir] ~/.claude is not Claude Code's configuration directory: it holds no .claude.json
+.agent-notebook/config.toml: warning[bad-config] prompt.max-record is not a setting
+.agent-notebook/local/config.toml: warning[bad-config] delivery.rules is set by the team and is ignored in local/config.toml
+.claude/skills/our-method/anb.toml: warning[bad-config] format is ignored in an extended file
+.agent-notebook/config.toml: warning[bad-config] claude-config-dir is ignored outside ~/.agent-notebook/config.toml
+team/anb.toml: warning[bad-config] claude-config-dir is ignored outside ~/.agent-notebook/config.toml
+.agent-notebook/local/config.toml: warning[bad-config] claude-config-dir is ignored outside ~/.agent-notebook/config.toml
+.claude/skills/review/anb.toml: warning[bad-config] .claude/skills/review/anb.toml declares priority differently from .claude/skills/our-method/anb.toml
+.claude/skills/our-method/anb.toml: warning[bad-config] .claude/skills/our-method/anb.toml is not found
+.agent-notebook/config.toml:3: warning[bad-config] .agent-notebook/config.toml is not valid TOML
+.agent-notebook/local/config.toml: warning[bad-config] .agent-notebook/local/config.toml cannot be read
+error[newer-format] this notebook is format 3; this anb writes format 2
+.agent-notebook/config.toml:2: error[version-too-old] this notebook requires anb 0.12.0 or newer; running anb 0.11.4
+.agent-notebook/config.toml:2: error[version-too-old] this notebook requires anb 0.12.0 or newer; running anb 0.11.4
+.agent-notebook/config.toml:2: warning[version-too-old] this notebook requires anb 0.12.0 or newer; running anb 0.11.4
+.agent-notebook/config.toml:2: warning[version-too-old] this notebook requires anb 0.12.0 or newer; running anb 0.11.4
+warning[version-too-old] this notebook requires anb 0.12.0 or newer; running anb 0.11.4
+warning[version-too-old] this notebook requires anb 0.12.0 or newer; running anb 0.11.4
+error[no-consent] anb update requires `--yes` without a terminal or with `--json`
+error[unknown-install] anb update does not recognize this install
+error[unsupported-update] anb update does not update cached installs
+/home/alice/shop/pnpm-lock.yaml: error[unsupported-update] anb update does not update installs pinned by a lockfile
+error[unsupported-update] anb update does not change mise configuration
+error[update-failed] `pnpm add --global @supolka/agent-notebook@0.12.0` exited with code 1
+error[update-failed] `pnpm add --global @supolka/agent-notebook@0.12.0` did not start
+error[update-failed] `pnpm add --global @supolka/agent-notebook@0.12.0` was stopped before it exited
+error[shadowed] `/usr/local/bin/anb --version` does not print anb 0.12.0
+.agent-notebook/config.toml: warning[bad-config] min-version cannot be "0.12"
+error[older-format] this notebook is format 1
+error[older-format] this notebook is format 1
+error[current-format] this notebook is format 2 already
+error[uncommitted-changes] migration would change files that have uncommitted changes
+error[no-repository] .agent-notebook is not in a git repository
+error[git-failed] migration of .agent-notebook did not start because git failed, so anb cannot tell whether the files the migration changes are committed
+error[git-failed] migration of .agent-notebook did not start because git failed, so anb cannot tell whether the files the migration changes are committed
+error[no-repository] /home/alice/shop is not in a git repository
+error[git-failed] git failed in /home/alice/shop, so this command did nothing
+error[git-failed] git failed in /home/alice/shop, so this command did nothing
+error[git-failed] git failed in /home/alice/shop, so this command did nothing
+warning[git-failed-reading] git failed in /home/alice/shop, so this answer was built from every file under it, ignored files included, and names no commit
+warning[git-failed-reading] git failed in /home/alice/shop, so this answer was built from every file under it, ignored files included, and names no commit
+error[unfinished-migration] .agent-notebook holds a migration of 0.10 that did not finish
+error[copy-exists] ~/.agent-notebook.format-1 exists already
+error[no-notebook] no notebook here
+error[no-notebook] no notebook here
+.agent-notebook/notes/note.cart-total.md: error[unreadable] .agent-notebook/notes/note.cart-total.md cannot be read
+reports/gl-code-quality-report.json: error[unwritable] reports/gl-code-quality-report.json cannot be written
+error[not-managed] .claude/settings.json is not valid JSON
+error[not-managed] the hooks in .claude/settings.json are not in the shape the harness documents
+error[skill-differs] .claude/skills/anb/SKILL.md differs from what anb skill writes
+error[not-managed] .claude/rules/agent-notebook exists and anb did not write it
+error[unclosed-block] AGENTS.md has the line <!-- agent-notebook:begin --> and no end line after it
+.agent-notebook/notes/note.cart-total.md: error[no-frontmatter] .agent-notebook/notes/note.cart-total.md does not begin with a frontmatter block
+.agent-notebook/notes/note.cart-total.md:2:8: error[bad-frontmatter] the frontmatter is not a list of fields
+.agent-notebook/notes/Cart Total.md: error[bad-name] .agent-notebook/notes/Cart Total.md is not named <word>.<slug>.md
+.agent-notebook/notes/note.cart-total.md: error[duplicate-name] two records are named note.cart-total
+.agent-notebook/notes/note.cart-total.md:6:5: error[local-reference] a committed record refers to note.my-draft, which exists only under local/
+.agent-notebook/notes/note.cart-total.md: error[missing-field] the record has no author
+.agent-notebook/notes/note.cart-total.md:4:10: error[bad-value] created cannot be "03.11.2026"
+.agent-notebook/tasks/task.abandoned-cart-loses-discount.md:9:11: error[bad-value] priority cannot be "urgent"
+.agent-notebook/tasks/task.abandoned-cart-loses-discount.md:9:1: error[unknown-field] `priorty` is not a field
+.agent-notebook/tasks/task.abandoned-cart-loses-discount.md:3:1: error[unknown-field] `titel` is not a field
+.agent-notebook/tasks/task.abandoned-cart-loses-discount.md:10:1: error[unknown-field] `estimate` is not a field
+.agent-notebook/notes/note.cart-total.md:5:1: error[misplaced-field] a note has no branch field
+.agent-notebook/notes/note.cart-total.md:5:1: error[misplaced-field] a note has no priority field
+.agent-notebook/decisions/decision.git-answers-in-one-second.md:6:7: error[missing-record] no record is named task.check-asks-git-for-renames
+.agent-notebook/notes/note.cart-total.md:7:14: warning[missing-mention] the body mentions note.order-ledger, and no record has that name
+.agent-notebook/notes/note.cart-total.md:6:5: warning[missing-link] the linked path does not exist
+.agent-notebook/tasks/task.abandoned-cart-loses-discount.md:5:7: error[cycle] task forms a cycle
+.agent-notebook/decisions/decision.payment-fallback-order.md: error[superseded] the record is superseded by decision.payment-falls-back-by-price and is still in the working set
+.agent-notebook/decisions/decision.payment-falls-back-by-price.md:6:13: error[superseded-twice] decision.payment-fallback-order is superseded by two records
+.agent-notebook/notes/note.cart-total.md:7:5: error[bad-binding] this is not a binding
+.agent-notebook/notes/note.cart-total.md:7:5: error[bad-binding] the pattern ends in a slash
+.agent-notebook/notes/note.cart-total.md:7:5: error[bad-binding] a URL is not a binding
+.agent-notebook/rules/decision.order-delete-keeps-invoices.md:7:13: error[rule-with-lines] a rule is bound to lines
+.agent-notebook/decisions/decision.git-answers-in-one-second.md:8:5: error[no-checksum] the binding has no checksum
+.agent-notebook/rules/decision.order-delete-keeps-invoices.md:7:5: error[moved] the bound file was renamed to src/orders/order-management.ts
+.agent-notebook/notes/note.cart-total.md:7:5: error[moved] the bound directory was renamed to src/billing/**
+.agent-notebook/decisions/decision.git-answers-in-one-second.md:8:11: error[moved] the bound lines are in crates/anb/src/process.rs#L1-L7
+.agent-notebook/decisions/decision.git-answers-in-one-second.md:8:11: error[moved] the bound lines are in 5 files
+.agent-notebook/decisions/decision.git-answers-in-one-second.md:9:15: error[modified] the bound lines have changed
+.agent-notebook/decisions/decision.git-answers-in-one-second.md:9:15: error[modified] the bound lines have changed, and their file was renamed
+.agent-notebook/decisions/decision.git-answers-in-one-second.md:9:15: error[modified] the bound lines have changed
+.agent-notebook/notes/note.cart-total.md:7:5: error[deleted] the bound file no longer exists
+.agent-notebook/notes/note.cart-total.md:7:5: error[deleted] the bound file no longer exists
+.agent-notebook/rules/decision.order-delete-keeps-invoices.md:7:5: error[deleted] the pattern matches no file
+.agent-notebook/rules/: error[rules-over-limit] the titles of the rules without paths total 4,212 characters; the limit is 4,000
+.agent-notebook/rules/: error[rules-over-limit] the titles of the rules without paths total 4,212 characters; the limit is 4,000
+.agent-notebook/tasks/task.abandoned-cart-loses-discount.md:7:9: warning[shared-branch] task.price-every-item names the branch fix/abandoned-cart-discount as well
+error[no-author] no author
+error[no-record] no record is named decision.git-answers-in-one-seconds
+error[duplicate-name] a record named note.cart-total exists
+error[archived] decision.payment-fallback-order is in the archive
+error[not-a-task] note.cart-total is a note
+error[no-paths] a task has no paths
+error[undeclared-field] `priority` is not a declared field
+error[undeclared-field] `priority` is not a declared field
+error[no-path] src/constants.ts does not exist
+error[no-match] the pattern src/shop/** matches no file
+error[outside] ../elsewhere.rs is outside the repository
+error[outside] .agent-notebook/config.toml is inside .agent-notebook/
+error[bad-range] crates/anb/src/git.rs has 122 lines; the range is L120-L125
+error[bad-range] lines 4-6 of src/lib.rs are blank
+error[ambiguous-lines] lines 1-1 of src/lib.rs occur 2 times in the file
+error[not-text] anb cannot bind lines of assets/logo.png
+error[rule-with-lines] a rule is bound to patterns, and this binding has lines
+error[ambiguous-binding] decision.git-answers-in-one-second has 2 failing bindings to crates/anb/src/git.rs
+error[ambiguous-binding] decision.git-answers-in-one-second has 2 bindings to crates/anb/src/git.rs
+error[no-binding] decision.git-answers-in-one-second is not bound to crates/anb/src/lib.rs
+error[bad-binding] a URL is not a binding
+error[bad-binding] crates/anb/src/git.rs#Lx is not a binding
+error[bad-name] "???" gives no name
+error[bad-value] tags cannot be "billing,cart"
+error[no-task] no current task
+error[ambiguous-task] 2 open tasks name the branch fix/cart
+error[ambiguous-task] 2 open tasks match "stock warning"
+error[closed-task] task.abandoned-cart-loses-discount is closed
+error[not-archived] decision.order-delete-keeps-invoices is not in the archive
+error[no-outcome] a task is closed with an outcome
+error[local-reference] 2 committed records refer to decision.search-vendor-shortlist
+error[local-reference] note.vendor-quote-for-search refers to task.compare-search-vendors, which exists only under local/
+error[local-reference] note.vendor-quote-for-search refers to 2 records that exist only under local/
+error[local-reference] note.vendor-quote-for-search refers to a file under local/
+error[project-reference] decision.prices-follow-the-supplier is bound to paths of this repository
+error[project-reference] decision.emails-are-in-english refers to task.translate-the-emails, a record of this project
+error[project-reference] decision.emails-are-in-english refers to 2 records of the global notebook
+error[project-reference] 1 record of this project refers to decision.emails-are-in-english
+error[project-reference] 2 records of the global notebook refer to decision.emails-are-in-english
+error[duplicate-name] a record named decision.emails-are-in-english exists
+     Summary 19,526 records, 1 binding: 113 errors, 25 warnings
+             6 errors can be fixed with `anb check --fix`
+
+warning[bad-config]: delivery.rules cannot be "lists"
+--> .agent-notebook/config.toml
+ = note: expected one of list, native and off; list applies
+ = help: correct the setting
+
+     Summary 1 record, 0 bindings: 0 errors, 1 warning
+
+       Wrote .claude/skills/anb
+   Installed anb 0.12.0
+             path: /Users/alice/.nvm/versions/node/v24.22.1/bin/anb
+   Installed anb 0.12.0
+             path: /Users/alice/.nvm/versions/node/v24.22.1/bin/anb
+        Next anb add note 'Retries reuse the invoice key'
+   Unchanged anb 0.12.0
+             this notebook requires anb 0.12.0 or newer
+   Unchanged anb 0.12.0
+       Added decision.git-answers-in-one-second
+             .agent-notebook/decisions/decision.git-answers-in-one-second.md
+             author: Alice Baker (git user.name)
+             task: task.check-asks-git-for-renames
+       Bound crates/anb/src/git.rs#L29-L35
+             checksum: 0e574e0c0e6a14d3
+    Archived decision.git-waits-for-ever
+       Added note.built-by-the-pipeline
+             .agent-notebook/notes/note.built-by-the-pipeline.md
+             author: Release Pipeline (ANB_AUTHOR)
+       Bound src/cart/**
+       Bound decision.git-answers-in-one-second
+             path: crates/anb/src/git.rs#L29-L35
+             checksum: 0ac859eabf68986d
+             replaces checksum: 0e574e0c0e6a14d3
+       Bound decision.git-answers-in-one-second
+             path: crates/anb/src/process.rs#L29-L35
+             checksum: 0ac859eabf68986d
+             replaces path: crates/anb/src/git.rs#L29-L35
+     Removed crates/anb/src/git.rs#L29-L35
+             from decision.git-answers-in-one-second
+     Started task.low-stock-warning-follows-the-current-stock
+             .agent-notebook/tasks/task.low-stock-warning-follows-the-current-stock.md
+             assignee: Bob Carter
+             branch: fix/low-stock-warning-for-every-warehouse, written to the task
+             next step (3 of 3): the order view keeps the summed total, and its test says so
+     Started task.price-every-item
+             .agent-notebook/tasks/task.price-every-item.md
+             assignee: Alice Baker
+             branch: fix/cart
+      Logged task.low-stock-warning-follows-the-current-stock
+             2026-12-03 Bob Carter/claude-code: The order view keeps the summed total; its test states it.
+      Logged task.price-every-item
+             2026-12-04 Alice Baker: Two findings:
+               the cart double counts
+               the cache hides it
+      Closed task.low-stock-warning-follows-the-current-stock
+             .agent-notebook/archive/tasks/task.low-stock-warning-follows-the-current-stock.md
+        Kept decision.stock-notification-is-per-warehouse
+             it names this task and stays in the working set
+    Archived note.stock-research
+        Kept .agent-notebook/local/files/task.low-stock-warning-follows-the-current-stock/
+             3 files, 47.1KiB
+warning: 1 step is unchecked
+      Closed task.price-every-item
+             .agent-notebook/archive/tasks/task.price-every-item.md
+warning: 2 steps are unchecked
+    Archived decision.invoice-origins
+             .agent-notebook/archive/decisions/decision.invoice-origins.md
+             1 record in the working set refers to it: decision.order-delete-keeps-invoices
+    Archived decision.payment-fallback-order
+             .agent-notebook/archive/decisions/decision.payment-fallback-order.md
+             2 records in the working set refer to it: decision.git-answers-in-one-second and note.cart-total
+    Restored decision.invoice-origins
+             .agent-notebook/decisions/decision.invoice-origins.md
+       Moved note.vendor-quote-for-search
+             from: .agent-notebook/local/notes/note.vendor-quote-for-search.md
+             to: .agent-notebook/notes/note.vendor-quote-for-search.md
+             git: a new file; it reaches the team when it is committed
+       Moved decision.search-vendor-shortlist
+             from: .agent-notebook/decisions/decision.search-vendor-shortlist.md
+             to: .agent-notebook/local/decisions/decision.search-vendor-shortlist.md
+             git: a deleted file; earlier commits still contain the record
+       Wrote ~/.agent-notebook/config.toml
+             claude-config-dir = "~/.claude-shop"
+     Removed ~/.claude/rules/agent-notebook
+      Linked ~/.claude-shop/rules/agent-notebook -> ~/.agent-notebook/rules
+             no rules yet
+             CLAUDE_CONFIG_DIR names /home/alice/.claude-work; `anb setup --global --claude-config-dir` sets the directory anb links into
+       Found .claude/
+     Skipped ~/.claude/rules/agent-notebook
+             ~/.claude is not Claude Code's configuration directory: it does not exist
+     Removed .claude/settings.json
+             it held only anb's 2 hook entries: SessionStart, PreToolUse
+     Removed .codex/hooks.json
+             it held only anb's 1 hook entry: SessionStart
+     Removed 1 line from .git/info/exclude
+             /.claude/rules/agent-notebook-local
+     Linking .claude/rules/agent-notebook -> ../../.agent-notebook/rules
+             1 rule without paths, 119 characters in its file: Claude Code loads it in every session
+warning: --check: nothing was written
+       Moved decision.emails-are-in-english
+             from: .agent-notebook/local/decisions/decision.emails-are-in-english.md
+             to: ~/.agent-notebook/decisions/decision.emails-are-in-english.md
+             git: nothing; neither place is committed
+    Migrated 93 records to format 2
+             working set: 12 tasks, 6 rules, 9 decisions, 7 notes
+             archive: 40 tasks, 2 rules, 14 decisions, 3 notes
+     Removed 1 file of 0.10
+             .agent-notebook/.lock
+       Wrote .agent-notebook/config.toml
+             min-version = "0.12.0"
+             6 fields declared: priority, blocked-by, to, reason, hold, closed
+       Wrote .claude/settings.json
+             2 hook entries: SessionStart, PreToolUse
+             in place of `anb hook` on SessionStart
+       Wrote CLAUDE.md
+             the agent-notebook block
+             the line of 0.10 removed
+        Next anb check
+      Copied ~/.agent-notebook to ~/.agent-notebook.format-1
+             undo: replace ~/.agent-notebook with the copy
+    Migrated 0 records to format 2
+       Wrote ~/.agent-notebook/config.toml
+        Next anb check --notebook ~/.agent-notebook
+     Copying ~/.agent-notebook to ~/.agent-notebook.format-1
+             undo: replace ~/.agent-notebook with the copy
+     Writing ~/.agent-notebook/config.toml
+     Summary 0 records to migrate to format 2
+warning: --dry-run: nothing was written
+   Migrating every record
+             id, type: dropped
+             state: dropped where the directory or the assignee says it
+             by: now author
+             link: now items of links
+   Migrating decision.order-delete-keeps-invoices
+             from: .agent-notebook/decisions/decision.order-delete-keeps-invoices.md
+             to: .agent-notebook/rules/decision.order-delete-keeps-invoices.md
+             kind: dropped
+             link: now the binding src/orders/**
+   Migrating question.who-pays-for-retries
+             .agent-notebook/notes/question.who-pays-for-retries.md
+             type: now the tag question
+    Removing 2 files of 0.10
+             .agent-notebook/.lock
+             .agent-notebook/.sessions.tmp/0952.json
+    Removing 2 directories
+             .agent-notebook/.sessions.tmp
+             .agent-notebook/decisions
+     Writing .agent-notebook/config
+             format: 2
+     Writing .agent-notebook/.gitignore
+             local/
+     Writing .agent-notebook/config.toml
+             min-version = "0.12.0"
+             1 field declared: priority
+     Writing .codex/hooks.json
+             2 hook entries: SessionStart, PreToolUse
+             in place of `anb hook` on SessionStart
+     Writing AGENTS.md
+             the agent-notebook block
+             the line of 0.10 removed
+     Summary 2 records to migrate to format 2
+             working set: 0 tasks, 1 rule, 0 decisions, 1 note
+warning: --dry-run: nothing was written
+    Blocking waiting for the notebook lock
+     Running npm install --global @supolka/agent-notebook@0.12.0
+decision.order-delete-keeps-invoices
+  type: rule
+  file: .agent-notebook/rules/decision.order-delete-keeps-invoices.md
+  bound to: src/orders/order-api.ts (moved to src/orders/order-management.ts)
+  bound to: src/orders/**
+  bound to: crates/anb/src/git.rs#L29-L35 (modified)
+  links to: decision.invoice-origins (archived)
+  links to: note.my-draft (local)
+  links to: note.gone (no record)
+  superseded by: decision.order-delete-removes-everywhere
+  named by: decision.refund-removes-confirmed-orders (archived)
+  files: .agent-notebook/local/files/task.price-every-item/stock-research.md (12,345 bytes)
+
+---
+title: A deleted order leaves the invoices already sent as they were
+---
+decision.git-answers-in-one-second  A git call that does not answer in one second is abandoned
+task.stock-warning-email  The stock warning email is sent per warehouse (archived)
+1 rule
+3 records, 1,204 more: pass --limit
+0 tasks
+
+agent-notebook: one notebook for a team and all its coding agents
+Check every record and binding of the notebook against the code
+Apply every repair that needs no judgment, then report what is left
+The encoding of the report
+Write the report to this file and the full report to standard output
+Write a new record
+The type of the record
+The title, the one line a reader gets before opening the file
+The body of the record
+Read the body from this file, or from standard input with -
+Bind the record to a path or a pattern, or to lines as <path>#L<first>-L<last>
+Link a record name, a URL or a path of the repository
+Tag the record
+Set a declared field
+a field is written as <name>=<value>
+Name the task the record comes from; the current task by default
+Name no task, not even the current one
+Name the record this one replaces, which moves to the archive
+Name the person who works on the task
+Name the record with this slug instead of the title's
+Name the agent that writes the record; ANB_AGENT by default
+Write the record under local/, on this machine only
+Write the record in the global notebook in the home directory
+Print the typed fields as JSON
+Write or replace a binding of a record and compute its checksum
+The name of the record
+A path or a pattern, or lines as <path>#L<first>-L<last>
+The binding the first new binding replaces
+Remove this binding from the record
+Print a record with what its file cannot say about itself
+Look in the global notebook as well, when the project has no record of that name
+List records by type, text, tag, person, path, task or field
+tasks, rules, decisions or notes, then text whose every part begins a word of the name or the title
+Select the records with this tag
+Select the records this person wrote
+Select the tasks assigned to this person
+Select the records bound to this file
+Select the records that name this task
+Select the records that carry a declared field, or carry it with a value as <name>=<value>
+List the archive as well
+List only the records under local/
+List the global notebook in the home directory
+Print at most this many records
+Make a task the current task
+The task's name, or text whose every part begins a word of its name or title
+Append an entry to the log of a task
+The entry; it may have several lines
+The task whose log it goes to; the current task by default
+Write a task's outcome and move it to the archive
+The task to close; the current task by default
+How the task ended: done, dropped or replaced, and why
+Move the records that name the task to the archive as well
+Keep the records that name the task in the working set
+Move records to the archive
+Move records from the archive back to the working set
+The names of the records
+Use the notebook in this directory instead of .agent-notebook; ANB_NOTEBOOK by default
+Move records between the shared notebook, local/ and the global notebook
+The names of the records, moved together
+Move them to the shared notebook, committed with the code
+Move them under local/, on this machine only
+Move them to the global notebook in the home directory
+Print the text a session starts with, or what a file or a message brings to it
+Print the rules and decisions bound to these files instead
+Print the records whose names and titles share words with this message instead
+Read a hook event of an agent's harness on standard input and print what it brings to the session
+The agent whose harness runs the hook
+Rewrite a format 1 notebook in format 2
+Migrate the global notebook in the home directory, after a copy of it beside it
+Print every move and every field change, and write nothing
+Print the reference skill, or write it into a directory
+The directory to write SKILL.md and its references into
+Compare the directory with the skill instead of writing it, and exit 1 when they differ
+# Commands
+
+Every `anb` command with its synopsis, its options and one reply. `anb <command> --help` prints the same options.
+# Messages
+
+Every diagnostic and refusal `anb` prints, drawn with example values. The `help` lines say how to resolve each.
+## Contents
+Option
+Options of every command
+Meaning
+One reply:
+Diagnostics
+What `anb check` and `anb skill --check` print. The command exits 1 when one of them is an error.
+Refusals
+What a command prints when it stops before it writes anything. It exits 2.
+
+agent-notebook setup
+Found in this repository
+no agent and no CI
+Which agents receive the notebook?
+Claude Code (hooks, the skill, a block in CLAUDE.md)
+Codex (hooks, the skill, a block in AGENTS.md)
+Pi (an extension, the skill, a block in AGENTS.md)
+Another agent that reads AGENTS.md (a block in AGENTS.md)
+What does a session receive?
+Session start and first touch
+Session start alone
+Where does the check run?
+GitHub Actions
+GitLab CI
+A pre-push hook in this clone
+This setup writes
+.agent-notebook/config.toml
+.claude/settings.json         2 hook entries; the rest of the file stays
+AGENTS.md                     one block between two markers
+.codex/hooks.json             removed
+Write these files?
+Operation cancelled.
+anb setup --agent claude-code --agent pi --level session --ci gitlab --git-hook
+Update anb from 0.11.4 to 0.12.0?
+Update now (runs npm install --global @supolka/agent-notebook@0.12.0)
+Not now
+
+agent-notebook: the current task is task.abandoned-cart-loses-discount
+  Title: An abandoned cart loses its discount
+  Assignee: Bob Carter
+  Next step (2 of 3): price the abandoned cart
+  Log entry (2026-11-11, Bob Carter/claude-code): Reproduced on main.
+  Last log entry (2026-11-12, Bob Carter/claude-code): The discount ends before the cart.
+    The fix is in review.
+  File: .agent-notebook/tasks/task.abandoned-cart-loses-discount.md
+
+Rules of this repository (1). Each is a file in .agent-notebook/rules/ that gives its reason.
+  Do not ship an order until its payment is confirmed
+
+Your rules (1), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
+  Never refund without a receipt
+
+Check: 2 errors. Run `anb check`.
+
+agent-notebook: this notebook requires anb 0.12.0 or newer; running anb 0.11.4
+  Leave the files under .agent-notebook/ unchanged until anb is 0.12.0 or newer: 0.12.0 is the oldest anb that may write this notebook. Commands that read it still work.
+  Ask the user to consent to the update; if they do, run `anb update 0.12.0 --yes`.
+
+agent-notebook: the current task is task.abandoned-cart-loses-discount
+  Title: An abandoned cart loses its discount
+  Assignee: Bob Carter
+  Next step (2 of 3): price the abandoned cart
+  Log entry (2026-11-11, Bob Carter/claude-code): Reproduced on main.
+  Last log entry (2026-11-12, Bob Carter/claude-code): The discount ends before the cart.
+    The fix is in review.
+  File: .agent-notebook/tasks/task.abandoned-cart-loses-discount.md
+
+Rules of this repository (1). Each is a file in .agent-notebook/rules/ that gives its reason.
+  Do not ship an order until its payment is confirmed
+
+Your rules (1), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
+  Never refund without a receipt
+
+Check: 2 errors. Run `anb check`.
+
+agent-notebook: this notebook requires anb 0.12.0 or newer; running anb 0.11.4
+  Leave the files under .agent-notebook/ unchanged until anb is 0.12.0 or newer: 0.12.0 is the oldest anb that may write this notebook. Commands that read it still work.
+  Ask the user to install `@supolka/agent-notebook@0.12.0` with their package manager.
+
+agent-notebook: 3 tasks name this branch, task.abandoned-cart-loses-discount, task.price-every-item and task.price-shipping; `anb start <name>` chooses
+
+Check: 1 error. Run `anb check`.
+
+agent-notebook: this notebook requires anb 0.12.0 or newer; running anb 0.11.4. Install `@supolka/agent-notebook@0.12.0` with your package manager.
+
+agent-notebook: 4 records are bound to crates/anb/src/git.rs
+  rule      decision.git-answers-in-one-second: A git call that does not answer in one second is abandoned
+  decision  decision.git-answers-in-one-second: A git call that does not answer in one second is abandoned
+    Its lines in crates/anb/src/git.rs have changed since it was written. Read it as history until it is bound again.
+  decision  decision.git-answers-in-one-second: A git call that does not answer in one second is abandoned
+    The code it is bound to has moved. `anb check --fix` rewrites the binding.
+  decision  decision.git-answers-in-one-second: A git call that does not answer in one second is abandoned
+    The code it is bound to no longer exists. Read it as history until it is bound again.
+Read them before you change what they describe: .agent-notebook/rules/decision.order-delete-keeps-invoices.md, .agent-notebook/decisions/decision.git-answers-in-one-second.md, .agent-notebook/decisions/decision.git-answers-in-one-second.md, .agent-notebook/decisions/decision.git-answers-in-one-second.md
+2 notes are bound here: `anb list notes --path crates/anb/src/git.rs`
+
+agent-notebook: 1 decision is bound to crates/anb/src/git.rs
+  decision  decision.git-answers-in-one-second: A git call that does not answer in one second is abandoned
+Read it before you change what it describes: .agent-notebook/decisions/decision.git-answers-in-one-second.md
+1 note is bound here: `anb list notes --path crates/anb/src/git.rs`
+
+agent-notebook: 1 note is bound here: `anb list notes --path crates/anb/src/git.rs`
+
+agent-notebook: 1 record matches this message
+  decision.git-answers-in-one-second: A git call that does not answer in one second is abandoned
+`anb show <name>` prints a record.
+
+agent-notebook: 2 records match this message
+  decision.git-answers-in-one-second: A git call that does not answer in one second is abandoned
+  decision.git-answers-in-five-seconds: A git call that does not answer in one second is abandoned
+`anb show <name>` prints a record.
+
+agent-notebook: the current task is task.abandoned-cart-loses-discount
+  Title: An abandoned cart loses its discount
+  Assignee: Bob Carter
+  Next step (2 of 3): price the abandoned cart
+  Log entry (2026-11-11, Bob Carter/claude-code): Reproduced on main.
+  Last log entry (2026-11-12, Bob Carter/claude-code): The discount ends before the cart.
+    The fix is in review.
+  File: .agent-notebook/tasks/task.abandoned-cart-loses-discount.md
+
+Rules of this repository (1). Each is a file in .agent-notebook/rules/ that gives its reason.
+  Do not ship an order until its payment is confirmed
+
+Your rules (1), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
+  Never refund without a receipt
+
+Run `anb setup`: 1 link for rules is missing.
+
+Check: 2 errors. Run `anb check`.
+
+agent-notebook: the current task is task.abandoned-cart-loses-discount
+  Title: An abandoned cart loses its discount
+  Assignee: Bob Carter
+  Next step (2 of 3): price the abandoned cart
+  Log entry (2026-11-11, Bob Carter/claude-code): Reproduced on main.
+  Last log entry (2026-11-12, Bob Carter/claude-code): The discount ends before the cart.
+    The fix is in review.
+  File: .agent-notebook/tasks/task.abandoned-cart-loses-discount.md
+
+Rules of this repository (1). Each is a file in .agent-notebook/rules/ that gives its reason.
+  Do not ship an order until its payment is confirmed
+
+Your rules (1), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
+  Never refund without a receipt
+
+Run `anb setup`: 2 links for rules are missing.
+
+Check: 2 errors. Run `anb check`.
+
+agent-notebook: the current task is task.abandoned-cart-loses-discount
+  Title: An abandoned cart loses its discount
+  Assignee: Bob Carter
+  Next step (2 of 3): price the abandoned cart
+  Log entry (2026-11-11, Bob Carter/claude-code): Reproduced on main.
+  Last log entry (2026-11-12, Bob Carter/claude-code): The discount ends before the cart.
+    The fix is in review.
+  File: .agent-notebook/tasks/task.abandoned-cart-loses-discount.md
+
+Rules of this repository (1). Each is a file in .agent-notebook/rules/ that gives its reason.
+  Do not ship an order until its payment is confirmed
+
+Your rules (1), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
+  Never refund without a receipt
+
+Run `anb setup`: 1 link for rules is missing.
+The link to the global notebook's rules is missing from ~/tools/claude/rules/.
+
+Check: 2 errors. Run `anb check`.
+
+agent-notebook: the current task is task.abandoned-cart-loses-discount
+  Title: An abandoned cart loses its discount
+  Assignee: Bob Carter
+  Next step (2 of 3): price the abandoned cart
+  Log entry (2026-11-11, Bob Carter/claude-code): Reproduced on main.
+  Last log entry (2026-11-12, Bob Carter/claude-code): The discount ends before the cart.
+    The fix is in review.
+  File: .agent-notebook/tasks/task.abandoned-cart-loses-discount.md
+
+Rules of this repository (1). Each is a file in .agent-notebook/rules/ that gives its reason.
+  Do not ship an order until its payment is confirmed
+
+Your rules (1), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
+  Never refund without a receipt
+
+1 link for rules is missing.
+anb setup links the global notebook's rules into ~/.claude, not into ~/tools/claude, where this session runs.
+To link them there, run `anb setup --global --rules native --claude-config-dir ~/tools/claude`.
+
+Check: 2 errors. Run `anb check`.
+
+agent-notebook: the current task is task.abandoned-cart-loses-discount
+  Title: An abandoned cart loses its discount
+  Assignee: Bob Carter
+  Next step (2 of 3): price the abandoned cart
+  Log entry (2026-11-11, Bob Carter/claude-code): Reproduced on main.
+  Last log entry (2026-11-12, Bob Carter/claude-code): The discount ends before the cart.
+    The fix is in review.
+  File: .agent-notebook/tasks/task.abandoned-cart-loses-discount.md
+
+Rules of this repository (1). Each is a file in .agent-notebook/rules/ that gives its reason.
+  Do not ship an order until its payment is confirmed
+
+Your rules (1), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
+  Never refund without a receipt
+
+2 links for rules are missing. Run `anb setup` for the link in this repository.
+anb setup links the global notebook's rules into ~/.claude, not into ~/tools/claude, where this session runs.
+To link them there, run `anb setup --global --rules native --claude-config-dir ~/tools/claude`.
+
+Check: 2 errors. Run `anb check`.
+
+agent-notebook: the current task is task.abandoned-cart-loses-discount
+  Title: An abandoned cart loses its discount
+  Assignee: Bob Carter
+  Next step (2 of 3): price the abandoned cart
+  Log entry (2026-11-11, Bob Carter/claude-code): Reproduced on main.
+  Last log entry (2026-11-12, Bob Carter/claude-code): The discount ends before the cart.
+    The fix is in review.
+  File: .agent-notebook/tasks/task.abandoned-cart-loses-discount.md
+
+Rules of this repository (1). Each is a file in .agent-notebook/rules/ that gives its reason.
+  Do not ship an order until its payment is confirmed
+
+Your rules (1), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
+  Never refund without a receipt
+
+3 links for rules are missing. Run `anb setup` for the links in this repository.
+anb setup links the global notebook's rules into ~/.claude, not into ~/tools/claude, where this session runs.
+To link them there, run `anb setup --global --rules native --claude-config-dir ~/tools/claude`.
+
+Check: 2 errors. Run `anb check`.
+
+agent-notebook: the current task is task.abandoned-cart-loses-discount
+  Title: An abandoned cart loses its discount
+  Assignee: Bob Carter
+  Next step (2 of 3): price the abandoned cart
+  Last log entry (2026-11-12, Bob Carter/claude-code): …
+  File: .agent-notebook/tasks/task.abandoned-cart-loses-discount.md
+
+Rules of this repository (1). Each is a file in .agent-notebook/rules/ that gives its reason.
+  Do not ship an order until its payment is confirmed
+1 more rule: `anb list rules`
+
+Check: 2 errors. Run `anb check`.
+
+agent-notebook: no current task
+
+Rules of this repository (8). Each is a file in .agent-notebook/rules/ that gives its reason.
+  Rule 1 of the repository, which states what it asks
+  Rule 2 of the repository, which states what it asks
+  Rule 3 of the repository, which states what it asks
+5 more rules: `anb list rules`
+
+Check: 1 error. Run `anb check`.
+
+agent-notebook: the current task is task.abandoned-cart-loses-discount
+  Title: An abandoned cart loses its discount
+  Assignee: Bob Carter
+  Next step (2 of 3): price the abandoned cart
+  Log entry (2026-11-11, Bob Carter/claude-code): Reproduced on main.
+  Last log entry (2026-11-12, Bob Carter/claude-code): The discount ends before the cart.
+    The fix is in review.
+  File: .agent-notebook/tasks/task.abandoned-cart-loses-discount.md
+
+Rules of this repository (1). Each is a file in .agent-notebook/rules/ that gives its reason.
+  Do not ship an order until its payment is confirmed
+
+Your rules (1), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
+  Never refund without a receipt
+
+agent-notebook: git failed in this repository
+  Detail: fatal: .git/index: index file smaller than expected
+  Until `git status` succeeds, `anb check` and every anb command that changes this repository's notebook refuse, and commands that only read build their answers from every file, ignored files included. Tell the user.
+
+Check: 2 errors. Run `anb check`.
+
+agent-notebook: the current task is task.abandoned-cart-loses-discount
+  Title: An abandoned cart loses its discount
+  Assignee: Bob Carter
+  Next step (2 of 3): price the abandoned cart
+  Last log entry (2026-11-12, Bob Carter/claude-code): …
+  File: .agent-notebook/tasks/task.abandoned-cart-loses-discount.md
+2 more rules: `anb list rules`
+
+agent-notebook: git failed in this repository
+  Until `git status` succeeds, `anb check` and every anb command that changes this repository's notebook refuse, and commands that only read build their answers from every file, ignored files included. Tell the user.
+
+Check: 2 errors. Run `anb check`.
+
+agent-notebook: git failed in this repository. Until `git status` succeeds, `anb check` and every anb command that changes this repository's notebook refuse. Detail: git did not start: No such file or directory (os error 2)
+
+agent-notebook: git failed in this repository. Until `git status` succeeds, `anb check` and every anb command that changes this repository's notebook refuse.
+
+agent-notebook: 1 decision is bound to crates/anb/src/git.rs
+  decision.git-answers-in-one-second: A git call that does not answer in one second is abandoned
+Read it before you change what it describes: .agent-notebook/decisions/decision.git-answers-in-one-second.md
+1 note is bound here: `anb list notes --path crates/anb/src/git.rs`
+
+agent-notebook: 4 records are bound to crates/anb/src/git.rs
+2 notes are bound here: `anb list notes --path crates/anb/src/git.rs`
+4 more records are bound here: `anb list --path crates/anb/src/git.rs`
+
+agent-notebook: no current task
+
+Rules of this repository (1). Each is a file in .agent-notebook/rules/ that gives its reason.
+  Do not ship an order until its payment is confirmed
+
+The global notebook, ~/.agent-notebook/, is format 1, so its rules are not listed. `anb migrate --global --dry-run` shows what migration changes.
+
+Run `anb setup`: 1 link for rules is missing.
+
+Check: 1 error. Run `anb check`.
+
+agent-notebook: the notebook could not be read. Run `anb check`.
+
+agent-notebook: this anb's setup writes `anb hook --agent <agent>`, not this hook command. Correct or remove an entry written by hand in the file that holds it; an entry that a newer anb's setup wrote needs that anb or a newer one. This failure does not block the session.
+
+agent-notebook: this hook command is from an earlier anb. This anb's entries run `anb hook --agent <agent>`. `anb setup` rewrites anb's entries in the repository's .claude/settings.json and .codex/hooks.json. Remove an entry in any other file by hand from the file that holds it. This failure does not block the session.
+
+agent-notebook: this notebook is format 1; this anb reads format 2, so no record reaches this session
+  Leave the files under .agent-notebook/ unchanged and tell the user that the notebook is format 1: migrating it is one commit for the whole team, and every teammate needs anb 0.11.0 or newer after it.
+  `anb migrate --dry-run` shows what migration changes.
+
+agent-notebook: this notebook is format 1, so no record reaches this session. `anb migrate` rewrites it in format 2.
+
+This repository keeps what the team knows in `.agent-notebook/`, one Markdown file per record: `rules/`, `decisions/`, `notes/` and `tasks/`. `archive/` holds records that have ended.
+Before you decide how something should work, look for a record: `anb list <text>` searches names and titles, and the files are plain Markdown.
+If no line beginning `agent-notebook:` was printed when this session started, run `anb context` now, and run `anb context <path>` before you change a file.
+`anb --help` lists the commands.
+
+This repository keeps what the team knows in `.agent-notebook/`, one Markdown file per record: `rules/`, `decisions/`, `notes/` and `tasks/`. `archive/` holds records that have ended.
+Before you decide how something should work, look for a record: `anb list <text>` searches names and titles, and the files are plain Markdown.
+`anb --help` lists the commands.
+
+---
+name: anb
+description: Use when a task asks what a team decided or knows, or asks to find, read or write a task, rule, decision or note in `.agent-notebook/`; when a line that begins `agent-notebook:` appears in the session; or when `anb` refuses a command or `anb check` prints a diagnostic such as error[modified].
+metadata:
+  managed-by: anb
+---
+
+# agent-notebook
+
+`.agent-notebook/` holds what a team knows about this repository, one Markdown file per record, and `anb` writes the files. `anb <command> --help` lists the options of a command, and [references/commands.md](references/commands.md) shows every command with one reply.
+
+## Records
+
+| Type | Directory | What it holds | When a session receives it |
+|---|---|---|---|
+| task | `tasks/` | a piece of work with its steps and its log | at session start, while it is the current task |
+| rule | `rules/` | a standing instruction for whoever works here | at session start when it names no path, otherwise on the first touch of a file its paths match |
+| decision | `decisions/` | a choice that was made, and why | on the first touch of a file it is bound to, or when a search finds it; where `delivery.prompt` is on, also when a message matches its title |
+| note | `notes/` | a fact, a term or an idea | when a search finds it; where `delivery.prompt` is on, also when a message matches its title |
+
+A record's name is its file name without `.md`. A name never changes, so a rule can have a name that begins with `decision.`. `archive/` holds the records that have ended, `local/` holds records that stay on this machine, and `~/.agent-notebook/` is the global notebook, with the same layout.
+
+A decision bound to seven lines of code:
+
+```markdown
+---
+title: A charge is never retried
+author: Ada
+agent: claude-code
+created: 2026-12-03
+task: task.handle-timeouts-of-the-payment-provider
+paths:
+  - path: src/gateway.js#L3-L9
+    checksum: 087cabf57a444494
+---
+`charge` sends each charge to the payment provider once and returns its answer, declined or not. A charge sent again after a timeout can take the customer's money twice, so `chargeStatus` asks the provider what became of it instead.
+```
+
+## Finding a record
+
+`anb list <text>` lists the records whose name or title has a word that begins with each part of the text. When the first word is `tasks`, `rules`, `decisions` or `notes`, it lists that type only. `anb show <name>` prints a record with the status of each binding and the records that name it. `anb context` prints the text a session starts with, and `anb context <path>` prints the records bound to that file.
+
+## Writing a record
+
+| Command | What it does |
+|---|---|
+| `anb add <type> "<title>"` | writes a new record; git's `user.name` is its author and the current task is its task |
+| `anb bind <name> <binding>` | binds a record to code, or binds it again after the code changed |
+| `anb start <task>` | makes a task the current task of this working tree |
+| `anb log "<entry>"` | appends a dated entry to the log of the current task |
+| `anb close --outcome "<how it ended>"` | closes the current task and moves it to the archive |
+| `anb archive <name>` | moves a record that has ended to the archive |
+| `anb move <name> --local` | moves a record to `local/`; `--global` moves it to the global notebook and `--shared` brings it back |
+
+## Bindings
+
+A binding is one item of a record's `paths`, and it has one of two shapes:
+
+```yaml
+paths:
+  - src/shipping/**
+  - path: src/gateway.js#L11-L17
+    checksum: 1b6e83c2240f8885
+```
+
+A bare string is a file, a directory or a pattern, written from the repository root in the syntax Claude Code reads in the `paths` of a rule. A directory is written as `dir/**`. A mapping binds lines of one file, named with GitHub's fragment `#L<first>-L<last>`, and holds the checksum of those lines. `anb add --path` and `anb bind` compute the checksum. A rule takes patterns only, and lines belong to a decision.
+
+## Diagnostics
+
+`anb check` reports each problem as `error[code]: what is wrong` with its place in the record. Its `= note:` lines give facts, and its `= help:` lines give a command that runs as written. When a command refuses, or `check` prints a code you do not know, read [references/messages.md](references/messages.md).
+
+A failing binding is `moved`, `modified` or `deleted`. `anb check --fix` rewrites a moved binding that has one new place. For the other two, read the record and the change that the help line names, then repair the record in one of three ways:
+
+1. When it still holds, `anb bind <name> '<path>#L<first>-L<last>'` binds it to the lines as they are now.
+2. When it no longer holds, edit it, or write the record that replaces it with `anb add <type> "<title>" --supersedes <name>`.
+3. When the code it describes is gone, `anb archive <name>` ends it.
+
+## Lines that begin with `agent-notebook:`
+
+By default, a hook that `anb setup` installs adds a text that begins with `agent-notebook:` when a session starts, and the first time you read or change a file with your file tools, point a search tool at that file, or name it in a shell command. A file you reach any other way brings nothing until you run `anb context <path>`. Where `delivery.prompt` is on, a message that matches a record adds one too. The text names the current task with its next step and its last log entry, the rules of this repository, or the records bound to the file in hand, each by its name and title. `anb show <name>` prints any of them whole. Where no hook runs, `anb context` prints the same texts.
+
+
+a symlink is not a record
+a symlink is not a directory of the notebook
+a symlink is not private metadata
+private metadata needs an internal .gitignore containing only '*'; preserve and inspect the existing file
+
+a git command on the history failed or timed out; the commit is not named
+anb check: 1 annotation
+anb check: 12 annotations

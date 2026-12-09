@@ -1,13 +1,9 @@
 ---
-id: note.report-spike-agent-interaction
-type: note
-state: retired
-title: Report: Spike: agent interaction
-by: Maksim Yaromin
-via: claude-code
-from: task.spike-agent-interaction
+title: "Report: Spike: agent interaction"
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-08-29
-updated: 2026-08-29
+task: task.spike-agent-interaction
 ---
 
 # s3 — Spike: agent interaction — report

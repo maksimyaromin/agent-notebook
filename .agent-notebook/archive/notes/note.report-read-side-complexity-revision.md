@@ -1,12 +1,8 @@
 ---
-id: note.report-read-side-complexity-revision
-type: note
-state: retired
-title: Report: Status is where the work continues; reads narrow by kind, tag and identity; the read side gets a complexity revision
-by: Maksim Yaromin
-from: task.read-side-complexity-revision
+title: "Report: Status is where the work continues; reads narrow by kind, tag and identity; the read side gets a complexity revision"
+author: Maksim Yaromin
 created: 2026-09-08
-updated: 2026-09-08
+task: task.read-side-complexity-revision
 ---
 
 # Report: Status is where the work continues; reads narrow by kind, tag and identity

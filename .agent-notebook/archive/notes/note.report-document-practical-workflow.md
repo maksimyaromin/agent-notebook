@@ -1,12 +1,8 @@
 ---
-id: note.report-document-practical-workflow
-type: note
-state: retired
-title: Report: Document practical workflow customization
-by: Maksim Yaromin
-from: task.document-practical-workflow
+title: "Report: Document practical workflow customization"
+author: Maksim Yaromin
 created: 2026-09-05
-updated: 2026-09-05
+task: task.document-practical-workflow
 ---
 
 # Practical workflow customization

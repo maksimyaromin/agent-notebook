@@ -1,12 +1,8 @@
 ---
-id: note.report-skill-from-help-ci-drift-check
-type: note
-state: retired
-title: Report: Skill from help + CI drift check
-by: Maksim Yaromin
-from: task.skill-from-help-ci-drift-check
+title: "Report: Skill from help + CI drift check"
+author: Maksim Yaromin
 created: 2026-09-05
-updated: 2026-09-05
+task: task.skill-from-help-ci-drift-check
 ---
 
 # The skill, generated from the binary (2026-09-05)

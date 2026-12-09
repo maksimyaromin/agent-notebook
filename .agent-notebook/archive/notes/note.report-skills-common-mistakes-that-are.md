@@ -1,12 +1,8 @@
 ---
-id: note.report-skills-common-mistakes-that-are
-type: note
-state: retired
-title: Report: Skills: common mistakes that are real, and an atlas page that stays out of the map's way
-by: Maksim Yaromin
-from: task.skills-common-mistakes-that-are-real-and
+title: "Report: Skills: common mistakes that are real, and an atlas page that stays out of the map's way"
+author: Maksim Yaromin
 created: 2026-09-05
-updated: 2026-09-05
+task: task.skills-common-mistakes-that-are-real-and
 ---
 
 # Skills: mistakes that are real, and a page that stays out of the map's way (2026-09-05)

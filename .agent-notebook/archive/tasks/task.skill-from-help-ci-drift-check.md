@@ -1,17 +1,13 @@
 ---
-id: task.skill-from-help-ci-drift-check
-type: task
-state: closed
 title: Skill from help + CI drift check
-by: Maksim Yaromin
-via: claude-code
-tags: cli
-link: note note.report-skill-from-help-ci-drift-check
-blocked-by: task.setup-sessionstart-hooks
-blocked-by: task.github-dev-flow-actions-ci-fmt-clippy-te
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-08-29
-updated: 2026-09-05
+tags: cli
+blocked-by: task.setup-sessionstart-hooks, task.github-dev-flow-actions-ci-fmt-clippy-te
 closed: 2026-09-05
+links:
+  - note.report-skill-from-help-ci-drift-check
 ---
 
 Skill generated from the same source as CLI help; CI-checked against drift.

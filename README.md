@@ -4,7 +4,7 @@
     <img alt="supolka(agent-notebook)" src="./apps/docs/public/brand/anb-lockup-full-light.svg" width="340" />
   </picture>
   <br />
-  Working memory for projects built with coding agents.<br />
+  One notebook for your team and all its coding agents.<br />
   <a href="https://agent-notebook.supolka.dev"><b>Documentation</b></a>
 </p>
 
@@ -13,53 +13,37 @@
   <a href="./LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-667aeb?style=flat-square" /></a>
 </p>
 
-<p align="center">
-  <img alt="A terminal session: create a Task, record progress and a shared rule, resume the Task, close and archive it, then find the rule and check the notebook." src="./apps/docs/public/demo.gif" />
-</p>
+You already have a way of working: a short design before the code, a review, conventions said aloud. agent-notebook keeps what you decide in one notebook in the repository, for every person and every agent that works there. You add one paragraph to your agent's instructions that names the steps of your work it should write down, such as a design that picks an option, and from then on your agent records the rules and decisions as it works. Every session gets them when its work needs them, yours or a teammate's, in any coding agent.
 
-agent-notebook gives agents a shared understanding of a project and a reliable place to resume work. It keeps the terms, decisions, findings and next steps that would otherwise disappear between conversations.
+A decision about a piece of code is bound to the lines that carry it out. When someone changes the code it's about, a check fails and names the decision, and it keeps failing until someone says whether the decision still holds.
 
-It is not another ticket system or a documentation site. Keep the ticket in Asana, the specification in Confluence and the code in Git. The notebook connects those sources to what the agent needs to know and do next. Record the useful difference, not a copy of everything the agent read.
+Claude Code's auto memory and the memories Codex can keep each stay with one agent on one machine. A rule your Claude Code session recorded in the notebook comes to a Codex session, yours on another machine or a teammate's.
 
-Records are plain Markdown with small typed headers. Teammates and agents can read them without installing anything. A deterministic CLI handles changes and relationships; the supplied skills guide the judgment of what is worth remembering.
-
-## Start using it
-
-Install with Node.js 20 or later, then run setup anywhere in your repository:
+## Install
 
 ```sh
 npm install -g @supolka/agent-notebook
-anb setup --agent claude-code
 ```
 
-Choose `claude-code`, `codex` or `agents-md`; repeat `--agent` for several hosts. Setup installs the instructions and skills they read, plus a session-start hook where supported. For Codex, trust the project and review the hook with `/hooks`. Then ask your agent to use the notebook for a piece of work.
+The package needs Node.js 20 or later and installs the native binary for the platform; [GitHub releases](https://github.com/maksimyaromin/agent-notebook/releases) carry the same binaries. The command is `anb`, and `anb update` installs the version a repository requires.
 
-Shared records live in `.agent-notebook/` at the repository root, created on the first write. Commit them with the project when they belong to the team. [The quickstart](https://agent-notebook.supolka.dev/start/quickstart/) covers setup through the next session, including other installation options.
+## Set up
 
-## The default workflow
+```sh
+anb setup
+```
 
-Say “continue” or “take the next part of task X.” The agent starts with `anb recall`: current work, this conversation's remembered Task and the standing rules from the project and your personal notebooks. It reads what it needs and resumes from the last useful handoff.
+Setup finds the agents the repository uses and shows every file before it writes one; `--yes` writes them without asking. It installs hooks for [Claude Code](https://code.claude.com/docs/en/overview), [Codex](https://github.com/openai/codex) and [Pi](https://github.com/earendil-works/pi), and any agent that reads [`AGENTS.md`](https://agents.md/) gets a block there that tells it to run `anb context`. It adds to what's there and leaves your code alone. `anb setup --remove` takes it out again and keeps the notebook.
 
-Several conversations can work on different Tasks at once. Session focus is separate from authorship and assignment, so “continue” does not mean whichever Task happens to appear first. Local session claims keep two agents from silently taking the same Task. Shared knowledge remains visible regardless of who wrote it. [Sessions and collaboration](https://agent-notebook.supolka.dev/guides/session/) explains parallel work, joining a Task and the limits of coordination across clones.
+## What you can do with it
 
-During work, the agent records changes of direction, useful findings and unresolved questions. A Task closes with a short outcome and the evidence needed to trust it. Reusable knowledge gets its own Note or Decision; routine completion does not require a separate report. Archive work when it no longer belongs in the current view: knowledge bound to the work leaves with it, and the rest stays.
+- [Let your process write records](https://agent-notebook.supolka.dev/#let-your-process-write-records): one paragraph in `CLAUDE.md` or `AGENTS.md` names the steps of your work, and your agent records the rules and decisions they settle.
+- [Get a decision when you touch its code](https://agent-notebook.supolka.dev/#get-a-decision-when-you-touch-its-code): the first time in a session the agent works with a file, it gets the rules and decisions bound to that file.
+- [Stop a change that leaves a decision behind](https://agent-notebook.supolka.dev/#stop-a-change-that-leaves-a-decision-behind): `anb check` fails and names the decision until the branch says whether it still holds.
+- [Pick up a change in another agent, on another machine](https://agent-notebook.supolka.dev/#pick-up-a-change-in-another-agent-on-another-machine): a session on a task's branch starts with the task and its last log entry.
 
-Larger work can use epics, dependencies and domain records. Small changes need no ceremony. Ask for a map and the companion `anb-atlas` skill builds an interactive view for exploration and review.
+[Try it in one repository](https://agent-notebook.supolka.dev/start/try-it-in-one-repository/) runs these steps from setup to removal. The [recipes](https://agent-notebook.supolka.dev/recipes/) make the same change with a process of your own, with methods and skill packs that other people published, across several agents, and from a script that hands out the work. [Records](https://agent-notebook.supolka.dev/documentation/records/) describes the format, [Settings](https://agent-notebook.supolka.dev/documentation/settings/) every setting, and [Commands](https://agent-notebook.supolka.dev/documentation/commands/) every command.
 
-## The CLI
+This repository keeps its own notebook. [Change agent-notebook](https://agent-notebook.supolka.dev/contributing/change-agent-notebook/) explains the implementation and the checks a change passes.
 
-Commands enforce record lifecycles and reject dependency cycles. Replacing a Decision updates its predecessor too. Repeating an applied state transition reports `already: true` without rewriting the record. A notebook lock serializes local CLI writes and coordinates readers across changes to several files.
-
-Replies show what changed, what can start next and how to recover from a refusal. Standard TOON is the default; `--json` serializes the same structured result. Summaries have explicit omission counts and commands for reading more. Recall and Status share a configurable token budget. Command references and worked examples are generated by the binary and checked for drift in CI.
-
-There is no database, server or account. `anb check` reports malformed records and broken references with their locations and available repairs. [The design](https://agent-notebook.supolka.dev/start/what-it-is/) and [reply contract](https://agent-notebook.supolka.dev/reference/replies/) explain the guarantees.
-
-## Using your own workflow
-
-Put team workflow choices in `.agents/anb.md`. Setup leaves that file alone while updating the supplied skills, so project policy does not need a fork. [Customization](https://agent-notebook.supolka.dev/guides/customization/) covers review requirements, custom instructions and other notebook locations.
-
-Keep personal practices personal: `--personal` stores Notes and Decisions for this project, and `--global` stores them across projects. Both stay in your home directory. Recall labels each audience and keeps shared project knowledge separate from personal preferences. [Personal memory](https://agent-notebook.supolka.dev/guides/your-own-notebook/) explains where each belongs.
-
-This repository uses its own notebook, including design decisions and completed work. The [development guide](https://agent-notebook.supolka.dev/contributing/development/) explains the implementation and contribution checks.
-
-By [Maksim Yaromin](https://github.com/maksimyaromin) · [Commands](https://agent-notebook.supolka.dev/reference/commands/) · [MIT license](LICENSE)
+By [Maksim Yaromin](https://github.com/maksimyaromin) · [MIT license](LICENSE)

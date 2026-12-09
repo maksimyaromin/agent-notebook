@@ -1,12 +1,8 @@
 ---
-id: note.report-graph-anb-graph-emits-the
-type: note
-state: retired
-title: Report: Graph: anb graph emits the artifact
-by: Maksim Yaromin
-from: task.graph-emit-html
+title: "Report: Graph: anb graph emits the artifact"
+author: Maksim Yaromin
 created: 2026-08-30
-updated: 2026-08-30
+task: task.graph-emit-html
 ---
 
 # Graph: the notebook as a graph

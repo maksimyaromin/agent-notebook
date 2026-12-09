@@ -1,16 +1,13 @@
 ---
-id: task.core-status-budget
-type: task
-state: closed
-title: Core: Status + Budget
-by: Maksim Yaromin
-via: claude-code
-tags: core
-link: note note.report-core-status-budget
-blocked-by: task.core-record-model-invariants
+title: "Core: Status + Budget"
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-08-24
-updated: 2026-08-28
+tags: core
+blocked-by: task.core-record-model-invariants
 closed: 2026-08-28
+links:
+  - note.report-core-status-budget
 ---
 
 Section assembly by priority; token measurement; 'budget spent / what was cut' line; regression fixtures.

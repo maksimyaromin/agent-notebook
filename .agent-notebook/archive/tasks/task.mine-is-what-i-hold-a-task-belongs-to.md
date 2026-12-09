@@ -1,17 +1,14 @@
 ---
-id: task.mine-is-what-i-hold-a-task-belongs-to
-type: task
-state: closed
-title: Mine is what I hold: a Task belongs to who holds it, hand-over at creation, and the pool as one read
-by: Maksim Yaromin
-taken-by: Maksim Yaromin
-tags: cli, read-side
-link: issue https://github.com/maksimyaromin/agent-notebook/issues/75
-link: note note.report-mine-is-what-i-hold-a-task-belongs-to
-priority: 1
+title: "Mine is what I hold: a Task belongs to who holds it, hand-over at creation, and the pool as one read"
+author: Maksim Yaromin
+assignee: Maksim Yaromin
 created: 2026-09-08
-updated: 2026-09-08
+tags: cli, read-side
+priority: 1
 closed: 2026-09-08
+links:
+  - https://github.com/maksimyaromin/agent-notebook/issues/75
+  - note.report-mine-is-what-i-hold-a-task-belongs-to
 ---
 
 Under scope: mine a Task written by one person and handed to another still reads as the author's, because mine means created or took. The ruling asked for: a Task belongs to who holds it (taken-by) and nothing else; by stays the author and keeps meaning mine for a Question, a Note or a Decision. add task --taken-by hands a Task over as it is written; the Tasks nobody holds are one read, ready --untaken; status --team, --by and list --by stay. Beyond the ask: a narrowed Status whose own queue is empty must not read as quiet while the pool has work, so it counts the pool on an untaken: line; add task --mine takes a Task for the identity without spelling the name; the skill's session protocol takes from the pool when the user's queue is empty.

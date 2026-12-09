@@ -1,15 +1,12 @@
 ---
-id: task.write-the-readme-and-book-for-engineers
-type: task
-state: closed
 title: Write the README and book for engineers
-by: Maksim Yaromin
-link: note note.report-write-the-readme-and-book-for
-link: report README.md
-link: report README.md
+author: Maksim Yaromin
 created: 2026-09-05
-updated: 2026-09-05
 closed: 2026-09-05
+links:
+  - note.report-write-the-readme-and-book-for
+  - README.md
+  - README.md
 ---
 
 Rewrite README and the documentation around verified product behavior, practical adoption, and the reasons behind the design. Read the project research and notebook; verify examples and the documentation build.

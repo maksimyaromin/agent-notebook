@@ -1,12 +1,8 @@
 ---
-id: note.report-link-to-a-record-id-is-an-edge
-type: note
-state: retired
-title: Report: A link to a record id is an edge the tool walks
-by: Maksim Yaromin
-from: task.link-to-a-record-id-is-an-edge
+title: "Report: A link to a record id is an edge the tool walks"
+author: Maksim Yaromin
 created: 2026-09-08
-updated: 2026-09-08
+task: task.link-to-a-record-id-is-an-edge
 ---
 
 # Report: a link to a record id is an edge the tool walks

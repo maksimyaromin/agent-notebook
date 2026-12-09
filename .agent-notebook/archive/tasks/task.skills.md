@@ -1,19 +1,10 @@
 ---
-id: task.skills
-type: task
-state: closed
-title: Skills: everything the tool teaches an agent (hub)
-by: Maksim Yaromin
-from: task.anb-v1
-tags: epic
-blocked-by: task.setup-sessionstart-hooks
-blocked-by: task.skill-from-help-ci-drift-check
-blocked-by: task.global-skill-notes-docs
-blocked-by: task.claude-code-skill-the-notebook-drawn-and
-blocked-by: task.skill-layout-references-in-their-own
-blocked-by: task.cli-help-and-reply-texts-pass-the
+title: "Skills: everything the tool teaches an agent (hub)"
+author: Maksim Yaromin
 created: 2026-08-31
-updated: 2026-09-05
+task: task.anb-v1
+tags: epic
+blocked-by: task.setup-sessionstart-hooks, task.skill-from-help-ci-drift-check, task.global-skill-notes-docs, task.claude-code-skill-the-notebook-drawn-and, task.skill-layout-references-in-their-own, task.cli-help-and-reply-texts-pass-the
 closed: 2026-09-05
 ---
 

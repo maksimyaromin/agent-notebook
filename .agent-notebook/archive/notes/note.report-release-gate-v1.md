@@ -1,12 +1,8 @@
 ---
-id: note.report-release-gate-v1
-type: note
-state: retired
-title: Report: Release gate v1
-by: Maksim Yaromin
-from: task.release-gate-v1
+title: "Report: Release gate v1"
+author: Maksim Yaromin
 created: 2026-09-06
-updated: 2026-09-06
+task: task.release-gate-v1
 ---
 
 # Release gate v1

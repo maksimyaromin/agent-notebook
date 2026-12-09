@@ -1,17 +1,11 @@
 ---
-id: task.clean-this-notebook-with-bound-records
-type: task
-state: closed
 title: An agent tidies this notebook with the new lifetime
-by: Maksim Yaromin
-via: claude-code
-taken-by: Maksim Yaromin
-from: task.records-live-with-their-task
-blocked-by:
-  - task.bind-a-record-to-its-task
-  - task.show-reads-every-edge
+author: Maksim Yaromin
+agent: claude-code
+assignee: Maksim Yaromin
 created: 2026-09-30
-updated: 2026-09-30
+task: task.records-live-with-their-task
+blocked-by: task.bind-a-record-to-its-task, task.show-reads-every-edge
 closed: 2026-09-30
 ---
 

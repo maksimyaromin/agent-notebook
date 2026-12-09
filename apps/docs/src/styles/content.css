@@ -1,0 +1,4 @@
+/* A path or command in a table cell breaks anywhere, so the table fits the column. */
+.sl-markdown-content :is(td, th) code {
+  overflow-wrap: anywhere;
+}

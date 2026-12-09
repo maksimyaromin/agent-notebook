@@ -1,30 +1,13 @@
 ---
-id: task.release-gate-v1
-type: task
-state: closed
 title: Release gate v1
-by: Maksim Yaromin
-via: claude-code
-tags: gate
-link: note note.report-release-gate-v1
-blocked-by: task.milestone-self-host-switch
-blocked-by: task.skill-from-help-ci-drift-check
-blocked-by: task.npm-distribution
-blocked-by: task.cli-decide-note-ask-answer
-blocked-by: task.cli-check-archive-edit-search-overview
-blocked-by: task.gate-final-cli-name
-blocked-by: task.why-rust-dossier-release-gate
-blocked-by: task.git-reconciliation
-blocked-by: task.github-dev-flow-actions-ci-fmt-clippy-te
-blocked-by: task.global-notebook
-blocked-by: task.skills
-blocked-by: task.readme-the-page-a-stranger-reads-first
-blocked-by: task.docs-site-full-usable-published-on
-blocked-by: task.agents-md-rewritten-for-a-public
-blocked-by: task.skills-common-mistakes-that-are-real-and
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-08-29
-updated: 2026-09-06
+tags: gate
+blocked-by: task.milestone-self-host-switch, task.skill-from-help-ci-drift-check, task.npm-distribution, task.cli-decide-note-ask-answer, task.cli-check-archive-edit-search-overview, task.gate-final-cli-name, task.why-rust-dossier-release-gate, task.git-reconciliation, task.github-dev-flow-actions-ci-fmt-clippy-te, task.global-notebook, task.skills, task.readme-the-page-a-stranger-reads-first, task.docs-site-full-usable-published-on, task.agents-md-rewritten-for-a-public, task.skills-common-mistakes-that-are-real-and
 closed: 2026-09-06
+links:
+  - note.report-release-gate-v1
 ---
 
 Full Definition of Done: anb self-hosts its own development; SessionStart hooks deliver Status within Budget in Claude Code and Codex; negative corpus green; npx zero-install works; README/docs published; skill CI-checked; why-Rust answers recorded.

@@ -1,12 +1,8 @@
 ---
-id: note.report-setup-choose-agents
-type: note
-state: retired
-title: Report: setup chooses which agents to wire
-by: Maksim Yaromin
-from: task.setup-choose-agents
+title: "Report: setup chooses which agents to wire"
+author: Maksim Yaromin
 created: 2026-09-06
-updated: 2026-09-06
+task: task.setup-choose-agents
 ---
 
 

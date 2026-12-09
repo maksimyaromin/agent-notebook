@@ -1,0 +1,4 @@
+# anb embeds this file in its binary, writes it into a project byte for byte
+# and knows it again by its first line, so a checkout that turns its line
+# ends into CRLF would build an anb that writes a file it cannot recognize.
+crates/anb/src/harness/pi/agent-notebook.ts text eol=lf

@@ -1,23 +1,35 @@
 [package]
 name = "anb"
-description = "agent-notebook CLI: a project's working memory as typed records in plain files"
+description = "One notebook for a team and all its coding agents: the agents write the team's rules and decisions as they work, and a decision fails the check when the code it is about changes."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+default-run = "anb"
 
 [dependencies]
 anb-core.workspace = true
+annotate-snippets = "0.12.18"
 clap.workspace = true
+cliclack = "0.5.7"
+console = "0.16.6"
 jiff.workspace = true
+semver.workspace = true
 sha2.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-reddb-io-toon = "=0.29.8"
 shlex = "2.0.1"
+toml = { version = "1.2.3", default-features = false, features = ["std", "parse", "serde"] }
+jsonc-parser = { version = "0.34.0", features = ["cst"] }
+toml_edit = { version = "0.25.21", default-features = false, features = ["parse", "display"] }
 
 [dev-dependencies]
 insta.workspace = true
 tempfile.workspace = true
+
+[target.'cfg(unix)'.dev-dependencies]
+libc = "0.2.191"
+portable-pty = "0.9.0"
+vt100 = "0.18.1"
 
 [lints]
 workspace = true

@@ -1,3 +1,0 @@
-# Just markdown
-
-Some prose.

@@ -1,34 +1,147 @@
 ---
-title: Working memory for coding agents
-description: 'Working memory for coding agents, with a deterministic CLI and customizable workflow skills.'
+title: agent-notebook
+description: 'agent-notebook is one notebook for every person and coding agent that works in a repository. Your agents write the rules and decisions at the steps of your process, every session gets the ones that apply to its work, and a decision fails the check when the code it is about changes.'
 template: splash
 hero:
   title: agent-notebook
-  tagline: Working memory for projects built with coding agents.
+  tagline: One notebook for your team and all its coding agents.
   actions:
-    - text: Get started
-      link: start/quickstart/
+    - text: Try it in one repository
+      link: start/try-it-in-one-repository/
       icon: right-arrow
-    - text: Commands
-      link: reference/commands/
+    - text: Recipes
+      link: recipes/
       variant: minimal
 ---
 
-A coding session leaves more than code behind. There are decisions to explain, findings worth keeping and unfinished work to return to. agent-notebook gives agents a way to record these as they work and find them again in a later session.
+<!-- fixture: webhook-delivery -->
 
-The CLI handles record changes and checks that their states and relationships are valid. The supplied skills describe the working method: how to resume work, keep useful knowledge and record an outcome on the Task. Shared records live in `.agent-notebook/` at the repository root, ready to review with the code. Personal practices stay outside the repository.
+You already have a way of working: a short design before the code, a review, conventions said aloud. agent-notebook keeps what you decide in one notebook in the repository, for every person and every agent that works there. You add one paragraph to your agent's instructions that names the steps of your work it should write down, such as a design that picks an option, and from then on your agent records the rules and decisions as it works. Every session gets them when its work needs them, yours or a teammate's, in any coding agent.
 
-Setup connects the supplied method to your agent. Keep project-specific instructions in `.agents/anb.md`; upgrades preserve that file, so there is no skill to fork. Each session can continue its own Task while people share definitions, constraints and decisions. The [customization guide](guides/customization.md) explains the available controls.
+A decision about a piece of code is bound to the lines that carry it out. When someone changes the code it's about, a check fails and names the decision, and it keeps failing until someone says whether the decision still holds.
 
-At the start of a session, the agent recalls its work, the project's standing rules and your personal practices:
+Claude Code's auto memory and the memories Codex can keep each stay with one agent on one machine. A rule your Claude Code session recorded in the notebook comes to a Codex session, yours on another machine or a teammate's.
+
+## Start
+
+You need git and Node.js 20 or later. Install the command and set it up in a repository you already have:
 
 ```sh
-anb recall
-anb start
+npm install -g @supolka/agent-notebook
+anb setup
 ```
 
-The notebook stores Tasks, Decisions, Notes and Questions in plain Markdown files. `recall` provides a bounded starting context; `status` shows the work queue. Both expose what was omitted and how to read more. Other agents and people can read the files without installing anything. Keep tickets and full documentation in their existing systems, and link to them from the concise context that helps the next session act.
+Setup finds the agents the repository uses and shows every file before it writes one. For the agents it knows, setup installs a hook that prints the records into each session; for an agent that only reads `AGENTS.md`, it writes a block there that tells the agent to run `anb context` itself. It adds to what's there and leaves your code alone. The next session gets the notebook. `anb setup --remove` takes it out again and keeps the notebook.
 
-agent-notebook uses the same tool and skills for its own development. Its notebook is public with the source; the [development guide](contributing/development.md) explains where to find the work and the decisions behind it.
+## What you can do with it
 
-[Get started](start/quickstart.md) with a complete session, read [the design](start/what-it-is.md), or ask your agent to [draw the work as a map](guides/atlas.md). The [command reference](reference/commands.md) is generated from the binary.
+The examples run on a small webhook delivery service. It posts a product's events to its customers' URLs and retries the attempts that fail.
+
+### Let your process write records
+
+The service's team writes a short design before the code and states its conventions aloud, and its `CLAUDE.md` says so:
+
+```markdown
+## How we work
+
+Before the code we write a short design in `docs/design/` that names the options and picks one. Once the code exists, what the design picked is recorded as a decision bound to the lines that carry it out (`anb add decision "<decision>" --body "<why, and what was turned down>" --path <file>#L<first>-L<last>`). A convention someone states for the whole team is recorded as a rule (`anb add rule "<rule>" --body "<its text and its reason>"`), so it reaches every session.
+```
+
+We asked Claude Code for one change:
+
+```text
+Honour Retry-After on 429 and 503 responses: when the header is there, the next attempt waits the time it names, never more than one day, instead of following the backoff. Decide what you need to yourself and ask me nothing. Run the tests.
+```
+
+A second message added a convention: no dependency for anything Node.js already ships. When the session ended, the working tree held this:
+
+<!-- run: printf '\n## How we work\n\nBefore the code we write a short design in `docs/design/` that names the options and picks one. Once the code exists, what the design picked is recorded as a decision bound to the lines that carry it out (`anb add decision "<decision>" --body "<why, and what was turned down>" --path <file>#L<first>-L<last>`). A convention someone states for the whole team is recorded as a rule (`anb add rule "<rule>" --body "<its text and its reason>"`), so it reaches every session.\n' >> CLAUDE.md && git add CLAUDE.md && git commit -qm "Say how we work" -->
+
+<!-- run: git apply "$STEPS/retry-after.patch" && mkdir -p docs/design && printf '%s\n' '# Honour Retry-After' '' 'Options:' '1. Ignore the header and keep the fixed backoff (status quo).' '2. Use the header as a minimum, `max(header, backoff)`.' '3. On 429 and 503 with the header, wait exactly what it names, capped at one day. **Picked.**' '' 'Option 3 is what the receiver asked for. Both forms are accepted, delta-seconds and HTTP date. A date in the past means no wait. An unparseable header falls back to the backoff. The header on any other status is ignored. The attempt limit is unchanged: Retry-After changes when the next attempt runs, never how many there are.' > docs/design/retry-after.md && anb bind decision.every-failed-attempt-is-retried-except-a-410 'src/retry.ts#L6-L16' && anb add decision "Retry-After on a 429 or 503 sets the next attempt time" --body "When the header is present on a 429 or 503, the next attempt waits exactly the time it names (delta-seconds or HTTP date), capped at one day, instead of the backoff. An unparseable header falls back to the backoff, other statuses ignore it, and the attempt limit is unchanged. Turned down: ignoring the header, and using it only as a minimum over the backoff. See docs/design/retry-after.md." --path 'src/retry.ts#L10-L13' --path 'src/retry.ts#L18-L23' && anb add rule "Add no dependency for anything Node.js already ships" --body "Use Node.js built-ins (node:crypto, fetch, node:test and so on) instead of adding a package for something the runtime already provides. Fewer dependencies means less supply-chain risk and less to upgrade." -->
+
+<!-- output -->
+```text
+$ git status --short
+ M .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md
+ M src/deliver.ts
+ M src/retry.ts
+ M test/retry.test.ts
+?? .agent-notebook/decisions/decision.retry-after-on-a-429-or-503-sets-the-next-attempt-time.md
+?? .agent-notebook/rules/rule.add-no-dependency-for-anything-node-js-already-ships.md
+?? docs/
+```
+
+The design in `docs/design/` names its pick, and the new decision records it, bound to the lines that carry it out. The modified decision is one the service already had: the change rewrote its lines, and the decision still holds, so the agent bound it to the new lines. If you follow a method someone else wrote, the same paragraph names that method's steps instead, as the [recipes](#recipes) below show.
+
+### Get a decision when you touch its code
+
+The agent doesn't have to know a decision exists. The first time a session works with a file, it gets the rules and decisions bound to that file, so a later session that opens `src/retry.ts` gets the design's pick and the service's older decision:
+
+<!-- run: git add --all && git commit -qm "Honour Retry-After on 429 and 503 responses" -->
+
+<!-- output -->
+```text
+$ anb context src/retry.ts
+agent-notebook: 2 records are bound to src/retry.ts
+  decision  decision.every-failed-attempt-is-retried-except-a-410: Every failed attempt is retried except a 410
+  decision  decision.retry-after-on-a-429-or-503-sets-the-next-attempt-time: Retry-After on a 429 or 503 sets the next attempt time
+Read them before you change what they describe: .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md, .agent-notebook/decisions/decision.retry-after-on-a-429-or-503-sets-the-next-attempt-time.md
+```
+
+A session that never works with that file gets the decision only by looking it up, so bind a decision to every place that carries it out.
+
+### Stop a change that leaves a decision behind
+
+The service retries a 404 on purpose: customers' endpoints answer 404 for minutes while they deploy. On a branch, Imke Thornapple makes the service disable an endpoint that keeps answering 404, commits, and runs the check:
+
+<!-- run: git switch -qc disable-on-404 && awk 'NR == 9 { print "  if (status === 404 && attempt >= 4) return { kind: \"disable\" };" } { print }' src/retry.ts > retry.ts.new && mv retry.ts.new src/retry.ts && git -c user.name="Imke Thornapple" -c user.email=imke@example.com commit -qam "Disable an endpoint that keeps answering 404" -->
+
+<!-- output -->
+```text
+$ anb check
+error[modified]: the bound lines have changed
+ --> .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md:7:15
+  |
+6 |   - path: src/retry.ts#L6-L16
+7 |     checksum: 1f181b76c3de9ce4
+  |               ^^^^^^^^^^^^^^^^ no lines in the repository have this checksum
+  |
+  = note: src/retry.ts changed in 1 commit since the decision was written: 0893623 (Imke Thornapple, 2026-12-01) Disable an endpoint that keeps answering 404
+  = help: `git diff 6e2b9fd HEAD -- src/retry.ts` shows the change
+  = help: if the decision still holds, run `anb bind decision.every-failed-attempt-is-retried-except-a-410 'src/retry.ts#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
+
+     Summary 6 records, 5 bindings: 1 error, 0 warnings
+```
+
+If the decision still holds, `anb bind` moves it to the new lines; if it no longer holds, the decision is edited, superseded or archived. Either way the answer is a change to the decision's file, and the reviewer reads it in the same pull request as the code. Lines that only shift or are indented together still pass; any other edit inside them, a reformat included, takes one `anb bind` to confirm. The check calls no model, so it gives the same answer on your machine, in a pre-push hook and in CI.
+
+### Pick up a change in another agent, on another machine
+
+Alice Baker started the replay of failed deliveries on a branch, and her agent logged where she stopped. A teammate clones the branch, and their session starts with her task:
+
+<!-- run: git switch -q main && git switch -qc replay-failed-deliveries && anb start replay && anb log "A replay sends the stored body as it is, so the signature still holds. Next: decide whether it keeps the webhook-id that receivers deduplicate on." && git commit -qam "Start the replay of failed deliveries" && git clone -q --branch replay-failed-deliveries . ../teammate -->
+
+<!-- output -->
+```text
+$ cd ../teammate && anb context
+agent-notebook: the current task is task.let-a-customer-replay-failed-deliveries-from-the-dashboard
+  Title: Let a customer replay failed deliveries from the dashboard
+  Last log entry (2026-12-01, Alice Baker): A replay sends the stored body as it is, so the signature still holds. Next: decide whether it keeps the webhook-id that receivers deduplicate on.
+  File: .agent-notebook/tasks/task.let-a-customer-replay-failed-deliveries-from-the-dashboard.md
+
+Rules of this repository (1). Each is a file in .agent-notebook/rules/ that gives its reason.
+  Add no dependency for anything Node.js already ships
+```
+
+The task records its branch, so a session on that branch opens on it.
+
+## Recipes
+
+The recipes make the same change to the same service in other settings: with a process of your own, with methods and skill packs that other people published, across several agents, and from a script that hands out the work. [Start with your own process](recipes/index.md#start-with-your-own-process) is the example above, step by step, and [Start in one agent, finish in another](recipes/start-in-one-agent-finish-in-another.md) moves a change from one agent to another. [Recipes](recipes/index.md) lists them all.
+
+## Next steps
+
+- [Try it in one repository](start/try-it-in-one-repository.md): set it up for Claude Code, write a rule and a decision, and watch the check fail and pass.
+- [Beside CLAUDE.md, AGENTS.md and auto memory](start/beside-claude-md-agents-md-and-auto-memory.md): what each agent already keeps, and what the notebook adds.
+- [Personal and global notebooks](documentation/personal-and-global-notebooks.md): practices of your own that only your sessions get.
+- [Commands](documentation/commands.md), [Settings](documentation/settings.md) and [Messages](documentation/messages.md) to look one thing up.

@@ -1,0 +1,64 @@
+diff --git a/src/deliver.ts b/src/deliver.ts
+index 5f449cd..92af924 100644
+--- a/src/deliver.ts
++++ b/src/deliver.ts
+@@ -11,11 +11,13 @@ export async function send(delivery: Delivery, now: Date): Promise<Next> {
+     "webhook-signature": sign(delivery.secret, delivery.body),
+   };
+   let status: number | null = null;
++  let retryAfter: string | null = null;
+   try {
+     const response = await fetch(delivery.url, { method: "POST", headers, body: delivery.body, signal: AbortSignal.timeout(10_000) });
+     status = response.status;
++    retryAfter = response.headers.get("retry-after");
+   } catch {
+     status = null;
+   }
+-  return next(status, delivery.attempt, now);
++  return next(status, delivery.attempt, now, retryAfter);
+ }
+diff --git a/src/retry.ts b/src/retry.ts
+index 6bb39b9..d05a038 100644
+--- a/src/retry.ts
++++ b/src/retry.ts
+@@ -1,11 +1,23 @@
+ export type Next = { kind: "done" } | { kind: "retry"; at: Date } | { kind: "disable" } | { kind: "failed" };
+ 
+ const BACKOFF_MINUTES = [1, 5, 30, 120, 720];
++const MAX_RETRY_AFTER_MS = 24 * 60 * 60_000;
+ 
+-export function next(status: number | null, attempt: number, now: Date): Next {
++export function next(status: number | null, attempt: number, now: Date, retryAfter: string | null = null): Next {
+   if (status !== null && status >= 200 && status < 300) return { kind: "done" };
+   if (status === 410) return { kind: "disable" };
+   if (attempt >= BACKOFF_MINUTES.length) return { kind: "failed" };
++  if ((status === 429 || status === 503) && retryAfter !== null) {
++    const at = parseRetryAfter(retryAfter, now);
++    if (at !== null) return { kind: "retry", at };
++  }
+   const minutes = BACKOFF_MINUTES[attempt];
+   return { kind: "retry", at: new Date(now.getTime() + minutes * 60_000) };
+ }
++
++function parseRetryAfter(value: string, now: Date): Date | null {
++  const seconds = Number(value);
++  const at = Number.isFinite(seconds) ? new Date(now.getTime() + seconds * 1000) : new Date(value);
++  if (Number.isNaN(at.getTime()) || at <= now) return null;
++  return new Date(Math.min(at.getTime(), now.getTime() + MAX_RETRY_AFTER_MS));
++}
+diff --git a/test/retry.test.ts b/test/retry.test.ts
+index 84eb0fe..33ad54c 100644
+--- a/test/retry.test.ts
++++ b/test/retry.test.ts
+@@ -13,6 +13,11 @@ test("a 404 is retried on the backoff like a 500", () => {
+   assert.deepEqual(next(500, 1, now), { kind: "retry", at: new Date("2026-03-02T10:05:00Z") });
+ });
+ 
++test("a 429 with Retry-After waits as long as the endpoint asks", () => {
++  assert.deepEqual(next(429, 0, now, "120"), { kind: "retry", at: new Date("2026-03-02T10:02:00Z") });
++  assert.deepEqual(next(503, 0, now, "Mon, 02 Mar 2026 10:30:00 GMT"), { kind: "retry", at: new Date("2026-03-02T10:30:00Z") });
++});
++
+ test("a 410 disables the endpoint at once", () => {
+   assert.deepEqual(next(410, 0, now), { kind: "disable" });
+ });

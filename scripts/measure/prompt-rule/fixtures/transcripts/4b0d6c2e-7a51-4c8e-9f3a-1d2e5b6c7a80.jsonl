@@ -1,0 +1,15 @@
+{"type":"user","message":{"role":"user","content":"Why did the refund for order 1042 go to the card that paid and not the wallet?"},"origin":{"kind":"human"}}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Read","input":{"file_path":".agent-notebook/decisions/decision.refunds-go-to-the-card.md"}}]}}
+{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_01","content":"---\ntitle: Refunds go to the card that paid\n---"}]}}
+{"type":"user","message":{"role":"user","content":"Can a cart hold more than fifty items?"},"origin":{"kind":"human"}}
+{"type":"user","message":{"role":"user","content":"The webhooks retry a payment for a day"},"isSynthetic":true}
+{"type":"user","message":{"role":"user","content":"Orders are never deleted"},"parent_tool_use_id":"toolu_02"}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_03","name":"Read","input":{"file_path":".agent-notebook/notes/note.webhooks-retry-for-a-day-old.md"}}]}}
+{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_03","content":"File does not exist."}]}}
+{"type":"user","message":{"role":"user","content":[{"type":"text","text":"Orders are kept while webhooks fail?"}]},"origin":{"kind":"human"}}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_04","name":"Bash","input":{"command":"anb show decision.orders-are-never-deleted","description":"Read the decision"}}]}}
+{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_04","content":"Orders are never deleted"}]}}
+{"type":"user","message":{"role":"user","content":"The background tests finished"},"origin":{"kind":"task-notification"}}
+{"type":"user","message":{"role":"user","content":"Thanks, and refunds go to the card that paid, right?"},"origin":{"kind":"human"}}
+{"type":"system","subtype":"compact_boundary","compact_metadata":{"trigger":"manual","pre_tokens":48000}}
+{"type":"user","message":{"role":"user","content":"refunds go to the card that paid"},"origin":{"kind":"human"}}

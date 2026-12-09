@@ -1,0 +1,18 @@
+[package]
+name = "latency"
+description = "How long the check, the context and the git queries take, and how they grow. Not shipped."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+anb.path = "../../../crates/anb"
+anb-core.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

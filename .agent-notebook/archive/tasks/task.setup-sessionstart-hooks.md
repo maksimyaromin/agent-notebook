@@ -1,20 +1,13 @@
 ---
-id: task.setup-sessionstart-hooks
-type: task
-state: closed
 title: setup + SessionStart hooks
-by: Maksim Yaromin
-via: claude-code
-tags: cli
-link: note note.report-setup-sessionstart-hooks
-blocked-by: task.spike-agent-interaction
-blocked-by: task.cli-task-cycle
-blocked-by: task.core-status-budget
-blocked-by: task.milestone-cli-complete
-blocked-by: task.improvements
+author: Maksim Yaromin
+agent: claude-code
 created: 2026-08-29
-updated: 2026-09-05
+tags: cli
+blocked-by: task.spike-agent-interaction, task.cli-task-cycle, task.core-status-budget, task.milestone-cli-complete, task.improvements
 closed: 2026-09-05
+links:
+  - note.report-setup-sessionstart-hooks
 ---
 
 setup installs the AGENTS.md snippet and a project-level SessionStart hook; verified working in Claude Code and Codex.
