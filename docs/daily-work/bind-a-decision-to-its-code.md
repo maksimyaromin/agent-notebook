@@ -74,11 +74,11 @@ agent-notebook: 2 records are bound to src/deliver.ts
 Read them before you change what they describe: .agent-notebook/rules/rule.a-request-is-signed-over-the-exact-bytes-sent.md, .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md
 ```
 
-A passing check says only that the bound lines are unchanged. Code around them can still change what they mean, as `send()` could here, so choosing the lines is your call. [Bindings](../documentation/bindings.md) states exactly what a binding claims, and which ranges `add` and `bind` refuse.
+A passing check says only that the bound lines are unchanged. Code around them can still change what they mean, as `send()` could here, so choosing the lines is your call. [Bindings](../documentation/bindings.md#what-a-binding-does-not-claim) states what a binding claims, and [which ranges `add` and `bind` refuse](../documentation/bindings.md#refused-when-written).
 
 ## Rules take patterns
 
-The signing rule, "A request is signed over the exact bytes sent", is bound to `src/deliver.ts` and `src/sign.ts`. A rule's paths say where it applies: the agent gets the rule the first time it works with a matching file, and [Claude Code](https://code.claude.com/docs/en/overview) set up with `--rules native` reads the same paths as the patterns of its own rule files. A rule takes no lines:
+The signing rule, "A request is signed over the exact bytes sent", is bound to `src/deliver.ts` and `src/sign.ts`. A rule's paths say where it applies: the agent gets the rule the first time it works with a matching file, and Claude Code [set up with `--rules native`](../documentation/setup.md#rules-loaded-by-claude-code) reads the same paths as the patterns of its own rule files. A rule takes no lines:
 
 <!-- output -->
 ```text

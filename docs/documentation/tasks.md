@@ -17,7 +17,7 @@ The first of these places that answers decides:
 
 Only an open task counts: a task in the archive is never current.
 
-The session comes first so that two agents in one working tree can work on two tasks. `anb` knows the session from `ANB_SESSION`, which the hooks of [Claude Code](https://code.claude.com/docs/en/overview) and [Pi](https://github.com/earendil-works/pi) export, or from `CODEX_THREAD_ID`, which [Codex](https://github.com/openai/codex) sets in every shell command ([Settings](settings.md)). A session's file is removed `session.forget-after-days` after its last change.
+The session comes first so that two agents in one working tree can work on two tasks. `anb` knows the session from `ANB_SESSION`, which the hooks of Claude Code and Pi export, or from `CODEX_THREAD_ID`, which Codex sets in every shell command ([Settings](settings.md#environment-variables)). A session's file is removed `session.forget-after-days` after its last change.
 
 An `anb start` in your own terminal sets the working tree's file, and a new session falls back to it. Switch to another branch and it stops counting; switch back and the task is current again.
 
@@ -55,7 +55,7 @@ agent-notebook: the current task is task.let-a-customer-replay-failed-deliveries
   File: .agent-notebook/tasks/task.let-a-customer-replay-failed-deliveries-from-the-dashboard.md
 ```
 
-`anb context` prints the text a session-start hook prints. The next step is the first unchecked box. The log shows as many last entries as `session-start.log-entries` sets ([Settings](settings.md)), and an assignee appears when it is someone other than the person who asks.
+`anb context` prints the text a session-start hook prints. The next step is the first unchecked box. The log shows as many last entries as `session-start.log-entries` sets ([Settings](settings.md#every-setting)), and an assignee appears when it is someone other than the person who asks.
 
 Two open tasks that name the same branch leave the branch without an answer. The session-start text then names both and asks for `anb start <name>`, and `anb check` warns with `shared-branch`. When no place answers, the text says `no current task`, and everything else works as before.
 
@@ -64,7 +64,7 @@ Two open tasks that name the same branch leave the branch without an answer. The
 `anb start` takes a task's name, or text whose every part begins a word of one open task's name or title: `anb start replay` above. It records the task for the working tree and, inside a session, for that session. It changes nothing for another working tree. In the task's file it writes two fields:
 
 - `assignee`, the person who starts it, when the task has none. The person is `ANB_AUTHOR` when it is set, otherwise git's `user.name`.
-- `branch`, the checked-out branch, when `start.record-branch` is on ([Settings](settings.md)) and the branch is not the repository's default one: the branch `origin`'s HEAD names, else `init.defaultBranch`, `main` or `master`.
+- `branch`, the checked-out branch, when `start.record-branch` is on ([Settings](settings.md#every-setting)) and the branch is not the repository's default one: the branch `origin`'s HEAD names, else `init.defaultBranch`, `main` or `master`.
 
 A closed task is refused with `closed-task`; `anb restore` reopens it.
 
@@ -84,7 +84,7 @@ Each entry is `- <date> <author>[/<agent>]: <text>`. `anb log` appends one to th
 
 `anb close` ends the current task, or the task it names:
 
-1. It appends the outcome as the last log entry. `--outcome` is required while `close.require-outcome` is on ([Settings](settings.md)); without it `close` refuses with `no-outcome`.
+1. It appends the outcome as the last log entry. `--outcome` is required while `close.require-outcome` is on ([Settings](settings.md#every-setting)); without it `close` refuses with `no-outcome`.
 2. It removes the `branch` field, so no clone of the branch finds a closed task.
 3. It moves the file to `archive/tasks/`, or to `local/archive/tasks/` for a personal task.
 4. It ends the task as the current task of the working tree and of every session that named it.
@@ -121,6 +121,6 @@ A task's `task` field names its parent. `anb add task` fills it in with the curr
 
 ## Work without tasks
 
-Nothing in agent-notebook needs a task. Rules, decisions, notes, bindings and the check work the same with `tasks/` empty. A record written while no task is current has no `task` field, and the session-start text says `no current task`. A team that tracks work in another tool can leave tasks out, and a method can declare its own fields on tasks ([Records](records.md#fields-a-team-declares)).
+Nothing in agent-notebook needs a task. Rules, decisions, notes, bindings and the check work the same with `tasks/` empty. A record written while no task is current has no `task` field, and the session-start text says `no current task`. If you track work in another tool, you can leave tasks out, and a method can declare its own fields on tasks ([Records](records.md#fields-a-team-declares)).
 
-[Pick up where you left off](../daily-work/pick-up-where-you-left-off.md) walks through one day of work with these commands, and [Commands](commands.md#anb-close) lists every option of `start`, `log` and `close`.
+[Pick up where you left off](../daily-work/pick-up-where-you-left-off.md) walks through one day of work with these commands, and [Commands](commands.md) lists every option of [`start`](commands.md#anb-start), [`log`](commands.md#anb-log) and [`close`](commands.md#anb-close).

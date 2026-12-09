@@ -5,13 +5,13 @@ description: 'Add one paragraph to your agent''s instructions that names the ste
 
 <!-- fixture: webhook-delivery -->
 
-A recipe starts from the way your team already works, with a method or without one. You add one paragraph to your agent's instructions that says which steps of that work it should write into the notebook, and from then on every session on the team gets what those steps decided.
+A recipe starts from the way you already work, with a method or without one. You add one paragraph to your agent's instructions that says which steps of that work it should write into the notebook, and from then on every later session, yours or a teammate's, gets what those steps decided.
 
 ## Start with your own process
 
-Uses: [Claude Code](https://code.claude.com/docs/en/overview) with a process of your own, set up with `anb setup --agent claude-code --ci none`.
+Uses: Claude Code with a process of your own, set up with `anb setup --agent claude-code --ci none`.
 
-If your team writes a short design before the code and states its conventions aloud, this recipe is yours. Your agent records each convention and what each design picked. A later session, yours or a teammate's, starts with the conventions and gets what a design picked when it opens the code that carries it out.
+If you write a short design before the code and state your conventions aloud, this recipe is yours. Your agent records each convention and what each design picked. A later session, yours or a teammate's, starts with the conventions and gets what a design picked when it opens the code that carries it out.
 
 ### Set it up
 
@@ -53,7 +53,7 @@ Ask for the change you'd ask for anyway. This is the whole message we sent Claud
 Honour Retry-After on 429 and 503 responses: when the header is there, the next attempt waits the time it names, never more than one day, instead of following the backoff. Decide what you need to yourself and ask me nothing. Run the tests.
 ```
 
-It says nothing about the notebook. When the session ended, the working tree held this:
+When the session ended, the working tree held this:
 
 <!-- run: printf '\n## How we work\n\nBefore the code we write a short design in `docs/design/` that names the options and picks one. Once the code exists, what the design picked is recorded as a decision bound to the lines that carry it out (`anb add decision "<decision>" --body "<why, and what was turned down>" --path <file>#L<first>-L<last>`). A convention someone states for the whole team is recorded as a rule (`anb add rule "<rule>" --body "<its text and its reason>"`), so it reaches every session.\n' >> CLAUDE.md && git commit -qam "Say how we work" -->
 
@@ -99,7 +99,7 @@ In your own repository, start a fresh session to see it, or run `anb context` at
 
 ### Open `src/retry.ts` in a later session
 
-The first time a later session reads or changes `src/retry.ts`, its hook prints this into the session, which is what `anb context src/retry.ts` prints at a terminal:
+The first time a later session reads or changes `src/retry.ts`, its hook prints this into the session, and `anb context src/retry.ts` prints the same at a terminal:
 
 <!-- output -->
 ```text
@@ -112,15 +112,15 @@ Read them before you change what they describe: .agent-notebook/decisions/decisi
 
 ### Make it yours
 
-Put your own steps where these two are. If your designs live in `docs/rfcs/`, change the path in the first sentence. If your team picks an approach in review instead, name the review where the paragraph names the design: what the review picked is recorded as a decision bound to the lines that carry it out. If your team works in [Codex](https://github.com/openai/codex), run `anb setup --agent codex` and paste the paragraph into [`AGENTS.md`](https://agents.md/); for another agent that reads `AGENTS.md`, setup takes `--agent agents-md`.
+Put your own steps where these two are. If your designs live in `docs/rfcs/`, change the path in the first sentence. If your team picks an approach in review instead, name the review where the paragraph names the design: what the review picked is recorded as a decision bound to the lines that carry it out. If you work in Codex, run `anb setup --agent codex` and paste the paragraph into `AGENTS.md`; for another agent that reads `AGENTS.md`, setup takes `--agent agents-md`.
 
 ### What your teammates get
 
-Once your commit reaches them, a teammate on Claude Code starts their next session with the same rule and gets both decisions with `src/retry.ts`; all they do on their machine is install `anb`. A teammate on Codex gets the same after one of you runs `anb setup --agent codex` and they review the project's hooks in Codex once. [Start in one agent, finish in another](start-in-one-agent-finish-in-another.md) shows a team on both agents, and [Bring your team along](../daily-work/bring-your-team-along.md) covers what each person does.
+Once your commit reaches them, a teammate on Claude Code starts their next session with the same rule and gets both decisions with `src/retry.ts`; all they do on their machine is install `anb`. A teammate on Codex gets the same after one of you runs `anb setup --agent codex` and they review the project's hooks in Codex once. [Start in one agent, finish in another](start-in-one-agent-finish-in-another.md) shows a team on both agents, and [Bring your team along](../daily-work/bring-your-team-along.md#joining-a-repository-that-has-a-notebook) covers what each person does.
 
 ### When we ran it
 
-Claude Code wrote the design, the new decision and the rule, and bound the old decision to its new lines, though neither message asked for any of it. It was one session, and it wrote the design after the code, where the paragraph says before. Its record is on [Measurements](../sources/measurements.md#runs-on-a-webhook-service).
+Claude Code wrote the design, the new decision and the rule. It wrote the design after the code, so when the order matters to you, ask for the design first.
 
 ## Same steps with a method or an agent you use
 
@@ -128,17 +128,17 @@ Every recipe below runs on the same service, and all but [Give an agent every ru
 
 ### By method
 
-- Every principle of your constitution becomes a rule every session starts with, and what a plan decides comes back with its code: [Spec Kit](https://github.com/github/spec-kit) on Claude Code, in [Turn your project's principles into rules](turn-your-projects-principles-into-rules.md).
-- Tomorrow's session starts with the next step of today's plan: [Superpowers](https://github.com/obra/superpowers) on Claude Code, in [Resume a plan where yesterday's session stopped](resume-a-plan-where-yesterdays-session-stopped.md).
-- A fresh clone of a branch starts with that branch's work and where it stopped: [OpenSpec](https://github.com/Fission-AI/OpenSpec) on [Pi](https://github.com/earendil-works/pi), in [Clone a branch and pick up its task](clone-a-branch-and-pick-up-its-task.md).
-- Your tickets live in the repository, and a misspelled triage label is refused: [Matt Pocock's skills](https://github.com/mattpocock/skills) on Codex, in [Keep a ticket tracker inside your repository](keep-a-ticket-tracker-inside-your-repository.md).
+- Every principle of your constitution becomes a rule every session starts with, and what a plan decides comes back with its code: a method that plans from a constitution, on Claude Code, in [Turn your project's principles into rules](turn-your-projects-principles-into-rules.md).
+- Tomorrow's session starts with the next step of today's plan: a pack of planning skills, on Claude Code, in [Resume a plan where yesterday's session stopped](resume-a-plan-where-yesterdays-session-stopped.md).
+- A fresh clone of a branch starts with that branch's work and where it stopped: a method that plans change by change, on Pi, in [Clone a branch and pick up its task](clone-a-branch-and-pick-up-its-task.md).
+- Your tickets live in the repository, and a misspelled triage label is refused: skills that triage tickets, on Codex, in [Keep a ticket tracker inside your repository](keep-a-ticket-tracker-inside-your-repository.md).
 
 ### By agent
 
-- Every rule arrives word for word when the agent opens the code it covers: [Claude Code](https://code.claude.com/docs/en/overview) and its own rule files, in [Give an agent every rule word for word](give-an-agent-every-rule-word-for-word.md).
-- Work started in one agent continues in another on another clone: [Claude Code](https://code.claude.com/docs/en/overview) and [Codex](https://github.com/openai/codex), in [Start in one agent, finish in another](start-in-one-agent-finish-in-another.md).
-- A shell loop hands out the work, and the agent starts on the task it was given: a process of your own on [OpenCode](https://opencode.ai/), in [Let a script hand out work](let-a-script-hand-out-work.md).
-- One hook entry you write yourself brings the notebook to an agent that setup has no option for: [Qwen Code](https://github.com/QwenLM/qwen-code), in [Bring any other agent](bring-any-other-agent.md).
+- Every rule arrives word for word when the agent opens the code it covers: Claude Code and its own rule files, in [Give an agent every rule word for word](give-an-agent-every-rule-word-for-word.md).
+- Work started in one agent continues in another on another clone: Claude Code and Codex, in [Start in one agent, finish in another](start-in-one-agent-finish-in-another.md).
+- A shell loop hands out the work, and the agent starts on the task it was given: a process of your own on OpenCode, in [Let a script hand out work](let-a-script-hand-out-work.md).
+- One hook entry you write yourself brings the notebook to an agent that setup has no option for: Qwen Code, in [Bring any other agent](bring-any-other-agent.md).
 
 ### With git alone
 

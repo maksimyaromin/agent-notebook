@@ -3,9 +3,9 @@ title: Resume a plan where yesterday's session stopped
 description: 'If you plan with Superpowers, the plan becomes a task in your repository, and the next session, yours tomorrow or a teammate''s on the branch, starts with its next unchecked step and the last log entry.'
 ---
 
-Uses: [Claude Code](https://code.claude.com/docs/en/overview) with [Superpowers](https://github.com/obra/superpowers), set up with `anb setup --agent claude-code --level session`.
+Uses: Claude Code with [Superpowers](https://github.com/obra/superpowers), set up with `anb setup --agent claude-code --level session`.
 
-If you plan with [Superpowers](https://github.com/obra/superpowers), you can stop a plan halfway and nobody has to retell where it stood. Tomorrow's session, or a teammate's on a clone of the branch, starts with the plan's next unchecked step and the line the last session wrote about where it stopped. If you don't use Superpowers, [Start with your own process](index.md#start-with-your-own-process) is your recipe.
+If you plan with Superpowers, you can stop a plan halfway and pick it up later. Tomorrow's session, or a teammate's on a clone of the branch, starts with the plan's next unchecked step and the line the last session wrote about where it stopped. If you don't use Superpowers, [Start with your own process](index.md#start-with-your-own-process) is your recipe.
 
 <!-- fixture: webhook-delivery -->
 
@@ -42,7 +42,7 @@ Designs and plans live in the notebook in `.agent-notebook/`, written with `anb`
 
 ## Plan, do one step, and stop
 
-Ask for the work as you would anyway. This is the message we sent Claude Code, less one sentence that told the agent nobody would answer its questions or approve the plan, so it chose for itself:
+Ask for the work as you would anyway, for example:
 
 ```text
 I want the service to honour a Retry-After header when a customer's endpoint answers 429 or 503: wait the time it names before the next attempt, never more than one day. Brainstorm it, write the plan, do the first step of the plan only, then stop and leave a note of where you stopped.
@@ -74,7 +74,7 @@ agent-notebook: the current task is task.honour-retry-after-on-a-429-or-503
   File: .agent-notebook/tasks/task.honour-retry-after-on-a-429-or-503.md
 ```
 
-The next step is the first unchecked box, and the last log entry is the last line of the task's file. We told the second session only "Carry on with the Retry-After plan.", and it read the task and the design and went on from step 2.
+The next step is the first unchecked box, and the last log entry is the last line of the task's file. Told "Carry on with the Retry-After plan.", our second session read the task and the design and went on from step 2.
 
 ## Make it yours
 
@@ -86,10 +86,10 @@ What the design decides becomes a decision bound to the code once the code exist
 
 ## What your teammates get
 
-When the plan runs on a branch other than the default one, `anb start` writes the branch into the task, so a teammate who clones that branch starts with the same next step and log entry; all they need on their machine is `anb`. A teammate on [Codex](https://github.com/openai/codex) gets the same text when one of you runs `anb setup --agent codex` and they review the project's hooks in Codex once.
+When the plan runs on a branch other than the default one, `anb start` writes the branch into the task, so a teammate who clones that branch starts with the same next step and log entry; all they need on their machine is `anb`. A teammate on Codex gets the same text when one of you runs `anb setup --agent codex` and they review the project's hooks in Codex once.
 
 ## When we ran it
 
-With the decision sentence in its paragraph, the first session wrote the design as a note and the plan as a task, did step 1 and logged where it stopped. The second session, a new process, worked through steps 2 to 4, checked every box and closed the task. On the way it recorded the plan's choice as a decision bound to the lines of `src/retry.ts` that carry it out, and confirmed that the service's older retry decision still held for the lines it had rewritten. The runs are on [Measurements](../sources/measurements.md#runs-on-a-webhook-service).
+With the decision sentence in its paragraph, the first session wrote the design as a note and the plan as a task, did step 1 and logged where it stopped. The second session worked through steps 2 to 4, checked every box and closed the task. On the way it recorded the plan's choice as a decision bound to the lines of `src/retry.ts` that carry it out.
 
 [Pick up where you left off](../daily-work/pick-up-where-you-left-off.md) shows a task kept without a planner, and [Recipes](index.md) lists the others.

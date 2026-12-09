@@ -3,7 +3,7 @@ title: Records
 description: 'What a record file holds: its type, its fields, the fields a team declares, its name, what it refers to, and how it ends.'
 ---
 
-Everything a session gets from the notebook comes out of records, and a record is a file you can open: one Markdown file under `.agent-notebook/`, with a short YAML frontmatter and a body in plain Markdown. A person or an agent writes it, by hand in any editor or with `anb add`, which fills in the name, the author and the date. Whoever wrote it, `anb check` reads every record and points at the line that breaks a rule.
+Everything a session gets from the notebook comes out of records. A record is one Markdown file under `.agent-notebook/`, with a short YAML frontmatter and a body in plain Markdown. A person or an agent writes it, by hand in any editor or with `anb add`, which fills in the name, the author and the date. Whoever wrote it, `anb check` reads every record and points at the line that breaks a rule.
 
 ## What a notebook directory holds
 
@@ -25,7 +25,7 @@ This is the notebook of the webhook delivery service that every example in this 
     └── .gitignore     one line: *
 ```
 
-The directory is the type, and the file name is the record's name followed by `.md`. Two more directories appear with use. `archive/` holds records that have ended, in the same four directories under the same names. `local/` holds what belongs to this clone only. git ignores it through the line in the outer `.gitignore`, and through `local/.gitignore`, which `anb` writes whenever one of its commands creates the directory; [Personal and global notebooks](personal-and-global-notebooks.md) describes it.
+The directory is the type, and the file name is the record's name followed by `.md`. Two more directories appear with use. `archive/` holds records that have ended, in the same four directories under the same names. `local/` holds what belongs to this clone only. git ignores it through the line in the outer `.gitignore`, and through `local/.gitignore`, which `anb` writes whenever one of its commands creates the directory; [Personal and global notebooks](personal-and-global-notebooks.md#local-in-one-clone) describes it.
 
 ## Four types
 
@@ -34,7 +34,7 @@ Each type exists because agent-notebook does something for it that it does for n
 | Type | What agent-notebook does for this type only |
 |---|---|
 | `task` | It can be the current task of a session or a working tree, it keeps a log, and it ends with `anb close` and an outcome. [Tasks](tasks.md) has the whole life of one. |
-| `rule` | A session gets it without asking for it. As a list, which `delivery.rules = "list"` sets, a rule that names no path is listed by its title when a session starts, and a rule with paths when a session first touches a file it names. Its file is also a rule file [Claude Code](https://code.claude.com/docs/en/overview) can load itself, which `"native"` sets; `"off"` lists no rule ([Settings](settings.md)). |
+| `rule` | A session gets it without asking for it. As a list, which `delivery.rules = "list"` sets, a rule that names no path is listed by its title when a session starts, and a rule with paths when a session first touches a file it names. Its file is also a rule file Claude Code can load itself, which `"native"` sets; `"off"` lists no rule ([Settings](settings.md#every-setting)). |
 | `decision` | It is listed when a session first touches a file it is bound to, and it can be bound to lines of code with a checksum. |
 | `note` | It is never listed at first touch: the first-touch text only counts it. A session finds it with `anb list` and `anb show`, and through the match on a person's message where `delivery.prompt` is on. |
 
@@ -44,7 +44,7 @@ There is no type for a question or for a log entry. A question is a line in its 
 
 ## A record file
 
-A record is UTF-8. The frontmatter sits between two lines of three hyphens and is a flat YAML mapping of one-line values. `paths` and `links` are lists written one item per line, and `tags` is one line of words separated by commas. An item of `paths` that has a checksum is a mapping of two keys, `path` and `checksum` ([Bindings](bindings.md)). Nothing nests deeper, so any YAML library reads a record.
+A record is UTF-8. The frontmatter sits between two lines of three hyphens and is a flat YAML mapping of one-line values. `paths` and `links` are lists written one item per line, and `tags` is one line of words separated by commas. An item of `paths` that has a checksum is a mapping of two keys, `path` and `checksum` ([Bindings](bindings.md#two-forms)). Nothing nests deeper, so any YAML library reads a record.
 
 <!-- fixture: webhook-delivery -->
 
@@ -64,7 +64,7 @@ Every status other than a 2xx and 410 is retried on the backoff, 4xx included, a
 
 A value that YAML would read as something else goes in double quotes, such as a title that holds a colon and a space, or a pattern that begins with `*`. Written by hand without them, the value is reported as `bad-frontmatter`. `anb add` writes the quotes itself, and also around a checksum made only of digits, which `anb` reads with or without them.
 
-Everything after the second `---` is the body. `anb` reads two things in it: in a task, the checkboxes are its steps and the dated list items at its end are its log ([Tasks](tasks.md)); in any record, a bare record name is a mention ([References and links](#references-and-links)).
+Everything after the second `---` is the body. `anb` reads two things in it: in a task, the checkboxes are its steps and the dated list items at its end are its log ([Tasks](tasks.md#steps-and-log)); in any record, a bare record name is a mention ([References and links](#references-and-links)).
 
 ## Built-in fields
 
@@ -74,7 +74,7 @@ Everything after the second `---` is the body. `anb` reads two things in it: in 
 |---|---|---|---|---|
 | `title` | every type | one line, the one a reader sees before opening the file | the second argument of `anb add` | every listing, the session-start list of rules, the first-touch text |
 | `author` | every type | a person's name | `anb add`: `ANB_AUTHOR` when it is set, otherwise git's `user.name`; with neither it refuses with `no-author` | `list --author`, `show` |
-| `agent` | every type | the agent that wrote the record, such as `claude-code` or `codex` | `anb add --agent`, otherwise `ANB_AGENT`, otherwise `codex` in a command [Codex](https://github.com/openai/codex) runs | `show` |
+| `agent` | every type | the agent that wrote the record, such as `claude-code` or `codex` | `anb add --agent`, otherwise `ANB_AGENT`, otherwise `codex` in a command Codex runs | `show` |
 | `created` | every type | a date, `YYYY-MM-DD` | `anb add`, from the machine's clock | listings |
 | `tags` | every type | words of lowercase letters, digits and hyphens | `anb add --tag` | `list --tag`; a tag means nothing to agent-notebook |
 | `task` | every type | the name of a task; on a task, its parent | `anb add` fills in the current task unless `--no-task` is given; `--task` names another | `show` on the task lists the records that name it, and `close` can archive them |
@@ -84,11 +84,11 @@ Everything after the second `---` is the body. `anb` reads two things in it: in 
 | `assignee` | task | a person's name | `anb start` when the task has none; `anb add --assignee` | `list --assignee`, the session-start text |
 | `branch` | task | a git branch | `anb start` | the session that looks for its current task |
 
-Any editor may change any field afterwards, and `anb check` validates the result. The environment variables `ANB_AUTHOR` and `ANB_AGENT` are defined on [Settings](settings.md).
+Any editor may change any field afterwards, and `anb check` validates the result. The environment variables `ANB_AUTHOR` and `ANB_AGENT` are defined on [Settings](settings.md#environment-variables).
 
 ## Fields a team declares
 
-A team, or a method's skill, adds a field by declaring it in `config.toml`. `on` names the types that may have it. `values`, when it is there, lists the values it may take; without it, the field takes any one-line value.
+You add a field, or a method's skill adds one, by declaring it in `config.toml`. `on` names the types that may have it. `values`, when it is there, lists the values it may take; without it, the field takes any one-line value.
 
 ```toml
 [fields.priority]
@@ -96,7 +96,7 @@ on = ["task"]
 values = ["0", "1", "2"]
 ```
 
-A field's name is lowercase letters, digits and hyphens, begins with a letter, and is not the name of a built-in field. `anb check` holds a declared field to its declaration as it holds a built-in one. A field on a type outside `on` is `misplaced-field`, a value outside `values` is `bad-value`, and a field that is neither built in nor declared is `unknown-field`, an error, so a mistyped name does not pass. Here Imke Thornapple has written a task by hand and typed the field's name wrong:
+A field's name is lowercase letters, digits and hyphens, begins with a letter, and is not the name of a built-in field. `anb check` holds a declared field to its declaration as it holds a built-in one. A field on a type outside `on` is `misplaced-field`, a value outside `values` is `bad-value`, and a field that is neither built in nor declared is `unknown-field`, an error, so a mistyped name does not pass. Here a task written by hand has the field's name mistyped:
 
 <!-- fixture: webhook-delivery -->
 <!-- run: printf '\n[fields.priority]\non = ["task"]\nvalues = ["0", "1", "2"]\n' >> .agent-notebook/config.toml -->
@@ -116,7 +116,7 @@ error[unknown-field]: `priorty` is not a field
      Summary 5 records, 3 bindings: 1 error, 0 warnings
 ```
 
-With the name corrected, the field is stored, printed and selected like any other. agent-notebook gives it no meaning: what a priority of 1 means is the team's.
+With the name corrected, the field is stored, printed and selected like any other. agent-notebook gives it no meaning: what a priority of 1 means is up to you.
 
 <!-- run: perl -pi -e 's/^priorty:/priority:/' .agent-notebook/tasks/task.show-when-the-next-attempt-is-due.md -->
 
@@ -127,7 +127,7 @@ task.show-when-the-next-attempt-is-due  Show when the next attempt is due
 1 task
 ```
 
-`anb add --field priority=1` writes a declared field. A skill brings its own declarations through `extends`, which names a settings file it ships ([Settings](settings.md)).
+`anb add --field priority=1` writes a declared field. A skill brings its own declarations through `extends`, which names a settings file it ships ([Settings](settings.md#extended-files)).
 
 ## Names
 
@@ -205,4 +205,4 @@ What changes for a record in the archive:
 - Its own references may name records that are gone since; references to it from the working set still resolve, and `anb show` marks it as archived.
 - `anb list --archive` lists it beside the working set.
 
-A record that another record supersedes and that is still in the working set is `superseded`; [Check](check.md) says what `anb check --fix` does with it. Two records that supersede the same one are `superseded-twice`, and a chain of `supersedes` that comes back to its start is `cycle`. [Messages](messages.md) gives the text and the repair of every diagnostic on this page.
+A record that another record supersedes and that is still in the working set is `superseded`; [Check](check.md#repairs-that-need-no-judgement) says what `anb check --fix` does with it. Two records that supersede the same one are `superseded-twice`, and a chain of `supersedes` that comes back to its start is `cycle`. [Messages](messages.md#diagnostics) gives the text and the repair of every diagnostic on this page.

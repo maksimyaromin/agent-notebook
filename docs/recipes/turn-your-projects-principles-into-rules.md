@@ -1,11 +1,11 @@
 ---
 title: Turn your project's principles into rules
-description: 'If your team plans with Spec Kit, every principle of the constitution becomes a rule each teammate''s session starts with, and what a plan decides comes back to whoever opens its code.'
+description: 'If you plan with Spec Kit, every principle of the constitution becomes a rule each session starts with, and what a plan decides comes back to whoever opens its code.'
 ---
 
-Uses: [Claude Code](https://code.claude.com/docs/en/overview) with [Spec Kit](https://github.com/github/spec-kit), set up with `anb setup --agent claude-code --ci github`.
+Uses: Claude Code with [Spec Kit](https://github.com/github/spec-kit), set up with `anb setup --agent claude-code --ci github`.
 
-If your team plans with [Spec Kit](https://github.com/github/spec-kit), two sentences in `CLAUDE.md` turn your project's principles into rules that every teammate's session starts with. What a plan decides is recorded with the code that carries it out, and it comes back to whoever opens that code next, in Claude Code or in Codex. If you don't use Spec Kit, [Start with your own process](index.md#start-with-your-own-process) is your recipe.
+If you plan with Spec Kit, two sentences in `CLAUDE.md` turn your project's principles into rules that every session, yours or a teammate's, starts with. What a plan decides is recorded with the code that carries it out, and it comes back to whoever opens that code next, in Claude Code or in Codex. If you don't use Spec Kit, [Start with your own process](index.md#start-with-your-own-process) is your recipe.
 
 <!-- fixture: webhook-delivery -->
 
@@ -50,7 +50,7 @@ Our constitution was written before we set up the notebook. Bring the notebook u
 
 <!-- run: anb add rule 'Every Behaviour Has a Test' --body 'Every behaviour MUST be covered by at least one automated test, and the whole suite MUST run with `node --test`. A change that adds or alters behaviour MUST add or update its tests in the same change. No behaviour is considered done while its test is missing or failing. (Constitution Principle I, NON-NEGOTIABLE.) Delivery, signing and retries fail silently in production; tests are the only evidence that they work.' && anb add rule 'No Dependencies Beyond Node.js' --body 'The project MUST use only the Node.js runtime and its built-in modules (for example `node:crypto`, `node:http`, `node:test`, `node:assert`). Third-party packages MUST NOT be added to runtime or test code. Tooling that is not a package dependency is out of scope. (Constitution Principle II.) This keeps the surface small and trusted for code that handles signing secrets.' && git add --all && git commit -qm "Bring the notebook up to date with the constitution" -->
 
-When we sent that, Claude Code wrote the first two principles as rules. It left the third alone, because the notebook already held it as a rule about signing, and it wrote nothing for the constitution's other sections, saying it had read "article" as the principles. A rule that names no file is listed at the start of every session, so this is what the next one starts with:
+When we sent that, Claude Code wrote each principle as a rule, except one the notebook already held. A rule that names no file is listed at the start of every session, so this is what the next one starts with:
 
 <!-- output -->
 ```text
@@ -79,7 +79,7 @@ agent-notebook: 2 records are bound to src/retry.ts
 Read them before you change what they describe: .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md, .agent-notebook/decisions/decision.retry-after-is-honoured-only-on-429-and-503-and-never-for-more.md
 ```
 
-The second decision is the plan's. A teammate who later asks their agent to honour `Retry-After` on another status gets it the first time the agent opens `src/retry.ts`, before the agent changes a line. When a change does rewrite those lines, `anb check` fails until someone confirms the decision with `anb bind` or edits it, and the reviewer reads that change to the decision's file beside the code, as [Reviewing a change](../daily-work/reviewing-a-change.md) and [When a check fails](../daily-work/when-a-check-fails.md) show.
+The second decision is the plan's. A teammate who later asks their agent to honour `Retry-After` on another status gets it the first time the agent opens `src/retry.ts`, before the agent changes a line. When a change does rewrite those lines, `anb check` fails until someone confirms the decision with `anb bind` or edits it, and the reviewer reads that change to the decision's file beside the code, as [Reviewing a change](../daily-work/reviewing-a-change.md#what-a-pass-after-anb-bind-tells-you) and [When a check fails](../daily-work/when-a-check-fails.md#bind-edit-supersede-or-archive) show.
 
 ## Make it yours
 
@@ -91,7 +91,7 @@ A feature is a task that links its directory under `specs/` (`anb add task "<fea
 
 ## What your teammates get
 
-A teammate on Claude Code gets the rules and decisions with your commit and needs only `anb` on their machine. For a teammate on [Codex](https://github.com/openai/codex), one of you runs this once and commits it:
+A teammate on Claude Code gets the rules and decisions with your commit and needs only `anb` on their machine. For a teammate on Codex, one of you runs this once and commits it:
 
 <!-- output -->
 ```text
@@ -107,10 +107,10 @@ $ anb setup --agent codex
    Unchanged .github/workflows/agent-notebook.yml
 ```
 
-The teammate reviews the project's hooks in Codex once. From then on their session starts with the same rules and gets the same decisions with `src/retry.ts`. Codex reads [`AGENTS.md`](https://agents.md/), so if they run Spec Kit's commands too, paste the two sentences there as well.
+The teammate reviews the project's hooks in Codex once. From then on their session starts with the same rules and gets the same decisions with `src/retry.ts`. Codex reads `AGENTS.md`, so if they run Spec Kit's commands too, paste the two sentences there as well.
 
 ## When we ran it
 
-With the task sentences above in its paragraph, Claude Code wrote two rules from the constitution and recorded the plan's decision once the code existed. Claude Code had put the header's parser in a file of its own and bound no decision to it, so a teammate's Codex, which read that file and changed only its test, got no decision. Bind a decision to every place that carries it out. The runs are on [Measurements](../sources/measurements.md#runs-on-a-webhook-service).
+Claude Code wrote rules from the constitution and recorded the plan's decision once the code existed. It put the header's parser in a file of its own and bound no decision there. A decision comes with the file it is bound to, so bind it to every place that carries it out, a helper the plan's code calls included.
 
-[Bind a decision to its code](../daily-work/bind-a-decision-to-its-code.md) helps you choose the lines, and [Recipes](index.md) lists the others.
+[Bind a decision to its code](../daily-work/bind-a-decision-to-its-code.md#a-second-place-is-a-second-binding) shows how to bind a second place, and [Recipes](index.md) lists the others.

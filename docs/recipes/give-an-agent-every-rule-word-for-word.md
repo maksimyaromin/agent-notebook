@@ -1,11 +1,11 @@
 ---
 title: Give an agent every rule word for word
-description: 'A rule your team writes once loads whole, reason included, in every teammate''s Claude Code the moment the agent opens the code it covers.'
+description: 'A rule written once loads whole, reason included, in every Claude Code session the moment the agent opens the code it covers.'
 ---
 
-Uses: [Claude Code](https://code.claude.com/docs/en/overview) with any process, set up with `anb setup --agent claude-code --rules native`.
+Uses: Claude Code with any process, set up with `anb setup --agent claude-code --rules native`.
 
-If your team works in [Claude Code](https://code.claude.com/docs/en/overview), a rule you write once in the notebook loads whole, reason included, in every teammate's session the moment the agent opens the code it covers. Claude Code does the loading itself, from its own rules directory, so the agent runs nothing to get it. If you don't use Claude Code, [Start with your own process](index.md#start-with-your-own-process) is your recipe.
+If you work in Claude Code, a rule you write once in the notebook loads whole, reason included, in every session, yours or a teammate's, the moment the agent opens the code it covers. Claude Code does the loading itself, from its own rules directory, so the agent runs nothing to get it. If you don't use Claude Code, [Start with your own process](index.md#start-with-your-own-process) is your recipe.
 
 <!-- fixture: webhook-delivery -->
 
@@ -54,7 +54,7 @@ $ anb setup --agent claude-code --rules native
              no rules yet
 ```
 
-Setup links the notebook's rules into `.claude/rules/`, where Claude Code looks for rules of its own. In a `CLAUDE.md` you already keep, setup adds a short block after your text and leaves the rest alone. The other two links are for rules you keep for yourself ([Personal and global notebooks](../documentation/personal-and-global-notebooks.md)).
+Setup links the notebook's rules into `.claude/rules/`, where Claude Code looks for rules of its own. In a `CLAUDE.md` you already keep, setup adds a short block after your text and leaves the rest alone. The other two links are for rules you keep for yourself ([Personal and global notebooks](../documentation/personal-and-global-notebooks.md#claude-code-rules-link)).
 
 ## Open `src/deliver.ts`
 
@@ -66,7 +66,7 @@ To write a rule of your own, run `anb add rule "<rule>" --path <file> --body "<w
 
 ## What your teammates get
 
-A teammate on Claude Code loads the same rule with the same file, because the link comes with the clone; their first session asks them to run `anb setup` once. In [Codex](https://github.com/openai/codex) and [Pi](https://github.com/earendil-works/pi), once one of you has set them up and the teammate has reviewed the hooks in Codex or trusted the project in Pi, the hook names the rule the first time the agent works with `src/deliver.ts` or `src/sign.ts`. `anb context` prints the same text at a terminal:
+A teammate on Claude Code loads the same rule with the same file, because the link comes with the clone; their first session asks them to run `anb setup` once, for the link to personal rules. In Codex and Pi, once one of you has set them up and the teammate has reviewed the hooks in Codex or trusted the project in Pi, the hook names the rule the first time the agent works with `src/deliver.ts` or `src/sign.ts`. `anb context` prints the same text at a terminal:
 
 <!-- output -->
 ```text
@@ -78,6 +78,6 @@ Read it before you change what it describes: .agent-notebook/rules/rule.a-reques
 
 ## When we ran it
 
-In a repository of the two files alone, with a rule whose body named a header nobody could guess, we asked Claude Code to read `src/deliver.ts` and then to quote, without opening a file, any rule it had been given about signing. It quoted the rule word for word and ran no `anb` command: Claude Code had loaded the rule itself, right after the read. On a copy of the whole service the rule loaded at the same moment. The runs are on [Measurements](../sources/measurements.md#runs-on-a-webhook-service).
+We asked Claude Code to read `src/deliver.ts` and then to quote, without opening a file, any rule it had been given about signing. It quoted the rule word for word and ran no `anb` command: Claude Code had loaded the rule itself, right after the read.
 
 [Setup](../documentation/setup.md#rules-loaded-by-claude-code) describes the links and how to take them out, and [Recipes](index.md) lists the others.

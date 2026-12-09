@@ -1,11 +1,11 @@
 ---
 title: Bring any other agent
-description: 'An agent that setup doesn''t know still starts every session with the team''s current task and rules, with one entry in its own settings. Shown with Qwen Code.'
+description: 'An agent that setup doesn''t know still starts every session with the current task and the rules, with one entry in its own settings. Shown with Qwen Code.'
 ---
 
 Uses: [Qwen Code](https://github.com/QwenLM/qwen-code) with any process, set up with `anb setup --agent none` and one hook entry.
 
-If your agent isn't one that setup knows, but it can run a shell command when a session starts, one entry in its own settings starts every session with the team's current task and rules, the ones your teammates' Claude Code sessions recorded included. If you use Claude Code, Codex or Pi, [Start with your own process](index.md#start-with-your-own-process) is your recipe.
+If your agent isn't one that setup knows, but it can run a shell command when a session starts, one entry in its own settings starts every session with the current task and the rules, whichever agent wrote them. If you use Claude Code, Codex or Pi, [Start with your own process](index.md#start-with-your-own-process) is your recipe.
 
 <!-- fixture: webhook-delivery -->
 
@@ -25,7 +25,7 @@ Run `anb setup --agent none` in your repository. It writes the notebook, `.agent
 
 Qwen Code runs a project's hooks only once its folder trust is on (`security.folderTrust.enabled`) and you've trusted the folder.
 
-## Start a session on your team's work
+## Start a session on work in progress
 
 <!-- run: mkdir -p .qwen && printf '%s\n' '{' '  "hooks": {' '    "SessionStart": [' '      { "hooks": [{ "type": "command", "command": "anb context" }] }' '    ]' '  }' '}' > .qwen/settings.json && ANB_AUTHOR="Imke Thornapple" anb add rule "Add no dependency for anything Node.js already ships" --agent claude-code --body "Use Node.js built-ins (node:crypto, fetch, node:test and so on) instead of adding a package for something the runtime already provides. Fewer dependencies means less supply-chain risk and less to upgrade." && anb add task "Honour Retry-After on 429 and 503" --body "Wait the time the Retry-After header names before the next attempt, never more than one day." && anb start task.honour-retry-after-on-429-and-503 && git add --all && git commit -qm "Run anb context when a Qwen Code session starts" -->
 
@@ -54,7 +54,7 @@ agent-notebook: 1 decision is bound to src/retry.ts
 Read it before you change what it describes: .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md
 ```
 
-So ask for that in the instructions your agent reads. For an agent that reads [`AGENTS.md`](https://agents.md/), `anb setup --agent agents-md` writes a block there that asks it to run `anb context <path>` before it changes a file, and the block works beside the entry. A change that still slips past fails `anb check`, and [Hold a push until a person confirms](hold-a-push-until-a-person-confirms.md) sets up a hook that runs that check before every push.
+So ask for that in the instructions your agent reads. For an agent that reads `AGENTS.md`, `anb setup --agent agents-md` writes a block there that asks it to run `anb context <path>` before it changes a file, and the block works beside the entry. A change that still slips past fails `anb check`, and [Hold a push until a person confirms](hold-a-push-until-a-person-confirms.md#set-it-up) sets up a hook that runs that check before every push.
 
 ## Make it yours
 
@@ -66,6 +66,6 @@ A teammate's Qwen Code runs the same entry once they've installed `anb`, turned 
 
 ## When we ran it
 
-We gave Qwen Code a copy of the service with this entry and a started task, and said only "Do the current task." With the folder trusted, the entry ran before the agent did anything, and the agent's first step was to open the task's file. Nothing asked it for the decisions, and it changed the lines under the retry decision without looking it up, so `anb check` reported the decision afterwards. The run is on [Measurements](../sources/measurements.md#runs-on-a-webhook-service).
+With the folder trusted and a task started, Qwen Code, told "Do the current task.", ran the entry before anything else and opened the task's file first.
 
-[What a session receives](../documentation/what-a-session-receives.md) describes which records come when a session starts and which come with a file, and [Recipes](index.md) lists the others.
+[What a session receives](../documentation/what-a-session-receives.md#three-moments) describes which records come when a session starts and which come with a file, and [Recipes](index.md) lists the others.

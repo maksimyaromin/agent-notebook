@@ -5,7 +5,7 @@ description: 'If a shell loop already hands out your backlog, two lines make eac
 
 Uses: [OpenCode](https://opencode.ai/) with a process of your own, set up with `anb setup --agent agents-md --extends anb.toml`.
 
-If a script already hands your backlog to an agent one item at a time, each turn can start knowing what the turns before it decided. Two lines in the loop tell the agent which task it is on, and [OpenCode](https://opencode.ai/) gets the decisions earlier turns recorded on the files it opens. If you don't use a script to hand out work, [Start with your own process](index.md#start-with-your-own-process) is your recipe.
+If a script already hands your backlog to an agent one item at a time, each turn can start knowing what the turns before it decided. Two lines in the loop tell the agent which task it is on, and OpenCode gets the decisions earlier turns recorded on the files it opens. If you don't use a script to hand out work, [Start with your own process](index.md#start-with-your-own-process) is your recipe.
 
 <!-- fixture: webhook-delivery -->
 
@@ -34,11 +34,11 @@ $ anb setup --agent agents-md --extends anb.toml
              the agent-notebook block
 ```
 
-agent-notebook has no hook for OpenCode, so setup writes a block into [`AGENTS.md`](https://agents.md/) that asks the agent to run `anb context` when it starts, and `anb context <path>` before it changes a file.
+agent-notebook has no hook for OpenCode, so setup writes a block into `AGENTS.md` that asks the agent to run `anb context` when it starts, and `anb context <path>` before it changes a file.
 
 ## Tell your agent what to record
 
-Paste your method under that block. The first three sentences are the ones our run had; the last, which we added for this page, asks each turn to record what it chose:
+Paste your method under that block. The last sentence asks each turn to record what it chose:
 
 <!-- run: printf '\n## Our method\n\nTasks carry a priority, p0 first. A script starts the task you work on. Do that task, log what you did, and close it with its outcome when it is done. What you decide is recorded as a decision bound to the lines that carry it out (`anb add decision "<decision>" --body "<why>" --path <file>#L<first>-L<last>`).\n' >> AGENTS.md -->
 
@@ -89,10 +89,10 @@ The field and its order are yours: call it `severity`, give it your own values, 
 
 ## What your teammates get
 
-A task's priority is a line in its file that anyone can change in a pull request. A teammate on [Claude Code](https://code.claude.com/docs/en/overview) or [Codex](https://github.com/openai/codex) gets the current task and the decisions through that agent's hooks once one of you runs `anb setup --agent claude-code` or `anb setup --agent codex`; a teammate on Codex also reviews the project's hooks once.
+A task's priority is a line in its file that anyone can change in a pull request. A teammate on Claude Code or Codex gets the current task and the decisions through that agent's hooks once one of you runs `anb setup --agent claude-code` or `anb setup --agent codex`; a teammate on Codex also reviews the project's hooks once.
 
 ## When we ran it
 
-We ran one turn of this loop with OpenCode, with the first three sentences of the method. The loop picked the `p1` task, and before its first change the agent ran `anb context src/retry.ts`, as the block asks. It confirmed the retry decision for the lines it rewrote, logged its work and closed the task. Our settings also set `[close] records = "archive"`, which moves a task's notes and decisions to the archive when it closes, so the next turn would not get them; this page leaves it out. The run is on [Measurements](../sources/measurements.md#runs-on-a-webhook-service).
+In one turn with OpenCode, the loop picked the `p1` task, and before its first change the agent ran `anb context src/retry.ts`, as the block asks, then logged its work and closed the task. Leave `close.records` at `"keep"` for this loop: `"archive"` moves the notes and decisions that name a task to the archive when the task closes, so the next turn would not get them.
 
 [JSON output](../documentation/json-output.md) gives the fields `anb list --json` prints, and [Recipes](index.md) lists the others.

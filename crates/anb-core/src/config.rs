@@ -164,10 +164,9 @@ pub struct Delivery {
     pub deadline_ms: u32,
 }
 
-/// The default of `delivery.deadline-ms`: the slowest runs measured on a
-/// notebook of 4,330 records, 637 milliseconds for `anb hook` and 815 for
-/// `anb context`, rounded up to a whole second, the unit Claude Code and
-/// Codex write hook timeouts in.
+/// The default of `delivery.deadline-ms`: one second, the unit Claude Code
+/// and Codex write hook timeouts in, which leaves a margin over the slowest
+/// run of `anb hook` that the Measurements page of the documentation gives.
 pub const DEFAULT_DEADLINE_MS: u32 = 1000;
 
 /// The default of [`RULES_LIMIT_KEY`], in characters: the smaller of one

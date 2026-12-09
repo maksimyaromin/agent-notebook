@@ -3,9 +3,9 @@ title: Clone a branch and pick up its task
 description: 'If you plan changes with OpenSpec on Pi, each change becomes a task that knows its branch, and whoever pulls or clones the branch starts a session with the change and the last log entry without typing a command.'
 ---
 
-Uses: [Pi](https://github.com/earendil-works/pi) with [OpenSpec](https://github.com/Fission-AI/OpenSpec), set up with `anb setup --agent pi`.
+Uses: Pi with [OpenSpec](https://github.com/Fission-AI/OpenSpec), set up with `anb setup --agent pi`.
 
-If you plan changes with [OpenSpec](https://github.com/Fission-AI/OpenSpec) and work in [Pi](https://github.com/earendil-works/pi), each change can become a task that knows its branch. Whoever pulls or clones that branch, on another machine or another day, starts a session with the change and the line the last session wrote about where it stopped, without typing a command first. If you don't use OpenSpec, [Start with your own process](index.md#start-with-your-own-process) is your recipe.
+If you plan changes with OpenSpec and work in Pi, each change can become a task that knows its branch. Whoever pulls or clones that branch, on another machine or another day, starts a session with the change and the line the last session wrote about where it stopped, without typing a command first. If you don't use OpenSpec, [Start with your own process](index.md#start-with-your-own-process) is your recipe.
 
 <!-- fixture: webhook-delivery -->
 
@@ -30,7 +30,7 @@ The extension setup writes gives each Pi session the notebook's text before your
 
 ## Tell your agent what to record
 
-A task is the notebook's record of a piece of work: a file with its steps and a dated log of where each session stopped. Paste this into [`AGENTS.md`](https://agents.md/), after the block setup wrote, and the agent keeps one for each OpenSpec change, from the proposal until the change is archived:
+A task is the notebook's record of a piece of work: a file with its steps and a dated log of where each session stopped. Paste this into `AGENTS.md`, after the block setup wrote, and the agent keeps one for each OpenSpec change, from the proposal until the change is archived:
 
 ```markdown
 ## OpenSpec and agent-notebook
@@ -88,7 +88,7 @@ If the branch is new on that machine, `git switch retry-after` after the pull do
 
 ## Make it yours
 
-Any planner that works on a branch fits: name its unit of work where the paragraph names an OpenSpec change, and its directory after `--link`. On [Claude Code](https://code.claude.com/docs/en/overview), run `anb setup --agent claude-code` and paste the paragraph into `CLAUDE.md`; on [Codex](https://github.com/openai/codex), run `anb setup --agent codex` and keep it in `AGENTS.md`. To have the agent also record what `design.md` decides and which code carries each capability, add the sentences our run had:
+Any planner that works on a branch fits: name its unit of work where the paragraph names an OpenSpec change, and its directory after `--link`. On Claude Code, run `anb setup --agent claude-code` and paste the paragraph into `CLAUDE.md`; on Codex, run `anb setup --agent codex` and keep it in `AGENTS.md`. To have the agent also record what `design.md` decides and which code carries each capability, add the sentences our run had:
 
 ```markdown
 What `design.md` decides is a decision bound to the code that carries it out, once that code exists (`anb add decision "<decision>" --path <file>#L<first>-L<last>`). The code of a capability gets a note bound to it that links the capability's spec (`anb add note "<capability>" --path <file> --link openspec/specs/<capability>/spec.md`).
@@ -96,10 +96,10 @@ What `design.md` decides is a decision bound to the code that carries it out, on
 
 ## What your teammates get
 
-A teammate who pulls or clones the branch starts with the same task and log entry. On their machine they install `anb` and OpenSpec, as on yours, and trust the project in Pi once; the skills, the extension and the paragraph come with the repository. Each working tree keeps its own current task under `.agent-notebook/local/`, which git ignores, so your `anb start` never changes theirs.
+Whoever pulls or clones the branch, you on another machine or a teammate, starts with the same task and log entry. On each machine, install `anb` and OpenSpec and trust the project in Pi once; the skills, the extension and the paragraph come with the repository. Each working tree keeps its own current task under `.agent-notebook/local/`, which git ignores, so your `anb start` never changes theirs.
 
 ## When we ran it
 
-A person made the branch and started the task, and two Pi sessions proposed the change with OpenSpec, did its first task, committed it and logged where they stopped. In a fresh clone of the branch, a new session asked only "What is this branch for, and what is left to do?" started with the task and its last log entry, and its answer named the change and listed the tasks left. In another session in that clone, with the project not trusted, no extension ran, and the agent fetched the task itself with `anb context` and gave the same answer. The runs are on [Measurements](../sources/measurements.md#runs-on-a-webhook-service).
+Pi proposed the change with OpenSpec, did its first task, committed it and logged where it stopped. In a fresh clone of the branch, a new session asked "What is this branch for, and what is left to do?" started with the task and its last log entry, and its answer named the change and listed the tasks left. Until you trust the project, no extension runs; the block in `AGENTS.md` then has the agent run `anb context` itself, which gives the same text.
 
 [Pick up where you left off](../daily-work/pick-up-where-you-left-off.md) shows a task kept without a planner, and [Recipes](index.md) lists the others.

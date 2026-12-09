@@ -3,7 +3,7 @@ title: Why is this code like this?
 description: 'Find the records bound to a file, live and archived, the task a decision came from and how it ended, and every earlier state of a record.'
 ---
 
-You open `src/retry.ts` and find `next()` retrying a 404 as if it were a 500. Before you call it a bug, ask the notebook. `anb list --path src/retry.ts --archive` lists every record bound to the file, the ones that have ended included. From each of them, `anb show` leads to the reason, the task that produced it and how that task ended.
+`anb list --path <file> --archive` lists every record bound to a file, the ones that have ended included. From each of them, `anb show` leads to the reason, the task that produced it and how that task ended. Here the question is why `next()` in `src/retry.ts` retries a 404 as if it were a 500.
 
 <!-- fixture: webhook-delivery -->
 
@@ -128,10 +128,10 @@ ed8ddc4 Imke Thornapple 2026-12-01 Honour Retry-After on 429 and 503 responses
 
 ## When no record is bound
 
-`anb list <text> --archive` searches the names and titles of every record, ended ones included, and each word you type must begin a word of the name or the title. It doesn't read bodies. A search that finds nothing tells you that no title uses your words: the reason may still be in a body, under other words, or in no record at all. `git log` and `git blame` on the lines are the next place to look. Once you have the answer, a decision bound to the lines saves the next reader the search, and [Bind a decision to its code](bind-a-decision-to-its-code.md) shows how to choose them.
+`anb list <text> --archive` searches the names and titles of every record, ended ones included, and each word you type must begin a word of the name or the title. It doesn't read bodies. A search that finds nothing tells you that no title uses your words: the reason may still be in a body, under other words, or in no record at all. `git log` and `git blame` on the lines are the next place to look. Once you have the answer, bind a decision to the lines, and the next reader finds it with `anb list --path`. [Bind a decision to its code](bind-a-decision-to-its-code.md#which-lines-to-bind) shows how to choose them.
 
 ## Asking an agent
 
-In a repository set up for its agent, the hook gives the agent the live decision the first time in a session it works with `src/retry.ts`. [What a session receives](../documentation/what-a-session-receives.md) says what counts as working with a file in each agent. The hook never gives an agent an archived record. To ask an agent why the code is the way it is, ask it to run `anb list --path src/retry.ts --archive` and read what it lists.
+In a repository set up for its agent, the hook gives the agent the live decision the first time in a session it works with `src/retry.ts`. [What a session receives](../documentation/what-a-session-receives.md#at-first-touch-of-a-file) says what counts as working with a file in each agent. The hook never gives an agent an archived record. To ask an agent why the code is the way it is, ask it to run `anb list --path src/retry.ts --archive` and read what it lists.
 
-[Records](../documentation/records.md) covers a record's fields and links, and what happens to one that is superseded or archived. [Tasks](../documentation/tasks.md) covers the log, the outcome, and what `close` does with the records that name a task. [Bindings](../documentation/bindings.md) states what a binding claims, and [Commands](../documentation/commands.md) gives every option of `list` and `show`.
+[Records](../documentation/records.md) covers a record's fields and links, and what happens to one that is superseded or archived. [Tasks](../documentation/tasks.md) covers the log, the outcome, and what `close` does with the records that name a task. [Bindings](../documentation/bindings.md#what-a-binding-does-not-claim) states what a binding claims, and [Commands](../documentation/commands.md) gives every option of `list` and `show`.

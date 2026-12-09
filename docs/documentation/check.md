@@ -36,7 +36,7 @@ error[modified]: the bound lines have changed
 exit 1
 ```
 
-The error points at the line of the record that holds the checksum. It names the commits that touched the file since the record was written and prints the `git diff` that shows them. The check can't tell whether the decision still holds. Whoever made the change decides that, a person or their agent, and [When a check fails](../daily-work/when-a-check-fails.md) walks through it.
+The error points at the line of the record that holds the checksum. It names the commits that touched the file since the record was written and prints the `git diff` that shows them. The check can't tell whether the decision still holds. Whoever made the change decides that, a person or their agent, and [When a check fails](../daily-work/when-a-check-fails.md#bind-edit-supersede-or-archive) walks through it.
 
 ## When a session starts
 
@@ -59,7 +59,7 @@ Read it before you change what it describes: .agent-notebook/decisions/decision.
 
 Any diagnostic that is not a warning is an error. That covers the three statuses of a binding that fails (`moved`, `modified`, `deleted`), a file that breaks the record grammar, a duplicate name, a reference to a record that does not exist, and the rule titles over `session-start.rules-max-characters`. No setting silences an error.
 
-These diagnostics are warnings: `missing-mention`, `missing-link`, `shared-branch`, `bad-config`, `version-too-old` and `git-failed-reading`. `anb check` itself never prints the last one, since it refuses when git fails; `anb context` and `anb show` print it. A warning is printed and leaves the exit code at 0. A team that wants one to fail the check lists its code in `check.deny`. A team that does not want one reported lists it in `check.allow`. A code listed in both `check.allow` and `check.deny` is reported as an error. [Messages](messages.md) gives every code with its text and its repair, and [Settings](settings.md) the two lists.
+These diagnostics are warnings: `missing-mention`, `missing-link`, `shared-branch`, `bad-config`, `version-too-old` and `git-failed-reading`. `anb check` itself never prints the last one, since it refuses when git fails; `anb context` and `anb show` print it. A warning is printed and leaves the exit code at 0. To make a warning fail the check, list its code in `check.deny`; to stop it being reported, list it in `check.allow`. A code listed in both `check.allow` and `check.deny` is reported as an error. [Messages](messages.md#diagnostics) gives every code with its text and its repair, and [Settings](settings.md#every-setting) the two lists.
 
 ## Output formats
 
@@ -98,7 +98,7 @@ error[modified]: the bound lines have changed
      Summary 4 records, 3 bindings: 1 error, 0 warnings
 ```
 
-Each `github` annotation and each `gitlab` description holds the headline, the notes and the helps of its diagnostic. With `--output-file <path>`, the chosen format goes into that file, and standard output gets the full report for whoever reads the job's log. [JSON output](json-output.md) describes the fields of the `json` format.
+Each `github` annotation and each `gitlab` description holds the headline, the notes and the helps of its diagnostic. With `--output-file <path>`, the chosen format goes into that file, and standard output gets the full report for whoever reads the job's log. [JSON output](json-output.md#check-as-json-and-sarif) describes the fields of the `json` format.
 
 ## Exit codes
 
@@ -182,7 +182,7 @@ $ cat .git/hooks/pre-push
 exec anb check
 ```
 
-For GitLab, `anb setup --ci gitlab` writes `.gitlab/agent-notebook.yml`. That job sets `GIT_DEPTH: "0"`, runs `check --output-format gitlab --output-file gl-code-quality-report.json` and keeps the file as a Code Quality report even when the job fails. Setup prints the `include` line that `.gitlab-ci.yml` needs. A job a team writes with a shallow checkout gets the note in place of the commit. [Output formats](#output-formats) shows what the GitHub job prints for a branch that changes code under a decision.
+For GitLab, `anb setup --ci gitlab` writes `.gitlab/agent-notebook.yml`. That job sets `GIT_DEPTH: "0"`, runs `check --output-format gitlab --output-file gl-code-quality-report.json` and keeps the file as a Code Quality report even when the job fails. Setup prints the `include` line that `.gitlab-ci.yml` needs. A job you write yourself with a shallow checkout gets the note in place of the commit. [Output formats](#output-formats) shows what the GitHub job prints for a branch that changes code under a decision.
 
 ## Before a push
 

@@ -3,17 +3,17 @@ title: Versions
 description: 'Which version of anb may write a notebook, what an older one does with it, how anb update installs the version the notebook requires, and how anb migrate rewrites a notebook written by 0.10.'
 ---
 
-Everyone on a team writes the same notebook, so `min-version` in the team's `config.toml` names the oldest `anb` that may write it. That version and every newer one write the notebook. An older one still reads it, refuses every command that would change it, and tells you and your agent which version to install. `anb update` installs that version the way your `anb` was installed, once you agree. A notebook written by `anb` 0.10 is in format 1, and `anb migrate` rewrites it as one change in git that you can review and undo.
+Every clone writes the same notebook, so `min-version` in `config.toml` names the oldest `anb` that may write it. That version and every newer one write the notebook. An older one still reads it, refuses every command that would change it, and tells you and your agent which version to install. `anb update` installs that version the way your `anb` was installed, once you agree. A notebook written by `anb` 0.10 is in format 1, and `anb migrate` rewrites it as one change in git that you can review and undo.
 
 ## Which `anb` may write a notebook
 
-`anb setup` and `anb migrate` write their own version into `min-version` when the line is missing or names an older version. Setup's reply says when it raises the line: `min-version = "<new>", was "<old>": an older anb reads this notebook and does not write it`. No other command touches it. To roll out a version, or to take one back, a person edits the line and commits it with the rest of the change; [Bring your team along](../daily-work/bring-your-team-along.md) gives the order of a rollout. Without the line, a notebook requires no version. [Settings](settings.md) defines the key and the files that may set it.
+`anb setup` and `anb migrate` write their own version into `min-version` when the line is missing or names an older version. Setup's reply says when it raises the line: `min-version = "<new>", was "<old>": an older anb reads this notebook and does not write it`. No other command touches it. To roll out a version, or to take one back, a person edits the line and commits it with the rest of the change; [Bring your team along](../daily-work/bring-your-team-along.md#which-anb-each-person-runs) gives the order of a rollout. Without the line, a notebook requires no version. [Settings](settings.md#every-setting) defines the key and the files that may set it.
 
-Two other things decide which `anb` runs. The CI job that setup writes runs it through npx as `@supolka/agent-notebook@<version>`, where `<version>` is the version of the `anb` that ran setup. A later `anb setup` by a newer `anb` rewrites that line, and until it does, `anb setup --check` reports the job file as differing ([Setup](setup.md)). The hooks run `anb` by name, so a session gets whichever `anb` comes first on the `PATH` of the person who started it.
+Two other things decide which `anb` runs. The CI job that setup writes runs it through npx as `@supolka/agent-notebook@<version>`, where `<version>` is the version of the `anb` that ran setup. A later `anb setup` by a newer `anb` rewrites that line, and until it does, `anb setup --check` reports the job file as differing ([Setup](setup.md#check-an-installed-setup)). The hooks run `anb` by name, so a session gets whichever `anb` comes first on the `PATH` of the person who started it.
 
 ## What an older `anb` does
 
-Here the team's file requires the next patch release, and the `anb` that runs is one release older:
+Here `config.toml` requires the next patch release, and the `anb` that runs is one release older:
 
 <!-- fixture: webhook-delivery -->
 <!-- run: perl -i -pe 'BEGIN { ($v) = qx(anb --version) =~ /(\d+\.\d+\.\d+)/; @n = split /\./, $v; $n[2]++; $v = join ".", @n } $_ = "" if /^min-version/; $_ .= qq(min-version = "$v"\n) if /^format = /' .agent-notebook/config.toml -->
@@ -38,7 +38,7 @@ agent-notebook: this notebook requires anb 0.10.1 or newer; running anb 0.10.0
 agent-notebook: no current task
 ```
 
-Every command that writes the notebook stops with `version-too-old` and exit code 2 before it changes a file: `add`, `bind`, `start`, `log`, `close`, `archive`, `restore`, `move`, `setup`, `migrate` and `check --fix`. While git fails in the repository, these commands and `anb check` refuse with [git-failed](messages.md#git-failed). The commands that read go on. `list`, `show` and `context` print what they always print, with a `version-too-old` warning first when standard error is a terminal; its help line is the refusal's. `anb check` runs and adds `version-too-old` as a warning, since an older `anb` may judge a newer notebook differently: its note says `check results may differ with a newer anb`, and its help line is the refusal's with `, then repeat the check` added. `check.deny` in [Settings](settings.md) turns that warning into an error that fails CI.
+Every command that writes the notebook stops with `version-too-old` and exit code 2 before it changes a file: `add`, `bind`, `start`, `log`, `close`, `archive`, `restore`, `move`, `setup`, `migrate` and `check --fix`. While git fails in the repository, these commands and `anb check` refuse with [git-failed](messages.md#git-failed). The commands that read go on. `list`, `show` and `context` print what they always print, with a `version-too-old` warning first when standard error is a terminal; its help line is the refusal's. `anb check` runs and adds `version-too-old` as a warning, since an older `anb` may judge a newer notebook differently: its note says `check results may differ with a newer anb`, and its help line is the refusal's with `, then repeat the check` added. `check.deny` in [Settings](settings.md#every-setting) turns that warning into an error that fails CI.
 
 An agent learns of the requirement when its session starts. The session-start text opens with the lines `anb context` printed above, which tell the agent to leave the files alone and to ask you. The hook also prints one line meant for you, with both versions and the command to run, and each agent shows that line in its own place ([Measurements](../sources/measurements.md#facts-about-each-agent)).
 
@@ -50,7 +50,7 @@ A notebook written in a format newer than the running `anb` writes gets the same
 
 `anb update` installs the notebook's `min-version` when the running `anb` is older. When the running `anb` already meets it, the command prints `Unchanged` and installs nothing. `anb update <version>` installs the version named, an older one too, which is how a person follows a line that was taken back. [Commands](commands.md) gives the options.
 
-`anb` works out how it was installed from the path of its own binary, with links resolved, and from the files beside it. The layouts it knows are the ones recorded for each package manager at its default directories on macOS and Linux, listed in [Measurements](../sources/measurements.md#how-each-way-of-installing-lays-out-its-files). For a global install it runs that manager's command:
+`anb` works out how it was installed from the path of its own binary, with links resolved, and from the files beside it. It knows the layouts recorded for each package manager at its default directories on macOS and Linux, listed in [Measurements](../sources/measurements.md#how-each-way-of-installing-lays-out-its-files). For a global install it runs that manager's command:
 
 | Installed with | `anb update` runs |
 |---|---|
@@ -146,11 +146,11 @@ The dry run writes nothing and is not refused for uncommitted changes, a missing
 - rewrites 0.10's `config` as the one line `format: 2`, and takes 0.10's lines out of `.gitignore`;
 - removes 0.10's lock, sessions and migration journals, and the directories left empty;
 - moves the personal records 0.10 kept for the project in your home directory under `local/`;
-- rewrites the hooks, skill, instruction block or [Pi](https://github.com/earendil-works/pi) extension that 0.10 installed, as `anb setup` writes them for the same agents, and prints that reply too, with the 0.10 hook entry each hook file held and the 0.10 line each instruction file lost; the dry run lists the same files. The webhook service above had none of these installed, so its transcript shows no such row.
+- rewrites the hooks, skill, instruction block or Pi extension that 0.10 installed, as `anb setup` writes them for the same agents, and prints that reply too, with the 0.10 hook entry each hook file held and the 0.10 line each instruction file lost; the dry run lists the same files. The webhook service above had none of these installed, so its transcript shows no such row.
 
 `anb migrate` rewrites every entry whose command is `anb hook` with 0.10's options in the repository's `.claude/settings.json` and `.codex/hooks.json`, also one a person wrote there by hand. An entry in any other file, such as `anb hook --global` in the agent's settings in your home directory, is not rewritten. While the project notebook is format 1, such an entry gives the same session-start text as 0.10's own entries. Once the notebook is format 2, and also where there is no notebook or the event cannot be read, the entry prints nothing for the agent and exits with 1, which doesn't block the session. Its line on standard error says that `anb setup` rewrites the entries in the repository's two hook files, and that you remove an entry in any other file by hand.
 
-`anb` 0.10.0 does not read `config.toml` and does not refuse a migrated notebook: its `add` writes a record in format 1 into it, which a newer `anb check` then reports, for example with `missing-field`. After a migration, a teammate who still runs 0.10.0 writes records that fail the check.
+`anb` 0.10.0 does not read `config.toml`, so `min-version` does not stop it: its `add` writes a record in format 1 into a migrated notebook, which a newer `anb check` reports, for example with `missing-field`. Everyone who writes the notebook moves past 0.10.0 when it is migrated.
 
 A migration that stopped halfway finishes when you run it again. A notebook that still holds a migration 0.10 began and did not finish is refused with `unfinished-migration`: 0.10's own `anb migrate` finishes it first, because its journal holds the only copy of the files from before it began.
 

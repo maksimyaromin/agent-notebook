@@ -3,7 +3,7 @@ title: Setup
 description: 'What anb setup writes into a repository, its agents and its CI, the choices it takes, how to check an installed setup and how to take it out.'
 ---
 
-`anb setup` installs agent-notebook into the agents and the CI a repository already uses, so their sessions receive the team's rules and decisions and, where the repository has CI, every pull request runs the check. It creates the notebook if there is none, and it writes hook entries into each agent's own settings, the reference skill, a short block in the agent's instructions and a CI job that runs `anb check`. On request it also adds a pre-push hook. Each part has a mark that setup recognizes as its own. Running setup again therefore rewrites those parts in place, and `anb setup --remove` takes them out while the notebook and its records stay.
+`anb setup` installs agent-notebook into the agents and the CI a repository already uses, so their sessions receive the repository's rules and decisions and, where the repository has CI, every pull request runs the check. It creates the notebook if there is none, and it writes hook entries into each agent's own settings, the reference skill, a short block in the agent's instructions and a CI job that runs `anb check`. On request it also adds a pre-push hook. Each part has a mark that setup recognizes as its own. Running setup again therefore rewrites those parts in place, and `anb setup --remove` takes them out while the notebook and its records stay.
 
 ## Install `anb`
 
@@ -13,7 +13,7 @@ npm install -g @supolka/agent-notebook
 
 The npm package needs Node.js 20 or later. Its launcher starts a native binary from a platform package that npm installs beside it. There are platform packages for macOS and Linux on x64 and arm64, and for Windows on x64. No install script downloads anything. The GitHub releases of agent-notebook have the same binaries for a machine without Node.js, one archive per platform, with a `SHA256SUMS` file. The Linux binaries are linked statically, so the same binary starts on a glibc system and on a musl system. In a checkout of the source, `cargo install --path crates/anb` builds the binary.
 
-The hook entries and the pre-push hook run `anb` by name. The `anb` that answers a session is the first one on the `PATH` of the agent's shell, so every person who runs an agent in the repository needs the binary there. [Versions](versions.md) covers `anb update` and the version a notebook requires. [Measurements](../sources/measurements.md#how-each-way-of-installing-lays-out-its-files) lists where each package manager puts the binary.
+The hook entries and the pre-push hook run `anb` by name. The `anb` that answers a session is the first one on the `PATH` of the agent's shell, so every person who runs an agent in the repository needs the binary there. [Versions](versions.md) covers `anb update` and the version a notebook requires. [Measurements](../sources/measurements.md#how-each-way-of-installing-lays-out-its-files) lists the package managers whose layouts `anb update` recognizes.
 
 ## What setup looks for
 
@@ -21,14 +21,14 @@ Setup reads the repository and takes what it finds:
 
 | Found in the repository | Taken as | Replaced by |
 |---|---|---|
-| `.claude/` or `CLAUDE.md` | [Claude Code](https://code.claude.com/docs/en/overview) | `--agent` |
-| `.codex/` | [Codex](https://github.com/openai/codex) | `--agent` |
-| `.pi/` | [Pi](https://github.com/earendil-works/pi) | `--agent` |
-| [`AGENTS.md`](https://agents.md/), and none of the three above | an agent that reads `AGENTS.md` | `--agent` |
+| `.claude/` or `CLAUDE.md` | Claude Code | `--agent` |
+| `.codex/` | Codex | `--agent` |
+| `.pi/` | Pi | `--agent` |
+| `AGENTS.md`, and none of the three above | an agent that reads `AGENTS.md` | `--agent` |
 | `.github/workflows/` | the check in GitHub Actions | `--ci` |
 | `.gitlab-ci.yml` | the check in GitLab CI | `--ci` |
 
-The two CI rows apply when setup creates the notebook. Once `config.toml` exists, setup keeps the CI jobs already installed and writes a new one only for a forge `--ci` names, so a job the team took out stays out. An option replaces what was found for its own part and leaves the rest alone. The webhook service already has a notebook and no agent files, so setup finds nothing and says which options name the missing parts:
+The two CI rows apply when setup creates the notebook. Once `config.toml` exists, setup keeps the CI jobs already installed and writes a new one only for a forge `--ci` names, so a job someone took out stays out. An option replaces what was found for its own part and leaves the rest alone. The webhook service already has a notebook and no agent files, so setup finds nothing and says which options name the missing parts:
 
 <!-- fixture: webhook-delivery -->
 
@@ -49,25 +49,25 @@ $ anb setup --agent claude-code --ci github
        Wrote .github/workflows/agent-notebook.yml
 ```
 
-`Unchanged` marks a file that already holds what setup would write. Here those are the notebook's two files, which the team wrote when it first set up.
+`Unchanged` marks a file that already holds what setup would write. Here those are the notebook's two files, which an earlier setup wrote.
 
 ## What setup writes
 
 For each agent:
 
-| Part | Claude Code | Codex | Pi | An agent that reads `AGENTS.md` |
+| Part | [Claude Code](https://code.claude.com/docs/en/overview) | [Codex](https://github.com/openai/codex) | [Pi](https://github.com/earendil-works/pi) | An agent that reads [`AGENTS.md`](https://agents.md/) |
 |---|---|---|---|---|
 | what runs `anb hook` | entries in `.claude/settings.json`: `SessionStart`, and `PreToolUse` for `Read`, `Edit`, `Write`, `Grep`, `Bash` and `PowerShell` | entries in `.codex/hooks.json`: `SessionStart`, and `PreToolUse` for `apply_patch` and `Bash` | `.pi/extensions/agent-notebook.ts`, an extension that passes Pi's events to `anb hook` | nothing |
 | reference skill | `.claude/skills/anb/` | `.agents/skills/anb/` | `.agents/skills/anb/` | none |
 | instruction block | `CLAUDE.md` | `AGENTS.md` | `AGENTS.md` | `AGENTS.md` |
 
-A hook entry runs `anb hook --agent <agent>`. Setup writes one only for a moment that the team's settings switch on, meaning `config.toml` together with the files its `extends` names. With `delivery.prompt = true` in those settings, a `UserPromptSubmit` entry joins the two shown above. At `--level session` only `SessionStart` is written. [What a session receives](what-a-session-receives.md) says what each entry prints. Setup edits a settings file as text, so the file's other hooks, its keys, their order and its layout stay as they were. Codex and Pi share one skill directory and one block in `AGENTS.md`. [Reference skill](reference-skill.md) describes the skill.
+A hook entry runs `anb hook --agent <agent>`. Setup writes one only for a moment that the team's settings switch on, meaning `config.toml` together with the files its `extends` names. With `delivery.prompt = true` in those settings, a `UserPromptSubmit` entry joins the two shown above. At `--level session` only `SessionStart` is written. [What a session receives](what-a-session-receives.md#three-moments) says what each entry prints. Setup edits a settings file as text, so the file's other hooks, its keys, their order and its layout stay as they were. Codex and Pi share one skill directory and one block in `AGENTS.md`. [Reference skill](reference-skill.md) describes the skill.
 
 For the notebook and the check:
 
 | File | When | What it holds |
 |---|---|---|
-| `.agent-notebook/config.toml` | always; created when missing | `format = 2` and `min-version`, which setup raises to its own version when the file names an older one ([Versions](versions.md)) |
+| `.agent-notebook/config.toml` | always; created when missing | `format = 2` and `min-version`, which setup raises to its own version when the file names an older one ([Versions](versions.md#which-anb-may-write-a-notebook)) |
 | `.agent-notebook/.gitignore` | created when missing | `local/`, so one machine's settings, records and session state stay out of git |
 | `.github/workflows/agent-notebook.yml` | `.github/workflows/` found when setup creates the notebook, the job already installed, or `--ci github` | a job that fetches every commit and runs `anb check` on each pull request with the version of `anb` that wrote it ([Check](check.md#in-ci)) |
 | `.gitlab/agent-notebook.yml` | `.gitlab-ci.yml` found when setup creates the notebook, the job already installed, or `--ci gitlab` | the same job for GitLab CI; setup prints the `include` line to add to `.gitlab-ci.yml` |
@@ -88,7 +88,7 @@ If no line beginning `agent-notebook:` was printed when this session started, ru
 <!-- agent-notebook:end -->
 ```
 
-In a file that already has text, setup adds the block after that text and later rewrites only what lies between the two markers. Where the repository has `AGENTS.md` and no `CLAUDE.md`, or a `CLAUDE.md` that imports `AGENTS.md`, the Claude Code block goes into `AGENTS.md` and setup writes no `CLAUDE.md`: a `CLAUDE.md` beside the team's `AGENTS.md` would hide `AGENTS.md` from Claude Code. Setup then reports `CLAUDE.md` as unchanged, with the note `it imports AGENTS.md`.
+In a file that already has text, setup adds the block after that text and later rewrites only what lies between the two markers. Where the repository has `AGENTS.md` and no `CLAUDE.md`, or a `CLAUDE.md` that imports `AGENTS.md`, the Claude Code block goes into `AGENTS.md` and setup writes no `CLAUDE.md`: a `CLAUDE.md` beside your `AGENTS.md` would hide `AGENTS.md` from Claude Code. Setup then reports `CLAUDE.md` as unchanged, with the note `it imports AGENTS.md`.
 
 ## Choices
 
@@ -106,7 +106,7 @@ On a terminal, `anb setup` with no option opens a wizard. It shows what it found
 | `--ci github`, `gitlab`, `none` | runs the check in this forge in place of the one found; a job written earlier stays until `--remove` |
 | `--git-hook` | writes the pre-push hook of this clone |
 | `--extends <file>` | adds a settings file to `extends`; setup refuses a file that is missing or does not parse ([Settings](settings.md#extended-files)) |
-| `--global` | creates the global notebook in the home directory; with `--rules`, writes or removes the link through which Claude Code loads its rules in every project ([Personal and global notebooks](personal-and-global-notebooks.md)) |
+| `--global` | creates the global notebook in the home directory; with `--rules`, writes or removes the link through which Claude Code loads its rules in every project ([Personal and global notebooks](personal-and-global-notebooks.md#global-notebook)) |
 | `--claude-config-dir <DIR>` | with `--global`: Claude Code's configuration directory, when it is not `~/.claude`; recorded for every later setup ([Settings](settings.md#claude-codes-configuration-directory)) |
 
 [Commands](commands.md) gives the syntax of each option.
@@ -174,7 +174,7 @@ $ anb setup
    Unchanged .github/workflows/agent-notebook.yml
 ```
 
-A missing part, such as an agent nobody set up, doesn't count as a difference. When the notebook's `min-version` names a newer `anb` than the one running, `anb setup --check` refuses with `version-too-old` and exits with 2, as every command that writes the notebook does ([Versions](versions.md)).
+A missing part, such as an agent nobody set up, doesn't count as a difference. When the notebook's `min-version` names a newer `anb` than the one running, `anb setup --check` refuses with `version-too-old` and exits with 2, as every command that writes the notebook does ([Versions](versions.md#what-an-older-anb-does)).
 
 ## What setup refuses
 
@@ -203,4 +203,4 @@ $ anb setup --remove
 
 ## An agent setup has no adapter for
 
-`--agent` accepts `claude-code`, `codex`, `pi`, `agents-md` and `none`. Some agents can run a shell command from a hook and give its output to the model. For those, one entry written by hand that runs `anb context` gives the agent the session-start text, and setup with `--agent none` writes only the notebook; [Bring any other agent](../recipes/bring-any-other-agent.md) writes that entry for [Qwen Code](https://github.com/QwenLM/qwen-code). For an agent without such hooks, `--agent agents-md` writes the block alone, and the block asks the agent to run `anb context` itself; [Let a script hand out work](../recipes/let-a-script-hand-out-work.md) sets up [OpenCode](https://opencode.ai/) that way.
+`--agent` accepts `claude-code`, `codex`, `pi`, `agents-md` and `none`. Any other coding agent gets the notebook from one hook entry or from the block in `AGENTS.md`. An agent that can run a shell command from a hook and give its output to the model takes one entry, written by hand, that runs `anb context` and gives it the session-start text; setup with `--agent none` then writes only the notebook. [Bring any other agent](../recipes/bring-any-other-agent.md#add-one-hook-entry) writes that entry for Qwen Code. For an agent without such hooks, `--agent agents-md` writes the block alone, and the block asks the agent to run `anb context` itself; [Let a script hand out work](../recipes/let-a-script-hand-out-work.md#set-it-up) sets up OpenCode that way.

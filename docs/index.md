@@ -1,6 +1,6 @@
 ---
 title: agent-notebook
-description: 'agent-notebook is one notebook for a team and all its coding agents. The agents write the team''s rules and decisions at the steps of its process, every teammate''s session gets the ones that apply to its work, and a decision fails the check when the code it is about changes.'
+description: 'agent-notebook is one notebook for every person and coding agent that works in a repository. Your agents write the rules and decisions at the steps of your process, every session gets the ones that apply to its work, and a decision fails the check when the code it is about changes.'
 template: splash
 hero:
   title: agent-notebook
@@ -16,11 +16,11 @@ hero:
 
 <!-- fixture: webhook-delivery -->
 
-Your team already has a way of working: a short design before the code, a review, conventions said aloud, or a method such as [Spec Kit](https://github.com/github/spec-kit). agent-notebook keeps what your team decides in one notebook for the whole team and every agent it uses. You add one paragraph to your agent's instructions that names the steps of your work it should write down, such as a design that picks an option, and from then on your agent records the team's rules and decisions as it works. Every teammate's session gets them when its work needs them, in [Claude Code](https://code.claude.com/docs/en/overview), [Codex](https://github.com/openai/codex) or [Pi](https://github.com/earendil-works/pi).
+You already have a way of working: a short design before the code, a review, conventions said aloud, or a published method. agent-notebook keeps what you decide in one notebook in the repository, for every person and every agent that works there. You add one paragraph to your agent's instructions that names the steps of your work it should write down, such as a design that picks an option, and from then on your agent records the rules and decisions as it works. Every session gets them when its work needs them, yours or a teammate's, in any coding agent.
 
 A decision about a piece of code can't go stale without anyone noticing. When someone changes the code it's about, a check fails and names the decision, and it keeps failing until someone says whether the decision still holds.
 
-Claude Code's auto memory and the memories Codex can keep each stay with one agent on one machine. A rule your Claude Code session recorded in the notebook comes to your teammate's Codex session.
+Claude Code's auto memory and the memories Codex can keep each stay with one agent on one machine. A rule your Claude Code session recorded in the notebook comes to a Codex session, yours on another machine or a teammate's.
 
 ## Start
 
@@ -31,7 +31,7 @@ npm install -g @supolka/agent-notebook
 anb setup
 ```
 
-Setup finds the agents the repository uses and shows every file before it writes one. It adds to what's there and leaves your code alone. The next session starts with the notebook as if it had always been part of the repository. `anb setup --remove` takes it out again and keeps the notebook.
+Setup finds the agents the repository uses and shows every file before it writes one. It adds to what's there and leaves your code alone. The next session gets the notebook. `anb setup --remove` takes it out again and keeps the notebook.
 
 ## What you can do with it
 
@@ -47,7 +47,7 @@ The service's team writes a short design before the code and states its conventi
 Before the code we write a short design in `docs/design/` that names the options and picks one. Once the code exists, what the design picked is recorded as a decision bound to the lines that carry it out (`anb add decision "<decision>" --body "<why, and what was turned down>" --path <file>#L<first>-L<last>`). A convention someone states for the whole team is recorded as a rule (`anb add rule "<rule>" --body "<its text and its reason>"`), so it reaches every session.
 ```
 
-We asked Claude Code for one change, without a word about the notebook:
+We asked Claude Code for one change:
 
 ```text
 Honour Retry-After on 429 and 503 responses: when the header is there, the next attempt waits the time it names, never more than one day, instead of following the backoff. Decide what you need to yourself and ask me nothing. Run the tests.
@@ -71,7 +71,7 @@ $ git status --short
 ?? docs/
 ```
 
-The design in `docs/design/` names its pick, and the new decision records it, bound to the lines that carry it out. The modified decision is one the service already had. The change rewrote its lines, so the check failed on it. The decision still holds, so the agent bound it to the new lines. A method such as Spec Kit works the same way, as [Recipes](recipes/index.md) shows.
+The design in `docs/design/` names its pick, and the new decision records it, bound to the lines that carry it out. The modified decision is one the service already had: the change rewrote its lines, and the decision still holds, so the agent bound it to the new lines. With a published method, the paragraph names that method's steps instead, as the [recipes](#recipes) below show.
 
 ### Get a decision when you touch its code
 
@@ -113,7 +113,7 @@ error[modified]: the bound lines have changed
      Summary 6 records, 5 bindings: 1 error, 0 warnings
 ```
 
-The branch now has to answer. If the decision still holds, `anb bind` moves it to the new lines; if the team has changed its mind, the decision is edited, superseded or archived. Either way the answer is a change to the decision's file, and the reviewer reads it in the same pull request as the code. Lines that only shift or are indented together still pass; any other edit inside them, a reformat included, takes one `anb bind` to confirm. The check calls no model, so it gives the same answer on your machine, in a pre-push hook and in CI.
+If the decision still holds, `anb bind` moves it to the new lines; if it no longer holds, the decision is edited, superseded or archived. Either way the answer is a change to the decision's file, and the reviewer reads it in the same pull request as the code. Lines that only shift or are indented together still pass; any other edit inside them, a reformat included, takes one `anb bind` to confirm. The check calls no model, so it gives the same answer on your machine, in a pre-push hook and in CI.
 
 ### Pick up a change in another agent, on another machine
 
@@ -133,18 +133,18 @@ Rules of this repository (1). Each is a file in .agent-notebook/rules/ that give
   Add no dependency for anything Node.js already ships
 ```
 
-Nobody told the teammate's agent which task to take. The task names its branch.
+The task records its branch, so a session on that branch opens on it.
 
 ## Recipes
 
 Each recipe below makes the same change to the same service.
 
 - What your design picks and the conventions you state become decisions and rules: a process of your own on Claude Code, in [Start with your own process](recipes/index.md#start-with-your-own-process).
-- Every principle of your constitution becomes a rule every session starts with: [Spec Kit](https://github.com/github/spec-kit) on Claude Code, in [Turn your project's principles into rules](recipes/turn-your-projects-principles-into-rules.md).
-- Tomorrow's session starts with the next step of today's plan: [Superpowers](https://github.com/obra/superpowers) on Claude Code, in [Resume a plan where yesterday's session stopped](recipes/resume-a-plan-where-yesterdays-session-stopped.md).
-- A shell loop hands out the work, and the agent starts on the task it was given: [OpenCode](https://opencode.ai/), in [Let a script hand out work](recipes/let-a-script-hand-out-work.md).
+- Every principle of your constitution becomes a rule every session starts with: a method that plans from a constitution, on Claude Code, in [Turn your project's principles into rules](recipes/turn-your-projects-principles-into-rules.md).
+- Tomorrow's session starts with the next step of today's plan: a pack of skills that write and run plans, on Claude Code, in [Resume a plan where yesterday's session stopped](recipes/resume-a-plan-where-yesterdays-session-stopped.md).
+- A shell loop hands out the work, and the agent starts on the task it was given: an agent that reads only `AGENTS.md`, in [Let a script hand out work](recipes/let-a-script-hand-out-work.md).
 
-[Recipes](recipes/index.md) has the rest, with [Matt Pocock's skills](https://github.com/mattpocock/skills) on Codex, [OpenSpec](https://github.com/Fission-AI/OpenSpec) on Pi, [Qwen Code](https://github.com/QwenLM/qwen-code), and a push held until a person confirms.
+[Recipes](recipes/index.md#same-steps-with-a-method-or-an-agent-you-use) has the rest: skills that keep your tickets in the repository, on Codex; a method that works from change proposals, on Pi; an agent setup has no option for; and a push held until a person confirms.
 
 ## Next steps
 

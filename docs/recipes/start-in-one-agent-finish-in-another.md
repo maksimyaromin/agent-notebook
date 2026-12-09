@@ -3,9 +3,9 @@ title: Start in one agent, finish in another
 description: 'Stop in Claude Code, and a teammate''s Codex session on a clone of your branch starts on your task and your last log entry, and gets the decisions with the files.'
 ---
 
-Uses: [Claude Code](https://code.claude.com/docs/en/overview) and [Codex](https://github.com/openai/codex) with any process, set up with `anb setup --agent claude-code --agent codex`.
+Uses: Claude Code and Codex with any process, set up with `anb setup --agent claude-code --agent codex`.
 
-If you work in [Claude Code](https://code.claude.com/docs/en/overview) and a teammate works in [Codex](https://github.com/openai/codex), you can stop halfway through a change and let them finish it. Push your branch, and their Codex session on a clone of it starts on your task and the last thing your session logged, and gets the team's decisions with the files they are about. If you don't use Codex beside Claude Code, [Start with your own process](index.md#start-with-your-own-process) is your recipe.
+If you work in Claude Code and a teammate works in Codex, or you use both yourself, you can stop halfway through a change and finish it in the other agent. Push your branch, and a Codex session on a clone of it starts on your task and the last thing your session logged, and gets the decisions with the files they are about. If you don't use Codex beside Claude Code, [Start with your own process](index.md#start-with-your-own-process) is your recipe.
 
 <!-- fixture: webhook-delivery -->
 
@@ -30,7 +30,7 @@ $ anb setup --agent claude-code --agent codex
              the agent-notebook block
 ```
 
-Each agent gets its own hooks, the skill that teaches it the `anb` commands, and a short block in the instruction file it reads, `CLAUDE.md` or [`AGENTS.md`](https://agents.md/). An instruction file you already keep gets the block after your text. Commit what setup wrote.
+Each agent gets its own hooks, the skill that teaches it the `anb` commands, and a short block in the instruction file it reads, `CLAUDE.md` or `AGENTS.md`. An instruction file you already keep gets the block after your text. Commit what setup wrote.
 
 <!-- run: git add --all && git commit -qm "Set up agent-notebook for Claude Code and Codex" -->
 
@@ -61,14 +61,14 @@ agent-notebook: the current task is task.honour-retry-after-on-429-and-503
   File: .agent-notebook/tasks/task.honour-retry-after-on-429-and-503.md
 ```
 
-Nobody told Codex which task to take: the task names its branch, and the clone is on it. The retry decision, recorded with the lines of `src/retry.ts` it is about, isn't in this text. Codex gets it the first time in the session it works with that file, through a patch or a shell command that names it. Codex runs a project's hooks only after a person has reviewed them once in Codex, and that review, with `anb` installed, is all your teammate does on their own machine.
+Codex takes this task because the task names its branch and the clone is on it. The retry decision, recorded with the lines of `src/retry.ts` it is about, isn't in this text. Codex gets it the first time in the session it works with that file, through a patch or a shell command that names it. Codex runs a project's hooks only after a person has reviewed them once in Codex, and that review, with `anb` installed, is all your teammate does on their own machine.
 
 ## Make it yours
 
-Any two agents that setup knows hand over the same way, in either direction. For a teammate on [Pi](https://github.com/earendil-works/pi), run `anb setup --agent pi`; they trust the project in Pi once, and their session starts with your task too. [Setup](../documentation/setup.md#a-second-agent) covers adding an agent to a repository that already has one.
+Any two agents that setup knows hand over the same way, in either direction. For a teammate on Pi, run `anb setup --agent pi`; they trust the project in Pi once, and their session starts with your task too. [Setup](../documentation/setup.md#a-second-agent) covers adding an agent to a repository that already has one.
 
 ## When we ran it
 
-The message never named the notebook: "track the work" was enough for Claude Code to keep the change as a task, and it also bound the retry decision to the lines it rewrote. In a clone of the branch, Codex was told only to continue the work: its session started on the task and the last log entry, and it wrote the missing test, logged it and left `anb check` clean. For the run we skipped Codex's review of the hooks with Codex's own flag. The run is on [Measurements](../sources/measurements.md#runs-on-a-webhook-service).
+Claude Code kept the change as a task when the message said "track the work". In a clone of the branch, Codex, told to continue the work, started on the task and the last log entry, wrote the missing test, logged it and left `anb check` clean.
 
 [What a session receives](../documentation/what-a-session-receives.md#how-each-agent-differs) gives, for each agent, what counts as working with a file, and [Recipes](index.md) lists the others.

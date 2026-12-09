@@ -3,7 +3,7 @@ title: Keep a ticket tracker inside your repository
 description: 'If your agent waits on an outside tracker for its tickets, Matt Pocock''s skills on Codex can keep them as tasks in your repository, so the queue is read from local files and a misspelled label is refused.'
 ---
 
-Uses: [Codex](https://github.com/openai/codex) with [Matt Pocock's skills](https://github.com/mattpocock/skills), set up with `anb setup --agent codex --extends .agents/skills/setup-matt-pocock-skills/anb.toml`.
+Uses: Codex with [Matt Pocock's skills](https://github.com/mattpocock/skills), set up with `anb setup --agent codex --extends .agents/skills/setup-matt-pocock-skills/anb.toml`.
 
 If your agent reaches its tickets through a tracker outside the repository, such as GitHub issues through a connector, and waits on it for every query, this recipe moves the tickets into the repository as files, so the queue is read from the working tree. If you don't use Matt Pocock's skills, [Start with your own process](index.md#start-with-your-own-process) is your recipe.
 
@@ -50,7 +50,7 @@ $ anb setup --agent codex --extends .agents/skills/setup-matt-pocock-skills/anb.
 
 ## Tell your agent what to record
 
-The skills' setup skill would write a block of its own into [`AGENTS.md`](https://agents.md/). Paste this there in its place, so that every skill writes a ticket as a task of the notebook, with your labels as its fields:
+The skills' setup skill would write a block of its own into `AGENTS.md`. Paste this there in its place, so that every skill writes a ticket as a task of the notebook, with your labels as its fields:
 
 ```markdown
 ## Agent skills
@@ -92,11 +92,11 @@ error[bad-value]: status cannot be "ready-for-agnet"
  = help: use one of these values, or add this one to the values of [fields.status] in .agent-notebook/config.toml
 ```
 
-Nothing is written. A label typed into a ticket's file by hand gets the same `bad-value` error from `anb check`, so it fails wherever your team runs the check.
+Nothing is written. A label typed into a ticket's file by hand gets the same `bad-value` error from `anb check`, so it fails wherever the check runs.
 
 ## Make it yours
 
-Change the `values` of `status` to the labels your team triages with, or declare a field of your own, such as `[fields.area]` with `values = ["api", "dashboard"]`, and name it in the paragraph beside `status`. A field with no `values`, like `blocked-by`, takes any text. To keep the skills' glossary and decision records in the notebook too, add the rest of the paragraph our run had:
+Change the `values` of `status` to the labels you triage with, or declare a field of your own, such as `[fields.area]` with `values = ["api", "dashboard"]`, and name it in the paragraph beside `status`. A field with no `values`, like `blocked-by`, takes any text. To keep the skills' glossary and decision records in the notebook too, add the rest of the paragraph our run had:
 
 ```markdown
 A glossary term is a note tagged `glossary` (`anb add note <term> --tag glossary`), an ADR is a decision bound to the code it decides about (`anb add decision --path <file>`), and a rejected idea is a decision tagged `out-of-scope`. `anb list --tag glossary` and `anb list decisions` read them; this repository has no `GLOSSARY.md`, `docs/adr/`, `.out-of-scope/`, `.scratch/` or `docs/agents/`.
@@ -104,10 +104,10 @@ A glossary term is a note tagged `glossary` (`anb add note <term> --tag glossary
 
 ## What your teammates get
 
-The settings file is committed beside the skills, so every teammate's `anb add` refuses the same misspelling and their queue lists the same tickets. A teammate on Codex reviews the project's hooks once. A teammate on [Claude Code](https://code.claude.com/docs/en/overview) has their current ticket in each new session once one of you runs `anb setup --agent claude-code`.
+The settings file is committed beside the skills, so every teammate's `anb add` refuses the same misspelling and their queue lists the same tickets. A teammate on Codex reviews the project's hooks once. A teammate on Claude Code has their current ticket in each new session once one of you runs `anb setup --agent claude-code`.
 
 ## When we ran it
 
-We took the Retry-After feature from an idea to code with Codex and the skills, with nobody answering questions. Codex wrote three tickets as tasks labelled `ready-for-agent`, one of them blocked by another, and started, logged and closed each one as it worked. During grilling it also recorded a decision nobody had asked for, and bound it to two whole files: a decision bound to a whole file comes with that file, but the check passes whatever changes inside it, so a later change to the one-day cap would not fail it. Bind a decision to the lines it is about, as [Bind a decision to its code](../daily-work/bind-a-decision-to-its-code.md) shows. The run is on [Measurements](../sources/measurements.md#runs-on-a-webhook-service).
+Codex took the Retry-After feature from an idea to code with the skills. It wrote the tickets as tasks labelled `ready-for-agent`, one of them blocked by another, and started, logged and closed each one as it worked. It also recorded a decision while grilling. Bind a decision to the lines it is about: one bound to a whole file comes with that file, but the check passes whatever changes inside it, as [Bind a decision to its code](../daily-work/bind-a-decision-to-its-code.md#which-lines-to-bind) shows.
 
 [Records](../documentation/records.md#fields-a-team-declares) describes declared fields, and [Recipes](index.md) lists the others.

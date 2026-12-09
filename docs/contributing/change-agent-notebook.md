@@ -17,7 +17,7 @@ cargo run --quiet -- list tasks --archive
 
 `context` prints the current task and the rules, and `list tasks --archive` adds the closed tasks to the open ones. `cargo run --quiet -- show <name>` prints one record whole: a closed task with the outcome that says how it ended, and any record with its bindings and the records that name it. Before you reopen a design question, read the record that decided it. If your change moves a constraint, write the new decision with its reason and bind it with `--path` to the code it governs, so that `anb check` reports the next change to that code. `cargo install --path crates/anb --locked` puts this checkout's `anb` on your path, and then you can drop the `cargo run --quiet --` prefix.
 
-A problem report helps most as a command and the reply it printed, or as the part of an agent session where the tool got in the way: a reply that left out what the agent needed next, or a skill instruction your team handles differently. If you rewrote part of the workflow and used it, say what you changed and how it went. The reference skill's wording is in the catalog, `crates/anb/src/catalog.rs`, and a pull request that changes it is reviewed like one that changes the code.
+A problem report helps most as a command and the reply it printed, or as the part of an agent session where the tool got in the way: a reply that left out what the agent needed next, or a skill instruction you handle differently. If you rewrote part of the workflow and used it, say what you changed and how it went. The reference skill's wording is in the catalog, `crates/anb/src/catalog.rs`, and a pull request that changes it is reviewed like one that changes the code.
 
 ## Where behaviour belongs
 
@@ -27,7 +27,7 @@ Before you add a restriction, ask whether the records stay valid without it. A l
 
 `crates/anb` is the command line around it. It holds the catalog of every text the tool prints, the reports, the filesystem adapter, git, the adapter for each agent and `anb hook`, setup and its wizard, `anb update` and the rendering of the skill. Every call to git goes through it. While git fails in a repository, `anb check` and every command that writes to the project's notebook refuse with `error[git-failed]`, and a reading command that needs git still answers, after `warning[git-failed-reading]`. It also keeps writing commands apart. A writing command such as `add`, `start`, `log`, `close`, `bind`, `archive` or `check --fix` takes one lock in the notebook's `local/state/` before it reads the notebook and holds it to the end, so two writing commands never interleave. Reading commands (`list`, `show`, `context`, plain `check` and the hook) take no lock, and neither does `anb setup`. An archive move writes the new file before it removes the old one, so a reader that runs at that moment can see the record in both places.
 
-`scripts/measure/` holds the programs behind the published numbers. They are workspace members, so `./scripts/check.sh` builds and lints them, and none of them ships. A number they produce goes on [Measurements](../sources/measurements.md) with its date and versions before any other page prints it.
+`scripts/measure/` holds the programs behind the published numbers. They are workspace members, so `./scripts/check.sh` builds and lints them, and none of them ships. A number they produce goes on [Measurements](../sources/measurements.md) with the conditions it holds under before any other page prints it.
 
 ## What a change must keep
 
@@ -63,7 +63,7 @@ pnpm docs:check
 - The tests, through `cargo nextest` when it is installed and `cargo test` otherwise, then the doctests on their own.
 - rustdoc with warnings as errors, private items included, so a broken link in the API docs fails.
 - `anb skill --check` for `.agents/skills/anb` and for `.claude/skills/anb`, and for each a comparison with a fresh rendering that also fails on a file the binary no longer renders.
-- `anb setup --check`, which fails when a part setup wrote for [Claude Code](https://code.claude.com/docs/en/overview) differs from what the binary writes now.
+- `anb setup --check`, which fails when a part setup wrote for Claude Code differs from what the binary writes now.
 - `anb check` on this repository's own notebook.
 - `./scripts/docs-reference.sh --check`, which fails when a rendered page differs from what the binary prints now.
 - The tests of the release scripts that check a tag and a Linux binary.

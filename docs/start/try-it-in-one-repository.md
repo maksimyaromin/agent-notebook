@@ -7,7 +7,7 @@ description: 'Install agent-notebook, set it up for Claude Code in a small webho
 
 <!-- run: git rm -rq .agent-notebook && git commit -qm "Start without a notebook" -->
 
-By the end of this page, the service's [Claude Code](https://code.claude.com/docs/en/overview) sessions get a rule and a decision the first time the agent works with the code they are about, and `anb check` fails on a change under the decision until someone has read the decision and answered for it. The steps run in a small webhook delivery service in TypeScript. It posts a product's events to customers' URLs, signs every request and retries the ones that fail. It has no notebook yet, and its team works in Claude Code. Every output below is what the commands printed in it. To try this in a repository of your own, run the same commands with your own files, lines and reasons in place of the service's. You need git and Node.js 20 or later.
+By the end of this page, the service's Claude Code sessions get a rule and a decision the first time the agent works with the code they are about, and `anb check` fails on a change under the decision until someone has read the decision and answered for it. The steps run in a small webhook delivery service in TypeScript. It posts a product's events to customers' URLs, signs every request and retries the ones that fail. It has no notebook yet, and its team works in Claude Code. Every output below is what the commands printed in it. To try this in a repository of your own, run the same commands with your own files, lines and reasons in place of the service's. You need git and Node.js 20 or later.
 
 ## Install
 
@@ -15,7 +15,7 @@ By the end of this page, the service's [Claude Code](https://code.claude.com/doc
 npm install -g @supolka/agent-notebook
 ```
 
-The package installs the native binary for your platform. The hooks call `anb` by name, so the binary has to be on `PATH`. `anb --version` shows that it is. [Setup](../documentation/setup.md) lists the other ways to get the binary.
+The package installs the native binary for your platform. The hooks call `anb` by name, so the binary has to be on `PATH`. `anb --version` shows that it is. [Setup](../documentation/setup.md#install-anb) lists the other ways to get the binary.
 
 ## Set up for Claude Code
 
@@ -80,11 +80,11 @@ $ git add --all
 $ git commit --quiet --message "Record the signing rule and the retry decision"
 ```
 
-`add` takes the author from git and names the file after the title. The checksum lets the check notice when those seven lines change; [Bindings](../documentation/bindings.md) says exactly what it covers.
+`add` takes the author from git and names the file after the title. The checksum lets the check notice when those seven lines change; [Bindings](../documentation/bindings.md#what-a-checksum-ignores) says exactly what it covers.
 
 ## What Claude Code is told
 
-The first time the agent reads `src/retry.ts`, Claude Code's hook prints the retry decision into the session, and nobody has to ask for it. `anb context` prints in a terminal the same texts the hooks print:
+The first time the agent reads `src/retry.ts`, Claude Code's hook prints the retry decision into the session. `anb context` prints in a terminal the same texts the hooks print:
 
 <!-- output -->
 ```text
@@ -96,7 +96,7 @@ agent-notebook: 1 decision is bound to src/retry.ts
 Read it before you change what it describes: .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md
 ```
 
-A session that starts now gets one line: there is no current task, and the session-start text lists only rules that name no path. Both records here name paths, so they arrive at the first touch instead: the first time in a session the agent reads or changes a file with its file tools, points a search tool at it, or names it in a shell command. Then the PreToolUse hook prints the rules and decisions bound to that file. `src/retry.ts` brings the retry decision, as above, and `src/deliver.ts` brings the signing rule. Each record comes once per session, and again after the session is cleared or compacted. [What a session receives](../documentation/what-a-session-receives.md) has every moment and its limits.
+A session that starts now gets one line: there is no current task, and the session-start text lists only rules that name no path. Both records here name paths, so they arrive at the first touch instead: the first time in a session the agent reads or changes a file with its file tools, points a search tool at it, or names it in a shell command. Then the PreToolUse hook prints the rules and decisions bound to that file. `src/retry.ts` brings the retry decision, as above, and `src/deliver.ts` brings the signing rule. Each record comes once per session, and again after the session is cleared or compacted. [What a session receives](../documentation/what-a-session-receives.md#three-moments) has every moment and its limits.
 
 ## Change code under a decision
 
@@ -125,7 +125,7 @@ agent-notebook: no current task
 Check: 1 error. Run `anb check`.
 ```
 
-The check exits with 1 and names the commit that changed the lines. The next Claude Code session starts with that last line, so the agent learns that the check fails before it touches any code. [Messages](../documentation/messages.md) has every form of `error[modified]`.
+The check exits with 1 and names the commit that changed the lines. The next Claude Code session starts with that last line, so the agent learns that the check fails before it touches any code. [Messages](../documentation/messages.md#modified) has every form of `error[modified]`.
 
 ## Confirm a decision after a change
 
@@ -155,7 +155,7 @@ $ anb check
 $ git commit --quiet --all --message "Bind the retry decision to its new lines"
 ```
 
-If the change had made the decision untrue, the record would be edited, superseded by a newer one or archived instead. [When a check fails](../daily-work/when-a-check-fails.md) covers that choice.
+If the change had made the decision untrue, the record would be edited, superseded by a newer one or archived instead. [When a check fails](../daily-work/when-a-check-fails.md#bind-edit-supersede-or-archive) covers that choice.
 
 ## Remove setup and keep records
 
@@ -171,4 +171,4 @@ $ anb setup --remove
 
 `--remove` takes out what setup installed in Claude Code's files. `CLAUDE.md` held only the block and `.claude/settings.json` only the hook entries, so both files went, and so did `.claude/` once it was empty. After it, `git status` shows `CLAUDE.md`, `.claude/settings.json` and the skill's files deleted. The records stay in `.agent-notebook/` as Markdown that anyone can read, with or without agent-notebook installed.
 
-Once you commit the setup and the records, every teammate gets them with `git pull`, and [Bring your team along](../daily-work/bring-your-team-along.md) covers what each of them does on a clone. [Pick up where you left off](../daily-work/pick-up-where-you-left-off.md) adds a task to the same kind of work, and [Recipes](../recipes/index.md) show this service with other agents and methods.
+Once you commit the setup and the records, every teammate gets them with `git pull`, and [Bring your team along](../daily-work/bring-your-team-along.md#joining-a-repository-that-has-a-notebook) covers what each of them does on a clone. [Pick up where you left off](../daily-work/pick-up-where-you-left-off.md) adds a task to the same kind of work, and [Recipes](../recipes/index.md) show this service with other agents and methods.

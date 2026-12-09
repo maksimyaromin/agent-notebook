@@ -3,7 +3,7 @@ title: Pick up where you left off
 description: 'Start a task and log where you stop, and the next session opens on its next step and your last entry: after a clear, the next morning or on another clone of its branch.'
 ---
 
-You stopped halfway through a change yesterday, or cleared the session, or opened the branch on another machine. A task you started opens each of those sessions: in [Claude Code](https://code.claude.com/docs/en/overview), [Codex](https://github.com/openai/codex) and [Pi](https://github.com/earendil-works/pi), the hook `anb setup` installed prints the task's next step and the last thing you logged when the session starts, so neither you nor the agent has to work out where you were.
+You stopped halfway through a change yesterday, or cleared the session, or opened the branch on another machine. A task you started opens each of those sessions with its next step and the last thing you logged. The hook `anb setup` installed prints them when the session starts, and an agent without a hook gets it from `anb context`.
 
 <!-- fixture: webhook-delivery -->
 
@@ -21,11 +21,11 @@ $ anb start replay
              branch: feat/replay, written to the task
 ```
 
-`start` makes the person who starts a task its assignee only when it has none. [Tasks](../documentation/tasks.md) covers when a branch is recorded and how a session finds its task.
+`start` makes the person who starts a task its assignee only when it has none. [Tasks](../documentation/tasks.md#which-task-is-current) covers when a branch is recorded and how a session finds its task.
 
 ## Steps and log
 
-A task's steps are the checkboxes in its body, and anyone edits them like any Markdown. Alice writes four and checks the first one, the question the task left open. If your method writes plans, the plan can be the task: [Resume a plan where yesterday's session stopped](../recipes/resume-a-plan-where-yesterdays-session-stopped.md) keeps a [Superpowers](https://github.com/obra/superpowers) plan's checkbox steps as the task's steps.
+A task's steps are the checkboxes in its body, and anyone edits them like any Markdown. Alice writes four and checks the first one, the question the task left open. If your method writes plans, the plan can be the task: [Resume a plan where yesterday's session stopped](../recipes/resume-a-plan-where-yesterdays-session-stopped.md#tell-your-agent-what-to-record) keeps the checkbox steps of a plan written with a pack of planning skills as the task's steps.
 
 <!-- run: perl -0pi -e 's/(drops the replay\.\n)/$1\n- [x] decide whether a replay keeps the delivery id\n- [ ] add a replay endpoint to the dashboard API\n- [ ] send a replay through deliver.ts with a new id\n- [ ] show replays in the delivery list\n/' .agent-notebook/tasks/task.let-a-customer-replay-failed-deliveries-from-the-dashboard.md -->
 
@@ -44,7 +44,7 @@ agent-notebook: the current task is task.let-a-customer-replay-failed-deliveries
   File: .agent-notebook/tasks/task.let-a-customer-replay-failed-deliveries-from-the-dashboard.md
 ```
 
-`anb context` prints the text a session starts with. The hook prints it again after the session is cleared or compacted, so a cleared session and tomorrow's session open on the same lines. [What a session receives](../documentation/what-a-session-receives.md) lists those moments for each agent. An agent working on the task logs the same way, with `anb log` from its shell, and `session-start.log-entries` in [Settings](../documentation/settings.md) sets how many entries the text holds.
+`anb context` prints the text a session starts with. The hook prints it again after the session is cleared or compacted, so a cleared session and tomorrow's session open on the same lines. [What a session receives](../documentation/what-a-session-receives.md#how-each-agent-differs) lists those moments for each agent. An agent working on the task logs the same way, with `anb log` from its shell, and `session-start.log-entries` in [Settings](../documentation/settings.md#every-setting) sets how many entries the text holds.
 
 ## Commit a task with its code
 
@@ -55,7 +55,7 @@ Commit the task with the code and push the branch, and every clone of that branc
 $ git commit --quiet --all --message "Plan the replay"
 ```
 
-A fresh clone with `feat/replay` checked out finds the task by the branch it records, with no `anb start` ([Clone a branch and pick up its task](../recipes/clone-a-branch-and-pick-up-its-task.md)).
+A fresh clone with `feat/replay` checked out finds the task by the branch it records, with no `anb start` ([Clone a branch and pick up its task](../recipes/clone-a-branch-and-pick-up-its-task.md#pull-on-your-other-machine)).
 
 ## A second working tree
 
@@ -78,7 +78,7 @@ Starting a task in the new worktree changes nothing in the first.
 
 ## Close it
 
-When the work is done, `close` writes the outcome and moves the task to the archive. By default it refuses to close a task without `--outcome` (`close.require-outcome` in [Settings](../documentation/settings.md)).
+When the work is done, `close` writes the outcome and moves the task to the archive. By default it refuses to close a task without `--outcome` (`close.require-outcome` in [Settings](../documentation/settings.md#every-setting)).
 
 <!-- run: perl -pi -e 's/- \[ \]/- [x]/' .agent-notebook/tasks/task.let-a-customer-replay-failed-deliveries-from-the-dashboard.md && git commit -qam "Replay failed deliveries from the dashboard" -->
 

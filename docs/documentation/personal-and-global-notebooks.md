@@ -30,11 +30,11 @@ Whenever an `anb` command creates `local/`, it also writes `local/.gitignore` ho
 | `.gitignore` | `*`, which keeps the directory out of git on its own |
 | `tasks/`, `rules/`, `decisions/`, `notes/` | your records |
 | `archive/` | your records that have ended |
-| `config.toml` | this machine's settings; [Settings](settings.md) says which keys it may set |
+| `config.toml` | this machine's settings; [Settings](settings.md#what-a-person-may-set-locally) says which keys it may set |
 | `files/<task>/` | the working files of a task ([Tasks](tasks.md#working-files)) |
 | `state/` | the current task of this working tree, one file for each session, and the lock a writing command takes |
 
-A personal record works in this clone exactly as a shared one does. A personal rule that names no path is listed at session start where `delivery.rules` lists rules ([Settings](settings.md)), a personal rule or decision bound to a file is listed the first time a session works with that file, and `anb check` reads `local/` whole. `anb list` marks each one `(local)`, and `anb list --local` lists only them.
+A personal record works in this clone as a shared one does. A personal rule that names no path is listed at session start where `delivery.rules` lists rules ([Settings](settings.md#every-setting)), a personal rule or decision bound to a file is listed the first time a session works with that file, and `anb check` reads `local/` whole. `anb list` marks each one `(local)`, and `anb list --local` lists only them.
 
 A committed record may not refer to a record or a path under `local/` ([Records](records.md#references-and-links)).
 
@@ -62,7 +62,7 @@ Your rules (2), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
 
 ## Claude Code rules link
 
-`anb setup --global --rules native` puts a link, `rules/agent-notebook`, in [Claude Code](https://code.claude.com/docs/en/overview)'s configuration directory and points it at the global notebook's rules. Its reply says what the link is for: Claude Code loads those rules in every project on this machine. `anb setup --global --rules list` or `--rules off` removes the link. `anb setup --remove` in a project keeps it, because every project on the machine reads it; its reply names `anb setup --global --remove`, which removes it.
+`anb setup --global --rules native` puts a link, `rules/agent-notebook`, in Claude Code's configuration directory and points it at the global notebook's rules. Its reply says what the link is for: Claude Code loads those rules in every project on this machine. `anb setup --global --rules list` or `--rules off` removes the link. `anb setup --remove` in a project keeps it, because every project on the machine reads it; its reply names `anb setup --global --remove`, which removes it.
 
 <!-- run: mkdir -p ~/.claude && printf '{}\n' > ~/.claude.json -->
 
@@ -73,7 +73,7 @@ $ anb setup --global --rules native
              1 rule without paths, 171 characters in its file: Claude Code loads it in every project on this machine
 ```
 
-The link goes into `~/.claude` unless `anb setup --global --claude-config-dir <DIR>` names another directory; the directory is recorded as `claude-config-dir` in the global notebook's `config.toml`, and every later setup uses it ([Settings](settings.md)). Setup links only into a directory that is Claude Code's: one that holds `.claude.json`, or for `~/.claude`, one with `~/.claude.json` beside it. Otherwise `anb setup --global --rules native` and `anb setup --global --claude-config-dir <DIR>` refuse with `not-claude-config-dir`, and a project's setup skips the link and says why. A plain `anb setup --global` needs no Claude Code directory. `anb` reads `CLAUDE_CONFIG_DIR` only to mention it in setup's reply; it does not link there.
+The link goes into `~/.claude` unless `anb setup --global --claude-config-dir <DIR>` names another directory; the directory is recorded as `claude-config-dir` in the global notebook's `config.toml`, and every later setup uses it ([Settings](settings.md#claude-codes-configuration-directory)). Setup links only into a directory that is Claude Code's: one that holds `.claude.json`, or for `~/.claude`, one with `~/.claude.json` beside it. Otherwise `anb setup --global --rules native` and `anb setup --global --claude-config-dir <DIR>` refuse with `not-claude-config-dir`, and a project's setup skips the link and says why. A plain `anb setup --global` needs no Claude Code directory. `anb` reads `CLAUDE_CONFIG_DIR` only to mention it in setup's reply; it does not link there.
 
 A project set up with `--rules native` links its shared and personal rules for Claude Code as well, and makes the global link where the global notebook exists ([Setup](setup.md#rules-loaded-by-claude-code)).
 

@@ -36,7 +36,7 @@ sh scripts/release/check-versions.sh
 
 It prints `ok: every manifest is at <version>`, or one line for each manifest and each pin that holds a different version.
 
-A page rendered from a fixture shows the version, because `anb setup` writes it into `config.toml` as `min-version` and into the CI job it writes. Render those pages again with `./scripts/docs-reference.sh`, as [Change agent-notebook](./change-agent-notebook.md) describes, or `./scripts/check.sh` fails on them.
+A page rendered from a fixture shows the version, because `anb setup` writes it into `config.toml` as `min-version` and into the CI job it writes. Render those pages again with `./scripts/docs-reference.sh`, as [Change agent-notebook](./change-agent-notebook.md#text-that-moves-with-code) describes, or `./scripts/check.sh` fails on them.
 
 Write the release's entry in `CHANGELOG.md` under a heading that ends with the tag, `## agent-notebook v2026.09.12.0.9.0`. Open it with what the release changes for a user. Then add whichever of the `New`, `Improved`, `Fixed` and `Upgrade notes` sections apply. Name the package version and the pull requests. The workflow uses this entry as the release notes and refuses a tag without one. To see what it will use:
 
@@ -46,7 +46,7 @@ sh scripts/release/changelog-notes.sh v2026.09.12.0.9.0
 
 It prints the entry, or prints `CHANGELOG.md has no entry for v2026.09.12.0.9.0` and exits 1.
 
-Merge the change as [Change agent-notebook](./change-agent-notebook.md) describes.
+Merge the change as [Change agent-notebook](./change-agent-notebook.md#commit-and-pull-request) describes.
 
 ## Dry runs
 

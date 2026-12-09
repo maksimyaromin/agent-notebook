@@ -3,7 +3,7 @@ title: Reviewing a change
 description: 'What the notebook shows a reviewer in a pull request: the records bound to the changed files, the decisions the change put in question, and how the author answered each one.'
 ---
 
-You're reviewing a pull request that changes code the team has rules and decisions about. `anb context` lists the records bound to the files it changes, and the check fails on every decision whose lines it rewrote. The author answers each of those decisions with a change to the decision's file in the same diff, so you read the answer the way you read the code.
+You're reviewing a pull request that changes code with rules and decisions bound to it. `anb context` lists the records bound to the files it changes, and the check fails on every decision whose lines it rewrote. The author answers each of those decisions with a change to the decision's file in the same diff, so you read the answer the way you read the code.
 
 <!-- fixture: webhook-delivery -->
 
@@ -33,7 +33,7 @@ Each record is a question for the review. The rule asks whether `deliver.ts` sti
 
 ## Decisions a change puts in question
 
-Of the two, the check fails on the decision only. The rule is bound to whole files, and a binding to a file holds as long as the file exists. The decision is bound to the lines of `next()`, and Imke's change rewrote them. So `anb check` fails on this branch with `error[modified]`, wherever it runs, until the branch answers for the decision. The failure isn't a defect in the change: it asks the author to say whether the decision still holds, and [When a check fails](when-a-check-fails.md) walks through that answer. [Check](../documentation/check.md#output-formats) shows the job's report on a pull request and covers its formats, GitLab's included.
+Of the two, the check fails on the decision only. The rule is bound to whole files, and a binding to a file holds as long as the file exists. The decision is bound to the lines of `next()`, and Imke's change rewrote them. So `anb check` fails on this branch with `error[modified]`, wherever it runs, until the branch answers for the decision. The failure asks the author to say whether the decision still holds, and [When a check fails](when-a-check-fails.md#bind-edit-supersede-or-archive) walks through that answer. [Check](../documentation/check.md#output-formats) shows the job's report on a pull request and covers its formats, GitLab's included.
 
 ## What a pass after `anb bind` tells you
 
@@ -65,10 +65,10 @@ index 61c2416..336d3ef 100644
  Every status other than a 2xx and 410 is retried on the backoff, 4xx included, and so is an attempt that got no answer. Customers' endpoints answer 404 and 401 for minutes while they deploy, and a delivery that took those as final lost the event. Only 410 Gone disables the endpoint at once.
 ```
 
-The check passes because the decision now points at the new lines, and a pass says only that the bound lines match the checksum someone last confirmed. Imke's claim that the decision still holds is in the notebook's diff: a new range, a new checksum and a body nobody touched. Read that body against the code. It says every failure is retried "on the backoff", and a 429 or a 503 with a Retry-After header now waits for the time the header names. The statement is no longer quite true, and no check could have said so. The review asks Imke to edit the decision or to supersede it with one that names the header.
+The check passes because the decision now points at the new lines, and a pass says only that the bound lines match the checksum someone last confirmed. Imke's claim that the decision still holds is in the notebook's diff: a new range, a new checksum and a body nobody touched. Read that body against the code. It says every failure is retried "on the backoff", and a 429 or a 503 with a Retry-After header now waits for the time the header names. The statement is no longer accurate. The check doesn't read the body, so this is the reviewer's to catch. The review asks Imke to edit the decision or to supersede it with one that names the header.
 
-Look at what the bind covers as well. `parseRetryAfter` on lines 18 to 23 and the cap of one day on line 4 are bound to nothing, so a later change to the cap brings no record back and fails no check. Whether the cap deserves a decision of its own is a question for the review, and [Bind a decision to its code](bind-a-decision-to-its-code.md) helps choose its lines.
+Look at what the bind covers as well. `parseRetryAfter` on lines 18 to 23 and the cap of one day on line 4 are bound to nothing, so a later change to the cap brings no record back and fails no check. Whether the cap deserves a decision of its own is a question for the review, and [Bind a decision to its code](bind-a-decision-to-its-code.md#which-lines-to-bind) helps choose its lines.
 
-The check also misses a change outside the bound lines that makes a statement false, in a callee, a type or a configuration value, and any change to code no record is bound to or inside a file a record binds as a whole. Once someone has run `anb bind`, a body that no longer matches its code is yours to catch, as it was here.
+The check also misses a change outside the bound lines that makes a statement false, in a callee, a type or a configuration value, and any change to code no record is bound to or inside a file a record binds as a whole. Once someone has run `anb bind`, a body that no longer matches its code is yours to catch.
 
 [Check](../documentation/check.md) covers what the check reads, its output formats, its exit codes and the CI job. [Bindings](../documentation/bindings.md) says what the checksum ignores and what a binding doesn't claim, and [Commands](../documentation/commands.md) gives every option of `check`, `context` and `bind`.

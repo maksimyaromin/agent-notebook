@@ -3,11 +3,11 @@ title: Reference skill
 description: 'What the anb skill in .claude/skills/anb/ or .agents/skills/anb/ holds, where setup writes it, how anb skill --check finds an edited copy, and what it leaves to a skill of your own.'
 ---
 
-The reference skill tells an agent how to find, read and write records and what each diagnostic asks of it, so you don't explain the tool to your agent. `anb setup` installs it in `.claude/skills/anb/` or `.agents/skills/anb/`: a `SKILL.md` and two references. The `anb` binary renders all three files, so they describe the version that wrote them, and the next `anb setup` writes over any edit to them.
+The reference skill tells an agent how to find, read and write records and what each diagnostic asks of it. `anb setup` installs it in `.claude/skills/anb/` or `.agents/skills/anb/`: a `SKILL.md` and two references. The `anb` binary renders all three files, so they describe the version that wrote them, and the next `anb setup` writes over any edit to them.
 
 ## What it holds
 
-Here Alice has set up the webhook service for [Claude Code](https://code.claude.com/docs/en/overview) and committed the result:
+Here the webhook service is set up for Claude Code and committed:
 
 <!-- fixture: webhook-delivery -->
 <!-- run: anb setup --agent claude-code --ci none --yes && git add -A && git commit -qm "Set up agent-notebook" -->
@@ -40,14 +40,14 @@ The body of `SKILL.md` names the four types of record, their directories and whe
 | Agent set up | Directory |
 |---|---|
 | Claude Code | `.claude/skills/anb/` |
-| [Codex](https://github.com/openai/codex), [Pi](https://github.com/earendil-works/pi) | `.agents/skills/anb/` |
+| Codex, Pi | `.agents/skills/anb/` |
 | `--agent agents-md` | none |
 
-A repository set up for Claude Code and Codex holds both copies, and they are the same files. `anb setup --remove` takes a copy out when its `SKILL.md` has the mark. [Setup](setup.md) lists everything else setup writes.
+A repository set up for Claude Code and Codex holds both copies, and they are the same files. `anb setup --remove` takes a copy out when its `SKILL.md` has the mark. [Setup](setup.md#what-setup-writes) lists everything else setup writes.
 
 ## When a copy differs
 
-The skill is the binary's text, and two commands compare a copy with it. `anb skill <directory> --check` reports each file that is missing or differs as `skill-differs` and exits with 1. `anb setup --check` reports the whole directory as `setup-differs`. `anb check` does not look at the skill. Here Alice added a line at the end of `SKILL.md`:
+The skill is the binary's text, and two commands compare a copy with it. `anb skill <directory> --check` reports each file that is missing or differs as `skill-differs` and exits with 1. `anb setup --check` reports the whole directory as `setup-differs`. `anb check` does not look at the skill. Here a line is added at the end of `SKILL.md`:
 
 <!-- run: printf '%s\n' '' 'Run the tests before every commit.' >> .claude/skills/anb/SKILL.md -->
 
@@ -80,4 +80,4 @@ Taking the line `managed-by: anb` out of `SKILL.md` makes the directory yours. F
 
 ## What it leaves to your own skill
 
-The reference skill says what each command does and how to repair what `anb check` reports. It says nothing about when to open a task, what deserves a decision, how to plan a change or who confirms one. That belongs to the method your team works by, in a skill of its own beside `anb`, and that skill is where you ask the agent to write a rule or a decision at the step where your team settles one. Such a skill can bring the fields it needs, such as a priority or a status, with a settings file the notebook names in `extends` ([Settings](settings.md)). [Recipes](../recipes/index.md) shows methods and agents at work on the webhook service.
+The reference skill says what each command does and how to repair what `anb check` reports. It says nothing about when to open a task, what deserves a decision, how to plan a change or who confirms one. That belongs to the method you work by, in a skill of its own beside `anb`, and that skill is where you ask the agent to write a rule or a decision at the step where your method settles one. Such a skill can bring the fields it needs, such as a priority or a status, with a settings file the notebook names in `extends` ([Settings](settings.md#extended-files)). [Recipes](../recipes/index.md) shows methods and agents at work on the webhook service.

@@ -5,7 +5,7 @@ description: 'Run setup once in your clone, and a push that changes the code und
 
 Uses: git alone with any process, set up with `anb setup --agent none --git-hook`.
 
-If your team writes its decisions down, in a docs folder or anywhere else, and wants a person to look at one before the code under it leaves a laptop, two commands set that up. From then on `git push` stops when your commits change the lines a decision is about, names the decision, and gives you the command that answers it. No agent is involved, so it works the same for code you write by hand.
+If you write your decisions down, in a docs folder or anywhere else, and want a person to look at one before the code under it leaves a laptop, two commands set that up. From then on `git push` stops when your commits change the lines a decision is about, names the decision, and gives you the command that answers it. No agent is involved, so it works the same for code you write by hand.
 
 <!-- fixture: webhook-delivery -->
 
@@ -71,7 +71,7 @@ error[modified]: the bound lines have changed
 error: failed to push some refs to '../hold-a-push-remote.git'
 ```
 
-Nothing reached the remote. The error names the decision's file and the commit that changed its lines, and its `help` lines give the `git diff` command that shows your change and the command that answers. Lines that only shift or are indented together still pass, and any other edit inside them stops the push, whether it keeps the decision or breaks it: the diff tells you which.
+Nothing reached the remote. The report is the one `anb check` prints anywhere ([Check](../documentation/check.md#a-failing-binding) reads it), and its `help` lines give the `git diff` that shows your change and the command that answers. Lines that only shift or are indented together still pass, and any other edit inside them stops the push, whether it keeps the decision or breaks it: the diff tells you which.
 
 ## Answer, and push again
 
@@ -91,7 +91,7 @@ To ../hold-a-push-remote.git
    b387073..f9dec06  main -> main
 ```
 
-The answer is a two-line change to the decision's file, in a commit under your name, and a reviewer reads it beside the code. When your change does make a decision untrue, edit the decision or write the one that replaces it, and push that instead. [When a check fails](../daily-work/when-a-check-fails.md) walks through that choice.
+The answer is a two-line change to the decision's file, in a commit under your name, and a reviewer reads it beside the code. When your change does make a decision untrue, edit the decision or write the one that replaces it, and push that instead. [When a check fails](../daily-work/when-a-check-fails.md#bind-edit-supersede-or-archive) walks through that choice.
 
 ## Make it yours
 
@@ -99,6 +99,6 @@ The hook runs for every push from your clone, a push your agent makes included, 
 
 ## What your teammates get
 
-The decision and your answer to it reach them with your commits. The hook belongs to your clone, so each teammate who wants it runs `anb setup --git-hook` in theirs, with `anb` installed.
+The decision and your answer to it reach them with your commits. The hook belongs to your clone, so whoever wants it in another clone runs `anb setup --git-hook` there, with `anb` installed.
 
 [Check](../documentation/check.md#before-a-push) describes the hook and what it reads, and [Recipes](index.md) lists the others.
