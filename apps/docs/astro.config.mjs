@@ -12,7 +12,7 @@ const repository = 'https://github.com/maksimyaromin/agent-notebook'
 
 /**
  * Adds the link rewriter to the Markdown pipeline Astro assembled, so a link
- * written as a path on disk (`../reference/records.md`, which GitHub
+ * written as a path on disk (`../documentation/records.md`, which GitHub
  * renders) becomes the route the site serves.
  *
  * @see https://docs.astro.build/en/reference/configuration-reference/#markdownprocessor
@@ -75,22 +75,22 @@ export default defineConfig({
           optionalLinks: [
             {
               label: 'Commands',
-              url: pageUrl('reference/commands'),
+              url: pageUrl('documentation/commands'),
               description: 'Every command with its arguments and flags, rendered from the binary.',
             },
             {
-              label: 'Records and files',
-              url: pageUrl('reference/records'),
-              description: 'The directory tree, the four record types, their fields, names, links and bindings, and the checksum of bound lines.',
+              label: 'Records',
+              url: pageUrl('documentation/records'),
+              description: 'The directory tree, the four record types, their fields, names, links and bindings.',
             },
             {
               label: 'Messages',
-              url: pageUrl('reference/replies'),
+              url: pageUrl('documentation/messages'),
               description: 'Every reply, diagnostic and refusal the tool prints, rendered from the binary.',
             },
             {
-              label: 'Configuration',
-              url: pageUrl('reference/configuration'),
+              label: 'Settings',
+              url: pageUrl('documentation/settings'),
               description: 'Every setting with its default and the source of the default.',
             },
           ],

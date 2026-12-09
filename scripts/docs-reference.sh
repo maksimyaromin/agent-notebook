@@ -28,10 +28,10 @@ page() {
     { skip = 0; begun = 1; print }
   ' "$1"
 }
-mkdir -p "$tmp/pages/reference"
-page "$tmp/skill/references/commands.md" "Commands" "Every anb command with its options and one reply, rendered from the binary." > "$tmp/pages/reference/commands.md"
-page "$tmp/skill/references/messages.md" "Messages" "Every diagnostic and refusal anb prints, with an example and the help line that resolves it, rendered from the binary." > "$tmp/pages/reference/replies.md"
-rendered="reference/commands.md reference/replies.md"
+mkdir -p "$tmp/pages/documentation"
+page "$tmp/skill/references/commands.md" "Commands" "Every anb command with its options and one reply, rendered from the binary." > "$tmp/pages/documentation/commands.md"
+page "$tmp/skill/references/messages.md" "Messages" "Every diagnostic and refusal anb prints, with an example and the help line that resolves it, rendered from the binary." > "$tmp/pages/documentation/messages.md"
+rendered="documentation/commands.md documentation/messages.md"
 
 # A page shows the binary's output through three comments, which the site
 # does not draw:

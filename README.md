@@ -33,7 +33,7 @@ The package needs Node.js 20 or later and installs the native binary for the pla
 anb setup --yes
 ```
 
-Setup creates the notebook and installs into the agents and the CI it finds in the repository: hooks, the reference skill, a short block in the agent's instructions, and a job that runs `anb check`. On a terminal, `anb setup` without options opens a wizard that shows every file before it writes one. `anb setup --remove` takes every installed part out again. [The quickstart](https://agent-notebook.supolka.dev/start/quickstart/) runs the default setup from start to finish.
+Setup creates the notebook and installs into the agents and the CI it finds in the repository: hooks, the reference skill, a short block in the agent's instructions, and a job that runs `anb check`. On a terminal, `anb setup` without options opens a wizard that shows every file before it writes one. `anb setup --remove` takes every installed part out again. [Try it in one repository](https://agent-notebook.supolka.dev/start/try-it-in-one-repository/) runs the default setup from start to finish.
 
 ## Records
 
@@ -43,8 +43,8 @@ anb add decision "Discounts apply to the cart total" --path 'src/cart.js#L1-L8'
 anb check
 ```
 
-A record is a file anyone can read and edit; `anb check` validates the result. [Records and files](https://agent-notebook.supolka.dev/reference/records/) describes the format, [Configuration](https://agent-notebook.supolka.dev/reference/configuration/) every setting, and [Commands](https://agent-notebook.supolka.dev/reference/commands/) every command.
+A record is a file anyone can read and edit; `anb check` validates the result. [Records](https://agent-notebook.supolka.dev/documentation/records/) describes the format, [Settings](https://agent-notebook.supolka.dev/documentation/settings/) every setting, and [Commands](https://agent-notebook.supolka.dev/documentation/commands/) every command.
 
-This repository keeps its own notebook. The [development guide](https://agent-notebook.supolka.dev/contributing/development/) explains the implementation and the checks a change passes.
+This repository keeps its own notebook. [Change agent-notebook](https://agent-notebook.supolka.dev/contributing/change-agent-notebook/) explains the implementation and the checks a change passes.
 
 By [Maksim Yaromin](https://github.com/maksimyaromin) · [MIT license](LICENSE)

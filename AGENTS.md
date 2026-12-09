@@ -45,20 +45,20 @@ Shared project meaning belongs in the project notebook. A personal practice belo
 
 | Rule | Where it is owned |
 |---|---|
-| A test specifies one observable behaviour through the interface callers use; expected values come from the promise, never from running the code. | [Development](./docs/contributing/development.md) |
-| A comment states a fact a stranger can check; a comment that restates the code, records a decision's history or defends it is deleted. | [Development](./docs/contributing/development.md) |
-| Every text the tool prints, every skill it renders and every page of the book is plain engineering English: one word per concept across every surface, sentence-case headings, no dash as a connective in prose. The reply shapes are a contract of their own. | [Development](./docs/contributing/development.md), [Messages](./docs/reference/replies.md) |
+| A test specifies one observable behaviour through the interface callers use; expected values come from the promise, never from running the code. | [Change agent-notebook](./docs/contributing/change-agent-notebook.md) |
+| A comment states a fact a stranger can check; a comment that restates the code, records a decision's history or defends it is deleted. | this file |
+| Every text the tool prints, every skill it renders and every page of the book is plain engineering English: one word per concept across every surface, sentence-case headings, no dash as a connective in prose. The reply shapes are a contract of their own. | [Change agent-notebook](./docs/contributing/change-agent-notebook.md), [Messages](./docs/documentation/messages.md) |
 | Committed text is self-contained: it never points at a file outside this repository, and it states a constraint rather than citing where it was decided. | this file |
 | Code, comments, commit messages and docs are in English. In prose the project is agent-notebook; `anb` is the command, the crate names, the `ANB_` variables and the record ids. | this file |
 | A commit message is a [conventional commit](https://www.conventionalcommits.org/en/v1.0.0/). A commit names its author and nobody else: no agent attribution, no `Co-Authored-By`, no `Generated with`, in any commit message or pull request text. | this file |
 | main moves only by pull request with a green CI check, never by direct push. | this file |
 | A markdown paragraph or list item is one physical line, however long; editors soft-wrap, hard wraps corrupt diffs. | this file |
-| A new page under `docs/` joins `apps/docs/src/sidebar.js`; the docs check fails a page the sidebar misses and an entry that names no page. | [Development](./docs/contributing/development.md) |
-| A behaviour change edits the page nearest that behaviour in the same pull request, and regenerates the skill and the reference pages when a command or a reply moved. | this file |
+| A new page under `docs/` joins `apps/docs/src/sidebar.js`; the docs check fails a page the sidebar misses and an entry that names no page. | [Change agent-notebook](./docs/contributing/change-agent-notebook.md) |
+| A behaviour change edits the page nearest that behaviour in the same pull request, and regenerates the skill and the lookup pages when a command or a reply moved. | this file |
 
 ## Reading order
 
-[What it is](./docs/start/what-it-is.md) explains the product's boundaries. [Records and files](./docs/reference/records.md) is the model the Core enforces, and [Messages](./docs/reference/replies.md) every diagnostic and refusal a command prints. [Development](./docs/contributing/development.md) is the workspace and the gate. The notebook itself records the project's reasoning: `cargo run --quiet -- list` lists the current records, `list rules` the standing rules, and `list --archive` includes ended work. Use `show <name>` to read a record whole, with its outcome.
+[Beside CLAUDE.md, AGENTS.md and auto memory](./docs/start/beside-claude-md-agents-md-and-auto-memory.md) explains the product's boundaries. [Records](./docs/documentation/records.md) is the model the Core enforces, and [Messages](./docs/documentation/messages.md) every diagnostic and refusal a command prints. [Change agent-notebook](./docs/contributing/change-agent-notebook.md) is the workspace and the gate. The notebook itself records the project's reasoning: `cargo run --quiet -- list` lists the current records, `list rules` the standing rules, and `list --archive` includes ended work. Use `show <name>` to read a record whole, with its outcome.
 
 <!-- agent-notebook:begin -->
 This repository keeps what the team knows in `.agent-notebook/`, one Markdown file per record: `rules/`, `decisions/`, `notes/` and `tasks/`. `archive/` holds records that have ended.

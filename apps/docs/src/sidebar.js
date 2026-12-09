@@ -9,40 +9,86 @@
  */
 export const sidebar = [
   {
-    label: 'Start here',
-    items: [{ slug: 'start/what-it-is' }, { slug: 'start/quickstart' }],
-  },
-  {
-    label: 'Setups',
+    label: 'Start',
     items: [
-      { slug: 'setups' },
-      { slug: 'setups/claude-code' },
-      { slug: 'setups/codex' },
-      { slug: 'setups/pi' },
-      { slug: 'setups/agents-md' },
-      { slug: 'setups/other-agents' },
-      { slug: 'setups/session-start' },
-      { slug: 'setups/keep-and-check' },
-      { slug: 'setups/pocock-skills' },
-      { slug: 'setups/superpowers' },
-      { slug: 'setups/spec-kit' },
-      { slug: 'setups/openspec' },
-      { slug: 'setups/your-own-method' },
+      { slug: 'index' },
+      { slug: 'start/beside-claude-md-agents-md-and-auto-memory' },
+      { slug: 'start/try-it-in-one-repository' },
     ],
   },
   {
-    label: 'Reference',
+    label: 'Daily work',
     items: [
-      { slug: 'reference/commands' },
-      { slug: 'reference/records' },
-      { slug: 'reference/configuration' },
-      { slug: 'reference/replies' },
-      { slug: 'reference/measurements' },
+      { slug: 'daily-work/when-a-check-fails' },
+      { slug: 'daily-work/tie-a-decision-to-its-code' },
+      { slug: 'daily-work/pick-up-where-you-left-off' },
+      { slug: 'daily-work/decide-what-stays' },
+      { slug: 'daily-work/why-is-this-code-like-this' },
+      { slug: 'daily-work/when-nothing-arrived' },
+      { slug: 'daily-work/reviewing-a-change' },
+      { slug: 'daily-work/bring-your-team-along' },
+    ],
+  },
+  {
+    label: 'Recipes',
+    items: [
+      { slug: 'recipes' },
+      { slug: 'recipes/hold-a-push-until-a-person-confirms' },
+      { slug: 'recipes/give-an-agent-every-rule-word-for-word' },
+      { slug: 'recipes/resume-a-plan-where-yesterdays-session-stopped' },
+      { slug: 'recipes/ask-a-reviewer-to-confirm-a-decision-in-ci' },
+      { slug: 'recipes/keep-a-ticket-tracker-inside-your-repository' },
+      { slug: 'recipes/clone-a-branch-and-pick-up-its-task' },
+      { slug: 'recipes/start-in-one-agent-finish-in-another' },
+      { slug: 'recipes/let-a-script-hand-out-work' },
+      { slug: 'recipes/bring-an-agent-anb-has-no-setup-for' },
+    ],
+  },
+  {
+    label: 'Documentation',
+    items: [
+      {
+        label: 'What a notebook holds',
+        items: [
+          { slug: 'documentation/records' },
+          { slug: 'documentation/bindings' },
+          { slug: 'documentation/tasks' },
+          { slug: 'documentation/personal-and-global-notebooks' },
+        ],
+      },
+      {
+        label: 'What anb does with it',
+        items: [
+          { slug: 'documentation/setup' },
+          { slug: 'documentation/what-a-session-receives' },
+          { slug: 'documentation/check' },
+          { slug: 'documentation/settings' },
+          { slug: 'documentation/versions' },
+          { slug: 'documentation/json-output' },
+          { slug: 'documentation/reference-skill' },
+        ],
+      },
+      {
+        label: 'Lookup',
+        items: [
+          { slug: 'documentation/commands' },
+          { slug: 'documentation/messages' },
+        ],
+      },
+    ],
+  },
+  {
+    label: 'Sources',
+    items: [
+      { slug: 'sources/measurements' },
+      { slug: 'sources/book-as-markdown' },
     ],
   },
   {
     label: 'Contributing',
-    items: [{ slug: 'contributing/development' }, { slug: 'contributing/releasing' }],
+    items: [
+      { slug: 'contributing/change-agent-notebook' },
+      { slug: 'contributing/release-a-version' },
+    ],
   },
-  { slug: 'llms' },
 ]
