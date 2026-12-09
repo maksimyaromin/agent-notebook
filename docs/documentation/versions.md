@@ -22,18 +22,18 @@ Here `config.toml` requires the next patch release, and the `anb` that runs is o
 ```text
 $ cat .agent-notebook/config.toml
 format = 2
-min-version = "0.10.1"
+min-version = "0.10.2"
 $ anb add note "Attempts are numbered from one"
-error[version-too-old]: this notebook requires anb 0.10.1 or newer; running anb 0.10.0
+error[version-too-old]: this notebook requires anb 0.10.2 or newer; running anb 0.10.1
 --> .agent-notebook/config.toml:2
- = help: install `@supolka/agent-notebook@0.10.1` with your package manager
+ = help: install `@supolka/agent-notebook@0.10.2` with your package manager
 $ anb list decisions
 decision.every-failed-attempt-is-retried-except-a-410  Every failed attempt is retried except a 410
 1 decision
 $ anb context
-agent-notebook: this notebook requires anb 0.10.1 or newer; running anb 0.10.0
-  Leave the files under .agent-notebook/ unchanged until anb is 0.10.1 or newer: 0.10.1 is the oldest anb that may write this notebook. Commands that read it still work.
-  Ask the user to install `@supolka/agent-notebook@0.10.1` with their package manager.
+agent-notebook: this notebook requires anb 0.10.2 or newer; running anb 0.10.1
+  Leave the files under .agent-notebook/ unchanged until anb is 0.10.2 or newer: 0.10.2 is the oldest anb that may write this notebook. Commands that read it still work.
+  Ask the user to install `@supolka/agent-notebook@0.10.2` with their package manager.
 
 agent-notebook: no current task
 ```
@@ -111,7 +111,7 @@ $ anb migrate --dry-run
      Writing .agent-notebook/.gitignore
              local/
      Writing .agent-notebook/config.toml
-             min-version = "0.10.0"
+             min-version = "0.10.1"
              2 fields declared: priority, review-by
      Summary 3 records to migrate to format 2
              working set: 0 tasks, 1 rule, 1 decision, 0 notes
@@ -122,7 +122,7 @@ $ anb migrate
              working set: 0 tasks, 1 rule, 1 decision, 0 notes
              archive: 1 task, 0 rules, 0 decisions, 0 notes
        Wrote .agent-notebook/config.toml
-             min-version = "0.10.0"
+             min-version = "0.10.1"
              2 fields declared: priority, review-by
         Next anb check
 $ git status --short

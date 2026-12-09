@@ -106,8 +106,8 @@ error[modified]: the bound lines have changed
 7 |     checksum: 1f181b76c3de9ce4
   |               ^^^^^^^^^^^^^^^^ no lines in the repository have this checksum
   |
-  = note: src/retry.ts changed in 1 commit since the decision was written: 10a94d0 (Imke Thornapple, 2026-12-01) Disable an endpoint that keeps answering 404
-  = help: `git diff bdd4085 HEAD -- src/retry.ts` shows the change
+  = note: src/retry.ts changed in 1 commit since the decision was written: d00a2a8 (Imke Thornapple, 2026-12-01) Disable an endpoint that keeps answering 404
+  = help: `git diff 4e4260b HEAD -- src/retry.ts` shows the change
   = help: if the decision still holds, run `anb bind decision.every-failed-attempt-is-retried-except-a-410 'src/retry.ts#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
 
      Summary 6 records, 5 bindings: 1 error, 0 warnings

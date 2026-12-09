@@ -54,7 +54,7 @@ In `context`, `assignee` names the person a task is assigned to only when that i
 <!-- output -->
 ```text
 $ anb check --json; echo "exit code $?"
-{"code":"modified","record":"decision.every-failed-attempt-is-retried-except-a-410","type":"decision","file":".agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md","line":7,"column":15,"length":18,"path":"src/retry.ts","renamed":null,"changes":{"since":"1f033db","commits":[{"id":"0d46bab","author":"Imke Thornapple","date":"2026-12-01","subject":"Honour Retry-After on 429 and 503 responses"}],"count":1},"level":"error"}
+{"code":"modified","record":"decision.every-failed-attempt-is-retried-except-a-410","type":"decision","file":".agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md","line":7,"column":15,"length":18,"path":"src/retry.ts","renamed":null,"changes":{"since":"fcbcc6d","commits":[{"id":"49d9207","author":"Imke Thornapple","date":"2026-12-01","subject":"Honour Retry-After on 429 and 503 responses"}],"count":1},"level":"error"}
 {"code":"summary","records":5,"bindings":3,"errors":1,"warnings":0,"fixable":0}
 exit code 1
 $ anb check --output-format sarif
@@ -66,7 +66,7 @@ $ anb check --output-format sarif
       "tool": {
         "driver": {
           "name": "anb",
-          "version": "0.10.0",
+          "version": "0.10.1",
           "rules": [
             {
               "id": "modified"
