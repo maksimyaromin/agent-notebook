@@ -53,6 +53,18 @@ impl Repository {
         fs::symlink_metadata(self.root().join(path)).is_ok()
     }
 
+    /// Removes the link to a directory at `path` as a person on this
+    /// system does: Windows keeps such a link as a directory entry, which
+    /// `rmdir` takes out, and Unix as a file, which `rm` takes out.
+    fn remove_link(&self, path: &str) {
+        let link = self.root().join(path);
+        if cfg!(windows) {
+            fs::remove_dir(link).unwrap();
+        } else {
+            fs::remove_file(link).unwrap();
+        }
+    }
+
     fn git(&self, args: &[&str]) -> String {
         let output = Command::new("git")
             .current_dir(self.root())
@@ -1050,7 +1062,7 @@ mod rules_native {
     fn run_again_on_a_teammate_s_clone_writes_the_link_of_this_machine() {
         let repository = with_claude_and_rules();
         repository.setup(&["setup", "--rules", "native"]);
-        fs::remove_file(repository.root().join(".claude/rules/agent-notebook-local")).unwrap();
+        repository.remove_link(".claude/rules/agent-notebook-local");
         repository.setup(&["setup", "--yes"]);
         assert!(repository.exists(".claude/rules/agent-notebook-local"));
     }
