@@ -18,7 +18,7 @@ hero:
 
 You already have a way of working: a short design before the code, a review, conventions said aloud. agent-notebook keeps what you decide in one notebook in the repository, for every person and every agent that works there. You add one paragraph to your agent's instructions that names the steps of your work it should write down, such as a design that picks an option, and from then on your agent records the rules and decisions as it works. Every session gets them when its work needs them, yours or a teammate's, in any coding agent.
 
-A decision about a piece of code can't go stale without anyone noticing. When someone changes the code it's about, a check fails and names the decision, and it keeps failing until someone says whether the decision still holds.
+A decision about a piece of code is bound to the lines that carry it out. When someone changes the code it's about, a check fails and names the decision, and it keeps failing until someone says whether the decision still holds.
 
 Claude Code's auto memory and the memories Codex can keep each stay with one agent on one machine. A rule your Claude Code session recorded in the notebook comes to a Codex session, yours on another machine or a teammate's.
 
@@ -31,7 +31,7 @@ npm install -g @supolka/agent-notebook
 anb setup
 ```
 
-Setup finds the agents the repository uses and shows every file before it writes one. For the agents it knows, setup installs a hook or an extension that prints the records into each session; for an agent that only reads `AGENTS.md`, it writes a block there that tells the agent to run `anb context` itself. It adds to what's there and leaves your code alone. The next session gets the notebook. `anb setup --remove` takes it out again and keeps the notebook.
+Setup finds the agents the repository uses and shows every file before it writes one. For the agents it knows, setup installs a hook that prints the records into each session; for an agent that only reads `AGENTS.md`, it writes a block there that tells the agent to run `anb context` itself. It adds to what's there and leaves your code alone. The next session gets the notebook. `anb setup --remove` takes it out again and keeps the notebook.
 
 ## What you can do with it
 
