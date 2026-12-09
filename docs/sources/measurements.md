@@ -35,7 +35,7 @@ Every setup with a notebook honoured about as often as pasting the record did, s
 | Codex | 6 of 12 | 12 of 12 | 0.007 |
 | both | 18 of 28 | 28 of 28 | 0.0004 |
 
-So the lines stay as an option, off by default because few typed messages match. `prompt.max-records` and the rule's constants were chosen on 284 task titles of one notebook standing in for messages, where the rule matched 21 titles.
+So the lines stay as an option, off by default because few typed messages match. `prompt.max-records` and the rule's constants were chosen on 284 task titles of one notebook standing in for messages, where the rule matched 21 titles, and the replay above left them as they were.
 
 ## How strict a binding's checksum is
 

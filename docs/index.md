@@ -16,7 +16,7 @@ hero:
 
 <!-- fixture: webhook-delivery -->
 
-You already have a way of working: a short design before the code, a review, conventions said aloud, or a published method. agent-notebook keeps what you decide in one notebook in the repository, for every person and every agent that works there. You add one paragraph to your agent's instructions that names the steps of your work it should write down, such as a design that picks an option, and from then on your agent records the rules and decisions as it works. Every session gets them when its work needs them, yours or a teammate's, in any coding agent.
+You already have a way of working: a short design before the code, a review, conventions said aloud. agent-notebook keeps what you decide in one notebook in the repository, for every person and every agent that works there. You add one paragraph to your agent's instructions that names the steps of your work it should write down, such as a design that picks an option, and from then on your agent records the rules and decisions as it works. Every session gets them when its work needs them, yours or a teammate's, in any coding agent.
 
 A decision about a piece of code can't go stale without anyone noticing. When someone changes the code it's about, a check fails and names the decision, and it keeps failing until someone says whether the decision still holds.
 
@@ -31,7 +31,7 @@ npm install -g @supolka/agent-notebook
 anb setup
 ```
 
-Setup finds the agents the repository uses and shows every file before it writes one. It adds to what's there and leaves your code alone. The next session gets the notebook. `anb setup --remove` takes it out again and keeps the notebook.
+Setup finds the agents the repository uses and shows every file before it writes one. For the agents it knows, setup installs a hook or an extension that prints the records into each session; for an agent that only reads `AGENTS.md`, it writes a block there that tells the agent to run `anb context` itself. It adds to what's there and leaves your code alone. The next session gets the notebook. `anb setup --remove` takes it out again and keeps the notebook.
 
 ## What you can do with it
 
@@ -71,7 +71,7 @@ $ git status --short
 ?? docs/
 ```
 
-The design in `docs/design/` names its pick, and the new decision records it, bound to the lines that carry it out. The modified decision is one the service already had: the change rewrote its lines, and the decision still holds, so the agent bound it to the new lines. With a published method, the paragraph names that method's steps instead, as the [recipes](#recipes) below show.
+The design in `docs/design/` names its pick, and the new decision records it, bound to the lines that carry it out. The modified decision is one the service already had: the change rewrote its lines, and the decision still holds, so the agent bound it to the new lines. If you follow a method someone else wrote, the same paragraph names that method's steps instead, as the [recipes](#recipes) below show.
 
 ### Get a decision when you touch its code
 
@@ -137,14 +137,7 @@ The task records its branch, so a session on that branch opens on it.
 
 ## Recipes
 
-Each recipe below makes the same change to the same service.
-
-- What your design picks and the conventions you state become decisions and rules: a process of your own on Claude Code, in [Start with your own process](recipes/index.md#start-with-your-own-process).
-- Every principle of your constitution becomes a rule every session starts with: a method that plans from a constitution, on Claude Code, in [Turn your project's principles into rules](recipes/turn-your-projects-principles-into-rules.md).
-- Tomorrow's session starts with the next step of today's plan: a pack of skills that write and run plans, on Claude Code, in [Resume a plan where yesterday's session stopped](recipes/resume-a-plan-where-yesterdays-session-stopped.md).
-- A shell loop hands out the work, and the agent starts on the task it was given: an agent that reads only `AGENTS.md`, in [Let a script hand out work](recipes/let-a-script-hand-out-work.md).
-
-[Recipes](recipes/index.md#same-steps-with-a-method-or-an-agent-you-use) has the rest: skills that keep your tickets in the repository, on Codex; a method that works from change proposals, on Pi; an agent setup has no option for; and a push held until a person confirms.
+The recipes make the same change to the same service in other settings: with a process of your own, with methods and skill packs that other people published, across several agents, and from a script that hands out the work. [Start with your own process](recipes/index.md#start-with-your-own-process) is the example above, step by step, and [Start in one agent, finish in another](recipes/start-in-one-agent-finish-in-another.md) moves a change from one agent to another. [Recipes](recipes/index.md) lists them all.
 
 ## Next steps
 

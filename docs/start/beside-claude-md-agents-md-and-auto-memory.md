@@ -1,9 +1,9 @@
 ---
 title: Beside CLAUDE.md, AGENTS.md and auto memory
-description: 'What Claude Code, Codex and Pi already keep between sessions, what a notebook adds to it, how agent-notebook uses each agent''s own mechanism, and what a comparison with Claude Code''s auto memory showed.'
+description: 'What a coding agent already keeps between sessions, what a notebook adds to it, how agent-notebook uses each agent''s own mechanism, and what a comparison with Claude Code''s auto memory showed.'
 ---
 
-Your agent already keeps instructions from one session to the next. Claude Code loads `CLAUDE.md` when a session starts, loads a rule file when the agent works in the files it names, and keeps an auto memory of what you tell it. Codex and Pi load `AGENTS.md`. agent-notebook adds a notebook that all of them read, and a short block in `CLAUDE.md` or `AGENTS.md` that points to it. A rule agreed once comes to every session, yours or a teammate's, in any of these agents, at the moment it applies. The task you stopped on opens the next session on its branch, and a change to the code under a decision fails the check until someone confirms or changes the decision.
+Your agent already keeps instructions from one session to the next. Claude Code loads `CLAUDE.md` when a session starts, loads a rule file when the agent works in the files it names, and keeps an auto memory of what you tell it. Codex and Pi load `AGENTS.md`. agent-notebook adds a notebook that all of them read, and a short block in `CLAUDE.md` or `AGENTS.md` that points to it. A rule agreed once comes to every session, yours or a teammate's, in any coding agent, at the moment it applies. The task you stopped on opens the next session on its branch, and a change to the code under a decision fails the check until someone confirms or changes the decision.
 
 ## What your agent already keeps
 
@@ -23,9 +23,9 @@ Claude Code and Pi also keep each conversation on your machine so that you can r
 
 ## What a notebook adds
 
-Every agent gets the same records. `CLAUDE.md` and Claude Code's rule files serve Claude Code, `AGENTS.md` serves the others, and auto memory stays on one machine. Claude Code, Codex and Pi sessions get the same rule from the notebook on every clone, because each agent's own hook (in Pi, an extension) prints it. [What a session receives](../documentation/what-a-session-receives.md#how-each-agent-differs) lists the moments for each agent.
+Every agent gets the same records. `CLAUDE.md` and Claude Code's rule files serve Claude Code, `AGENTS.md` serves the others, and auto memory stays on one machine. Every session gets the same rule from the notebook on every clone: in Claude Code and Codex a hook prints it, in Pi an extension does, and any other agent runs `anb context` because the block in its `AGENTS.md` asks it to. [What a session receives](../documentation/what-a-session-receives.md#how-each-agent-differs) lists the moments for each agent.
 
-A record arrives when it applies. A line in `CLAUDE.md` is in every session whether the work touches it or not. A rule that names no path is listed by title when a session starts, and a rule or decision bound to a file is named the first time in a session the agent works with that file. Claude Code's rule files do the second for Claude Code alone; the notebook does it for every agent that has its hooks.
+A record arrives when it applies. A line in `CLAUDE.md` is in every session whether the work touches it or not. A rule that names no path is listed by title when a session starts, and a rule or decision bound to a file is named the first time in a session the agent works with that file. Claude Code's rule files do the second for Claude Code alone; the notebook does it for every agent that has its hooks, and for any other agent that runs `anb context <path>` as the block asks.
 
 The agent writes the records itself, at the steps your instruction in `CLAUDE.md` or `AGENTS.md` names, such as a principle the team agrees on or a design a plan picks. [Let your process write records](../index.md#let-your-process-write-records) shows such an instruction, and [Decide what stays](../daily-work/decide-what-stays.md#what-deserves-a-record) covers which records are worth keeping.
 

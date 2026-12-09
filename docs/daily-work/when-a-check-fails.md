@@ -168,4 +168,4 @@ $ anb check --fix
      Summary 4 records, 3 bindings: no errors
 ```
 
-[Check](../documentation/check.md#repairs-that-need-no-judgement) says what `--fix` repairs. [Bindings](../documentation/bindings.md#four-statuses) defines all four statuses, `deleted` among them, and what git adds to a failing one. [Messages](../documentation/messages.md#moved) lists every diagnostic with its repair.
+[Check](../documentation/check.md#repairs-that-need-no-judgement) says what `--fix` repairs. [Bindings](../documentation/bindings.md#four-statuses) defines all four statuses, `deleted` among them, and what git adds to a failing one. [Messages](../documentation/messages.md#diagnostics) lists every diagnostic with its repair.

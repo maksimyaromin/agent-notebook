@@ -13,7 +13,7 @@
   <a href="./LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-667aeb?style=flat-square" /></a>
 </p>
 
-You already have a way of working: a short design before the code, a review, conventions said aloud, or a published method. agent-notebook keeps what you decide in one notebook in the repository, for every person and every agent that works there. You add one paragraph to your agent's instructions that names the steps of your work it should write down, such as a design that picks an option, and from then on your agent records the rules and decisions as it works. Every session gets them when its work needs them, yours or a teammate's, in any coding agent.
+You already have a way of working: a short design before the code, a review, conventions said aloud. agent-notebook keeps what you decide in one notebook in the repository, for every person and every agent that works there. You add one paragraph to your agent's instructions that names the steps of your work it should write down, such as a design that picks an option, and from then on your agent records the rules and decisions as it works. Every session gets them when its work needs them, yours or a teammate's, in any coding agent.
 
 A decision about a piece of code can't go stale without anyone noticing. When someone changes the code it's about, a check fails and names the decision, and it keeps failing until someone says whether the decision still holds.
 
@@ -42,7 +42,7 @@ Setup finds the agents the repository uses and shows every file before it writes
 - [Stop a change that leaves a decision behind](https://agent-notebook.supolka.dev/#stop-a-change-that-leaves-a-decision-behind): `anb check` fails and names the decision until the branch says whether it still holds.
 - [Pick up a change in another agent, on another machine](https://agent-notebook.supolka.dev/#pick-up-a-change-in-another-agent-on-another-machine): a session on a task's branch starts with the task and its last log entry.
 
-[Try it in one repository](https://agent-notebook.supolka.dev/start/try-it-in-one-repository/) runs these steps from setup to removal. The [recipes](https://agent-notebook.supolka.dev/recipes/) show the notebook with a team's own process, with published methods and skill packs, and with agents setup has no option for. [Records](https://agent-notebook.supolka.dev/documentation/records/) describes the format, [Settings](https://agent-notebook.supolka.dev/documentation/settings/) every setting, and [Commands](https://agent-notebook.supolka.dev/documentation/commands/) every command.
+[Try it in one repository](https://agent-notebook.supolka.dev/start/try-it-in-one-repository/) runs these steps from setup to removal. The [recipes](https://agent-notebook.supolka.dev/recipes/) make the same change with a process of your own, with methods and skill packs that other people published, across several agents, and from a script that hands out the work. [Records](https://agent-notebook.supolka.dev/documentation/records/) describes the format, [Settings](https://agent-notebook.supolka.dev/documentation/settings/) every setting, and [Commands](https://agent-notebook.supolka.dev/documentation/commands/) every command.
 
 This repository keeps its own notebook. [Change agent-notebook](https://agent-notebook.supolka.dev/contributing/change-agent-notebook/) explains the implementation and the checks a change passes.
 

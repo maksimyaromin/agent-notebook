@@ -150,7 +150,7 @@ The dry run writes nothing and is not refused for uncommitted changes, a missing
 
 `anb migrate` rewrites every entry whose command is `anb hook` with 0.10's options in the repository's `.claude/settings.json` and `.codex/hooks.json`, also one a person wrote there by hand. An entry in any other file, such as `anb hook --global` in the agent's settings in your home directory, is not rewritten. While the project notebook is format 1, such an entry gives the same session-start text as 0.10's own entries. Once the notebook is format 2, and also where there is no notebook or the event cannot be read, the entry prints nothing for the agent and exits with 1, which doesn't block the session. Its line on standard error says that `anb setup` rewrites the entries in the repository's two hook files, and that you remove an entry in any other file by hand.
 
-`anb` 0.10.0 does not read `config.toml`, so `min-version` does not stop it: its `add` writes a record in format 1 into a migrated notebook, which a newer `anb check` reports, for example with `missing-field`. Everyone who writes the notebook moves past 0.10.0 when it is migrated.
+`anb` 0.10.0 does not read `config.toml`, so `min-version` does not stop it: its `add` writes a record in format 1 into a migrated notebook, which a newer `anb check` reports, for example with `missing-field`. When you migrate a notebook, have everyone who writes it install an `anb` newer than 0.10.0.
 
 A migration that stopped halfway finishes when you run it again. A notebook that still holds a migration 0.10 began and did not finish is refused with `unfinished-migration`: 0.10's own `anb migrate` finishes it first, because its journal holds the only copy of the files from before it began.
 

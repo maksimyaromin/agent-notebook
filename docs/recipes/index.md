@@ -128,9 +128,9 @@ Every recipe below runs on the same service, and all but [Give an agent every ru
 
 ### By method
 
-- Every principle of your constitution becomes a rule every session starts with, and what a plan decides comes back with its code: a method that plans from a constitution, on Claude Code, in [Turn your project's principles into rules](turn-your-projects-principles-into-rules.md).
+- Every principle of your constitution becomes a rule every session starts with, and what a plan decides comes back with its code: on Claude Code, in [Turn your project's principles into rules](turn-your-projects-principles-into-rules.md).
 - Tomorrow's session starts with the next step of today's plan: a pack of planning skills, on Claude Code, in [Resume a plan where yesterday's session stopped](resume-a-plan-where-yesterdays-session-stopped.md).
-- A fresh clone of a branch starts with that branch's work and where it stopped: a method that plans change by change, on Pi, in [Clone a branch and pick up its task](clone-a-branch-and-pick-up-its-task.md).
+- A fresh clone of a branch starts with that branch's work and where it stopped: on Pi, in [Clone a branch and pick up its task](clone-a-branch-and-pick-up-its-task.md).
 - Your tickets live in the repository, and a misspelled triage label is refused: skills that triage tickets, on Codex, in [Keep a ticket tracker inside your repository](keep-a-ticket-tracker-inside-your-repository.md).
 
 ### By agent
@@ -138,7 +138,7 @@ Every recipe below runs on the same service, and all but [Give an agent every ru
 - Every rule arrives word for word when the agent opens the code it covers: Claude Code and its own rule files, in [Give an agent every rule word for word](give-an-agent-every-rule-word-for-word.md).
 - Work started in one agent continues in another on another clone: Claude Code and Codex, in [Start in one agent, finish in another](start-in-one-agent-finish-in-another.md).
 - A shell loop hands out the work, and the agent starts on the task it was given: a process of your own on OpenCode, in [Let a script hand out work](let-a-script-hand-out-work.md).
-- One hook entry you write yourself brings the notebook to an agent that setup has no option for: Qwen Code, in [Bring any other agent](bring-any-other-agent.md).
+- An agent that setup doesn't know gets the notebook from one hook entry you write: Qwen Code, in [Bring any other agent](bring-any-other-agent.md).
 
 ### With git alone
 
