@@ -3302,7 +3302,7 @@ fn the_command_vocabulary_parses() {
     }
     assert!(matches!(
         Cli::try_parse_from(["anb", "hook"]).unwrap().command,
-        Command::Hook
+        Command::Hook { .. }
     ));
 }
 

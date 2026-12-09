@@ -36,7 +36,7 @@ mod write;
 pub use error::NotebookError;
 pub use memory::recall;
 
-use crate::config::{CONFIG_PATH, Config};
+use crate::config::{CONFIG_PATH, Config, NEWER_CONFIG_PATH};
 use crate::debt::{self, DebtSignal, DebtSources};
 use crate::encode;
 use crate::finding::Finding;
@@ -1790,6 +1790,29 @@ impl<'a> Notebook<'a> {
     fn live_corpus(&self) -> Result<Corpus, NotebookError> {
         read_live_corpus(self.storage)
     }
+}
+
+/// Refuses a notebook a later anb wrote: its `config` names a later
+/// format, or it holds the settings file of format 2 onwards. `notebook`
+/// names it in the refusal. A `config` that cannot be read is `check`'s
+/// to report, so it refuses nothing here.
+///
+/// # Errors
+/// [`NotebookError::NewerFormat`].
+pub fn guard_format(storage: &dyn Storage, notebook: &str) -> Result<(), NotebookError> {
+    let named_in_config = storage
+        .read(CONFIG_PATH)
+        .is_ok_and(|text| Config::parse(&text).names_newer_format());
+    let newer_config_held = !matches!(
+        storage.read(NEWER_CONFIG_PATH),
+        Err(StorageError::NotFound { .. })
+    );
+    if named_in_config || newer_config_held {
+        return Err(NotebookError::NewerFormat {
+            notebook: notebook.to_owned(),
+        });
+    }
+    Ok(())
 }
 
 /// What `action` comes to for a loaded Task, decided before any byte moves.

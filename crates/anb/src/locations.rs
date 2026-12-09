@@ -11,6 +11,9 @@ pub struct Locations {
     pub root: PathBuf,
     pub personal: Option<PathBuf>,
     pub global: Option<PathBuf>,
+    /// With `--personal`, the notebook of the project whose personal store
+    /// `root` is.
+    pub project: Option<PathBuf>,
     pub audience: Audience,
 }
 
@@ -21,7 +24,7 @@ impl Locations {
             detail: error.to_string(),
         })?;
         let home = std::env::home_dir();
-        let recalling = matches!(cli.command, Command::Recall { .. } | Command::Hook);
+        let recalling = matches!(cli.command, Command::Recall { .. } | Command::Hook { .. });
         let global = user_root(home.as_deref());
         let personal = if cli.personal || (recalling && !cli.global) {
             Some(personal_root(
@@ -31,9 +34,7 @@ impl Locations {
         } else {
             None
         };
-        let root = if let Some(path) = personal.as_ref().filter(|_| cli.personal) {
-            path.clone()
-        } else {
+        let project_root = || {
             notebook_root(
                 &cwd,
                 cli.notebook.as_deref(),
@@ -41,7 +42,12 @@ impl Locations {
                 home.as_deref(),
                 std::env::var_os(NOTEBOOK_ENV).as_deref(),
             )
-            .map_err(invalid)?
+            .map_err(invalid)
+        };
+        let (root, project) = if let Some(path) = personal.as_ref().filter(|_| cli.personal) {
+            (path.clone(), Some(project_root()?))
+        } else {
+            (project_root()?, None)
         };
         let global = global.ok().filter(|path| recalling && path != &root);
         let personal = personal.filter(|path| recalling && path != &root);
@@ -65,6 +71,7 @@ impl Locations {
             root,
             personal,
             global,
+            project,
             audience,
         })
     }

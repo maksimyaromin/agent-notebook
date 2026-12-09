@@ -41,7 +41,7 @@ pub use config::{Config, Scope};
 pub use debt::{DebtSignal, DebtThresholds};
 pub use finding::{Finding, FindingCode, Severity};
 pub use grammar::RecordFile;
-pub use notebook::{Notebook, NotebookError, recall};
+pub use notebook::{Notebook, NotebookError, guard_format, recall};
 pub use record::{ARCHIVE_DIR, Record, RecordType, TaskState};
 pub use reply::{
     Archived, Attribution, Blocker, CitedProof, Closed, Commented, Counts, Created, Deleted,

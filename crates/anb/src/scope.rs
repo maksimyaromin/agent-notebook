@@ -52,7 +52,7 @@ fn writes_work(command: &Command) -> bool {
         | Command::Import { .. }
         | Command::Migrate { .. }
         | Command::Recall { .. }
-        | Command::Hook
+        | Command::Hook { .. }
         | Command::Retire { .. }
         | Command::Show { .. }
         | Command::List { .. }

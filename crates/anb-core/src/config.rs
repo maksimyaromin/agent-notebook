@@ -15,6 +15,10 @@ use crate::status::Budget;
 
 pub(crate) const CONFIG_PATH: &str = "config";
 
+/// The settings file of format 2 onwards. This build never writes it, so a
+/// notebook that holds one was written by a later anb.
+pub(crate) const NEWER_CONFIG_PATH: &str = "config.toml";
+
 struct ConfigKey {
     key: &'static str,
     default: u32,
@@ -81,6 +85,7 @@ impl Scope {
 /// `check`.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Config {
+    format: u32,
     budget: Budget,
     scope: Scope,
     debt: DebtThresholds,
@@ -110,6 +115,7 @@ impl Config {
                 .map_or(spec.default, |(_, value)| *value)
         };
         Config {
+            format: value(FORMAT),
             budget: Budget::from_ceiling(value(BUDGET)),
             scope: scope.unwrap_or_default(),
             debt: DebtThresholds {
@@ -140,6 +146,11 @@ impl Config {
     #[must_use]
     pub fn debt_thresholds(&self) -> DebtThresholds {
         self.debt
+    }
+
+    #[must_use]
+    pub(crate) fn names_newer_format(&self) -> bool {
+        self.format > FORMAT.default
     }
 
     #[must_use]

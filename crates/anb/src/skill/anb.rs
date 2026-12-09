@@ -258,7 +258,7 @@ fn refusals_section(out: &mut String) {
         }
     }
     out.push_str("## Codes without an example\n\n");
-    out.push_str("Other refusal codes describe command or storage failures: `unknown-command` (a verb anb does not have; the reply offers `anb --help`), `storage` (the file system failed the read or write, in the message) and `not-utf8` (a record file is not UTF-8; `anb check` names it).\n\n");
+    out.push_str("Other refusal codes describe command or storage failures: `unknown-command` (a verb anb does not have; the reply offers `anb --help`), `storage` (the file system failed the read or write, in the message) and `not-utf8` (a record file is not UTF-8; `anb check` names it) and `newer-format` (a later anb wrote the notebook in a format this version does not read; every command refuses and writes nothing until anb is updated, and the session hook asks the agent to tell the developer so).\n\n");
 }
 
 /// The check findings, code by code, with the weight each carries.

@@ -40,7 +40,11 @@ pub struct Cli {
 pub enum Command {
     /// Native `SessionStart` adapter installed by setup.
     #[command(hide = true)]
-    Hook,
+    Hook {
+        /// The agent whose harness runs the hook.
+        #[arg(long, value_name = "NAME")]
+        agent: Option<String>,
+    },
     /// Open a session with your work and the standing rules of every
     /// audience, or search Notes and Decisions by a phrase.
     Recall {
