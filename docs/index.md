@@ -101,7 +101,7 @@ Rules of this repository (2). Each is a file in .agent-notebook/rules/ that give
   No dependencies beyond Node.js
 ```
 
-Your own process works the same way: name the step, such as a review that turns an approach down, and the record it becomes.
+[Your own process](recipes/index.md#start-with-your-own-process) works the same way: name the step, such as a review that turns an approach down, and the record it becomes.
 
 ### Pick up a change in another agent, on another machine
 

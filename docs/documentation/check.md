@@ -182,7 +182,7 @@ $ cat .git/hooks/pre-push
 exec anb check
 ```
 
-For GitLab, `anb setup --ci gitlab` writes `.gitlab/agent-notebook.yml`. That job sets `GIT_DEPTH: "0"`, runs `check --output-format gitlab --output-file gl-code-quality-report.json` and keeps the file as a Code Quality report even when the job fails. Setup prints the `include` line that `.gitlab-ci.yml` needs. A job a team writes with a shallow checkout gets the note in place of the commit. [Turn your project's principles into rules](../recipes/turn-your-projects-principles-into-rules.md) shows what the GitHub job prints for a branch that changes code under a decision.
+For GitLab, `anb setup --ci gitlab` writes `.gitlab/agent-notebook.yml`. That job sets `GIT_DEPTH: "0"`, runs `check --output-format gitlab --output-file gl-code-quality-report.json` and keeps the file as a Code Quality report even when the job fails. Setup prints the `include` line that `.gitlab-ci.yml` needs. A job a team writes with a shallow checkout gets the note in place of the commit. [Output formats](#output-formats) shows what the GitHub job prints for a branch that changes code under a decision.
 
 ## Before a push
 

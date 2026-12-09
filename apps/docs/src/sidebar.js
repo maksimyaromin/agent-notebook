@@ -32,16 +32,16 @@ export const sidebar = [
   {
     label: 'Recipes',
     items: [
-      { slug: 'recipes' },
-      { slug: 'recipes/hold-a-push-until-a-person-confirms' },
-      { slug: 'recipes/give-an-agent-every-rule-word-for-word' },
-      { slug: 'recipes/resume-a-plan-where-yesterdays-session-stopped' },
+      { slug: 'recipes', label: 'Start with your own process' },
       { slug: 'recipes/turn-your-projects-principles-into-rules' },
-      { slug: 'recipes/keep-a-ticket-tracker-inside-your-repository' },
+      { slug: 'recipes/resume-a-plan-where-yesterdays-session-stopped' },
       { slug: 'recipes/clone-a-branch-and-pick-up-its-task' },
+      { slug: 'recipes/keep-a-ticket-tracker-inside-your-repository' },
+      { slug: 'recipes/give-an-agent-every-rule-word-for-word' },
       { slug: 'recipes/start-in-one-agent-finish-in-another' },
       { slug: 'recipes/let-a-script-hand-out-work' },
       { slug: 'recipes/bring-any-other-agent' },
+      { slug: 'recipes/hold-a-push-until-a-person-confirms' },
     ],
   },
   {

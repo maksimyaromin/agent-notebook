@@ -1,17 +1,17 @@
 ---
 title: Give an agent every rule word for word
-description: 'Claude Code loads the whole text of a team rule when the agent reads a file the rule covers, because setup links the notebook''s rules into the directory where Claude Code keeps its own.'
+description: 'A rule your team writes once loads whole, reason included, in every teammate''s Claude Code the moment the agent opens the code it covers.'
 ---
 
-Uses: [Claude Code](https://code.claude.com/docs/en/overview), no method, `anb setup --rules native`.
+Uses: [Claude Code](https://code.claude.com/docs/en/overview) with any process, set up with `anb setup --agent claude-code --rules native`.
 
-[Claude Code](https://code.claude.com/docs/en/overview) loads the whole text of a team rule the moment the agent reads a file the rule covers, so the agent has the reason behind the rule as well as its title before it changes a line. `anb setup --rules native` makes this happen: it links the notebook's rules into `.claude/rules/`, where Claude Code looks for rules of its own. A rule your team writes in the notebook then loads the same way in every teammate's Claude Code. [Codex](https://github.com/openai/codex) and [Pi](https://github.com/earendil-works/pi), when they're set up in the same repository, get the rule's title with the file.
-
-## Signing rule
-
-The webhook service has one rule that an agent needs whole, reason included, before it touches the headers or the payload of a request:
+If your team works in [Claude Code](https://code.claude.com/docs/en/overview), a rule you write once in the notebook loads whole, reason included, in every teammate's session the moment the agent opens the code it covers. Claude Code does the loading itself, from its own rules directory, so the agent runs nothing to get it. If you don't use Claude Code, [Start with your own process](index.md#start-with-your-own-process) is your recipe.
 
 <!-- fixture: webhook-delivery -->
+
+## Start from a rule and the files it covers
+
+The service's rule names the files it covers in `paths`, and its body says why:
 
 <!-- output -->
 ```text
@@ -27,9 +27,9 @@ paths:
 deliver.ts signs the body string it sends, and nothing serializes the payload again after signing. A second serialization can order keys or escape characters differently, and every receiver then rejects the signature.
 ```
 
-## Set up
+## Set it up
 
-On a machine where Claude Code has run:
+Run setup and commit what it writes:
 
 <!-- run: touch ~/.claude.json -->
 
@@ -54,15 +54,19 @@ $ anb setup --agent claude-code --rules native
              no rules yet
 ```
 
-The link to the team's rules is committed with `.claude/`. The link to this clone's personal rules goes into `.git/info/exclude`, so git leaves it out, and the link in your home directory points to the rules of your global notebook, which [Personal and global notebooks](../documentation/personal-and-global-notebooks.md) describes.
+Setup links the notebook's rules into `.claude/rules/`, where Claude Code looks for rules of its own. In a `CLAUDE.md` you already keep, setup adds a short block after your text and leaves the rest alone. The other two links are for rules you keep for yourself ([Personal and global notebooks](../documentation/personal-and-global-notebooks.md)).
 
-## What Claude Code loads
+## Open the code the rule covers
 
-Claude Code loads a rule with `paths` when the agent reads a file the paths match. It reads the rule from its real file under `.agent-notebook/rules/` and names it by that path. A rule that names no file loads when the session starts. agent-notebook's hook prints nothing for these rules, because Claude Code already has them. It still prints the decisions bound to a file the first time in a session the agent works with that file. [What a session receives](../documentation/what-a-session-receives.md#rules-as-a-list-as-files-or-off) compares rules as a list, as files and off.
+Ask Claude Code for anything that makes it read `src/deliver.ts`. Right after the read, Claude Code loads the rule's file, and the session has its whole text. To see it, ask the agent to quote any rule it was given about signing. agent-notebook's own hook leaves these rules out, since Claude Code already has them, and still brings the decisions bound to the file.
 
-## What your team shares
+## Make it yours
 
-The link to the team's rules is committed, so every clone gets it, and a teammate's Claude Code loads the same rules with the same files. Another agent set up in the same repository, such as Codex or Pi, gets the rule's title from its hook the first time in a session it works with `src/deliver.ts` or `src/sign.ts`, with the rule's file to read for the body. An agent that only reads the block in [`AGENTS.md`](https://agents.md/) gets the same text when it runs `anb context` on the file:
+To write a rule of your own, run `anb add rule "<rule>" --path <file> --body "<why>"`, and Claude Code loads it in the next session that reads that file. A `--path` can be a pattern such as `'src/**/*.ts'`, and a rule with no `--path` loads at the start of every session. With `--local` the rule is yours alone, and Claude Code loads it through the personal link.
+
+## What your teammates get
+
+A teammate on Claude Code loads the same rule with the same file, because the link comes with the clone; their first session asks them to run `anb setup` once. In [Codex](https://github.com/openai/codex) and [Pi](https://github.com/earendil-works/pi), once one of you has set them up and the teammate has reviewed the hooks in Codex or trusted the project in Pi, the hook names the rule the first time the agent works with `src/deliver.ts` or `src/sign.ts`. `anb context` prints the same text at a terminal:
 
 <!-- output -->
 ```text
@@ -72,10 +76,8 @@ agent-notebook: 1 rule is bound to src/deliver.ts
 Read it before you change what it describes: .agent-notebook/rules/rule.a-request-is-signed-over-the-exact-bytes-sent.md
 ```
 
-[What a session receives](../documentation/what-a-session-receives.md#how-each-agent-differs) lists, for each agent, what counts as working with a file.
-
 ## When we ran it
 
-We ran this with Claude Code on a copy of the service, and again on a small repository of the two files alone, with a rule whose body named a header nobody could guess. In both, Claude Code loaded the rule the moment the agent read `src/deliver.ts`, from the rule file's own path. In the small repository the agent ran no `anb` command and still quoted the rule word for word. [Measurements](../sources/measurements.md#runs-on-a-webhook-service) has the runs.
+In a repository of the two files alone, with a rule whose body named a header nobody could guess, we asked Claude Code to read `src/deliver.ts` and then to quote, without opening a file, any rule it had been given about signing. It quoted the rule word for word and ran no `anb` command: Claude Code had loaded the rule itself, right after the read. On a copy of the whole service the rule loaded at the same moment. The runs are on [Measurements](../sources/measurements.md#runs-on-a-webhook-service).
 
-[Setup](../documentation/setup.md#rules-loaded-by-claude-code) describes the links and how to take them out, and [A webhook service and its notebook](index.md) lists the other recipes.
+[Setup](../documentation/setup.md#rules-loaded-by-claude-code) describes the links and how to take them out, and [Recipes](index.md) lists the others.

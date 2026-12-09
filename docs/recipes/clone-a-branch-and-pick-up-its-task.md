@@ -1,17 +1,17 @@
 ---
 title: Clone a branch and pick up its task
-description: 'OpenSpec with Pi: a change is a task that knows its branch, so a fresh clone of the branch opens its session on the task and its last log entry.'
+description: 'If you plan changes with OpenSpec on Pi, each change becomes a task that knows its branch, and whoever pulls or clones the branch starts a session with the change and the last log entry without typing a command.'
 ---
 
-Uses: [Pi](https://github.com/earendil-works/pi), [OpenSpec](https://github.com/Fission-AI/OpenSpec), `anb setup --agent pi`.
+Uses: [Pi](https://github.com/earendil-works/pi) with [OpenSpec](https://github.com/Fission-AI/OpenSpec), set up with `anb setup --agent pi`.
 
-[OpenSpec](https://github.com/Fission-AI/OpenSpec) plans a change as a proposal, a design and a list of tasks in its own directory. With the team's paragraph below, the agent also records the change as a task, and the task knows its branch. Whoever clones that branch, on another machine or on another day, opens a [Pi](https://github.com/earendil-works/pi) session on the task and its last log entry without typing a command first. The branch gets into the task when `anb start` runs on any branch but the repository's default one: it writes the branch's name into the task file, which is committed with the code. [Settings](../documentation/settings.md) describes `start.record-branch`, which is on by default.
-
-## Pi, OpenSpec and a notebook
-
-Install OpenSpec as its own instructions say. `openspec init --tools pi --scope project` writes OpenSpec's skills into `.agents/skills/`, where Pi finds skills. Then set up the notebook for Pi:
+If you plan changes with [OpenSpec](https://github.com/Fission-AI/OpenSpec) and work in [Pi](https://github.com/earendil-works/pi), each change can become a task that knows its branch. Whoever pulls or clones that branch, on another machine or another day, starts a session with the change and the line the last session wrote about where it stopped, without typing a command first. If you don't use OpenSpec, [Start with your own process](index.md#start-with-your-own-process) is your recipe.
 
 <!-- fixture: webhook-delivery -->
+
+## Set it up
+
+Install OpenSpec as its own instructions say; `openspec init --tools pi --scope project` puts its skills in `.agents/skills/`, where Pi finds them. Then, with `anb` installed, set up the notebook for Pi and commit:
 
 <!-- output -->
 ```text
@@ -26,19 +26,21 @@ $ git add --all
 $ git commit --quiet --message "Set up agent-notebook for Pi"
 ```
 
-The extension in `.pi/extensions/` passes Pi's events to `anb hook` and gives the session its session-start text with the first prompt. Pi loads a project's extensions only after the person trusts the project. Until then the block in [`AGENTS.md`](https://agents.md/) asks the agent to run `anb context` itself. [What a session receives](../documentation/what-a-session-receives.md#how-each-agent-differs) describes both.
+The extension setup writes gives each Pi session the notebook's text before your first prompt. Pi asks you once to trust the project, and runs its extensions from then on.
 
-The team's paragraph in `AGENTS.md` makes an OpenSpec change a task: the agent adds the task with a link to the change's directory when the change is proposed, writes what `design.md` decides as decisions on the code, and closes the task when the change is archived:
+## Tell your agent what to record
+
+A task is the notebook's record of a piece of work: a file with its steps and a dated log of where each session stopped. Paste this into [`AGENTS.md`](https://agents.md/), after the block setup wrote, and the agent keeps one for each OpenSpec change, from the proposal until the change is archived:
 
 ```markdown
 ## OpenSpec and agent-notebook
 
-OpenSpec keeps its files, and the notebook in `.agent-notebook/` adds to them through `anb`. A change is a task that links its directory (`anb add task "<change>" --link openspec/changes/<name>/`), made current with `anb start` when the change is proposed. What `design.md` decides is a decision bound to the code that carries it out, once that code exists (`anb add decision "<decision>" --path <file>#L<first>-L<last>`). The code of a capability gets a note bound to it that links the capability's spec (`anb add note "<capability>" --path <file> --link openspec/specs/<capability>/spec.md`). When the change is archived, the task is closed with `anb close --outcome`.
+OpenSpec keeps its files, and the notebook in `.agent-notebook/` adds to them through `anb`. A change is a task that links its directory (`anb add task "<change>" --link openspec/changes/<name>/`), made current with `anb start` when the change is proposed. When the change is archived, the task is closed with `anb close --outcome`.
 ```
 
-## A task on its branch
+## Start the change on its branch
 
-Alice creates the branch first and starts the task on it, so that `start` has a branch to write:
+Create the branch before you start the task. `anb start` makes the task current, the one a session in this working tree starts with, and on any branch but the default one it also writes the branch's name into the task:
 
 <!-- output -->
 ```text
@@ -52,42 +54,52 @@ $ anb start task.honour-retry-after-on-429-and-503
              .agent-notebook/tasks/task.honour-retry-after-on-429-and-503.md
              assignee: Alice Baker
              branch: retry-after, written to the task
-$ git add --all
-$ git commit --quiet --message "Start the Retry-After change"
 ```
 
-At the end of the day Alice logs where the work stopped:
+<!-- run: git add --all && git commit -qm "Start the Retry-After change" && git clone -q --branch retry-after . ../laptop -->
+
+## Log where you stop
+
+Tell the agent to stop for the day and it logs where the work stands. The entry goes into the commit with the code:
 
 <!-- output -->
 ```text
 $ anb log "Task 1.1 of the change is done: next() takes the Retry-After value. Parsing the header is next."
       Logged task.honour-retry-after-on-429-and-503
              2026-12-01 Alice Baker: Task 1.1 of the change is done: next() takes the Retry-After value. Parsing the header is next.
-$ git commit --quiet --all --message "Log where the Retry-After change stopped"
 ```
 
-## A fresh clone
+<!-- run: git commit -qam "Log where the Retry-After change stopped" -->
 
-On another machine, or in another directory, Alice clones the branch. Nothing under `local/` comes with it, and `anb context` there prints what a session in the clone starts with:
+## Pull on the other machine
+
+Here a second directory, `../laptop`, stands in for your other machine: a checkout of the repository that already has the branch from the day before. A `git pull` there brings the code and the log entry, and `anb context` prints what a Pi session in that checkout starts with:
 
 <!-- output -->
 ```text
-$ git clone --quiet --branch retry-after . ../laptop
-$ (cd ../laptop && anb context)
+$ (cd ../laptop && git pull --quiet && anb context)
 agent-notebook: the current task is task.honour-retry-after-on-429-and-503
   Title: Honour Retry-After on 429 and 503
   Last log entry (2026-12-01, Alice Baker): Task 1.1 of the change is done: next() takes the Retry-After value. Parsing the header is next.
   File: .agent-notebook/tasks/task.honour-retry-after-on-429-and-503.md
 ```
 
-Each working tree keeps its own note of the current task in `local/`, which git ignores. The clone has none, so `anb context` takes the open task whose `branch` is the checked-out branch. `anb close` removes the `branch` field when it moves a task to the archive, so a closed task never opens a session. [Tasks](../documentation/tasks.md#which-task-is-current) gives the order in which the current task is looked for, and what happens when two open tasks name the same branch. When a session in a clone opens with no task, [When nothing arrived](../daily-work/when-nothing-arrived.md) gives the order in which to look.
+If the branch is new on that machine, `git switch retry-after` after the pull does the same. `anb` takes the open task whose `branch` field names the branch checked out, so the checkout needs no state of its own, and a fresh clone of the branch starts the same way. A task you made current there yourself with `anb start` comes before it while you stay on that branch. When the change is archived, `anb close` moves the task to the archive and removes its `branch` field.
 
-## What your team shares
+## Make it yours
 
-The task file, with its log and its branch, is committed, so anyone who clones the branch gets the work in progress: a teammate, a reviewer, or you on a laptop. OpenSpec's change directory is committed beside it, and the task links it. What each working tree marks as current stays in `local/`, so one person's `anb start` never changes another's.
+Any planner that works on a branch fits: name its unit of work where the paragraph names an OpenSpec change, and its directory after `--link`. On [Claude Code](https://code.claude.com/docs/en/overview), run `anb setup --agent claude-code` and paste the paragraph into `CLAUDE.md`; on [Codex](https://github.com/openai/codex), run `anb setup --agent codex` and keep it in `AGENTS.md`. To have the agent also record what `design.md` decides and which code carries each capability, add the sentences our run had:
+
+```markdown
+What `design.md` decides is a decision bound to the code that carries it out, once that code exists (`anb add decision "<decision>" --path <file>#L<first>-L<last>`). The code of a capability gets a note bound to it that links the capability's spec (`anb add note "<capability>" --path <file> --link openspec/specs/<capability>/spec.md`).
+```
+
+## What your teammates get
+
+A teammate who pulls or clones the branch starts with the same task and log entry. On their machine they install `anb` and OpenSpec, as on yours, and trust the project in Pi once; the skills, the extension and the paragraph come with the repository. Each working tree keeps its own current task under `.agent-notebook/local/`, which git ignores, so your `anb start` never changes theirs.
 
 ## When we ran it
 
-We set this up with Pi and OpenSpec on a copy of the service. A person made the branch and started the task, and two Pi sessions proposed the change with OpenSpec, did its first task, committed it and logged where they stopped. Then we cloned the branch and asked a new session in the clone what the branch is for and what is left, with no `anb start`. The session started on the task and its last log entry, and its answer named the change, said how far it had got and listed what was left. Pi asks a person to trust a project, and nobody sat at this run, so we approved it with Pi's own flag. In a second run without that approval no extension ran, and the agent fetched the task itself with `anb context` and gave the same answer. [Measurements](../sources/measurements.md#runs-on-a-webhook-service) has the run.
+A person made the branch and started the task, and two Pi sessions proposed the change with OpenSpec, did its first task, committed it and logged where they stopped. In a fresh clone of the branch, a new session asked only "What is this branch for, and what is left to do?" started with the task and its last log entry, and its answer named the change and listed the tasks left. In another session in that clone, with the project not trusted, no extension ran, and the agent fetched the task itself with `anb context` and gave the same answer. The runs are on [Measurements](../sources/measurements.md#runs-on-a-webhook-service).
 
-[Pick up where you left off](../daily-work/pick-up-where-you-left-off.md) shows the same task kept without a method, and [A webhook service and its notebook](index.md) lists the other recipes.
+[Pick up where you left off](../daily-work/pick-up-where-you-left-off.md) shows a task kept without a planner, and [Recipes](index.md) lists the others.

@@ -33,7 +33,7 @@ Each record is a question for the review. The rule asks whether `deliver.ts` sti
 
 ## Decisions a change puts in question
 
-Of the two, the check fails on the decision only. The rule is bound to whole files, and a binding to a file holds as long as the file exists. The decision is bound to the lines of `next()`, and Imke's change rewrote them. So `anb check` fails on this branch with `error[modified]`, wherever it runs, until the branch answers for the decision. The failure isn't a defect in the change: it asks the author to say whether the decision still holds, and [When a check fails](when-a-check-fails.md) walks through that answer. [Turn your project's principles into rules](../recipes/turn-your-projects-principles-into-rules.md) shows the job's report on a pull request, and [Check](../documentation/check.md) covers its formats, GitLab's included.
+Of the two, the check fails on the decision only. The rule is bound to whole files, and a binding to a file holds as long as the file exists. The decision is bound to the lines of `next()`, and Imke's change rewrote them. So `anb check` fails on this branch with `error[modified]`, wherever it runs, until the branch answers for the decision. The failure isn't a defect in the change: it asks the author to say whether the decision still holds, and [When a check fails](when-a-check-fails.md) walks through that answer. [Check](../documentation/check.md#output-formats) shows the job's report on a pull request and covers its formats, GitLab's included.
 
 ## What a pass after `anb bind` tells you
 
