@@ -429,6 +429,50 @@ jobs:
     }
 }
 
+mod the_hook_entries {
+    use super::*;
+
+    fn matchers(repository: &Repository) -> [serde_json::Value; 2] {
+        [".claude/settings.json", ".codex/hooks.json"]
+            .map(|file| json(&repository.read(file))["hooks"]["PreToolUse"][0]["matcher"].clone())
+    }
+
+    #[test]
+    fn match_the_tools_that_name_a_file_in_each_agent() {
+        let repository = with_claude_codex_and_github();
+        repository.setup(&["setup", "--yes"]);
+        assert_eq!(
+            matchers(&repository),
+            ["Read|Edit|Write|Grep|Bash|PowerShell", "apply_patch|Bash"]
+        );
+    }
+
+    #[test]
+    fn with_the_matchers_of_an_earlier_setup_are_rewritten_and_their_files_written() {
+        let repository = with_claude_codex_and_github();
+        repository.setup(&["setup", "--yes"]);
+        for (file, current, earlier) in [
+            (
+                ".claude/settings.json",
+                "Read|Edit|Write|Grep|Bash|PowerShell",
+                "Read|Edit|Write",
+            ),
+            (".codex/hooks.json", "apply_patch|Bash", "apply_patch"),
+        ] {
+            let text = repository.read(file);
+            repository.write(file, &text.replace(current, earlier));
+        }
+        let again = repository.setup(&["setup", "--yes"]);
+        for file in [".claude/settings.json", ".codex/hooks.json"] {
+            assert!(again.contains(&format!("Wrote {file}\n")), "{again}");
+        }
+        assert_eq!(
+            matchers(&repository),
+            ["Read|Edit|Write|Grep|Bash|PowerShell", "apply_patch|Bash"]
+        );
+    }
+}
+
 mod min_version {
     use super::*;
 

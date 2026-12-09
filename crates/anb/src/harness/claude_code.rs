@@ -6,7 +6,7 @@ use super::agents_md::AGENTS_MD;
 use super::hook_file::HookFile;
 use super::{
     After, Change, Directories, Edit, Event, Harness, Hooks, LinkPlace, Moment, Part, Repository,
-    RuleLinks, block, normalize,
+    RuleLinks, Shell, block, normalize,
 };
 use crate::fs_storage::NOTEBOOK_DIR;
 use anb_core::config::Delivery;
@@ -29,7 +29,7 @@ const CLAUDE_MD: [&str; 2] = ["CLAUDE.md", ".claude/CLAUDE.md"];
 const HOOKS: HookFile = HookFile {
     file: SETTINGS,
     command: "anb hook --agent claude-code",
-    touch: "Read|Edit|Write",
+    touch: "Read|Edit|Write|Grep|Bash|PowerShell",
 };
 
 /// The name of two links: in the project's `.claude/rules/`, the one to
@@ -58,7 +58,12 @@ struct HookInput {
 
 #[derive(Deserialize)]
 struct ToolInput {
+    /// The file of Read, Edit and Write.
     file_path: Option<PathBuf>,
+    /// The command of Bash and PowerShell.
+    command: Option<String>,
+    /// The file or the directory Grep searches.
+    path: Option<PathBuf>,
 }
 
 impl Harness for ClaudeCode {
@@ -236,11 +241,22 @@ impl Hooks for ClaudeCode {
             "UserPromptSubmit" => Moment::Prompt {
                 prompt: input.prompt?,
             },
-            "PreToolUse"
-                if matches!(input.tool_name.as_deref(), Some("Read" | "Edit" | "Write")) =>
-            {
-                Moment::Touch {
-                    paths: vec![input.tool_input?.file_path?],
+            "PreToolUse" => {
+                let tool = input.tool_input?;
+                match input.tool_name.as_deref()? {
+                    "Read" | "Edit" | "Write" => Moment::Touch {
+                        paths: vec![tool.file_path?],
+                    },
+                    "Bash" => Moment::Command {
+                        command: tool.command?,
+                        shell: Shell::Posix,
+                    },
+                    "PowerShell" => Moment::Command {
+                        command: tool.command?,
+                        shell: Shell::PowerShell,
+                    },
+                    "Grep" => Moment::Search { path: tool.path? },
+                    _ => return None,
                 }
             }
             _ => return None,
@@ -258,7 +274,7 @@ impl Hooks for ClaudeCode {
     fn reply(&self, moment: &Moment, text: &str, notice: Option<&str>) -> String {
         let event = match moment {
             Moment::SessionStart { .. } => "SessionStart",
-            Moment::Touch { .. } => "PreToolUse",
+            Moment::Touch { .. } | Moment::Command { .. } | Moment::Search { .. } => "PreToolUse",
             Moment::Prompt { .. } => "UserPromptSubmit",
         };
         let mut reply = json!({

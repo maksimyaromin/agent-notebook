@@ -114,8 +114,8 @@ error[modified]: the bound lines have changed
 7 |     checksum: "0084667801219880"
   |               ^^^^^^^^^^^^^^^^^^ no lines in the repository have this checksum
   |
-  = note: src/retry.ts changed in 1 commit since the decision was written: 2d4a3c9 (Imke Thornapple, 2026-12-01) Honour Retry-After on 429 and 503 responses
-  = help: `git diff f814d77 HEAD -- src/retry.ts` shows the change
+  = note: src/retry.ts changed in 1 commit since the decision was written: e376866 (Imke Thornapple, 2026-12-01) Honour Retry-After on 429 and 503 responses
+  = help: `git diff 4008dd6 HEAD -- src/retry.ts` shows the change
   = help: if the decision still holds, run `anb bind decision.every-failed-attempt-is-retried-except-a-410 'src/retry.ts#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
 
      Summary 2 records, 3 bindings: 1 error, 0 warnings

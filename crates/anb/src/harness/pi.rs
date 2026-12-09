@@ -3,7 +3,7 @@
 //! prints back to Pi, and the instruction block in `AGENTS.md`.
 
 use super::agents_md::AGENTS_MD;
-use super::{After, Change, Edit, Event, Harness, Hooks, Moment, Part, Repository, block};
+use super::{After, Change, Edit, Event, Harness, Hooks, Moment, Part, Repository, Shell, block};
 use anb_core::config::Delivery;
 use anb_core::message::Message;
 use serde::Deserialize;
@@ -35,7 +35,11 @@ struct ExtensionEvent {
 
 #[derive(Deserialize)]
 struct ToolInput {
+    /// The file of `read`, `edit` and `write`, or the file or the
+    /// directory `grep` searches.
     path: Option<PathBuf>,
+    /// The command of `bash` and `powershell`.
+    command: Option<String>,
 }
 
 impl Harness for Pi {
@@ -120,9 +124,22 @@ impl Hooks for Pi {
             "prompt" => Moment::Prompt {
                 prompt: input.prompt?,
             },
-            "tool" if matches!(input.tool.as_deref(), Some("read" | "edit" | "write")) => {
-                Moment::Touch {
-                    paths: vec![input.input?.path?],
+            "tool" => {
+                let tool = input.input?;
+                match input.tool.as_deref()? {
+                    "read" | "edit" | "write" => Moment::Touch {
+                        paths: vec![tool.path?],
+                    },
+                    "bash" => Moment::Command {
+                        command: tool.command?,
+                        shell: Shell::Posix,
+                    },
+                    "powershell" => Moment::Command {
+                        command: tool.command?,
+                        shell: Shell::PowerShell,
+                    },
+                    "grep" => Moment::Search { path: tool.path? },
+                    _ => return None,
                 }
             }
             _ => return None,

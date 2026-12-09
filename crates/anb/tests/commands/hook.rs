@@ -679,7 +679,8 @@ mod every_event {
         read["tool_input"]["file_path"] = json!(repository.root().join("README.md"));
         let mut bash = touching(&repository, "read", "src/index.ts");
         bash["tool_name"] = json!("Bash");
-        bash["tool_input"] = json!({ "command": "cat src/index.ts" });
+        repository.write("README.md", "# The shop\n");
+        bash["tool_input"] = json!({ "command": "cat README.md" });
         let mut prompt = event(&repository, "user-prompt-submit");
         prompt["prompt"] = json!("what time is it?");
         let elsewhere = TempDir::new().unwrap();
@@ -1014,7 +1015,7 @@ mod a_first_touch {
     }
 
     #[test]
-    fn by_a_tool_other_than_read_edit_or_write_gives_nothing() {
+    fn by_notebook_edit_gives_nothing() {
         let repository = with_rules();
         let mut event = touching(&repository, "edit", "src/index.ts");
         event["tool_name"] = json!("NotebookEdit");
@@ -1028,6 +1029,192 @@ mod a_first_touch {
         repository.hook(&touch);
         repository.hook(&event(&repository, "session-start-resume"));
         assert_eq!(added(&repository.hook(&touch), &touch), "");
+    }
+}
+
+/// The event of a `tool` that runs `command` in the working directory
+/// `directory`.
+fn running_in(directory: &Path, tool: &str, command: &str) -> Value {
+    json!({
+        "session_id": "6f1d2c3b-0a9e-4b8d-a7c6-5e4f3a2b1c0d",
+        "transcript_path": "/home/user/.claude/projects/-home-user-my-project/6f1d2c3b-0a9e-4b8d-a7c6-5e4f3a2b1c0d.jsonl",
+        "cwd": directory,
+        "permission_mode": "default",
+        "hook_event_name": "PreToolUse",
+        "tool_name": tool,
+        "tool_input": { "command": command, "description": "Look at the code" },
+        "tool_use_id": "toolu_01Qm7Yh2Vn4Kd8Tr5Wc3Xp9L"
+    })
+}
+
+/// The event of a Bash call that runs `command` at the root of
+/// `repository`.
+fn running(repository: &Repository, command: &str) -> Value {
+    running_in(repository.root(), "Bash", command)
+}
+
+/// The event of a Grep call over `path`, or over the working directory
+/// when `path` is `None`.
+fn searching(repository: &Repository, path: Option<&Path>) -> Value {
+    let mut input = json!({ "pattern": "export", "output_mode": "content" });
+    if let Some(path) = path {
+        input["path"] = json!(path);
+    }
+    json!({
+        "session_id": "6f1d2c3b-0a9e-4b8d-a7c6-5e4f3a2b1c0d",
+        "cwd": repository.root(),
+        "hook_event_name": "PreToolUse",
+        "tool_name": "Grep",
+        "tool_input": input,
+        "tool_use_id": "toolu_01Hc5Rb8Zt2Mw6Lq9Nd4Jf7S"
+    })
+}
+
+/// Makes the notebook of `repository` unreadable with a note that is not
+/// UTF-8, so that a hook which opens it prints the line that says so.
+fn break_a_note(repository: &Repository) {
+    fs::create_dir_all(repository.root().join(".agent-notebook/notes")).unwrap();
+    fs::write(
+        repository
+            .root()
+            .join(".agent-notebook/notes/note.broken.md"),
+        b"---\ntitle: \xff\n---\n",
+    )
+    .unwrap();
+}
+
+/// Binds a decision to the directory `src` itself, which a hook that
+/// took a directory for a file would deliver.
+fn bind_to_the_source_directory(repository: &Repository) {
+    repository.record(
+        ".agent-notebook/decisions/decision.sources-stay-in-typescript.md",
+        "Sources stay in TypeScript",
+        "2026-12-02",
+        "paths:\n  - src\n",
+        "",
+    );
+}
+
+mod a_shell_command {
+    use super::*;
+
+    #[test]
+    fn gives_the_records_bound_to_a_file_it_names_once_in_a_session() {
+        let repository = with_rules();
+        let event = running(&repository, "grep -n export src/index.ts");
+        assert_eq!(added(&repository.hook(&event), &event), FIRST_TOUCH);
+        assert_eq!(added(&repository.hook(&event), &event), "");
+    }
+
+    #[test]
+    fn names_a_file_in_quotes_and_not_one_that_does_not_exist() {
+        let repository = with_rules();
+        repository.record(
+            ".agent-notebook/decisions/decision.reports-are-written-by-the-job.md",
+            "Reports are written by the nightly job",
+            "2026-12-02",
+            "paths:\n  - out.txt\n",
+            "",
+        );
+        let event = running(&repository, "cat 'src/index.ts' > out.txt");
+        assert_eq!(added(&repository.hook(&event), &event), FIRST_TOUCH);
+    }
+
+    #[test]
+    fn names_the_file_after_the_equals_sign_of_an_option() {
+        let repository = with_rules();
+        let event = running(&repository, "sed -n 1,5p --file=src/index.ts");
+        assert_eq!(added(&repository.hook(&event), &event), FIRST_TOUCH);
+    }
+
+    #[test]
+    fn naming_a_directory_gives_nothing_for_it_or_the_files_in_it() {
+        let repository = with_rules();
+        bind_to_the_source_directory(&repository);
+        let output = repository.hook(&running(&repository, "grep -rn export src/"));
+        assert_eq!(output.status.code(), Some(0));
+        assert_eq!(stdout(&output), "");
+    }
+
+    #[test]
+    fn naming_no_file_prints_nothing_without_reading_the_notebook() {
+        let repository = with_rules();
+        break_a_note(&repository);
+        let unreadable = repository.hook(&touching(&repository, "read", "src/index.ts"));
+        assert_ne!(stdout(&unreadable), "", "the notebook cannot be read");
+        let output = repository.hook(&running(&repository, "cargo test"));
+        assert_eq!(output.status.code(), Some(0));
+        assert_eq!(stdout(&output), "");
+    }
+
+    #[test]
+    fn reads_a_relative_path_from_the_working_directory_of_the_event() {
+        let repository = with_rules();
+        let event = running_in(&repository.root().join("src"), "Bash", "cat index.ts");
+        assert_eq!(added(&repository.hook(&event), &event), FIRST_TOUCH);
+    }
+
+    #[test]
+    fn does_not_follow_a_cd_inside_it() {
+        let repository = with_rules();
+        let event = running(&repository, "cd src && cat index.ts");
+        assert_eq!(added(&repository.hook(&event), &event), "");
+    }
+
+    #[test]
+    fn naming_a_file_outside_the_project_prints_nothing_without_reading_the_notebook() {
+        let repository = with_rules();
+        break_a_note(&repository);
+        let elsewhere = TempDir::new().unwrap();
+        fs::write(elsewhere.path().join("index.ts"), "export {};\n").unwrap();
+        let named = elsewhere.path().join("index.ts");
+        let output = repository.hook(&running(&repository, &format!("cat {}", named.display())));
+        assert_eq!(output.status.code(), Some(0));
+        assert_eq!(stdout(&output), "");
+    }
+
+    #[test]
+    fn in_powershell_names_a_file_by_a_path_with_backslashes() {
+        let repository = with_rules();
+        let event = running_in(repository.root(), "PowerShell", r"Get-Content src\index.ts");
+        assert_eq!(added(&repository.hook(&event), &event), FIRST_TOUCH);
+    }
+
+    #[test]
+    fn gives_nothing_when_the_settings_switch_the_first_touch_off() {
+        let repository = with_rules();
+        repository.write(
+            ".agent-notebook/config.toml",
+            "format = 2\n\n[delivery]\nfirst-touch = false\n",
+        );
+        let event = running(&repository, "cat src/index.ts");
+        assert_eq!(added(&repository.hook(&event), &event), "");
+    }
+}
+
+mod a_search {
+    use super::*;
+
+    #[test]
+    fn of_a_file_gives_the_records_bound_to_it() {
+        let repository = with_rules();
+        let event = searching(&repository, Some(&repository.root().join("src/index.ts")));
+        assert_eq!(added(&repository.hook(&event), &event), FIRST_TOUCH);
+    }
+
+    #[test]
+    fn of_a_directory_gives_nothing() {
+        let repository = with_rules();
+        bind_to_the_source_directory(&repository);
+        let event = searching(&repository, Some(&repository.root().join("src")));
+        assert_eq!(added(&repository.hook(&event), &event), "");
+    }
+
+    #[test]
+    fn without_a_path_gives_nothing() {
+        let repository = with_rules();
+        let event = searching(&repository, None);
+        assert_eq!(added(&repository.hook(&event), &event), "");
     }
 }
 

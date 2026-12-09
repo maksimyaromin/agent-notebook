@@ -355,7 +355,7 @@ printf '%s\n' "$GIT_CONFIG_GLOBAL" "$GIT_CONFIG_NOSYSTEM" "$ZDOTDIR" > ../enviro
             .map(|pair| pair[1].clone())
             .unwrap();
         assert!(hooks.contains(
-            r#""PreToolUse" = [{"matcher" = "apply_patch", "hooks" = [{"type" = "command", "command" = "anb hook --agent codex"}]}]"#
+            r#""PreToolUse" = [{"matcher" = "apply_patch|Bash", "hooks" = [{"type" = "command", "command" = "anb hook --agent codex"}]}]"#
         ));
     }
 

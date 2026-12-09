@@ -80,7 +80,7 @@ mod installed {
             written,
             json!({ "hooks": {
                 "SessionStart": [entry(None)],
-                "PreToolUse": [entry(Some("Read|Edit|Write"))],
+                "PreToolUse": [entry(Some("Read|Edit|Write|Grep|Bash|PowerShell"))],
             } })
         );
     }
@@ -117,7 +117,7 @@ mod installed {
             written["hooks"]["PreToolUse"],
             json!([
                 team["hooks"]["PreToolUse"][0],
-                entry(Some("Read|Edit|Write"))
+                entry(Some("Read|Edit|Write|Grep|Bash|PowerShell"))
             ])
         );
         assert_eq!(written["hooks"]["SessionStart"], json!([entry(None)]));
@@ -605,7 +605,7 @@ mod codex {
             written,
             json!({ "hooks": {
                 "SessionStart": [entry(None)],
-                "PreToolUse": [entry(Some("apply_patch"))],
+                "PreToolUse": [entry(Some("apply_patch|Bash"))],
             } })
         );
         assert_eq!(read(repository.path(), "AGENTS.md"), BLOCK);

@@ -199,9 +199,14 @@ fn a_patch_after_a_compaction_gives_the_records_of_its_files_again() {
 }
 
 #[test]
-fn a_shell_command_brings_nothing() {
+fn a_shell_command_gives_the_records_bound_to_a_file_it_names_once() {
     let repository = with_records();
-    let event = event(&repository, "pre-tool-use-bash");
+    let mut event = event(&repository, "pre-tool-use-bash");
+    event["tool_input"] = json!({ "command": "cat src/cart.ts" });
+    let expected = "agent-notebook: 1 decision is bound to src/cart.ts
+  decision  decision.a-cart-holds-fifty-items: A cart holds at most fifty items
+Read it before you change what it describes: .agent-notebook/decisions/decision.a-cart-holds-fifty-items.md";
+    assert_eq!(added(&repository, &event), expected);
     assert_eq!(added(&repository, &event), "");
 }
 

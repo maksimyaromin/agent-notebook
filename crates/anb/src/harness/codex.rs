@@ -4,7 +4,7 @@
 
 use super::agents_md::AGENTS_MD;
 use super::hook_file::HookFile;
-use super::{Change, Event, Harness, Hooks, Moment, Repository, block};
+use super::{Change, Event, Harness, Hooks, Moment, Repository, Shell, block};
 use anb_core::config::Delivery;
 use anb_core::message::Message;
 use serde::Deserialize;
@@ -32,13 +32,13 @@ impl Codex {
 /// Where Codex reads a trusted project's hooks, from the repository root.
 const HOOKS_JSON: &str = ".codex/hooks.json";
 
-/// Codex reads files through shell commands, which name no file in a form
-/// a hook can rely on, so the first touch of a file is the patch that
-/// changes it.
+/// Codex's hooks page gives every shell command, unified exec included,
+/// the tool name `Bash`, and hands a hook both that command and the patch
+/// of `apply_patch` in `tool_input.command`.
 const HOOKS: HookFile = HookFile {
     file: HOOKS_JSON,
     command: "anb hook --agent codex",
-    touch: "apply_patch",
+    touch: "apply_patch|Bash",
 };
 
 /// The lines of an `apply_patch` patch that name a file: one that is
@@ -64,7 +64,7 @@ struct HookInput {
 
 #[derive(Deserialize)]
 struct ToolInput {
-    /// The patch, for `apply_patch`.
+    /// The patch of `apply_patch`, or the command of `Bash`.
     command: Option<String>,
 }
 
@@ -115,9 +115,19 @@ impl Hooks for Codex {
             "UserPromptSubmit" => Moment::Prompt {
                 prompt: input.prompt?,
             },
-            "PreToolUse" if input.tool_name.as_deref() == Some("apply_patch") => Moment::Touch {
-                paths: patched(&input.tool_input?.command?),
-            },
+            "PreToolUse" => {
+                let command = input.tool_input?.command?;
+                match input.tool_name.as_deref()? {
+                    "apply_patch" => Moment::Touch {
+                        paths: patched(&command),
+                    },
+                    "Bash" => Moment::Command {
+                        command,
+                        shell: Shell::Posix,
+                    },
+                    _ => return None,
+                }
+            }
             _ => return None,
         };
         Some(Event {
@@ -133,7 +143,7 @@ impl Hooks for Codex {
     fn reply(&self, moment: &Moment, text: &str, notice: Option<&str>) -> String {
         let event = match moment {
             Moment::SessionStart { .. } => "SessionStart",
-            Moment::Touch { .. } => "PreToolUse",
+            Moment::Touch { .. } | Moment::Command { .. } | Moment::Search { .. } => "PreToolUse",
             Moment::Prompt { .. } => "UserPromptSubmit",
         };
         let mut reply = json!({

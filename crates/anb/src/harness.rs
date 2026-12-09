@@ -6,12 +6,15 @@ mod agents_md;
 pub(crate) mod block;
 mod claude_code;
 mod codex;
+mod command;
 mod hook_file;
 mod pi;
 
 pub use agents_md::AgentsMd;
 pub use claude_code::ClaudeCode;
 pub use codex::Codex;
+pub use command::Shell;
+pub(crate) use command::paths as command_paths;
 pub use pi::Pi;
 
 pub(crate) use hook_file::is_earlier_command;
@@ -43,6 +46,12 @@ pub enum Moment {
     SessionStart { fresh: bool },
     /// The agent is about to read or change the files at `paths`.
     Touch { paths: Vec<PathBuf> },
+    /// The agent is about to run `command`, written for `shell`. Each
+    /// existing file of the project that it names counts as touched.
+    Command { command: String, shell: Shell },
+    /// The agent is about to search the file or the directory at `path`.
+    /// A file counts as touched.
+    Search { path: PathBuf },
     /// The user sent `prompt`.
     Prompt { prompt: String },
 }

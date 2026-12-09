@@ -72,10 +72,67 @@ mod a_tool_result {
     #[test]
     fn of_another_tool_gives_nothing() {
         let repository = with_rules();
-        let mut bash = event(&repository, "tool-read");
-        bash["tool"] = json!("bash");
-        bash["input"] = json!({ "command": "cat src/index.ts" });
-        assert_eq!(printed(&repository, &bash), "");
+        let mut ls = event(&repository, "tool-read");
+        ls["tool"] = json!("ls");
+        ls["input"] = json!({ "path": "src/index.ts" });
+        assert_eq!(printed(&repository, &ls), "");
+    }
+
+    /// The event of `tool` called with `input`.
+    fn calling(repository: &Repository, tool: &str, input: Value) -> Value {
+        let mut event = event(repository, "tool-read");
+        event["tool"] = json!(tool);
+        event["input"] = input;
+        event
+    }
+
+    #[test]
+    fn of_bash_gives_the_records_bound_to_a_file_its_command_names() {
+        let repository = with_rules();
+        let event = calling(
+            &repository,
+            "bash",
+            json!({ "command": "cat src/index.ts" }),
+        );
+        assert_eq!(
+            replied(&repository, &event),
+            Some(json!({ "text": FIRST_TOUCH }))
+        );
+    }
+
+    #[test]
+    fn of_powershell_gives_the_records_bound_to_a_file_its_command_names() {
+        let repository = with_rules();
+        let event = calling(
+            &repository,
+            "powershell",
+            json!({ "command": r"Get-Content src\index.ts" }),
+        );
+        assert_eq!(printed(&repository, &event), FIRST_TOUCH);
+    }
+
+    #[test]
+    fn of_grep_over_a_file_gives_the_records_bound_to_it() {
+        let repository = with_rules();
+        let event = calling(
+            &repository,
+            "grep",
+            json!({ "pattern": "export", "path": "src/index.ts" }),
+        );
+        assert_eq!(printed(&repository, &event), FIRST_TOUCH);
+    }
+
+    #[test]
+    fn of_grep_over_a_directory_or_without_a_path_gives_nothing() {
+        let repository = with_rules();
+        bind_to_the_source_directory(&repository);
+        for input in [
+            json!({ "pattern": "export", "path": "src" }),
+            json!({ "pattern": "export" }),
+        ] {
+            let event = calling(&repository, "grep", input.clone());
+            assert_eq!(printed(&repository, &event), "", "{input}");
+        }
     }
 
     #[test]

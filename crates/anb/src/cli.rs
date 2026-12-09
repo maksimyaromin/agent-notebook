@@ -2003,11 +2003,15 @@ fn run_hook(start: &Origin, args: &HookArgs) -> ExitCode {
     if let (Moment::SessionStart { .. }, Some(session)) = (&event.moment, &event.session) {
         harness.export_session(session);
     }
+    let directory = event
+        .directory
+        .clone()
+        .unwrap_or_else(|| start.directory.clone());
+    if named_files(&event.moment, &directory).is_some_and(|files| files.is_empty()) {
+        return ExitCode::SUCCESS;
+    }
     let origin = Origin {
-        directory: event
-            .directory
-            .clone()
-            .unwrap_or_else(|| start.directory.clone()),
+        directory,
         notebook: start.notebook.clone(),
     };
     let opened = within(opening.saturating_sub(begun.elapsed()), move || {
@@ -2222,7 +2226,9 @@ fn brought(notebook: &HookNotebook, harness: &dyn Hooks, event: &Event) -> Broug
     let delivery = &config.delivery;
     let switched_on = match event.moment {
         Moment::SessionStart { .. } => delivery.session_start,
-        Moment::Touch { .. } => delivery.first_touch,
+        Moment::Touch { .. } | Moment::Command { .. } | Moment::Search { .. } => {
+            delivery.first_touch
+        }
         Moment::Prompt { .. } => delivery.prompt,
     };
     if !switched_on {
@@ -2246,6 +2252,9 @@ fn brought(notebook: &HookNotebook, harness: &dyn Hooks, event: &Event) -> Broug
     let lines = match &event.moment {
         Moment::SessionStart { .. } => hook.session_start(),
         Moment::Touch { paths } => hook.first_touch(paths),
+        Moment::Command { .. } | Moment::Search { .. } => {
+            hook.first_touch(&named_files(&event.moment, &origin.directory).unwrap_or_default())
+        }
         Moment::Prompt { prompt } => Ok(hook.prompt(prompt)),
     };
     match lines {
@@ -2253,11 +2262,39 @@ fn brought(notebook: &HookNotebook, harness: &dyn Hooks, event: &Event) -> Broug
             text: lines.join("\n"),
             notice: match &event.moment {
                 Moment::SessionStart { .. } => session_notice(requirement.as_ref(), tree.probe()),
-                Moment::Touch { .. } | Moment::Prompt { .. } => None,
+                Moment::Touch { .. }
+                | Moment::Command { .. }
+                | Moment::Search { .. }
+                | Moment::Prompt { .. } => None,
             },
         },
         Err(ReadFailed) => catalog::UNREADABLE_NOTEBOOK.to_owned().into(),
     }
+}
+
+/// The files a command or a search at `moment` names: each existing
+/// regular file of the project around `directory`, a relative path read
+/// from `directory`, once and in the order named. `None` at a moment
+/// that names no files this way.
+fn named_files(moment: &Moment, directory: &Path) -> Option<Vec<PathBuf>> {
+    let named: Vec<PathBuf> = match moment {
+        Moment::Command { command, shell } => harness::command_paths(command, *shell)
+            .into_iter()
+            .map(PathBuf::from)
+            .collect(),
+        Moment::Search { path } => vec![path.clone()],
+        Moment::SessionStart { .. } | Moment::Touch { .. } | Moment::Prompt { .. } => return None,
+    };
+    let directory = harness::normalize(directory);
+    let root = project_anchor(&directory);
+    let mut files: Vec<PathBuf> = Vec::new();
+    for path in named {
+        let path = harness::normalize(&directory.join(path));
+        if path.starts_with(root) && path.is_file() && !files.contains(&path) {
+            files.push(path);
+        }
+    }
+    Some(files)
 }
 
 /// The line for the person at a session start: the one of the required
