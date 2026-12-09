@@ -38,12 +38,30 @@ rendered="reference/commands.md reference/replies.md"
 #
 #   <!-- fixture: shop -->   the page runs in a git repository made from
 #                            scripts/docs-fixtures/shop/, committed by Alice
-#                            Baker
+#                            Baker; a later fixture comment starts the rest
+#                            of the page again in a fresh copy, with a fresh
+#                            home directory
 #   <!-- run: <command> -->  runs a command there and shows nothing, for a
 #                            step the page tells in words
 #   <!-- output -->          the next fenced block is a transcript: each line
 #                            that begins with "$ " is run there, in page
-#                            order, and is followed by what it printed
+#                            order, and is followed by what it printed to
+#                            standard output and standard error
+#
+# Each command runs in a shell of its own at the root of the repository, so a
+# cd, a variable or an export ends with its line. The repository has a parent
+# directory of its own, where a command may make another checkout, such as
+# `git worktree add ../other`.
+#
+# Two files beside a fixture's directory are optional:
+#
+#   scripts/docs-fixtures/shop.message  the message of the repository's one
+#                                       commit; "Start the shop" without it
+#   scripts/docs-fixtures/shop.steps/   files a step uses that are not part
+#                                       of the repository, such as a patch:
+#                                       a run comment names a copy of this
+#                                       directory as $STEPS, for example
+#                                       git apply "$STEPS/retry-after.patch"
 #
 # The repository's commits carry a fixed date, so a commit hash a page shows
 # changes only with the files committed: the version setup writes, the
@@ -55,13 +73,34 @@ rendered="reference/commands.md reference/replies.md"
 # change every day.
 day=2026-12-01
 transcript() {
-  fixture=$(sed -n 's/^<!-- fixture: \(.*\) -->$/\1/p' "docs/$1" | head -n 1)
-  repository="$tmp/fixtures/$1"
-  mkdir -p "$repository" "$tmp/home/$1"
-  cp -R "scripts/docs-fixtures/$fixture/." "$repository"
+  run="$tmp/runs/$1"
+  mkdir -p "$run"
+  awk -v run="$run" '
+    /^<!-- fixture: .* -->$/ && fixtures++ { part++ }
+    { print > (run "/" part + 0 ".md") }
+  ' "docs/$1"
+  part=0
+  while [ -f "$run/$part.md" ]; do
+    play "$run/$part.md" "$run/$part/$(basename "$1")" "$run/$part.home" "$run/$part.steps"
+    part=$((part + 1))
+  done
+}
+# play <part of a page> <repository> <home> <steps>
+play() {
+  fixture=$(sed -n 's/^<!-- fixture: \(.*\) -->$/\1/p' "$1" | head -n 1)
+  mkdir -p "$2" "$3" "$4"
+  cp -R "scripts/docs-fixtures/$fixture/." "$2"
+  if [ -d "scripts/docs-fixtures/$fixture.steps" ]; then
+    cp -R "scripts/docs-fixtures/$fixture.steps/." "$4"
+  fi
+  message="$root/scripts/docs-fixtures/$fixture.message"
+  if [ ! -f "$message" ]; then
+    message="$tmp/start-the-shop"
+    echo "Start the shop" > "$message"
+  fi
   (
-    cd "$repository"
-    export PATH="$tmp/bin:$PATH" HOME="$tmp/home/$1" TZ=UTC NO_COLOR=1 GIT_CONFIG_NOSYSTEM=1
+    cd "$2"
+    export PATH="$tmp/bin:$PATH" HOME="$3" STEPS="$4" TZ=UTC NO_COLOR=1 GIT_CONFIG_NOSYSTEM=1
     export GIT_AUTHOR_DATE="${day}T09:00:00Z" GIT_COMMITTER_DATE="${day}T09:00:00Z"
     unset ANB_NOTEBOOK ANB_AUTHOR ANB_AGENT ANB_SESSION CODEX_THREAD_ID CLAUDE_ENV_FILE CLICOLOR_FORCE
     git init --quiet --initial-branch=main
@@ -70,13 +109,16 @@ transcript() {
     git config filter.day.clean "sed s/$(date +%Y-%m-%d)/$day/g"
     echo '/.agent-notebook/** filter=day' > .git/info/attributes
     git add --all
-    git commit --quiet --message "Start the shop"
+    git commit --quiet --file "$message"
+    # A command is wrapped as "( command )" with the spaces: a command that
+    # begins with "(" would otherwise make "((", which bash reads as
+    # arithmetic.
     awk -v day="$day" '
       BEGIN { "date +%Y-%m-%d" | getline today; close("date +%Y-%m-%d") }
       /^<!-- run: .* -->$/ {
         print
         command = substr($0, 11, length($0) - 14)
-        if (system("(" command ") >/dev/null 2>&1") != 0) {
+        if (system("( " command " ) >/dev/null 2>&1") != 0) {
           print "the step `" command "` failed" > "/dev/stderr"
           exit 1
         }
@@ -87,7 +129,7 @@ transcript() {
       inside && /^```/ { print; inside = 0; next }
       inside && /^\$ / {
         print
-        command = "(" substr($0, 3) ") 2>&1"
+        command = "( " substr($0, 3) " ) 2>&1"
         while ((command | getline line) > 0) {
           gsub(today, day, line)
           print line
@@ -97,7 +139,7 @@ transcript() {
       }
       inside { next }
       { print }
-    ' "$root/docs/$1"
+    ' "$1"
   )
 }
 for path in $(grep -rl '^<!-- fixture: ' docs | sed 's|^docs/||'); do

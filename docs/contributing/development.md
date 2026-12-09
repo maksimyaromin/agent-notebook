@@ -74,6 +74,6 @@ cargo run --quiet -- skill .agents/skills/anb
 ./scripts/docs-reference.sh
 ```
 
-`docs/reference/commands.md` and `docs/reference/replies.md` are generated, and so is every output block in a page that names a fixture: `./scripts/docs-reference.sh` runs the binary on a repository made from `scripts/docs-fixtures/` and writes what it printed. Other pages are authored in `docs/` and served by the Starlight app in `apps/docs`. A new page joins `apps/docs/src/sidebar.js`.
+`docs/reference/commands.md` and `docs/reference/replies.md` are generated, and so is every output block in a page that names a fixture: `./scripts/docs-reference.sh` runs the binary on a repository made from `scripts/docs-fixtures/` and writes what it printed. The head of the script describes the comments a page marks its blocks with and the files a fixture keeps beside its tree, such as the patches a page applies. Other pages are authored in `docs/` and served by the Starlight app in `apps/docs`. A new page joins `apps/docs/src/sidebar.js`.
 
 Generated references catch syntax and example drift. They do not prove that a workflow instruction helps an agent. Read that instruction against the behavior it teaches, and use an actual session failure to decide what needs adding or removing. Cases from this project are in the notebook. Examples from other teams help check whether an instruction also works outside my own routine.
