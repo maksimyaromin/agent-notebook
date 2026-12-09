@@ -13,3 +13,6 @@ on = ["note"]
 
 [fields.closed]
 on = ["task", "note"]
+
+[delivery]
+rules = "native"

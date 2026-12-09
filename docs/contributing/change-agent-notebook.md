@@ -62,14 +62,15 @@ pnpm docs:check
 - `cargo fmt --check`, and clippy over the workspace with warnings as errors.
 - The tests, through `cargo nextest` when it is installed and `cargo test` otherwise, then the doctests on their own.
 - rustdoc with warnings as errors, private items included, so a broken link in the API docs fails.
-- `anb skill .agents/skills/anb --check`, and a comparison with a fresh rendering that also fails on a file the binary no longer renders.
+- `anb skill --check` for `.agents/skills/anb` and for `.claude/skills/anb`, and for each a comparison with a fresh rendering that also fails on a file the binary no longer renders.
+- `anb setup --check`, which fails when a part setup wrote for Claude Code differs from what the binary writes now.
 - `anb check` on this repository's own notebook.
 - `./scripts/docs-reference.sh --check`, which fails when a rendered page differs from what the binary prints now.
 - The tests of the release scripts that check a tag and a Linux binary.
 
 `pnpm docs:check` holds the book to three rules. The sidebar reaches every page under `docs/` and names no missing page. Every relative link resolves to a file, and a link to a heading finds that heading. After the site is built, every reference a built page makes to the site names a file the build wrote. `pnpm docs:dev` serves the site while you write.
 
-CI in `.github/workflows/ci.yml` runs three jobs on every pull request and every push to `main`. The first runs `./scripts/check.sh` on Ubuntu. The second runs on Windows, because setup makes links and writes paths and Windows handles those differently from the other systems. It runs the setup tests, then installs the published package with npm and with pnpm and prints where each put the binary. The third runs `pnpm docs:check`. `main` moves only through a pull request whose checks are green.
+CI in `.github/workflows/ci.yml` runs three jobs on every pull request and every push to `main`. The first runs `./scripts/check.sh` on Ubuntu with the whole history fetched, so a failing binding names the commit that changed its lines, as an annotation on the pull request. The second runs on Windows, because setup makes links and writes paths and Windows handles those differently from the other systems. It runs the setup tests, then installs the published package with npm and with pnpm and prints where each put the binary. The third runs `pnpm docs:check`. `main` moves only through a pull request whose checks are green.
 
 ## Runs that need a real agent
 
@@ -85,10 +86,11 @@ Some committed text is a rendering of the binary, and the gate fails when it dri
 
 ```sh
 cargo run --quiet -- skill .agents/skills/anb
+cargo run --quiet -- skill .claude/skills/anb
 ./scripts/docs-reference.sh
 ```
 
-The first command writes the reference skill in `.agents/skills/anb/`. Its `SKILL.md` is a text of the catalog, and `crates/anb/src/skill/commands.rs` and `skill/messages.rs` render its two references. `anb skill` never removes a file, so you delete a reference the binary stopped rendering yourself. The second command renders the two lookup pages, [Commands](../documentation/commands.md) and [Messages](../documentation/messages.md), from those references, and every output block of a page that names a fixture.
+The first two commands write the reference skill in `.agents/skills/anb/` and in `.claude/skills/anb/`, where Claude Code finds it. Its `SKILL.md` is a text of the catalog, and `crates/anb/src/skill/commands.rs` and `skill/messages.rs` render its two references. `anb skill` never removes a file, so you delete a reference the binary stopped rendering yourself. The second command renders the two lookup pages, [Commands](../documentation/commands.md) and [Messages](../documentation/messages.md), from those references, and every output block of a page that names a fixture.
 
 A page shows the binary's output through three HTML comments, which the site does not draw:
 

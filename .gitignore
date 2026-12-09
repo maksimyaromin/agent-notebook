@@ -1,7 +1,11 @@
 .tmp/
-.claude/
-# a fixture of the book is a repository whose .claude/ holds files its page runs on
-!scripts/docs-fixtures/*/.claude/
+# .claude/ holds what anb setup writes for Claude Code, committed, and one machine's own files, ignored
+/.claude/*
+!/.claude/settings.json
+!/.claude/rules/
+!/.claude/skills/
+/.claude/skills/*
+!/.claude/skills/anb/
 /target/
 *.pending-snap
 
