@@ -13,7 +13,7 @@ dependencies = [
 
 [[package]]
 name = "anb"
-version = "0.10.1"
+version = "0.30.0"
 dependencies = [
  "anb-core",
  "annotate-snippets",
@@ -38,7 +38,7 @@ dependencies = [
 
 [[package]]
 name = "anb-core"
-version = "0.10.1"
+version = "0.30.0"
 dependencies = [
  "globset",
  "proptest",
@@ -163,7 +163,7 @@ checksum = "fd16c4719339c4530435d38e511904438d07cce7950afa3718a84ac36c10e89e"
 
 [[package]]
 name = "checksum-strictness"
-version = "0.10.1"
+version = "0.30.0"
 dependencies = [
  "anb-core",
 ]
@@ -318,7 +318,7 @@ checksum = "75b325c5dbd37f80359721ad39aca5a29fb04c89279657cffdda8736d0c0b9d2"
 
 [[package]]
 name = "effect"
-version = "0.10.1"
+version = "0.30.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -680,7 +680,7 @@ checksum = "0ecded084f9b9a718d39668a42657c32253663d1f6afb3fbb9134f0305f73f48"
 
 [[package]]
 name = "latency"
-version = "0.10.1"
+version = "0.30.0"
 dependencies = [
  "anb",
  "anb-core",
@@ -824,7 +824,7 @@ dependencies = [
 
 [[package]]
 name = "prompt-rule"
-version = "0.10.1"
+version = "0.30.0"
 dependencies = [
  "anb",
  "anb-core",
@@ -947,7 +947,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "rule-limit"
-version = "0.10.1"
+version = "0.30.0"
 dependencies = [
  "anb",
  "anb-core",

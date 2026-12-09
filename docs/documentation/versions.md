@@ -22,18 +22,18 @@ Here `config.toml` requires the next patch release, and the `anb` that runs is o
 ```text
 $ cat .agent-notebook/config.toml
 format = 2
-min-version = "0.10.2"
+min-version = "0.30.1"
 $ anb add note "Attempts are numbered from one"
-error[version-too-old]: this notebook requires anb 0.10.2 or newer; running anb 0.10.1
+error[version-too-old]: this notebook requires anb 0.30.1 or newer; running anb 0.30.0
 --> .agent-notebook/config.toml:2
- = help: install `@supolka/agent-notebook@0.10.2` with your package manager
+ = help: install `@supolka/agent-notebook@0.30.1` with your package manager
 $ anb list decisions
 decision.every-failed-attempt-is-retried-except-a-410  Every failed attempt is retried except a 410
 1 decision
 $ anb context
-agent-notebook: this notebook requires anb 0.10.2 or newer; running anb 0.10.1
-  Leave the files under .agent-notebook/ unchanged until anb is 0.10.2 or newer: 0.10.2 is the oldest anb that may write this notebook. Commands that read it still work.
-  Ask the user to install `@supolka/agent-notebook@0.10.2` with their package manager.
+agent-notebook: this notebook requires anb 0.30.1 or newer; running anb 0.30.0
+  Leave the files under .agent-notebook/ unchanged until anb is 0.30.1 or newer: 0.30.1 is the oldest anb that may write this notebook. Commands that read it still work.
+  Ask the user to install `@supolka/agent-notebook@0.30.1` with their package manager.
 
 agent-notebook: no current task
 ```
@@ -111,7 +111,7 @@ $ anb migrate --dry-run
      Writing .agent-notebook/.gitignore
              local/
      Writing .agent-notebook/config.toml
-             min-version = "0.10.1"
+             min-version = "0.30.0"
              2 fields declared: priority, review-by
      Summary 3 records to migrate to format 2
              working set: 0 tasks, 1 rule, 1 decision, 0 notes
@@ -122,7 +122,7 @@ $ anb migrate
              working set: 0 tasks, 1 rule, 1 decision, 0 notes
              archive: 1 task, 0 rules, 0 decisions, 0 notes
        Wrote .agent-notebook/config.toml
-             min-version = "0.10.1"
+             min-version = "0.30.0"
              2 fields declared: priority, review-by
         Next anb check
 $ git status --short
@@ -150,7 +150,7 @@ The dry run writes nothing and is not refused for uncommitted changes, a missing
 
 `anb migrate` rewrites every entry whose command is `anb hook` with 0.10's options in the repository's `.claude/settings.json` and `.codex/hooks.json`, also one a person wrote there by hand. An entry in any other file, such as `anb hook --global` in the agent's settings in your home directory, is not rewritten. While the project notebook is format 1, such an entry gives the same session-start text as 0.10's own entries. Once the notebook is format 2, and also where there is no notebook or the event cannot be read, the entry prints nothing for the agent and exits with 1, which doesn't block the session. Its line on standard error says that `anb setup` rewrites the entries in the repository's two hook files, and that you remove an entry in any other file by hand.
 
-`anb` 0.10.0 does not read `config.toml`, so `min-version` does not stop it: its `add` writes a record in format 1 into a migrated notebook, which a newer `anb check` reports, for example with `missing-field`. When you migrate a notebook, have everyone who writes it install an `anb` newer than 0.10.0.
+`anb` 0.10.0 does not read `config.toml`, so `min-version` does not stop it: its `add` writes a record in format 1 into a migrated notebook, which a newer `anb check` reports, for example with `missing-field`. `anb` 0.10.1 refuses a migrated notebook with `newer-format` and writes nothing, and at session start its hook tells the agent that `anb` needs an update. When you migrate a notebook, have everyone who writes it install an `anb` newer than 0.10.0.
 
 A migration that stopped halfway finishes when you run it again. A notebook that still holds a migration 0.10 began and did not finish is refused with `unfinished-migration`: 0.10's own `anb migrate` finishes it first, because its journal holds the only copy of the files from before it began.
 

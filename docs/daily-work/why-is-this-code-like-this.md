@@ -120,8 +120,8 @@ export function next(status: number | null, attempt: number, now: Date): Next {
 <!-- output -->
 ```text
 $ git log --follow --format="%h %an %ad %s" --date=short -- .agent-notebook/archive/decisions/decision.every-failed-attempt-is-retried-except-a-410.md
-1860cb2 Imke Thornapple 2026-12-01 Honour Retry-After on 429 and 503 responses
-fcbcc6d Alice Baker 2026-12-01 Start the webhook delivery service
+2ac9487 Imke Thornapple 2026-12-01 Honour Retry-After on 429 and 503 responses
+45b79c1 Alice Baker 2026-12-01 Start the webhook delivery service
 ```
 
 `git log -p --follow` adds each change to the body and the binding, so you see when the reason was reworded and when someone ran `anb bind` to confirm it after the code moved.

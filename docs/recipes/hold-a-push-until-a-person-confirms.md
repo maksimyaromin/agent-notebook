@@ -63,8 +63,8 @@ error[modified]: the bound lines have changed
 7 |     checksum: "0084667801219880"
   |               ^^^^^^^^^^^^^^^^^^ no lines in the repository have this checksum
   |
-  = note: src/retry.ts changed in 1 commit since the decision was written: 3074c75 (Alice Baker, 2026-12-01) Honour Retry-After on 429 and 503 responses
-  = help: `git diff 10b62d3 HEAD -- src/retry.ts` shows the change
+  = note: src/retry.ts changed in 1 commit since the decision was written: 3a0611d (Alice Baker, 2026-12-01) Honour Retry-After on 429 and 503 responses
+  = help: `git diff fcf4693 HEAD -- src/retry.ts` shows the change
   = help: if the decision still holds, run `anb bind decision.every-failed-attempt-is-retried-except-a-410 'src/retry.ts#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
 
      Summary 4 records, 3 bindings: 1 error, 0 warnings
@@ -88,7 +88,7 @@ $ git commit -qam "Confirm the retry decision"
 $ git push origin main
      Summary 4 records, 3 bindings: no errors
 To ../hold-a-push-remote.git
-   7340438..a691c1d  main -> main
+   8f294f7..f640a0a  main -> main
 ```
 
 The answer is a two-line change to the decision's file, in a commit under your name, and a reviewer reads it beside the code. When your change does make a decision untrue, edit the decision or write the one that replaces it, and push that instead. [When a check fails](../daily-work/when-a-check-fails.md#bind-edit-supersede-or-archive) walks through that choice.

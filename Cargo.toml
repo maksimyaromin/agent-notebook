@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/anb-core", "crates/anb", "scripts/measure/checksum-strictness", "scripts/measure/effect", "scripts/measure/latency", "scripts/measure/prompt-rule", "scripts/measure/rule-limit"]
 
 [workspace.package]
-version = "0.10.1"
+version = "0.30.0"
 edition = "2024"
 rust-version = "1.98"
 

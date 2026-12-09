@@ -43,8 +43,8 @@ Imke reads the decision, sees that 4xx answers are still retried, and binds it t
 <!-- output -->
 ```text
 $ git log --format="%h %an %s" main..
-71b67ac Imke Thornapple Confirm the retry decision after Retry-After
-49d9207 Imke Thornapple Honour Retry-After on 429 and 503 responses
+1fa6e11 Imke Thornapple Confirm the retry decision after Retry-After
+c1032da Imke Thornapple Honour Retry-After on 429 and 503 responses
 $ anb check; echo "exit $?"
      Summary 4 records, 3 bindings: no errors
 exit 0
