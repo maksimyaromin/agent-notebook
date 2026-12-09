@@ -1,5 +1,20 @@
 # Changelog
 
+## agent-notebook v2026.12.09.0.10.1
+
+A later version of agent-notebook writes notebooks in a format that 0.10 cannot read. In such a notebook, 0.10.1 refuses to write and says at session start that anb needs an update. Before this release, 0.10 failed on records it could not parse, and its session hook failed at every session.
+
+This is a patch release, package version 0.10.1. A notebook that 0.10.0 reads works the same way.
+
+### Fixed
+
+- Every command refuses a notebook in a newer format with `newer-format` and writes nothing. A notebook is in a newer format when its config names a format above 1 or when it holds `config.toml`. The refusal comes before the command takes its lock. It covers the project notebook, the personal store and the global notebook that the command opens. A read reports that one fact instead of parse errors. At session start the hook gives the agent the fact and asks it to tell the developer that anb needs an update before it works with the notebook.
+- `anb hook` accepts `--agent <name>`, the form of the hook entries that the later version writes into a repository's agent settings. 0.10.0 refused that argument and exited 1, so in Claude Code a teammate's session showed a failed hook at its start and after every Read, Edit and Write. With `--agent claude-code` or `--agent codex`, the hook prints the session-start text of `anb hook` on `SessionStart` and nothing on any other event. With `--agent pi`, it prints `{"text": ...}` with the same text on `session_start` and `{}` on any other event. With an unknown agent it prints nothing. It always exits 0.
+
+### Upgrade notes
+
+- If a teammate will migrate your repository to the new format, install 0.10.1 before their migration commit arrives. 0.10.0 does not refuse the new notebook and does not accept its hook entries.
+
 ## agent-notebook v2026.09.30.0.10.0
 
 Knowledge that serves one piece of work can now leave with it. Bind a design's Decisions, specs and Questions to its Task, and they move to the archive when the Task does, while the Tasks that cite them still reach them. A session opens on its work and the rules that bind it, and one command reads everything a record connects to.

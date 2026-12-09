@@ -25,7 +25,7 @@ The package installs the native binary for your platform. The hooks call `anb` b
 ```text
 $ anb setup --yes --agent claude-code
        Wrote .agent-notebook/config.toml
-             min-version = "0.10.0"
+             min-version = "0.10.1"
        Wrote .agent-notebook/.gitignore
        Wrote .claude/settings.json
              2 hook entries: SessionStart, PreToolUse
@@ -114,8 +114,8 @@ error[modified]: the bound lines have changed
 7 |     checksum: "0084667801219880"
   |               ^^^^^^^^^^^^^^^^^^ no lines in the repository have this checksum
   |
-  = note: src/retry.ts changed in 1 commit since the decision was written: ae90b22 (Imke Thornapple, 2026-12-01) Honour Retry-After on 429 and 503 responses
-  = help: `git diff 2eccd95 HEAD -- src/retry.ts` shows the change
+  = note: src/retry.ts changed in 1 commit since the decision was written: 88f3785 (Imke Thornapple, 2026-12-01) Honour Retry-After on 429 and 503 responses
+  = help: `git diff 2332ddd HEAD -- src/retry.ts` shows the change
   = help: if the decision still holds, run `anb bind decision.every-failed-attempt-is-retried-except-a-410 'src/retry.ts#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
 
      Summary 2 records, 3 bindings: 1 error, 0 warnings

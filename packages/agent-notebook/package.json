@@ -1,6 +1,6 @@
 {
   "name": "@supolka/agent-notebook",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "description": "One notebook for a team and all its coding agents: the agents write the team's rules and decisions as they work, and a decision fails the check when the code it is about changes.",
   "license": "MIT",
   "author": {
@@ -34,11 +34,11 @@
     "node": ">=20"
   },
   "optionalDependencies": {
-    "@supolka/agent-notebook-darwin-arm64": "0.10.0",
-    "@supolka/agent-notebook-darwin-x64": "0.10.0",
-    "@supolka/agent-notebook-linux-x64": "0.10.0",
-    "@supolka/agent-notebook-linux-arm64": "0.10.0",
-    "@supolka/agent-notebook-win32-x64": "0.10.0"
+    "@supolka/agent-notebook-darwin-arm64": "0.10.1",
+    "@supolka/agent-notebook-darwin-x64": "0.10.1",
+    "@supolka/agent-notebook-linux-x64": "0.10.1",
+    "@supolka/agent-notebook-linux-arm64": "0.10.1",
+    "@supolka/agent-notebook-win32-x64": "0.10.1"
   },
   "publishConfig": {
     "access": "public"
