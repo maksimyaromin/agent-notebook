@@ -356,6 +356,14 @@ fn messages() -> Vec<Message> {
         Message::NoRepository {
             directory: ".agent-notebook".to_owned(),
         },
+        Message::GitUnanswered {
+            directory: ".agent-notebook".to_owned(),
+            detail: Some("fatal: .git/index: index file smaller than expected".to_owned()),
+        },
+        Message::GitUnanswered {
+            directory: ".agent-notebook".to_owned(),
+            detail: None,
+        },
         Message::UnfinishedMigration {
             directory: ".agent-notebook".to_owned(),
             journals: vec![".agent-notebook/.migrations.tmp/00000002.json".to_owned()],
@@ -1837,6 +1845,7 @@ fn session_texts() -> String {
         ),
         vec![catalog::UNREADABLE_NOTEBOOK.to_owned()],
         vec![catalog::UNKNOWN_HOOK_COMMAND.to_owned()],
+        vec![catalog::EARLIER_HOOK_COMMAND.to_owned()],
         catalog::older_format_session(".agent-notebook", &Version::new(0, 11, 0)),
         vec![catalog::OLDER_FORMAT_NOTICE.to_owned()],
         catalog::instruction_block(true),

@@ -717,6 +717,7 @@ fn place(message: &Message) -> Place {
         | Message::CurrentFormat { .. }
         | Message::UncommittedChanges { .. }
         | Message::NoRepository { .. }
+        | Message::GitUnanswered { .. }
         | Message::UnfinishedMigration { .. }
         | Message::CopyExists { .. }
         | Message::NoNotebook { .. }

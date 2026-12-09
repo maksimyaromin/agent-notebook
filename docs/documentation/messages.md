@@ -404,10 +404,10 @@ error[current-format]: this notebook is format 2 already
 ### uncommitted-changes
 
 ```text
-error[uncommitted-changes]: .agent-notebook has uncommitted changes
+error[uncommitted-changes]: migration would change files that have uncommitted changes
  |
  = note: .agent-notebook/notes/note.provider-status-codes.md
- = help: commit the notebook first, so that the migration is one diff that `git restore` undoes
+ = help: commit these files first, so that git can undo what the migration changes in them
 ```
 
 ### no-repository
@@ -415,7 +415,16 @@ error[uncommitted-changes]: .agent-notebook has uncommitted changes
 ```text
 error[no-repository]: .agent-notebook is not in a git repository
  |
- = help: commit the notebook first, so that the migration is one diff that `git restore` undoes
+ = help: put the project in a git repository and commit it first, so that git can undo what the migration changes in the committed files
+```
+
+### git-unanswered
+
+```text
+error[git-unanswered]: migration of .agent-notebook did not start because git could not check whether the files the migration changes are committed
+ |
+ = note: fatal: .git/index: index file smaller than expected
+ = help: run `git status` in the project to see what git reports; once it succeeds, run `anb migrate` again
 ```
 
 ### unfinished-migration

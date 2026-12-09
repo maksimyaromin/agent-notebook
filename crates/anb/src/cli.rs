@@ -5,7 +5,7 @@ use crate::catalog;
 use crate::fs_storage::{
     FsStorage, NOTEBOOK_DIR, NOTEBOOK_ENV, personal_root, project_anchor, user_root,
 };
-use crate::git::{self, GitHistory};
+use crate::git::{self, GitHistory, Uncommitted};
 use crate::harness::{self, ClaudeCode, Codex, Directories, Event, Hooks, Moment, Pi, RuleLinks};
 use crate::prompter::Cliclack;
 use crate::report::{
@@ -413,9 +413,27 @@ impl Origin {
     }
 }
 
+/// This program's command line split at its subcommand, the first word that
+/// is neither a global option nor the value of one: the notebook
+/// `--notebook` names, and the words from the subcommand on.
+fn command_line() -> (Option<PathBuf>, Vec<std::ffi::OsString>) {
+    let mut notebook = None;
+    let mut words = std::env::args_os().skip(1);
+    while let Some(word) = words.next() {
+        match word.to_str() {
+            Some("--json") => {}
+            Some("--notebook") => notebook = words.next().map(PathBuf::from),
+            Some(option) if option.starts_with("--notebook=") => {
+                notebook = Some(PathBuf::from(&option["--notebook=".len()..]));
+            }
+            _ => return (notebook, std::iter::once(word).chain(words).collect()),
+        }
+    }
+    (notebook, Vec::new())
+}
+
 /// Whether `error` is a command line of `anb hook` that does not parse,
-/// as opposed to a request for help or the version: the subcommand is the
-/// first word that is neither a global option nor the value of one.
+/// as opposed to a request for help or the version.
 fn is_hook(error: &clap::Error) -> bool {
     use clap::error::ErrorKind;
     if matches!(
@@ -426,18 +444,24 @@ fn is_hook(error: &clap::Error) -> bool {
     ) {
         return false;
     }
-    let mut words = std::env::args_os().skip(1);
-    while let Some(word) = words.next() {
-        match word.to_str() {
-            Some("--json") => {}
-            Some("--notebook") => {
-                words.next();
-            }
-            Some(option) if option.starts_with("--notebook=") => {}
-            subcommand => return subcommand == Some("hook"),
-        }
-    }
-    false
+    command_line().1.first().and_then(|word| word.to_str()) == Some("hook")
+}
+
+/// Whether `words`, from the subcommand on, are the hook command of an
+/// earlier release and ask for neither help nor the version, which clap
+/// answers.
+fn is_earlier_hook(words: &[std::ffi::OsString]) -> bool {
+    let Some(words) = words
+        .iter()
+        .map(|word| word.to_str())
+        .collect::<Option<Vec<&str>>>()
+    else {
+        return false;
+    };
+    let asks_clap = words
+        .iter()
+        .any(|word| matches!(*word, "--help" | "-h" | "--version" | "-V"));
+    !asks_clap && harness::is_earlier_command(&words)
 }
 
 fn notebook_variable() -> Option<std::ffi::OsString> {
@@ -451,6 +475,13 @@ fn notebook_variable() -> Option<std::ffi::OsString> {
 /// harness reports without blocking anything.
 #[must_use]
 pub fn main() -> ExitCode {
+    let (notebook, words) = command_line();
+    if is_earlier_hook(&words) {
+        return run_earlier_hook(&Origin {
+            directory: std::env::current_dir().unwrap_or_default(),
+            notebook,
+        });
+    }
     let cli = match Cli::try_parse() {
         Ok(cli) => cli,
         Err(error) if is_hook(&error) => {
@@ -1389,13 +1420,15 @@ fn run_migrate(start: &Origin, args: &MigrateArgs, json: bool) -> Result<ExitCod
             None => printed,
         }
     };
+    let parts = installed_parts(&location, args.global);
     if args.dry_run {
         let planned = plan(&storage, personal.as_ref())?;
-        return reply(&planned, installed_parts(&location, args.global, true));
+        return reply(&planned, parts.map(|parts| parts.files()));
     }
     let begun = migrate::begun(&storage).map_err(unreadable)?;
     if !begun {
-        undoable(&location, copy.as_ref())?;
+        let rewritten = parts.as_ref().map(setup::Setup::paths).unwrap_or_default();
+        undoable(&location, copy.as_ref(), &rewritten)?;
     }
     let _lock = lock(&location)?;
     if let (Some((path, name)), false) = (&copy, begun) {
@@ -1416,7 +1449,13 @@ fn run_migrate(start: &Origin, args: &MigrateArgs, json: bool) -> Result<ExitCod
     )
     .map_err(|error| unwritable(&location.root, error))?;
     remove_directories(&location.directory, store.as_deref(), &planned);
-    reply(&planned, installed_parts(&location, args.global, false))
+    reply(&planned, parts.and_then(written))
+}
+
+fn written(parts: setup::Setup) -> Result<Vec<SetupFile>, Refusal> {
+    let files = parts.files();
+    parts.write()?;
+    Ok(files)
 }
 
 /// Refuses a migration of a notebook that requires a newer anb, that is
@@ -1449,16 +1488,11 @@ fn ensure_migratable(storage: &FsStorage, location: &NotebookDir) -> Result<(), 
 }
 
 /// The parts 0.10 installed into the repository of the notebook at
-/// `location`, rewritten as `anb setup` writes them; with `dry_run`
-/// written nowhere. The global notebook stands in no repository, so it
-/// has none.
-fn installed_parts(
-    location: &NotebookDir,
-    global: bool,
-    dry_run: bool,
-) -> Result<Vec<SetupFile>, Refusal> {
+/// `location`, rewritten as `anb setup` writes them, planned and written
+/// nowhere. The global notebook stands in no repository, so it has none.
+fn installed_parts(location: &NotebookDir, global: bool) -> Result<setup::Setup, Refusal> {
     if global {
-        return Ok(Vec::new());
+        return Ok(setup::Setup::new(&location.root));
     }
     let home = std::env::var_os("HOME")
         .filter(|home| !home.is_empty())
@@ -1470,7 +1504,7 @@ fn installed_parts(
         claude_config_dir: home.as_deref().map(setup::ConfigDir::recorded),
         home,
     };
-    setup::migration(&site, dry_run)
+    setup::migration(&site)
 }
 
 fn run_setup(start: &Origin, args: &SetupArgs, json: bool) -> Result<ExitCode, Refusal> {
@@ -1657,23 +1691,36 @@ fn remove_directories(notebook: &Path, store: Option<&Path>, planned: &migrate::
 
 /// Refuses a migration that could not be undone: a copy of the global
 /// notebook would be written over an earlier one, or git does not hold
-/// every file of the project's notebook.
-fn undoable(location: &NotebookDir, copy: Option<&(PathBuf, String)>) -> Result<(), Refusal> {
+/// every file of the project's notebook and every file of `rewritten`, the
+/// paths from the repository root that the migration writes beside it.
+fn undoable(
+    location: &NotebookDir,
+    copy: Option<&(PathBuf, String)>,
+    rewritten: &[PathBuf],
+) -> Result<(), Refusal> {
     if let Some((path, name)) = copy {
         if path.exists() {
             return Err(Box::new(Message::CopyExists { copy: name.clone() }));
         }
         return Ok(());
     }
-    match git::uncommitted(&location.root, &location.directory) {
-        None => Err(Box::new(Message::NoRepository {
+    let mut paths = vec![location.directory.clone()];
+    paths.extend_from_slice(rewritten);
+    match git::uncommitted(&location.root, &paths) {
+        Uncommitted::NoRepository => Err(Box::new(Message::NoRepository {
             directory: location.name.clone(),
         })),
-        Some(files) if !files.is_empty() => Err(Box::new(Message::UncommittedChanges {
+        Uncommitted::Unanswered { detail } => Err(Box::new(Message::GitUnanswered {
             directory: location.name.clone(),
-            files,
+            detail,
         })),
-        Some(_) => Ok(()),
+        Uncommitted::Files(files) if !files.is_empty() => {
+            Err(Box::new(Message::UncommittedChanges {
+                directory: location.name.clone(),
+                files,
+            }))
+        }
+        Uncommitted::Files(_) => Ok(()),
     }
 }
 
@@ -1861,16 +1908,7 @@ fn run_hook(start: &Origin, args: &HookArgs) -> ExitCode {
     git::end_by(begun + opening);
     let agent = args.agent;
     let harness = agent.harness();
-    // The input has no size limit. The events of Claude Code and Codex that
-    // anb reads were recorded at 279 to 860 bytes, prompts and patches
-    // included, but a prompt, a patch or the content of a file the agent
-    // writes has no bound of its own, and a limit would drop the first touch
-    // of a large file. The deadline bounds the wait instead.
-    let read = within(opening, || {
-        let mut input = Vec::new();
-        io::stdin().read_to_end(&mut input).map(|_| input)
-    });
-    let Some(Ok(input)) = read else {
+    let Some(input) = hook_input(opening) else {
         return ExitCode::SUCCESS;
     };
     let Some(event) = harness.event(&input) else {
@@ -1891,16 +1929,9 @@ fn run_hook(start: &Origin, args: &HookArgs) -> ExitCode {
     });
     let notebook = match opened {
         Some(Ok(notebook)) => notebook,
-        Some(Err(Unopened::OlderFormat { directory }))
-            if matches!(event.moment, Moment::SessionStart { .. }) =>
-        {
+        Some(Err(Unopened::OlderFormat { directory })) => {
             git::wait_for_calls();
-            let text = catalog::older_format_session(&directory, &update::version()).join("\n");
-            let _ = write!(
-                io::stdout(),
-                "{}",
-                harness.reply(&event.moment, &text, Some(catalog::OLDER_FORMAT_NOTICE))
-            );
+            print_older_format(harness.as_ref(), &event.moment, &directory);
             return ExitCode::SUCCESS;
         }
         _ => {
@@ -1926,6 +1957,74 @@ fn run_hook(start: &Origin, args: &HookArgs) -> ExitCode {
     git::wait_for_calls();
     let _ = write!(io::stdout(), "{printed}");
     ExitCode::SUCCESS
+}
+
+/// `anb hook` without `--agent`, or `anb status --hook`: the hook
+/// command an earlier release's setup wrote, which this release does not
+/// have. Those releases wrote it on session start alone, and their notebook
+/// is format 1, which `anb migrate` rewrites with these entries. So in a
+/// notebook of format 1 it says so at session start, in the reply Claude
+/// Code and Codex both read, and nothing else. Anywhere else it fails
+/// without blocking the session and names the command that rewrites anb's
+/// entries.
+fn run_earlier_hook(start: &Origin) -> ExitCode {
+    let begun = Instant::now();
+    let opening = milliseconds(DEFAULT_DEADLINE_MS);
+    git::end_by(begun + opening);
+    let harness = ClaudeCode;
+    let event = hook_input(opening).and_then(|input| harness.event(&input));
+    let older_format = event.as_ref().and_then(|event| {
+        let origin = Origin {
+            directory: event
+                .directory
+                .clone()
+                .unwrap_or_else(|| start.directory.clone()),
+            notebook: start.notebook.clone(),
+        };
+        match within(opening.saturating_sub(begun.elapsed()), move || {
+            HookNotebook::open(origin)
+        }) {
+            Some(Err(Unopened::OlderFormat { directory })) => Some(directory),
+            _ => None,
+        }
+    });
+    git::wait_for_calls();
+    if let (Some(event), Some(directory)) = (event, older_format) {
+        print_older_format(&harness, &event.moment, &directory);
+        return ExitCode::SUCCESS;
+    }
+    eprintln!("{}", catalog::EARLIER_HOOK_COMMAND);
+    ExitCode::FAILURE
+}
+
+/// The bytes the harness wrote to standard input, read within `deadline`.
+///
+/// The input has no size limit. The events of Claude Code and Codex that
+/// anb reads were recorded at 279 to 860 bytes, prompts and patches
+/// included, but a prompt, a patch or the content of a file the agent
+/// writes has no bound of its own, and a limit would drop the first touch
+/// of a large file. The deadline bounds the wait instead.
+fn hook_input(deadline: Duration) -> Option<Vec<u8>> {
+    let read = within(deadline, || {
+        let mut input = Vec::new();
+        io::stdin().read_to_end(&mut input).map(|_| input)
+    });
+    read?.ok()
+}
+
+/// Prints, at session start, the text and the notice of a notebook of
+/// format 1 at `directory`, in the reply of `harness`; at any other
+/// moment nothing.
+fn print_older_format(harness: &dyn Hooks, moment: &Moment, directory: &str) {
+    if !matches!(moment, Moment::SessionStart { .. }) {
+        return;
+    }
+    let text = catalog::older_format_session(directory, &update::version()).join("\n");
+    let _ = write!(
+        io::stdout(),
+        "{}",
+        harness.reply(moment, &text, Some(catalog::OLDER_FORMAT_NOTICE))
+    );
 }
 
 fn milliseconds(count: u32) -> Duration {

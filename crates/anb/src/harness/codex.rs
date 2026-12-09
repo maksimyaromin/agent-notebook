@@ -4,12 +4,12 @@
 
 use super::agents_md::AGENTS_MD;
 use super::hook_file::HookFile;
-use super::{Change, Event, Harness, Hooks, Moment, block};
+use super::{Change, Event, Harness, Hooks, Moment, Repository, block};
 use anb_core::config::Delivery;
 use anb_core::message::Message;
 use serde::Deserialize;
 use serde_json::json;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 pub struct Codex;
 
@@ -71,7 +71,7 @@ struct ToolInput {
 impl Harness for Codex {
     fn installation(
         &self,
-        repository: &Path,
+        repository: &Repository,
         delivery: &Delivery,
     ) -> Result<Vec<Change>, Box<Message>> {
         Ok(vec![
@@ -80,14 +80,14 @@ impl Harness for Codex {
         ])
     }
 
-    fn removal(&self, repository: &Path) -> Result<Vec<Change>, Box<Message>> {
+    fn removal(&self, repository: &Repository) -> Result<Vec<Change>, Box<Message>> {
         Ok(vec![
             HOOKS.removal(repository)?,
             block::removed(repository, AGENTS_MD)?,
         ])
     }
 
-    fn stale_removal(&self, repository: &Path) -> Result<Vec<Change>, Box<Message>> {
+    fn stale_removal(&self, repository: &Repository) -> Result<Vec<Change>, Box<Message>> {
         Ok(vec![HOOKS.stale_removal(repository)?])
     }
 }

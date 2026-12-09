@@ -2,23 +2,31 @@
 //! `hooks`, then an event name, then a list of matcher groups, each with
 //! its `hooks` handlers.
 
-use super::{After, Change, EarlierEntry, Edit, Part, read};
+use super::{After, Change, EarlierEntry, Edit, Part, Repository};
 use anb_core::config::Delivery;
 use anb_core::message::Message;
 use jsonc_parser::ParseOptions;
 use jsonc_parser::cst::{CstInputValue, CstNode, CstRootNode};
 use serde_json::Value;
 use serde_json::json;
-use std::path::Path;
 
 /// What the command of a hook entry anb wrote begins with: `anb hook` for
 /// this release and 0.10, `anb status --hook` for releases before 0.10.
 /// An entry whose command begins so is anb's, whoever wrote it.
 const OWN_COMMANDS: [&str; 2] = ["anb hook", "anb status --hook"];
 
-/// What the command of an entry this release writes begins with. anb's
-/// entries without it call a command this release does not have.
-const CURRENT_COMMAND: &str = "anb hook --agent ";
+/// Whether `words`, an anb command line from its subcommand on, is the hook
+/// command of an earlier release: `hook` without `--agent`, as 0.10's
+/// setup wrote it, or `status --hook`, as the releases before 0.10 wrote
+/// it. This release has neither command.
+pub(crate) fn is_earlier_command<S: AsRef<str>>(words: &[S]) -> bool {
+    let has = |wanted: fn(&str) -> bool| words.iter().any(|word| wanted(word.as_ref()));
+    match words.first().map(AsRef::as_ref) {
+        Some("hook") => !has(|word| word == "--agent" || word.starts_with("--agent=")),
+        Some("status") => has(|word| word == "--hook"),
+        _ => false,
+    }
+}
 
 /// One harness's file of hook entries.
 pub(super) struct HookFile {
@@ -37,7 +45,7 @@ impl HookFile {
     /// were.
     pub fn installation(
         &self,
-        repository: &Path,
+        repository: &Repository,
         delivery: &Delivery,
     ) -> Result<Change, Box<Message>> {
         let wanted = self.wanted(delivery);
@@ -54,7 +62,7 @@ impl HookFile {
             },
             after,
         };
-        let Some(text) = read(&repository.join(self.file), self.file)? else {
+        let Some(text) = repository.read(self.file)? else {
             if wanted.is_empty() {
                 return Ok(change(Edit::Unchanged, false, After::Same, Vec::new()));
             }
@@ -117,19 +125,19 @@ impl HookFile {
     /// Taking anb's entries out, and each group, event and `hooks` setting
     /// their removal leaves empty; the file too when nothing else is left in
     /// it, since everything in it was anb's.
-    pub fn removal(&self, repository: &Path) -> Result<Change, Box<Message>> {
+    pub fn removal(&self, repository: &Repository) -> Result<Change, Box<Message>> {
         self.removal_of(repository, is_anb)
     }
 
     /// Taking out anb's entries whose command this release does not have,
     /// as [`HookFile::removal`] takes out all of anb's.
-    pub fn stale_removal(&self, repository: &Path) -> Result<Change, Box<Message>> {
+    pub fn stale_removal(&self, repository: &Repository) -> Result<Change, Box<Message>> {
         self.removal_of(repository, is_stale)
     }
 
     fn removal_of(
         &self,
-        repository: &Path,
+        repository: &Repository,
         removed: fn(&str) -> bool,
     ) -> Result<Change, Box<Message>> {
         let unchanged = Change {
@@ -142,7 +150,7 @@ impl HookFile {
             },
             after: After::Same,
         };
-        let Some(text) = read(&repository.join(self.file), self.file)? else {
+        let Some(text) = repository.read(self.file)? else {
             return Ok(unchanged);
         };
         let Ok(root) = CstRootNode::parse(&text, &ParseOptions::default()) else {
@@ -343,5 +351,6 @@ fn is_anb(command: &str) -> bool {
 }
 
 fn is_stale(command: &str) -> bool {
-    is_anb(command) && !command.starts_with(CURRENT_COMMAND)
+    let words: Vec<&str> = command.split_whitespace().skip(1).collect();
+    is_anb(command) && is_earlier_command(&words)
 }

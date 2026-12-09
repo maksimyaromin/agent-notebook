@@ -6,10 +6,11 @@
 //! [`end_by`], kills every git still running then, and waits with
 //! [`wait_for_calls`] until none is left before it exits.
 
+use crate::catalog;
 use anb_core::history::{Commit, History, Removal, Rename};
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-use std::io::{Read as _, Write as _};
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
@@ -121,29 +122,65 @@ pub fn branch(root: &Path) -> Option<String> {
     (!branch.is_empty()).then(|| branch.to_owned())
 }
 
-/// The paths, from the root of the repository at `root`, of the changes
-/// git has not committed under `path`, untracked files included; `None`
-/// when `root` is in no repository.
+/// What git says of the changes it has not committed under some paths.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Uncommitted {
+    /// Their paths from the repository root, untracked files included, in
+    /// the order git lists them.
+    Files(Vec<String>),
+    /// No directory from the root up holds `.git`.
+    NoRepository,
+    /// git did not start, or failed in a repository: `detail` is its first
+    /// error line or why it did not start, `None` when it printed nothing.
+    Unanswered { detail: Option<String> },
+}
+
+/// The changes git has not committed under `paths` in the repository at
+/// `root`. A path is absolute or from `root`. A file name git prints in
+/// bytes that are not UTF-8 is read with each such byte replaced.
 #[must_use]
-pub fn uncommitted(root: &Path, path: &Path) -> Option<Vec<String>> {
-    let bytes = answered(
+pub fn uncommitted(root: &Path, paths: &[PathBuf]) -> Uncommitted {
+    let _call = Call::begin();
+    let end = END.lock().ok().and_then(|end| *end);
+    let ran = ran_by(
         Command::new("git")
             .current_dir(root)
             .args(["status", "--porcelain", "-z", "--untracked-files=all", "--"])
-            .arg(path),
+            .args(paths),
         String::new(),
-    )?;
-    let status = String::from_utf8(bytes).ok()?;
+        end,
+    );
+    let failure = match ran {
+        Ok(bytes) => return Uncommitted::Files(status_paths(&bytes)),
+        Err(_) if !crate::fs_storage::in_repository(root) => return Uncommitted::NoRepository,
+        Err(failure) => failure,
+    };
+    Uncommitted::Unanswered {
+        detail: match failure {
+            Failure::NotStarted(error) => Some(catalog::git_did_not_start(&error.to_string())),
+            Failure::Exited { line } => line,
+            Failure::Late => None,
+        },
+    }
+}
+
+/// The paths of `git status --porcelain -z`: each entry is a code of two
+/// letters, a space and the path, and a rename or a copy is followed by an
+/// entry of the path it came from.
+fn status_paths(bytes: &[u8]) -> Vec<String> {
+    let status = String::from_utf8_lossy(bytes);
     let mut paths = Vec::new();
     let mut entries = status.split('\0').filter(|entry| !entry.is_empty());
     while let Some(entry) = entries.next() {
-        let (code, changed) = entry.split_at_checked(3)?;
+        let Some((code, changed)) = entry.split_at_checked(3) else {
+            continue;
+        };
         paths.push(changed.to_owned());
         if code.starts_with(['R', 'C']) {
             entries.next();
         }
     }
-    Some(paths)
+    paths
 }
 
 /// Whether `branch` is the default branch of the repository at `root`:
@@ -210,42 +247,77 @@ impl Drop for Call {
 /// reading once its own output backs up: sharing a thread with either one
 /// is how the two block forever.
 fn answered_by(command: &mut Command, query: String, end: Option<Instant>) -> Option<Vec<u8>> {
+    ran_by(command, query, end).ok()
+}
+
+/// Why a command [`ran_by`] ran gave no answer.
+enum Failure {
+    /// It did not start, for the system's reason.
+    NotStarted(std::io::Error),
+    /// It exited with an error; `line` is the first line it wrote to
+    /// standard error, `None` when it wrote none.
+    Exited { line: Option<String> },
+    /// The end came before it finished, or before it started.
+    Late,
+}
+
+/// [`answered_by`], with the reason of a command that gave no answer.
+fn ran_by(command: &mut Command, query: String, end: Option<Instant>) -> Result<Vec<u8>, Failure> {
     if end.is_some_and(|end| Instant::now() >= end) {
-        return None;
+        return Err(Failure::Late);
     }
     let mut child = command
         .env("GIT_TERMINAL_PROMPT", "0")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stderr(Stdio::piped())
         .spawn()
-        .ok()?;
-    let mut asking = child.stdin.take()?;
+        .map_err(Failure::NotStarted)?;
+    let pipes = (child.stdin.take(), child.stdout.take(), child.stderr.take());
+    let (Some(mut asking), Some(answering), Some(complaining)) = pipes else {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(Failure::Exited { line: None });
+    };
     std::thread::spawn(move || asking.write_all(query.as_bytes()));
-    let mut answering = child.stdout.take()?;
-    let reader = std::thread::spawn(move || {
-        let mut bytes = Vec::new();
-        let _ = answering.read_to_end(&mut bytes);
-        bytes
-    });
+    let reader = std::thread::spawn(move || read_all(answering));
+    let complaint = std::thread::spawn(move || read_all(complaining));
+    let finished = |status: std::process::ExitStatus| {
+        if status.success() {
+            return Ok(reader.join().unwrap_or_default());
+        }
+        let text = complaint.join().unwrap_or_default();
+        let line = String::from_utf8_lossy(&text)
+            .lines()
+            .map(str::trim)
+            .find(|line| !line.is_empty())
+            .map(str::to_owned);
+        Err(Failure::Exited { line })
+    };
 
     let Some(end) = end else {
-        let status = child.wait().ok()?;
-        return status.success().then(|| reader.join().unwrap_or_default());
+        return match child.wait() {
+            Ok(status) => finished(status),
+            Err(_) => Err(Failure::Exited { line: None }),
+        };
     };
     loop {
         match child.try_wait() {
-            Ok(Some(status)) => {
-                return status.success().then(|| reader.join().unwrap_or_default());
-            }
+            Ok(Some(status)) => return finished(status),
             Ok(None) if Instant::now() < end => std::thread::sleep(POLL),
             _ => {
                 let _ = child.kill();
                 let _ = child.wait();
-                return None;
+                return Err(Failure::Late);
             }
         }
     }
+}
+
+fn read_all(mut pipe: impl std::io::Read) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    let _ = pipe.read_to_end(&mut bytes);
+    bytes
 }
 
 /// The history of the repository at `root`: the production adapter of the

@@ -14,6 +14,8 @@ pub use claude_code::ClaudeCode;
 pub use codex::Codex;
 pub use pi::Pi;
 
+pub(crate) use hook_file::is_earlier_command;
+
 use anb_core::config::Delivery;
 use anb_core::message::Message;
 use std::fs;
@@ -51,7 +53,7 @@ pub type Edits = Vec<(PathBuf, Edit)>;
 
 pub trait Harness {
     /// What installing anb's parts into the harness's files in
-    /// `repository` changes, read from the files and written nowhere: a
+    /// `repository` changes, read from its files and written nowhere: a
     /// hook entry for each moment `delivery` switches on and the
     /// instruction block, in place of the parts anb wrote before.
     /// Everything else in those files stays as it was.
@@ -61,7 +63,7 @@ pub trait Harness {
     /// what it does not own.
     fn installation(
         &self,
-        repository: &Path,
+        repository: &Repository,
         delivery: &Delivery,
     ) -> Result<Vec<Change>, Box<Message>>;
 
@@ -70,7 +72,7 @@ pub trait Harness {
     ///
     /// # Errors
     /// A file that cannot be read, or whose block anb cannot find whole.
-    fn removal(&self, repository: &Path) -> Result<Vec<Change>, Box<Message>>;
+    fn removal(&self, repository: &Repository) -> Result<Vec<Change>, Box<Message>>;
 
     /// What taking out the hook entries an earlier release of anb wrote
     /// changes, whose commands this release does not have; written
@@ -78,7 +80,7 @@ pub trait Harness {
     ///
     /// # Errors
     /// A file that cannot be read.
-    fn stale_removal(&self, _repository: &Path) -> Result<Vec<Change>, Box<Message>> {
+    fn stale_removal(&self, _repository: &Repository) -> Result<Vec<Change>, Box<Message>> {
         Ok(Vec::new())
     }
 
@@ -87,7 +89,10 @@ pub trait Harness {
     /// # Errors
     /// As [`Harness::installation`], and a file that cannot be written.
     fn install(&self, repository: &Path, delivery: &Delivery) -> Result<Edits, Box<Message>> {
-        write(repository, &self.installation(repository, delivery)?)
+        write(
+            repository,
+            &self.installation(&Repository::on_disk(repository), delivery)?,
+        )
     }
 
     /// Writes [`Harness::removal`].
@@ -95,7 +100,7 @@ pub trait Harness {
     /// # Errors
     /// As [`Harness::removal`], and a file that cannot be written.
     fn remove(&self, repository: &Path) -> Result<Edits, Box<Message>> {
-        write(repository, &self.removal(repository)?)
+        write(repository, &self.removal(&Repository::on_disk(repository))?)
     }
 
     /// Which directories of rules a link puts where the harness loads rule
@@ -275,6 +280,74 @@ fn symlink_directory(pointer: &Path, link: &Path) -> std::io::Result<()> {
 #[cfg(windows)]
 fn symlink_directory(pointer: &Path, link: &Path) -> std::io::Result<()> {
     std::os::windows::fs::symlink_dir(pointer, link)
+}
+
+/// A repository's files as a plan reads them: the files on disk, with the
+/// changes `with` laid over them as if they were written.
+pub struct Repository {
+    root: PathBuf,
+    planned: Vec<Change>,
+}
+
+impl Repository {
+    #[must_use]
+    pub fn on_disk(root: &Path) -> Repository {
+        Repository {
+            root: root.to_path_buf(),
+            planned: Vec::new(),
+        }
+    }
+
+    /// These files with `changes` laid over them; a later change to a file
+    /// stands over an earlier one.
+    #[must_use]
+    pub fn with(mut self, changes: &[Change]) -> Repository {
+        self.planned.extend_from_slice(changes);
+        self
+    }
+
+    #[must_use]
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// What the last change laid over `file` leaves there; `None` where no
+    /// change touches the file.
+    fn planned(&self, file: &str) -> Option<&After> {
+        self.planned
+            .iter()
+            .rev()
+            .find(|change| change.file == Path::new(file) && change.after != After::Same)
+            .map(|change| &change.after)
+    }
+
+    /// The text of `file`, a path from the root; `None` when there is
+    /// none.
+    pub(crate) fn read(&self, file: &str) -> Result<Option<String>, Box<Message>> {
+        match self.planned(file) {
+            Some(After::Text(text)) => Ok(Some(text.clone())),
+            Some(After::Deleted | After::Unlinked | After::Link(_)) => Ok(None),
+            Some(After::Same) | None => read(&self.root.join(file), file),
+        }
+    }
+
+    /// Whether anything stands at `file`, a link that points nowhere
+    /// included.
+    pub(crate) fn exists(&self, file: &str) -> bool {
+        match self.planned(file) {
+            Some(After::Deleted | After::Unlinked) => false,
+            Some(After::Text(_) | After::Link(_)) => true,
+            Some(After::Same) | None => fs::symlink_metadata(self.root.join(file)).is_ok(),
+        }
+    }
+
+    pub(crate) fn is_link(&self, file: &str) -> bool {
+        match self.planned(file) {
+            Some(After::Link(_)) => true,
+            Some(_) => false,
+            None => fs::read_link(self.root.join(file)).is_ok(),
+        }
+    }
 }
 
 /// The text of the file at `path`, named `file` in messages; `None` when

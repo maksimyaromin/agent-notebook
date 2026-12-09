@@ -50,11 +50,22 @@ pub fn personal_root(project: &Path, user: &Path) -> Result<PathBuf, StorageErro
 #[must_use]
 pub fn project_anchor(start: &Path) -> &Path {
     for dir in start.ancestors() {
-        if dir.join(NOTEBOOK_DIR).is_dir() || dir.join(".git").exists() {
+        if dir.join(NOTEBOOK_DIR).is_dir() || holds_git(dir) {
             return dir;
         }
     }
     start
+}
+
+/// Whether `start` or a directory above it holds `.git`, the directory of
+/// a repository or the file that points a worktree at one.
+#[must_use]
+pub fn in_repository(start: &Path) -> bool {
+    start.ancestors().any(holds_git)
+}
+
+fn holds_git(dir: &Path) -> bool {
+    dir.join(".git").exists()
 }
 
 /// The user's own notebook root inside `home`: the notebook `--global`

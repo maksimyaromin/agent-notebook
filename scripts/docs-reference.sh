@@ -36,11 +36,12 @@ rendered="documentation/commands.md documentation/messages.md"
 # A page shows the binary's output through three comments, which the site
 # does not draw:
 #
-#   <!-- fixture: shop -->   the page runs in a git repository made from
-#                            scripts/docs-fixtures/shop/, committed by Alice
-#                            Baker; a later fixture comment starts the rest
-#                            of the page again in a fresh copy, with a fresh
-#                            home directory
+#   <!-- fixture: webhook-delivery -->
+#                            the page runs in a git repository made from
+#                            scripts/docs-fixtures/webhook-delivery/,
+#                            committed by Alice Baker; a later fixture
+#                            comment starts the rest of the page again in a
+#                            fresh copy, with a fresh home directory
 #   <!-- run: <command> -->  runs a command there and shows nothing, for a
 #                            step the page tells in words
 #   <!-- output -->          the next fenced block is a transcript: each line
@@ -55,13 +56,14 @@ rendered="documentation/commands.md documentation/messages.md"
 #
 # Two files beside a fixture's directory are optional:
 #
-#   scripts/docs-fixtures/shop.message  the message of the repository's one
-#                                       commit; "Start the shop" without it
-#   scripts/docs-fixtures/shop.steps/   files a step uses that are not part
-#                                       of the repository, such as a patch:
-#                                       a run comment names a copy of this
-#                                       directory as $STEPS, for example
-#                                       git apply "$STEPS/retry-after.patch"
+#   scripts/docs-fixtures/webhook-delivery.message
+#                            the message of the repository's one commit;
+#                            "Start the shop" without it
+#   scripts/docs-fixtures/webhook-delivery.steps/
+#                            files a step uses that are not part of the
+#                            repository, such as a patch: a run comment
+#                            names a copy of this directory as $STEPS, for
+#                            example git apply "$STEPS/retry-after.patch"
 #
 # The repository's commits carry a fixed date, so a commit hash a page shows
 # changes only with the files committed: the version setup writes, the

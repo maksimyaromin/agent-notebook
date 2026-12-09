@@ -11,7 +11,7 @@ use crate::fs_storage::{FsStorage, NOTEBOOK_DIR};
 use crate::git;
 use crate::harness::{
     self, After, AgentsMd, Change, ClaudeCode, Codex, Directories, Edit, Harness, LinkPlace, Part,
-    Pi,
+    Pi, Repository,
 };
 use crate::settings;
 use crate::skill::Skill;
@@ -486,7 +486,9 @@ impl Row {
 }
 
 impl Setup {
-    fn new(root: &Path) -> Setup {
+    /// A setup that changes nothing in the repository at `root`.
+    #[must_use]
+    pub fn new(root: &Path) -> Setup {
         Setup {
             root: root.to_path_buf(),
             found: Vec::new(),
@@ -525,6 +527,20 @@ impl Setup {
                 target: row.target.clone(),
                 facts: row.facts.clone(),
             })
+            .collect()
+    }
+
+    /// Each file inside the repository that the setup writes or removes,
+    /// from the repository root, outside git's own directory.
+    #[must_use]
+    pub fn paths(&self) -> Vec<PathBuf> {
+        self.rows
+            .iter()
+            .flat_map(|row| &row.changes)
+            .filter(|change| change.after != After::Same)
+            .map(|change| &change.file)
+            .filter(|file| file.is_relative() && !file.starts_with(".git"))
+            .cloned()
             .collect()
     }
 
@@ -591,20 +607,23 @@ pub fn changes(site: &Site, plan: &Plan) -> Result<Setup, Box<Message>> {
     let (settings, delivery) = settings_row(site, plan)?;
     setup.push(settings);
     setup.push(gitignore_row(site)?);
-    install(site, plan, &delivery, &mut setup)?;
+    let repository = Repository::on_disk(&site.repository);
+    install(site, &repository, plan, &delivery, &mut setup)?;
     Ok(setup)
 }
 
 /// Adds to `setup` what installing anb's parts for `plan` changes, beside
-/// the notebook's own files, with `delivery` as the settings give it.
+/// the notebook's own files, with `delivery` as the settings give it. The
+/// agents' files are read from `repository`.
 fn install(
     site: &Site,
+    repository: &Repository,
     plan: &Plan,
     delivery: &Delivery,
     setup: &mut Setup,
 ) -> Result<(), Box<Message>> {
     for agent in &plan.agents {
-        let mut changes = agent.harness().installation(&site.repository, delivery)?;
+        let mut changes = agent.harness().installation(repository, delivery)?;
         let rest = changes.split_off(1);
         for change in changes {
             setup.push(Row::of(site, change));
@@ -620,7 +639,7 @@ fn install(
         .iter()
         .filter(|agent| !plan.agents.contains(agent))
     {
-        for change in agent.harness().stale_removal(&site.repository)? {
+        for change in agent.harness().stale_removal(repository)? {
             if change.edit != Edit::Unchanged {
                 setup.push(Row::of(site, change));
             }
@@ -647,6 +666,7 @@ fn install(
 /// A file that cannot be read, or whose block anb cannot find whole.
 pub fn removal(site: &Site, agents: Option<&[Agent]>) -> Result<Setup, Box<Message>> {
     let removed = agents.unwrap_or(&Agent::ALL);
+    let repository = Repository::on_disk(&site.repository);
     let mut kept: Vec<PathBuf> = Vec::new();
     for agent in installed(site)? {
         if removed.contains(&agent) {
@@ -655,7 +675,7 @@ pub fn removal(site: &Site, agents: Option<&[Agent]>) -> Result<Setup, Box<Messa
         kept.extend(
             agent
                 .harness()
-                .removal(&site.repository)?
+                .removal(&repository)?
                 .into_iter()
                 .filter(|change| change.part == Part::Block)
                 .map(|change| change.file),
@@ -664,7 +684,7 @@ pub fn removal(site: &Site, agents: Option<&[Agent]>) -> Result<Setup, Box<Messa
     }
     let mut setup = Setup::new(&site.repository);
     for agent in removed {
-        for change in agent.harness().removal(&site.repository)? {
+        for change in agent.harness().removal(&repository)? {
             if !kept.contains(&change.file) {
                 setup.push(Row::of(site, change));
             }
@@ -895,25 +915,22 @@ pub fn global_removal(site: &Site) -> Setup {
 }
 
 /// For `anb migrate`: anb's parts of 0.10 rewritten as setup writes
-/// them, for the agents that had them, and nothing for any other; with
-/// `dry_run` written nowhere. The notebook's own files are the
-/// migration's to write, so no row names them. No row where 0.10 had
-/// installed nothing.
+/// them, for the agents that had them, and nothing for any other, written
+/// nowhere until [`Setup::write`]. The removal of 0.10's parts is planned
+/// first and the installation reads the repository as that removal leaves
+/// it. The notebook's own files are the migration's to write, so no row
+/// names them. No row where 0.10 had installed nothing.
 ///
 /// # Errors
-/// As [`changes`], and a file that cannot be written.
-pub fn migration(site: &Site, dry_run: bool) -> Result<Vec<SetupFile>, Box<Message>> {
+/// As [`changes`].
+pub fn migration(site: &Site) -> Result<Setup, Box<Message>> {
+    let mut setup = Setup::new(&site.repository);
     let agents = version_0_10::installed(site)?;
     if agents.is_empty() {
-        return Ok(Vec::new());
+        return Ok(setup);
     }
-    let mut cleaned = Vec::new();
-    for change in version_0_10::removal(site)? {
-        if !dry_run {
-            harness::write(&site.repository, std::slice::from_ref(&change))?;
-        }
-        cleaned.push(Row::of(site, change));
-    }
+    let cleanup = version_0_10::removal(site)?;
+    let repository = Repository::on_disk(&site.repository).with(&cleanup);
     let plan = Plan {
         agents,
         level: None,
@@ -934,33 +951,32 @@ pub fn migration(site: &Site, dry_run: bool) -> Result<Vec<SetupFile>, Box<Messa
         &site.name,
     )
     .delivery;
-    let mut setup = Setup::new(&site.repository);
-    install(site, &plan, &delivery, &mut setup)?;
-    for row in cleaned.into_iter().rev() {
-        match setup.rows.iter_mut().find(|later| later.file == row.file) {
-            Some(later) if row.changes.iter().any(|change| change.part == Part::Block) => {
-                later.facts.push(SetupFact::EarlierLineRemoved);
+    install(site, &repository, &plan, &delivery, &mut setup)?;
+    for change in cleanup.into_iter().rev() {
+        let file = site.shown(&change.file);
+        match setup.rows.iter_mut().find(|later| later.file == file) {
+            Some(later) => {
+                if change.part == Part::Block {
+                    later.facts.push(SetupFact::EarlierLineRemoved);
+                }
+                later.changes.insert(0, change);
             }
-            Some(_) => {}
-            None => setup.rows.insert(0, row),
+            None => setup.rows.insert(0, Row::of(site, change)),
         }
     }
-    let files = setup.files();
-    if !dry_run {
-        setup.write()?;
-    }
-    Ok(files)
+    Ok(setup)
 }
 
 /// The agents whose own parts are in the repository: Claude Code's hook
 /// entries, skill or block in its own file, Codex's hook entries, Pi's
 /// extension. The block in `AGENTS.md` names no agent by itself.
 fn installed(site: &Site) -> Result<Vec<Agent>, Box<Message>> {
+    let repository = Repository::on_disk(&site.repository);
     let mut agents = Vec::new();
     for agent in [Agent::ClaudeCode, Agent::Codex, Agent::Pi] {
         let own = agent
             .harness()
-            .removal(&site.repository)?
+            .removal(&repository)?
             .into_iter()
             .any(|change| {
                 change.present

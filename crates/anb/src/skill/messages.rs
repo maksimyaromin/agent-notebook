@@ -480,6 +480,10 @@ fn refusals() -> Vec<Message> {
         Message::NoRepository {
             directory: NOTEBOOK.to_owned(),
         },
+        Message::GitUnanswered {
+            directory: NOTEBOOK.to_owned(),
+            detail: Some("fatal: .git/index: index file smaller than expected".to_owned()),
+        },
         Message::UnfinishedMigration {
             directory: NOTEBOOK.to_owned(),
             journals: vec![".agent-notebook/.migrations.tmp/00000002.json".to_owned()],

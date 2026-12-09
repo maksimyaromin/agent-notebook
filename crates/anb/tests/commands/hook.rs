@@ -679,29 +679,143 @@ mod a_command_line_this_anb_cannot_parse {
 
     #[test]
     fn fails_without_blocking_and_says_which_command_setup_writes() {
-        let output = hooked(&["hook", "--global"]);
+        let output = hooked(&["hook", "--agent", "claude-code", "--bogus"]);
         assert_eq!(output.status.code(), Some(1), "{output:?}");
         assert_eq!(stdout(&output), "");
         assert_eq!(
             stderr(&output).lines().last(),
             Some(
-                "agent-notebook: this anb's setup writes `anb hook --agent <agent>`, not this hook command. Remove an entry written by hand from the agent's settings file. This failure does not block the session."
+                "agent-notebook: this anb's setup writes `anb hook --agent <agent>`, not this hook command. Correct or remove an entry written by hand in the file that holds it; an entry that a newer anb's setup wrote needs that anb or a newer one. This failure does not block the session."
             ),
             "{output:?}"
         );
     }
 
     #[test]
-    fn fails_without_blocking_when_it_names_no_agent() {
-        let output = hooked(&["hook"]);
-        assert_eq!(output.status.code(), Some(1), "{output:?}");
-        assert_eq!(stdout(&output), "");
+    fn a_request_for_help_prints_the_help() {
+        for flag in ["--help", "-h"] {
+            let output = hooked(&["hook", flag]);
+            assert_eq!(output.status.code(), Some(0), "{flag}: {output:?}");
+            assert!(stdout(&output).contains("Usage:"), "{flag}: {output:?}");
+            assert_eq!(stderr(&output), "", "{flag}");
+        }
     }
 
     #[test]
     fn of_another_command_exits_with_2() {
         let output = Repository::new().anb(&["list", "--bogus"]);
         assert_eq!(output.status.code(), Some(2), "{output:?}");
+    }
+}
+
+mod the_hook_command_of_an_earlier_release {
+    use super::*;
+
+    const CODEX_EVENTS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/harness/codex");
+
+    /// A repository whose notebook 0.10 wrote: its settings file
+    /// `config`, and no `config.toml`.
+    fn of_format_1() -> Repository {
+        let repository = Repository::new();
+        fs::remove_file(repository.root().join(".agent-notebook/config.toml")).unwrap();
+        repository.write(".agent-notebook/config", "budget: 2000\n");
+        repository
+    }
+
+    /// The command line `args` run in `repository` on `input`.
+    fn run(repository: &Repository, args: &[&str], input: &[u8]) -> Output {
+        let mut child = repository
+            .command(args)
+            .env_remove("CLAUDE_ENV_FILE")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("the binary runs");
+        child.stdin.take().unwrap().write_all(input).unwrap();
+        child.wait_with_output().unwrap()
+    }
+
+    fn session_start(repository: &Repository) -> Vec<u8> {
+        event(repository, "session-start-startup")
+            .to_string()
+            .into_bytes()
+    }
+
+    /// The reply at session start in a notebook of format 1, after checking
+    /// that the command exited 0: the text for the agent and the line for the
+    /// person.
+    fn replied(output: &Output) -> (String, String) {
+        assert_eq!(output.status.code(), Some(0), "{output:?}");
+        let reply: Value = serde_json::from_slice(&output.stdout).unwrap();
+        (
+            reply["hookSpecificOutput"]["additionalContext"]
+                .as_str()
+                .unwrap()
+                .to_owned(),
+            reply["systemMessage"].as_str().unwrap().to_owned(),
+        )
+    }
+
+    /// Asserts that the command failed without blocking and printed one line
+    /// that names the command that rewrites anb's entries.
+    fn failed_naming_setup(output: &Output) {
+        assert_eq!(output.status.code(), Some(1), "{output:?}");
+        assert_eq!(stdout(output), "");
+        let printed = stderr(output);
+        assert_eq!(printed.lines().count(), 1, "{printed}");
+        assert!(printed.contains("`anb setup`"), "{printed}");
+    }
+
+    #[test]
+    fn at_session_start_in_a_notebook_of_format_1_names_the_migration() {
+        let repository = of_format_1();
+        for args in [&["hook"][..], &["status", "--hook"], &["hook", "--global"]] {
+            let (text, notice) = replied(&run(&repository, args, &session_start(&repository)));
+            assert!(text.contains("`anb migrate --dry-run`"), "{args:?}: {text}");
+            assert!(notice.contains("`anb migrate`"), "{args:?}: {notice}");
+        }
+    }
+
+    #[test]
+    fn reads_a_session_start_of_codex_as_well() {
+        let repository = of_format_1();
+        let mut event: Value = serde_json::from_str(
+            &fs::read_to_string(format!("{CODEX_EVENTS}/session-start-startup.json")).unwrap(),
+        )
+        .unwrap();
+        event["cwd"] = json!(repository.root());
+        let (text, _) = replied(&run(&repository, &["hook"], event.to_string().as_bytes()));
+        assert!(text.contains("`anb migrate --dry-run`"), "{text}");
+    }
+
+    #[test]
+    fn at_a_first_touch_in_a_notebook_of_format_1_prints_nothing() {
+        let repository = of_format_1();
+        let event = touching(&repository, "read", "src/index.ts");
+        let output = run(&repository, &["hook"], event.to_string().as_bytes());
+        assert_eq!(output.status.code(), Some(0), "{output:?}");
+        assert_eq!(stdout(&output), "");
+        assert_eq!(stderr(&output), "");
+    }
+
+    #[test]
+    fn in_a_notebook_of_format_2_fails_without_blocking_and_names_setup() {
+        let repository = with_rules();
+        failed_naming_setup(&run(&repository, &["hook"], &session_start(&repository)));
+    }
+
+    #[test]
+    fn outside_a_notebook_fails_without_blocking_and_names_setup() {
+        let repository = Repository::new();
+        fs::remove_dir_all(repository.root().join(".agent-notebook")).unwrap();
+        failed_naming_setup(&run(&repository, &["hook"], &session_start(&repository)));
+    }
+
+    #[test]
+    fn on_input_that_is_not_an_event_fails_without_blocking_and_names_setup() {
+        let repository = of_format_1();
+        failed_naming_setup(&run(&repository, &["hook"], b"not an event"));
     }
 }
 

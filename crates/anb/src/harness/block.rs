@@ -2,12 +2,11 @@
 //! reads as its instructions, between two marker comments. Everything
 //! outside the markers belongs to whoever else writes the file.
 
-use super::{After, Change, Edit, Part, read};
+use super::{After, Change, Edit, Part, Repository};
 use crate::catalog;
 use anb_core::config::Delivery;
 use anb_core::message::Message;
 use std::ops::Range;
-use std::path::Path;
 
 pub(crate) const BEGIN: &str = "<!-- agent-notebook:begin -->";
 pub(crate) const END: &str = "<!-- agent-notebook:end -->";
@@ -16,7 +15,7 @@ pub(crate) const END: &str = "<!-- agent-notebook:end -->";
 /// `repository` root: in place of the block there, or after the file's
 /// text, or as a new file.
 pub(super) fn written(
-    repository: &Path,
+    repository: &Repository,
     file: &str,
     delivery: &Delivery,
 ) -> Result<Change, Box<Message>> {
@@ -28,7 +27,7 @@ pub(super) fn written(
         part: Part::Block,
         after,
     };
-    let Some(existing) = read(&repository.join(file), file)? else {
+    let Some(existing) = repository.read(file)? else {
         return Ok(change(Edit::Wrote, false, After::Text(block)));
     };
     let found = find(&existing, file)?;
@@ -50,7 +49,7 @@ pub(super) fn written(
 
 /// Taking the block out of `file`, with the blank line [`written()`] put
 /// before a block it added at the end. A file left empty is removed.
-pub(super) fn removed(repository: &Path, file: &str) -> Result<Change, Box<Message>> {
+pub(super) fn removed(repository: &Repository, file: &str) -> Result<Change, Box<Message>> {
     let unchanged = Change {
         file: file.into(),
         edit: Edit::Unchanged,
@@ -58,7 +57,7 @@ pub(super) fn removed(repository: &Path, file: &str) -> Result<Change, Box<Messa
         part: Part::Block,
         after: After::Same,
     };
-    let Some(existing) = read(&repository.join(file), file)? else {
+    let Some(existing) = repository.read(file)? else {
         return Ok(unchanged);
     };
     let Some(range) = find(&existing, file)? else {

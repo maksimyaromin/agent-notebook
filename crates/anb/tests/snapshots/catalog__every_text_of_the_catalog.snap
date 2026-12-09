@@ -189,17 +189,26 @@ error[current-format]: this notebook is format 2 already
  |
  = help: `anb check` checks the notebook
 
-error[uncommitted-changes]: .agent-notebook has uncommitted changes
+error[uncommitted-changes]: migration would change files that have uncommitted changes
  |
  = note: .agent-notebook/tasks/task.low-stock-warning.md
  = note: .agent-notebook/tasks/task.price-every-item.md
  = note: .agent-notebook/notes/note.cart-total.md
  = note: and 2 more files
- = help: commit the notebook first, so that the migration is one diff that `git restore` undoes
+ = help: commit these files first, so that git can undo what the migration changes in them
 
 error[no-repository]: .agent-notebook is not in a git repository
  |
- = help: commit the notebook first, so that the migration is one diff that `git restore` undoes
+ = help: put the project in a git repository and commit it first, so that git can undo what the migration changes in the committed files
+
+error[git-unanswered]: migration of .agent-notebook did not start because git could not check whether the files the migration changes are committed
+ |
+ = note: fatal: .git/index: index file smaller than expected
+ = help: run `git status` in the project to see what git reports; once it succeeds, run `anb migrate` again
+
+error[git-unanswered]: migration of .agent-notebook did not start because git could not check whether the files the migration changes are committed
+ |
+ = help: run `git status` in the project to see what git reports; once it succeeds, run `anb migrate` again
 
 error[unfinished-migration]: .agent-notebook holds a migration of 0.10 that did not finish
  |
@@ -738,7 +747,7 @@ error[duplicate-name]: a record named decision.emails-are-in-english exists
  = note: ~/.agent-notebook/archive/decisions/decision.emails-are-in-english.md
  = help: keep the record where it is
 
-     Summary 19,526 records, 1 binding: 107 errors, 23 warnings
+     Summary 19,526 records, 1 binding: 109 errors, 23 warnings
              6 errors can be fixed with `anb check --fix`
 
        Fixed decision.order-delete-keeps-invoices
@@ -787,8 +796,10 @@ error[shadowed] `/usr/local/bin/anb --version` does not print anb 0.12.0
 error[older-format] this notebook is format 1
 error[older-format] this notebook is format 1
 error[current-format] this notebook is format 2 already
-error[uncommitted-changes] .agent-notebook has uncommitted changes
+error[uncommitted-changes] migration would change files that have uncommitted changes
 error[no-repository] .agent-notebook is not in a git repository
+error[git-unanswered] migration of .agent-notebook did not start because git could not check whether the files the migration changes are committed
+error[git-unanswered] migration of .agent-notebook did not start because git could not check whether the files the migration changes are committed
 error[unfinished-migration] .agent-notebook holds a migration of 0.10 that did not finish
 error[copy-exists] ~/.agent-notebook.format-1 exists already
 error[no-notebook] no notebook here
@@ -877,7 +888,7 @@ error[project-reference] decision.emails-are-in-english refers to 2 records of t
 error[project-reference] 1 record of this project refers to decision.emails-are-in-english
 error[project-reference] 2 records of the global notebook refer to decision.emails-are-in-english
 error[duplicate-name] a record named decision.emails-are-in-english exists
-     Summary 19,526 records, 1 binding: 107 errors, 23 warnings
+     Summary 19,526 records, 1 binding: 109 errors, 23 warnings
              6 errors can be fixed with `anb check --fix`
 
 warning[bad-config]: delivery.rules cannot be "lists"
@@ -1422,7 +1433,9 @@ Check: 1 error. Run `anb check`.
 
 agent-notebook: the notebook could not be read. Run `anb check`.
 
-agent-notebook: this anb's setup writes `anb hook --agent <agent>`, not this hook command. Remove an entry written by hand from the agent's settings file. This failure does not block the session.
+agent-notebook: this anb's setup writes `anb hook --agent <agent>`, not this hook command. Correct or remove an entry written by hand in the file that holds it; an entry that a newer anb's setup wrote needs that anb or a newer one. This failure does not block the session.
+
+agent-notebook: this hook command is from an earlier anb. This anb's entries run `anb hook --agent <agent>`. `anb setup` rewrites anb's entries in the repository's .claude/settings.json and .codex/hooks.json. Remove an entry in any other file by hand from the file that holds it. This failure does not block the session.
 
 agent-notebook: this notebook is format 1; this anb reads format 2, so no record reaches this session
   Leave the files under .agent-notebook/ unchanged and tell the user that the notebook is format 1: migrating it is one commit for the whole team, and every teammate needs anb 0.11.0 or newer after it.

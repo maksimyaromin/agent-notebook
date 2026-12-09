@@ -141,6 +141,14 @@ pub enum Message {
     NoRepository {
         directory: String,
     },
+    /// `anb migrate` could not learn from git whether the files it changes
+    /// beside `directory`, the notebook's directory, are committed: git did
+    /// not start, or failed in a repository. `detail` is git's first error
+    /// line, or why git did not start; `None` when git printed nothing.
+    GitUnanswered {
+        directory: String,
+        detail: Option<String>,
+    },
     /// `anb migrate` found journals of 0.10 migrations that did not finish
     /// in `directory`, the notebook's directory.
     UnfinishedMigration {

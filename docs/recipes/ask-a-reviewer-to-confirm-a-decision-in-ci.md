@@ -68,7 +68,7 @@ Imke Thornapple commits the Retry-After change on a branch and leaves the retry 
 ```text
 $ anb check --output-format github; echo "exit $?"
 ::group::anb check: 1 annotation
-::error file=.agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md,line=7,col=15,endColumn=33,title=anb modified::the bound lines have changed%0Asrc/retry.ts changed in 1 commit since the decision was written: 1e2e93b (Imke Thornapple, 2026-12-01) Honour Retry-After on 429 and 503 responses%0A`git diff 1f033db HEAD -- src/retry.ts` shows the change%0Aif the decision still holds, run `anb bind decision.every-failed-attempt-is-retried-except-a-410 'src/retry.ts#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
+::error file=.agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md,line=7,col=15,endColumn=33,title=anb modified::the bound lines have changed%0Asrc/retry.ts changed in 1 commit since the decision was written: b8d4d6a (Imke Thornapple, 2026-12-01) Honour Retry-After on 429 and 503 responses%0A`git diff 1f033db HEAD -- src/retry.ts` shows the change%0Aif the decision still holds, run `anb bind decision.every-failed-attempt-is-retried-except-a-410 'src/retry.ts#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
 ::endgroup::
 error[modified]: the bound lines have changed
  --> .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md:7:15
@@ -77,7 +77,7 @@ error[modified]: the bound lines have changed
 7 |     checksum: "0084667801219880"
   |               ^^^^^^^^^^^^^^^^^^ no lines in the repository have this checksum
   |
-  = note: src/retry.ts changed in 1 commit since the decision was written: 1e2e93b (Imke Thornapple, 2026-12-01) Honour Retry-After on 429 and 503 responses
+  = note: src/retry.ts changed in 1 commit since the decision was written: b8d4d6a (Imke Thornapple, 2026-12-01) Honour Retry-After on 429 and 503 responses
   = help: `git diff 1f033db HEAD -- src/retry.ts` shows the change
   = help: if the decision still holds, run `anb bind decision.every-failed-attempt-is-retried-except-a-410 'src/retry.ts#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
 

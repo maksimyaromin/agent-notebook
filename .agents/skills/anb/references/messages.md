@@ -5,7 +5,7 @@ Every diagnostic and refusal anb prints, drawn with example values. The `help` l
 ## Contents
 
 - Diagnostics: no-frontmatter, bad-frontmatter, bad-name, duplicate-name, missing-field, bad-value, misplaced-field, unknown-field, missing-record, missing-mention, missing-link, local-reference, cycle, superseded, superseded-twice, bad-binding, rule-with-lines, no-checksum, moved, modified, deleted, rules-over-limit, shared-branch, bad-config, version-too-old, skill-differs, setup-differs
-- Refusals: no-notebook, older-format, newer-format, version-too-old, no-consent, unknown-install, unsupported-update, update-failed, shadowed, current-format, uncommitted-changes, no-repository, unfinished-migration, copy-exists, unreadable, unwritable, not-managed, unclosed-block, no-claude-code, not-claude-config-dir, no-links, no-author, no-record, duplicate-name, no-task, ambiguous-task, closed-task, archived, not-archived, local-reference, project-reference, not-a-task, no-outcome, no-paths, undeclared-field, bad-value, bad-name, no-path, no-match, outside, bad-range, ambiguous-lines, not-text, rule-with-lines, bad-binding, ambiguous-binding, no-binding
+- Refusals: no-notebook, older-format, newer-format, version-too-old, no-consent, unknown-install, unsupported-update, update-failed, shadowed, current-format, uncommitted-changes, no-repository, git-unanswered, unfinished-migration, copy-exists, unreadable, unwritable, not-managed, unclosed-block, no-claude-code, not-claude-config-dir, no-links, no-author, no-record, duplicate-name, no-task, ambiguous-task, closed-task, archived, not-archived, local-reference, project-reference, not-a-task, no-outcome, no-paths, undeclared-field, bad-value, bad-name, no-path, no-match, outside, bad-range, ambiguous-lines, not-text, rule-with-lines, bad-binding, ambiguous-binding, no-binding
 
 ## Diagnostics
 
@@ -406,10 +406,10 @@ error[current-format]: this notebook is format 2 already
 ### uncommitted-changes
 
 ```text
-error[uncommitted-changes]: .agent-notebook has uncommitted changes
+error[uncommitted-changes]: migration would change files that have uncommitted changes
  |
  = note: .agent-notebook/notes/note.provider-status-codes.md
- = help: commit the notebook first, so that the migration is one diff that `git restore` undoes
+ = help: commit these files first, so that git can undo what the migration changes in them
 ```
 
 ### no-repository
@@ -417,7 +417,16 @@ error[uncommitted-changes]: .agent-notebook has uncommitted changes
 ```text
 error[no-repository]: .agent-notebook is not in a git repository
  |
- = help: commit the notebook first, so that the migration is one diff that `git restore` undoes
+ = help: put the project in a git repository and commit it first, so that git can undo what the migration changes in the committed files
+```
+
+### git-unanswered
+
+```text
+error[git-unanswered]: migration of .agent-notebook did not start because git could not check whether the files the migration changes are committed
+ |
+ = note: fatal: .git/index: index file smaller than expected
+ = help: run `git status` in the project to see what git reports; once it succeeds, run `anb migrate` again
 ```
 
 ### unfinished-migration

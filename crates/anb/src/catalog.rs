@@ -164,7 +164,10 @@ pub const UNREADABLE_NOTEBOOK: &str =
     "agent-notebook: the notebook could not be read. Run `anb check`.";
 /// The line on standard error after clap's own error, when `anb hook` is
 /// run with arguments it cannot parse.
-pub const UNKNOWN_HOOK_COMMAND: &str = "agent-notebook: this anb's setup writes `anb hook --agent <agent>`, not this hook command. Remove an entry written by hand from the agent's settings file. This failure does not block the session.";
+pub const UNKNOWN_HOOK_COMMAND: &str = "agent-notebook: this anb's setup writes `anb hook --agent <agent>`, not this hook command. Correct or remove an entry written by hand in the file that holds it; an entry that a newer anb's setup wrote needs that anb or a newer one. This failure does not block the session.";
+/// The one line on standard error of an earlier release's hook command
+/// outside a notebook of format 1.
+pub const EARLIER_HOOK_COMMAND: &str = "agent-notebook: this hook command is from an earlier anb. This anb's entries run `anb hook --agent <agent>`. `anb setup` rewrites anb's entries in the repository's .claude/settings.json and .codex/hooks.json. Remove an entry in any other file by hand from the file that holds it. This failure does not block the session.";
 
 pub const CONTEXT_PATHS_HELP: &str = "Print the rules and decisions bound to these files instead";
 pub const CONTEXT_PROMPT_HELP: &str =
@@ -306,14 +309,18 @@ pub fn text(message: &Message) -> Text {
             Text::new(format!("this notebook is format {format} already"))
                 .help("`anb check` checks the notebook")
         }
-        Message::UncommittedChanges { directory, files } => {
-            let mut text =
-                Text::new(format!("{directory} has uncommitted changes")).help(MIGRATE_UNDO);
+        Message::UncommittedChanges { files, .. } => {
+            let mut text = Text::new("migration would change files that have uncommitted changes").help(UNCOMMITTED_HELP);
             text.notes = listed(files.iter().cloned(), files.len(), "file", "files");
             text
         }
         Message::NoRepository { directory } => {
-            Text::new(format!("{directory} is not in a git repository")).help(MIGRATE_UNDO)
+            Text::new(format!("{directory} is not in a git repository")).help(NO_REPOSITORY_HELP)
+        }
+        Message::GitUnanswered { directory, detail } => {
+            let mut text = Text::new(format!("migration of {directory} did not start because git could not check whether the files the migration changes are committed")).help(GIT_UNANSWERED_HELP);
+            text.notes = detail.iter().cloned().collect();
+            text
         }
         Message::UnfinishedMigration { directory, journals } => {
             let mut text = Text::new(format!(
@@ -1713,9 +1720,22 @@ pub fn listed_count(printed: usize, left_out: usize, record_type: Option<Type>) 
     format!("{printed}, {} more: pass --limit", number(left_out))
 }
 
-/// The help of a migration refused because git could not undo it.
-const MIGRATE_UNDO: &str =
-    "commit the notebook first, so that the migration is one diff that `git restore` undoes";
+/// The help of a migration refused for uncommitted changes.
+const UNCOMMITTED_HELP: &str =
+    "commit these files first, so that git can undo what the migration changes in them";
+
+/// The help of a migration refused because git gave no answer.
+const GIT_UNANSWERED_HELP: &str = "run `git status` in the project to see what git reports; once it succeeds, run `anb migrate` again";
+
+/// The `detail` of `git-unanswered` when git did not start, with the
+/// system's `reason` as it gave it.
+#[must_use]
+pub fn git_did_not_start(reason: &str) -> String {
+    format!("git did not start: {reason}")
+}
+
+/// The help of a refusal outside a git repository.
+const NO_REPOSITORY_HELP: &str = "put the project in a git repository and commit it first, so that git can undo what the migration changes in the committed files";
 
 /// The help of a move refused for references that would break.
 const MOVE_REFERENCES: &str = "move those records in the same command, or remove the references";

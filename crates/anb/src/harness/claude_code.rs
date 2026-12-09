@@ -5,8 +5,8 @@
 use super::agents_md::AGENTS_MD;
 use super::hook_file::HookFile;
 use super::{
-    After, Change, Directories, Edit, Event, Harness, Hooks, LinkPlace, Moment, Part, RuleLinks,
-    block, normalize,
+    After, Change, Directories, Edit, Event, Harness, Hooks, LinkPlace, Moment, Part, Repository,
+    RuleLinks, block, normalize,
 };
 use crate::fs_storage::NOTEBOOK_DIR;
 use anb_core::config::Delivery;
@@ -64,7 +64,7 @@ struct ToolInput {
 impl Harness for ClaudeCode {
     fn installation(
         &self,
-        repository: &Path,
+        repository: &Repository,
         delivery: &Delivery,
     ) -> Result<Vec<Change>, Box<Message>> {
         let mut changes = vec![HOOKS.installation(repository, delivery)?];
@@ -82,14 +82,14 @@ impl Harness for ClaudeCode {
         Ok(changes)
     }
 
-    fn removal(&self, repository: &Path) -> Result<Vec<Change>, Box<Message>> {
+    fn removal(&self, repository: &Repository) -> Result<Vec<Change>, Box<Message>> {
         Ok(vec![
             HOOKS.removal(repository)?,
             block::removed(repository, instructions(repository).block)?,
         ])
     }
 
-    fn stale_removal(&self, repository: &Path) -> Result<Vec<Change>, Box<Message>> {
+    fn stale_removal(&self, repository: &Repository) -> Result<Vec<Change>, Box<Message>> {
         Ok(vec![HOOKS.stale_removal(repository)?])
     }
 
@@ -344,13 +344,10 @@ struct Instructions {
 /// Claude Code reads that instead. Claude Code reads `AGENTS.md` itself
 /// only when no `CLAUDE.md` exists, so a `CLAUDE.md` written beside it
 /// would hide the team's `AGENTS.md` from Claude Code.
-fn instructions(repository: &Path) -> Instructions {
-    let agents_md = repository.join(AGENTS_MD);
-    let found = CLAUDE_MD
-        .into_iter()
-        .find(|file| fs::symlink_metadata(repository.join(file)).is_ok());
+fn instructions(repository: &Repository) -> Instructions {
+    let found = CLAUDE_MD.into_iter().find(|file| repository.exists(file));
     match found {
-        Some(file) if imports_agents_md(&repository.join(file), &agents_md) => Instructions {
+        Some(file) if imports_agents_md(repository, file) => Instructions {
             block: AGENTS_MD,
             importing: Some(file),
         },
@@ -358,7 +355,7 @@ fn instructions(repository: &Path) -> Instructions {
             block: file,
             importing: None,
         },
-        None if agents_md.exists() => Instructions {
+        None if !matches!(repository.read(AGENTS_MD), Ok(None)) => Instructions {
             block: AGENTS_MD,
             importing: None,
         },
@@ -369,20 +366,22 @@ fn instructions(repository: &Path) -> Instructions {
     }
 }
 
-/// Whether the `CLAUDE.md` at `path` imports `agents_md` with an `@`
+/// Whether the `CLAUDE.md` at `file` imports `AGENTS.md` with an `@`
 /// path or is a link to it. Claude Code skips an import inside a code span or
 /// a fenced code block, and reads a path relative to the importing file.
-fn imports_agents_md(path: &Path, agents_md: &Path) -> bool {
-    if fs::read_link(path).is_ok() {
+fn imports_agents_md(repository: &Repository, file: &str) -> bool {
+    let path = repository.root().join(file);
+    let agents_md = repository.root().join(AGENTS_MD);
+    if repository.is_link(file) {
         return matches!(
             (path.canonicalize(), agents_md.canonicalize()),
             (Ok(linked), Ok(agents_md)) if linked == agents_md
         );
     }
-    let Ok(text) = fs::read_to_string(path) else {
+    let Ok(Some(text)) = repository.read(file) else {
         return false;
     };
-    let directory = path.parent().unwrap_or(path);
+    let directory = path.parent().unwrap_or(&path);
     let mut fenced = false;
     for line in text.lines() {
         let trimmed = line.trim_start();
@@ -401,7 +400,7 @@ fn imports_agents_md(path: &Path, agents_md: &Path) -> bool {
         });
         if imports
             .into_iter()
-            .any(|import| normalize(&directory.join(import)) == normalize(agents_md))
+            .any(|import| normalize(&directory.join(import)) == normalize(&agents_md))
         {
             return true;
         }

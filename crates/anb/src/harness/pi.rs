@@ -3,12 +3,12 @@
 //! prints back to Pi, and the instruction block in `AGENTS.md`.
 
 use super::agents_md::AGENTS_MD;
-use super::{After, Change, Edit, Event, Harness, Hooks, Moment, Part, block, read};
+use super::{After, Change, Edit, Event, Harness, Hooks, Moment, Part, Repository, block};
 use anb_core::config::Delivery;
 use anb_core::message::Message;
 use serde::Deserialize;
 use serde_json::json;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 pub struct Pi;
 
@@ -41,7 +41,7 @@ struct ToolInput {
 impl Harness for Pi {
     fn installation(
         &self,
-        repository: &Path,
+        repository: &Repository,
         delivery: &Delivery,
     ) -> Result<Vec<Change>, Box<Message>> {
         Ok(vec![
@@ -50,7 +50,7 @@ impl Harness for Pi {
         ])
     }
 
-    fn removal(&self, repository: &Path) -> Result<Vec<Change>, Box<Message>> {
+    fn removal(&self, repository: &Repository) -> Result<Vec<Change>, Box<Message>> {
         Ok(vec![
             extension_removal(repository)?,
             block::removed(repository, AGENTS_MD)?,
@@ -61,7 +61,10 @@ impl Harness for Pi {
 /// The extension passes every event on, and `anb hook` honours the
 /// moments `delivery` switches off, so one text serves every setting but
 /// the one that switches all of them off.
-fn extension_installation(repository: &Path, delivery: &Delivery) -> Result<Change, Box<Message>> {
+fn extension_installation(
+    repository: &Repository,
+    delivery: &Delivery,
+) -> Result<Change, Box<Message>> {
     if !(delivery.session_start || delivery.first_touch || delivery.prompt) {
         return extension_removal(repository);
     }
@@ -72,7 +75,7 @@ fn extension_installation(repository: &Path, delivery: &Delivery) -> Result<Chan
         part: Part::File,
         after,
     };
-    match read(&repository.join(EXTENSION), EXTENSION)? {
+    match repository.read(EXTENSION)? {
         Some(text) if text == TEXT => Ok(change(Edit::Unchanged, true, After::Same)),
         Some(text) if !text.starts_with(MARK) => Err(Box::new(Message::NotManaged {
             file: EXTENSION.to_owned(),
@@ -86,9 +89,10 @@ fn extension_installation(repository: &Path, delivery: &Delivery) -> Result<Chan
     }
 }
 
-fn extension_removal(repository: &Path) -> Result<Change, Box<Message>> {
-    let ours =
-        read(&repository.join(EXTENSION), EXTENSION)?.is_some_and(|text| text.starts_with(MARK));
+fn extension_removal(repository: &Repository) -> Result<Change, Box<Message>> {
+    let ours = repository
+        .read(EXTENSION)?
+        .is_some_and(|text| text.starts_with(MARK));
     Ok(Change {
         file: EXTENSION.into(),
         edit: if ours { Edit::Removed } else { Edit::Unchanged },

@@ -61,6 +61,148 @@ created: 2026-11-19
 Two parsers disagreed on a fence.
 ";
 
+/// 0.10's line between its markers, as 0.10's setup set it into an
+/// instruction file.
+const LINE_OF_0_10: &str =
+    "<!-- anb:begin -->Project working memory lives in .agent-notebook/.<!-- anb:end -->\n";
+
+/// The project settings of Claude Code with the one hook entry 0.10's setup
+/// wrote.
+const CLAUDE_SETTINGS_OF_0_10: &str = "{\n  \"hooks\": {\n    \"SessionStart\": [ { \"hooks\": [ { \"type\": \"command\", \"command\": \"anb hook\", \"timeout\": 15 } ] } ]\n  }\n}\n";
+
+/// A committed notebook of format 1 beside what 0.10's setup installed
+/// for Claude Code: its hook entry, a `CLAUDE.md` that holds only its line,
+/// and `agents_md` as `AGENTS.md`.
+fn installed_by_0_10(agents_md: &str) -> Repository {
+    let repository = format_1(&[("tasks/task.parse-the-fences.md", OPEN_TASK)]);
+    repository.write("CLAUDE.md", LINE_OF_0_10);
+    repository.write("AGENTS.md", agents_md);
+    repository.write(".claude/settings.json", CLAUDE_SETTINGS_OF_0_10);
+    repository.commit("Alice Baker", "2026-11-19", "the setup of 0.10");
+    repository
+}
+
+/// The installed parts a migration's JSON reply lists.
+fn parts(output: &Output) -> serde_json::Value {
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    let reply: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    reply["parts"].clone()
+}
+
+mod beside_the_setup_of_0_10 {
+    use super::*;
+
+    const TEAM_TEXT: &str = "# Gift cards\n\nRun the tests before a push.\n";
+
+    #[test]
+    fn the_dry_run_lists_the_files_the_run_changes() {
+        let repository = installed_by_0_10(&format!("{TEAM_TEXT}\n{LINE_OF_0_10}"));
+        let planned = parts(&repository.anb(&["--json", "migrate", "--dry-run"]));
+        let done = parts(&repository.anb(&["--json", "migrate"]));
+        assert_eq!(planned, done);
+    }
+
+    #[test]
+    fn a_claude_md_that_held_only_the_line_goes_and_agents_md_takes_the_block() {
+        let repository = installed_by_0_10(&format!("{TEAM_TEXT}\n{LINE_OF_0_10}"));
+        let migrated = repository.anb(&["migrate"]);
+        assert_eq!(migrated.status.code(), Some(0), "{migrated:?}");
+        assert!(!repository.exists("CLAUDE.md"));
+        let agents_md = repository.read("AGENTS.md");
+        assert!(agents_md.starts_with(TEAM_TEXT), "{agents_md}");
+        assert!(
+            agents_md.contains("<!-- agent-notebook:begin -->"),
+            "{agents_md}"
+        );
+        assert!(!agents_md.contains("anb:begin"), "{agents_md}");
+    }
+
+    #[test]
+    fn an_uncommitted_edit_of_a_file_the_migration_rewrites_refuses_it_and_writes_nothing() {
+        let repository = installed_by_0_10(&format!("{TEAM_TEXT}\n{LINE_OF_0_10}"));
+        let edited = format!("{TEAM_TEXT}Deploy on Fridays only.\n\n{LINE_OF_0_10}");
+        repository.write("AGENTS.md", &edited);
+        let refused = repository.anb(&["migrate"]);
+        assert_eq!(refused.status.code(), Some(2), "{refused:?}");
+        assert!(stderr(&refused).starts_with("error[uncommitted-changes]"));
+        assert!(
+            stderr(&refused).contains(" = note: AGENTS.md\n"),
+            "{refused:?}"
+        );
+        assert_eq!(repository.read("AGENTS.md"), edited);
+        assert!(!repository.exists(".agent-notebook/config.toml"));
+    }
+
+    #[test]
+    fn the_refusal_names_the_uncommitted_files_in_the_order_git_lists_them() {
+        let repository = installed_by_0_10(&format!("{TEAM_TEXT}\n{LINE_OF_0_10}"));
+        repository.write(
+            "AGENTS.md",
+            &format!("{TEAM_TEXT}Deploy on Fridays only.\n\n{LINE_OF_0_10}"),
+        );
+        repository.write(".claude/settings.json", "{}\n");
+        repository.write(
+            ".agent-notebook/tasks/task.parse-the-fences.md",
+            &OPEN_TASK.replace("priority: 2", "priority: 1"),
+        );
+        let refused = repository.anb(&["migrate"]);
+        assert_eq!(refused.status.code(), Some(2), "{refused:?}");
+        assert_eq!(
+            stderr(&refused),
+            "error[uncommitted-changes]: migration would change files that have uncommitted changes
+ |
+ = note: .agent-notebook/tasks/task.parse-the-fences.md
+ = note: .claude/settings.json
+ = note: AGENTS.md
+ = help: commit these files first, so that git can undo what the migration changes in them
+"
+        );
+    }
+
+    #[test]
+    fn an_uncommitted_file_the_migration_does_not_touch_lets_it_run() {
+        let repository = installed_by_0_10(&format!("{TEAM_TEXT}\n{LINE_OF_0_10}"));
+        repository.write("src/app.ts", "export const app = 1;\n");
+        let migrated = repository.anb(&["migrate"]);
+        assert_eq!(migrated.status.code(), Some(0), "{migrated:?}");
+    }
+
+    #[test]
+    fn a_dry_run_beside_an_uncommitted_edit_runs_and_writes_nothing() {
+        let repository = installed_by_0_10(&format!("{TEAM_TEXT}\n{LINE_OF_0_10}"));
+        let edited = format!("{TEAM_TEXT}Deploy on Fridays only.\n\n{LINE_OF_0_10}");
+        repository.write("AGENTS.md", &edited);
+        let planned = repository.anb(&["migrate", "--dry-run"]);
+        assert_eq!(planned.status.code(), Some(0), "{planned:?}");
+        assert_eq!(
+            repository.git(&["status", "--porcelain", "--untracked-files=all"]),
+            " M AGENTS.md\n"
+        );
+    }
+
+    #[test]
+    fn where_agents_md_also_held_only_the_line_both_runs_write_claude_md() {
+        let repository = installed_by_0_10(LINE_OF_0_10);
+        let file_of = |parts: &serde_json::Value, file: &str| {
+            parts
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|part| part["file"] == file)
+                .map(|part| part["action"].clone())
+        };
+        let planned = parts(&repository.anb(&["--json", "migrate", "--dry-run"]));
+        assert_eq!(file_of(&planned, "CLAUDE.md"), Some("wrote".into()));
+        let done = parts(&repository.anb(&["--json", "migrate"]));
+        assert_eq!(file_of(&done, "CLAUDE.md"), Some("wrote".into()));
+        assert!(
+            repository
+                .read("CLAUDE.md")
+                .contains("<!-- agent-notebook:begin -->")
+        );
+    }
+}
+
 #[test]
 fn migrates_a_committed_notebook_and_counts_its_records_by_place_and_type() {
     let repository = format_1(&[
@@ -224,7 +366,7 @@ fn refuses_a_notebook_with_uncommitted_changes_and_writes_nothing() {
     let refused = repository.anb(&["migrate"]);
     assert_eq!(
         refusal(&refused),
-        "error[uncommitted-changes]: .agent-notebook has uncommitted changes"
+        "error[uncommitted-changes]: migration would change files that have uncommitted changes"
     );
     assert_eq!(
         repository.read(".agent-notebook/tasks/task.parse-the-fences.md"),
@@ -239,9 +381,133 @@ fn refuses_a_notebook_outside_a_git_repository() {
     fs::remove_dir_all(repository.root().join(".git")).unwrap();
     let refused = repository.anb(&["migrate"]);
     assert_eq!(
-        refusal(&refused),
-        "error[no-repository]: .agent-notebook is not in a git repository"
+        stderr(&refused),
+        "error[no-repository]: .agent-notebook is not in a git repository
+ |
+ = help: put the project in a git repository and commit it first, so that git can undo what the migration changes in the committed files
+"
     );
+    assert_eq!(refused.status.code(), Some(2), "{refused:?}");
+}
+
+/// Every file under the notebook of `repository` with its bytes.
+fn notebook_files(repository: &Repository) -> Vec<(std::path::PathBuf, Vec<u8>)> {
+    let mut files = Vec::new();
+    let mut directories = vec![repository.root().join(".agent-notebook")];
+    while let Some(directory) = directories.pop() {
+        for entry in fs::read_dir(directory).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                directories.push(path);
+            } else {
+                let bytes = fs::read(&path).unwrap();
+                files.push((path, bytes));
+            }
+        }
+    }
+    files.sort();
+    files
+}
+
+/// The JSON refusal of `anb --json migrate`, after checking that it exited 2.
+fn json_refusal(output: &Output) -> serde_json::Value {
+    assert_eq!(output.status.code(), Some(2), "{output:?}");
+    serde_json::from_slice(&output.stdout).unwrap()
+}
+
+mod where_git_gives_no_answer {
+    use super::*;
+
+    #[test]
+    fn a_git_that_cannot_start_refuses_the_migration_and_nothing_is_written() {
+        let repository = format_1(&[("tasks/task.parse-the-fences.md", OPEN_TASK)]);
+        let before = notebook_files(&repository);
+        let no_programs = TempDir::new().unwrap();
+        let refused = repository
+            .command(&["--json", "migrate"])
+            .env("PATH", no_programs.path())
+            .output()
+            .unwrap();
+        let refusal = json_refusal(&refused);
+        assert_eq!(refusal["code"], "git-unanswered");
+        assert!(
+            refusal["detail"]
+                .as_str()
+                .is_some_and(|detail| detail.starts_with("git did not start: ")),
+            "{refusal}"
+        );
+        assert_eq!(notebook_files(&repository), before);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_git_that_fails_without_a_line_gets_a_refusal_without_a_note() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let repository = format_1(&[("tasks/task.parse-the-fences.md", OPEN_TASK)]);
+        let programs = TempDir::new().unwrap();
+        let git = programs.path().join("git");
+        fs::write(&git, "#!/bin/sh\nexit 1\n").unwrap();
+        fs::set_permissions(&git, fs::Permissions::from_mode(0o755)).unwrap();
+        let refused = repository
+            .command(&["migrate"])
+            .env("PATH", programs.path())
+            .output()
+            .unwrap();
+        assert_eq!(refused.status.code(), Some(2), "{refused:?}");
+        assert!(
+            stderr(&refused).starts_with("error[git-unanswered]"),
+            "{refused:?}"
+        );
+        assert!(!stderr(&refused).contains(" = note:"), "{refused:?}");
+        let refusal = json_refusal(
+            &repository
+                .command(&["--json", "migrate"])
+                .env("PATH", programs.path())
+                .output()
+                .unwrap(),
+        );
+        assert_eq!(refusal["detail"], serde_json::Value::Null);
+    }
+
+    #[test]
+    fn a_repository_git_refuses_to_read_refuses_the_migration_with_git_s_line() {
+        let repository = format_1(&[("tasks/task.parse-the-fences.md", OPEN_TASK)]);
+        fs::write(repository.root().join(".git/index"), b"not an index").unwrap();
+        let before = notebook_files(&repository);
+        let refusal = json_refusal(&repository.anb(&["--json", "migrate"]));
+        assert_eq!(refusal["code"], "git-unanswered");
+        assert!(
+            refusal["detail"]
+                .as_str()
+                .is_some_and(|detail| !detail.is_empty()),
+            "{refusal}"
+        );
+        assert_eq!(notebook_files(&repository), before);
+    }
+
+    #[test]
+    fn a_project_with_no_git_directory_is_outside_a_repository() {
+        let repository = format_1(&[("tasks/task.parse-the-fences.md", OPEN_TASK)]);
+        fs::remove_dir_all(repository.root().join(".git")).unwrap();
+        let refusal = json_refusal(&repository.anb(&["--json", "migrate"]));
+        assert_eq!(refusal["code"], "no-repository");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_file_name_that_is_not_utf_8_counts_as_an_uncommitted_file() {
+        use std::os::unix::ffi::OsStrExt as _;
+        let repository = format_1(&[("tasks/task.parse-the-fences.md", OPEN_TASK)]);
+        let name = std::ffi::OsStr::from_bytes(b"notes/caf\xe9.md");
+        fs::write(
+            repository.root().join(".agent-notebook").join(name),
+            "Café.\n",
+        )
+        .unwrap();
+        let refusal = json_refusal(&repository.anb(&["--json", "migrate"]));
+        assert_eq!(refusal["code"], "uncommitted-changes");
+        assert_eq!(refusal["files"].as_array().unwrap().len(), 1, "{refusal}");
+    }
 }
 
 #[test]

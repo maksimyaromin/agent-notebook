@@ -4,7 +4,7 @@
 //! and two skills marked `managed-by: anb`.
 
 use super::{Agent, Site, managed_skill};
-use crate::harness::{After, Change, Edit, Part};
+use crate::harness::{After, Change, Edit, Part, Repository};
 use std::path::Path;
 
 const BEGIN: &str = "<!-- anb:begin -->";
@@ -38,10 +38,11 @@ pub(super) fn installed(site: &Site) -> Result<Vec<Agent>, Box<anb_core::message
             .read(Path::new(file))?
             .is_some_and(|text| text.contains(BEGIN)))
     };
+    let repository = Repository::on_disk(&site.repository);
     let hooks = |agent: Agent| -> Result<bool, Box<anb_core::message::Message>> {
         Ok(agent
             .harness()
-            .removal(&site.repository)?
+            .removal(&repository)?
             .first()
             .is_some_and(|change| change.present))
     };
