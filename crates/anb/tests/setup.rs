@@ -2103,6 +2103,34 @@ mod check_with_json {
     }
 }
 
+mod a_new_notebook_named_by_a_path_through_a_link {
+    use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn is_named_from_the_repository_root() {
+        let repository = Repository::new();
+        let elsewhere = TempDir::new().unwrap();
+        let link = elsewhere.path().join("shop");
+        std::os::unix::fs::symlink(repository.root(), &link).unwrap();
+        let output = repository
+            .command(&["setup", "--agent", "none", "--ci", "none"])
+            .env("ANB_NOTEBOOK", link.join(".agent-notebook"))
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(0), "{output:?}");
+        assert_eq!(
+            stdout(&output),
+            format!(
+                "       Wrote .agent-notebook/config.toml
+             min-version = \"{VERSION}\"
+       Wrote .agent-notebook/.gitignore
+"
+            )
+        );
+    }
+}
+
 mod a_project_inside_the_home_directory {
     use super::*;
 

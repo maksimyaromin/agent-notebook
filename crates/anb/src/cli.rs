@@ -697,11 +697,27 @@ fn find_notebook(start: &Origin, global: bool) -> Result<NotebookDir, Refusal> {
 /// `directory` as messages name it: from the repository root when it is
 /// inside the repository, else whole.
 fn relative_name(root: &Path, directory: &Path) -> String {
-    let canonical = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
-    let directory = canonical(directory);
-    match directory.strip_prefix(canonical(root)) {
+    match existing_canonical(directory).strip_prefix(existing_canonical(root)) {
         Ok(relative) => relative.display().to_string(),
-        Err(_) => directory.display().to_string(),
+        Err(_) => directory
+            .canonicalize()
+            .unwrap_or_else(|_| directory.to_path_buf())
+            .display()
+            .to_string(),
+    }
+}
+
+/// `path` canonical up to the last directory that exists, with the names
+/// below it as given: a notebook setup has not created yet compares with
+/// its repository by the same form of path. On Windows that form expands
+/// a short name such as `RUNNER~1` the working directory may hold.
+fn existing_canonical(path: &Path) -> PathBuf {
+    if let Ok(canonical) = path.canonicalize() {
+        return canonical;
+    }
+    match (path.parent(), path.file_name()) {
+        (Some(parent), Some(name)) => existing_canonical(parent).join(name),
+        _ => path.to_path_buf(),
     }
 }
 
