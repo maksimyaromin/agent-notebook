@@ -111,7 +111,7 @@ fn writes(command: &Command) -> bool {
         | Command::Edit(_) => true,
         Command::Ready { .. }
         | Command::Recall { .. }
-        | Command::Hook
+        | Command::Hook { .. }
         | Command::List { .. }
         | Command::Show { .. }
         | Command::Status { .. }

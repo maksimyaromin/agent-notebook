@@ -24,7 +24,7 @@ impl Locations {
             detail: error.to_string(),
         })?;
         let home = std::env::home_dir();
-        let recalling = matches!(cli.command, Command::Recall { .. } | Command::Hook);
+        let recalling = matches!(cli.command, Command::Recall { .. } | Command::Hook { .. });
         let global = user_root(home.as_deref());
         let personal = if cli.personal || (recalling && !cli.global) {
             Some(personal_root(

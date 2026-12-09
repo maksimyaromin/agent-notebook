@@ -36,6 +36,8 @@ The native hook gives the model Recall as structured additional context: current
 
 A hook read failure produces diagnostic context and exits successfully, allowing the host session to continue. Failure is not reported as empty memory. Run `anb recall` to inspect the same memory directly; ordinary CLI reads retain their nonzero failure status.
 
+A later anb installs hooks that run `anb hook --agent <name>`; at session start they receive the same context, and at any other event the hook prints nothing and exits successfully.
+
 For an agent without a compatible hook, make `anb recall` the opening command in its instructions. An agent that reads `AGENTS.md` can find that command there. Point it to the installed `anb` skill for the workflow; the CLI itself needs only shell access. Use `--session <name>` or `ANB_SESSION` when you want separate conversations to remember separate Tasks.
 
 ## The supplied workflow

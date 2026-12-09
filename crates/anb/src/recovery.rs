@@ -42,7 +42,7 @@ pub fn subject(command: &Command) -> Subject {
         Command::Show { id, .. } => ("show", Some(id)),
         Command::Ready { .. } => ("ready", None),
         Command::Recall { .. } => ("recall", None),
-        Command::Hook => ("hook", None),
+        Command::Hook { .. } => ("hook", None),
         Command::List { .. } => ("list", None),
         Command::Status { .. } => ("status", None),
         Command::Check { .. } => ("check", None),

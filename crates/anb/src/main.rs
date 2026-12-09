@@ -67,13 +67,16 @@ fn parse_refused(error: &clap::Error) -> ExitCode {
 /// payload for stderr.
 fn run(cli: Cli) -> Result<(String, ExitCode), String> {
     let subject = anb::recovery::subject(&cli.command);
-    let native = matches!(cli.command, Command::Hook);
+    let caller = match &cli.command {
+        Command::Hook { agent } => Some(anb::hook::Caller::named(agent.as_deref())),
+        _ => None,
+    };
     let json_output = cli.json;
     let actions = actions::Actions::new(&cli);
     let private_refusal = refused_privately(&cli.command, cli.global || cli.personal);
     let result = match private_refusal {
         Some(ref error) => Err(error.clone()),
-        None => invoked(cli, &actions),
+        None => invoked(cli, &actions, caller),
     };
     match result {
         Ok(answer) => Ok(answer),
@@ -83,8 +86,8 @@ fn run(cli: Cli) -> Result<(String, ExitCode), String> {
             if private_refusal.is_none() {
                 actions.qualify(&mut document);
             }
-            if native {
-                return Ok((anb::hook::payload(&document), ExitCode::SUCCESS));
+            if let Some(caller) = caller {
+                return Ok((caller.payload(&document), ExitCode::SUCCESS));
             }
             Err(if json_output {
                 document.to_string()
@@ -95,12 +98,19 @@ fn run(cli: Cli) -> Result<(String, ExitCode), String> {
     }
 }
 
-fn invoked(cli: Cli, actions: &actions::Actions) -> Result<(String, ExitCode), NotebookError> {
-    let native = matches!(cli.command, Command::Hook);
-    let session = if native {
-        anb::hook::session(cli.session.clone())?
-    } else {
-        anb::session::resolve(cli.session.clone())?
+fn invoked(
+    cli: Cli,
+    actions: &actions::Actions,
+    caller: Option<anb::hook::Caller>,
+) -> Result<(String, ExitCode), NotebookError> {
+    let session = match caller {
+        Some(caller) => {
+            let Some(input) = caller.session_start() else {
+                return Ok((caller.empty_reply(), ExitCode::SUCCESS));
+            };
+            anb::hook::session(cli.session.clone(), input?)?
+        }
+        None => anb::session::resolve(cli.session.clone())?,
     };
     let locations = locations::Locations::resolve(&cli)?;
     // Before the lock: taking it creates files in the notebook.
@@ -150,12 +160,12 @@ fn invoked(cli: Cli, actions: &actions::Actions) -> Result<(String, ExitCode), N
     }
     let document = json::value_with(&reply, |document| {
         actions.qualify(document);
-        if native {
+        if caller.is_some() {
             document["session"] = serde_json::json!(session);
         }
     });
-    let output = if native {
-        anb::hook::payload(&document)
+    let output = if let Some(caller) = caller {
+        caller.payload(&document)
     } else if cli.json {
         document.to_string()
     } else {

@@ -292,14 +292,17 @@ pub fn execute(
         ..
     } = host;
     let identity = identity();
-    let session_focus = if matches!(&command, Command::Recall { text: None, .. } | Command::Hook) {
+    let session_focus = if matches!(
+        &command,
+        Command::Recall { text: None, .. } | Command::Hook { .. }
+    ) {
         crate::session::focus(storage, session, identity.as_deref())?
     } else {
         None
     };
     let mut notebook = Notebook::new(storage).with_identity(identity.as_deref());
     match command {
-        Command::Hook => {
+        Command::Hook { .. } => {
             let by = named(
                 Whose::default(),
                 notebook.config()?.scope(),

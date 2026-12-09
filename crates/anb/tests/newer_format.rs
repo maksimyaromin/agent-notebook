@@ -259,4 +259,184 @@ mod hook {
         let context = context(&hooked);
         assert!(!context.contains("newer-format"), "{context}");
     }
+
+    /// The hooks a later anb installs name their agent, and each agent's
+    /// harness passes its own event on standard input.
+    mod with_an_agent {
+        use super::*;
+        use serde_json::json;
+        use std::io::Write;
+        use std::process::Stdio;
+
+        fn hooked(project: &Project, agent: Option<&str>, event: &Value) -> Output {
+            let mut command = project.command();
+            command.arg("hook");
+            if let Some(agent) = agent {
+                command.args(["--agent", agent]);
+            }
+            let mut child = command
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap();
+            let written = child
+                .stdin
+                .take()
+                .unwrap()
+                .write_all(event.to_string().as_bytes());
+            if let Err(error) = written {
+                assert_eq!(error.kind(), std::io::ErrorKind::BrokenPipe);
+            }
+            child.wait_with_output().unwrap()
+        }
+
+        fn silent(output: &Output) {
+            assert!(output.status.success(), "{output:?}");
+            assert!(output.stdout.is_empty(), "{output:?}");
+            assert!(output.stderr.is_empty(), "{output:?}");
+        }
+
+        fn session_start() -> Value {
+            json!({
+                "session_id": "a7f3",
+                "hook_event_name": "SessionStart",
+                "source": "startup",
+                "cwd": "/work/project",
+            })
+        }
+
+        #[test]
+        fn a_claude_code_session_start_gets_what_the_hook_prints_without_an_agent() {
+            let project = Project::migrated();
+            let before = project.tree();
+            let event = session_start();
+            let with_agent = hooked(&project, Some("claude-code"), &event);
+            assert!(context(&with_agent).contains("update"));
+            assert_eq!(with_agent.stdout, hooked(&project, None, &event).stdout);
+            assert_eq!(project.tree(), before);
+        }
+
+        #[test]
+        fn a_codex_session_start_gets_what_the_hook_prints_without_an_agent() {
+            let project = Project::migrated();
+            let event = session_start();
+            let with_agent = hooked(&project, Some("codex"), &event);
+            assert!(context(&with_agent).contains("update"));
+            assert_eq!(with_agent.stdout, hooked(&project, None, &event).stdout);
+        }
+
+        #[test]
+        fn claude_code_gets_nothing_before_it_reads_a_file() {
+            let project = Project::migrated();
+            let event = json!({
+                "session_id": "a7f3",
+                "hook_event_name": "PreToolUse",
+                "tool_name": "Read",
+                "tool_input": {"file_path": "/work/project/src/search.rs"},
+            });
+            silent(&hooked(&project, Some("claude-code"), &event));
+        }
+
+        #[test]
+        fn claude_code_gets_nothing_before_it_writes_a_large_file() {
+            let project = Project::migrated();
+            let event = json!({
+                "session_id": "a7f3",
+                "hook_event_name": "PreToolUse",
+                "tool_name": "Write",
+                "tool_input": {
+                    "file_path": "/work/project/fixtures/catalog.json",
+                    "content": "{\"sku\": \"A-1\"}\n".repeat(20_000),
+                },
+            });
+            silent(&hooked(&project, Some("claude-code"), &event));
+        }
+
+        #[test]
+        fn codex_gets_nothing_before_it_applies_a_patch() {
+            let project = Project::migrated();
+            let event = json!({
+                "session_id": "a7f3",
+                "hook_event_name": "PreToolUse",
+                "tool_name": "apply_patch",
+                "tool_input": {"command": "*** Begin Patch\n*** Update File: src/search.rs\n*** End Patch"},
+            });
+            silent(&hooked(&project, Some("codex"), &event));
+        }
+
+        #[test]
+        fn codex_gets_nothing_when_a_prompt_is_submitted() {
+            let project = Project::migrated();
+            let event = json!({
+                "session_id": "a7f3",
+                "hook_event_name": "UserPromptSubmit",
+                "prompt": "Why is search slow?",
+            });
+            silent(&hooked(&project, Some("codex"), &event));
+        }
+
+        #[test]
+        fn a_pi_session_start_gets_the_session_start_context_as_its_text() {
+            let project = Project::migrated();
+            let event = json!({"event": "session_start", "source": "startup", "session": "a7f3", "cwd": "/work/project"});
+            let replied = hooked(&project, Some("pi"), &event);
+            assert!(replied.status.success(), "{replied:?}");
+            assert!(replied.stderr.is_empty(), "{replied:?}");
+            let reply: Value = serde_json::from_slice(&replied.stdout).unwrap();
+            let expected = context(&hooked(&project, None, &session_start()));
+            assert_eq!(reply, json!({"text": expected}));
+        }
+
+        #[test]
+        fn pi_gets_an_empty_reply_at_any_other_event() {
+            let project = Project::migrated();
+            for event in [
+                json!({"event": "prompt", "prompt": "Why is search slow?", "session": "a7f3"}),
+                json!({"event": "tool", "tool": "read", "input": {"path": "src/search.rs"}, "session": "a7f3"}),
+            ] {
+                let replied = hooked(&project, Some("pi"), &event);
+                assert!(replied.status.success(), "{replied:?}");
+                assert!(replied.stderr.is_empty(), "{replied:?}");
+                let reply: Value = serde_json::from_slice(&replied.stdout).unwrap();
+                assert_eq!(reply, json!({}), "on {event}");
+            }
+        }
+
+        #[test]
+        fn an_agent_this_version_does_not_know_gets_nothing() {
+            let project = Project::migrated();
+            silent(&hooked(&project, Some("opencode"), &session_start()));
+        }
+
+        #[test]
+        fn input_that_is_no_event_ends_the_hook_successfully() {
+            let project = Project::migrated();
+            for agent in ["claude-code", "codex", "pi"] {
+                let mut command = project.command();
+                command.args(["hook", "--agent", agent]);
+                let mut child = command
+                    .stdin(Stdio::piped())
+                    .stdout(Stdio::piped())
+                    .stderr(Stdio::piped())
+                    .spawn()
+                    .unwrap();
+                child
+                    .stdin
+                    .take()
+                    .unwrap()
+                    .write_all(b"{\"session")
+                    .unwrap();
+                let output = child.wait_with_output().unwrap();
+                assert!(output.status.success(), "{agent}: {output:?}");
+                assert!(output.stderr.is_empty(), "{agent}: {output:?}");
+                if agent == "pi" {
+                    let reply: Value = serde_json::from_slice(&output.stdout).unwrap();
+                    assert_eq!(reply, json!({}));
+                } else {
+                    assert!(output.stdout.is_empty(), "{agent}: {output:?}");
+                }
+            }
+        }
+    }
 }
