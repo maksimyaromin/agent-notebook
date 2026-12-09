@@ -1,13 +1,13 @@
 ---
 title: Try it in one repository
-description: 'Install anb, set it up for Claude Code in a small webhook service, write a rule and a decision, change the code under the decision, and take the setup out again.'
+description: 'Install agent-notebook, set it up for Claude Code in a small webhook service, write a rule and a decision, see what a session gets, change the code under the decision, and take the setup out again.'
 ---
 
 <!-- fixture: webhook-delivery -->
 
 <!-- run: git rm -rq .agent-notebook && git commit -qm "Start without a notebook" -->
 
-The steps below run in a small webhook delivery service in TypeScript. It posts a product's events to customers' URLs, signs every request and retries the ones that fail. It has no notebook yet, and its team works in Claude Code. Every output below is what the commands printed in it. To try this in a repository of your own, run the same commands with your own files, lines and reasons in place of the service's. You need git and Node.js 20 or later.
+By the end of this page, the service's [Claude Code](https://code.claude.com/docs/en/overview) sessions get a rule and a decision the first time the agent works with the code they are about, and `anb check` fails on a change under the decision until someone has read the decision and answered for it. The steps run in a small webhook delivery service in TypeScript. It posts a product's events to customers' URLs, signs every request and retries the ones that fail. It has no notebook yet, and its team works in Claude Code. Every output below is what the commands printed in it. To try this in a repository of your own, run the same commands with your own files, lines and reasons in place of the service's. You need git and Node.js 20 or later.
 
 ## Install
 
@@ -36,13 +36,13 @@ $ git add --all
 $ git commit --quiet --message "Set up agent-notebook"
 ```
 
-`.agent-notebook/` is the notebook. The SessionStart entry runs `anb hook` when a session starts, and the PreToolUse entry runs it before each Read, Edit or Write. The block in `CLAUDE.md` tells the agent where the records are. [Setup](../documentation/setup.md) explains every file setup writes, the other agents, CI and every option.
+`.agent-notebook/` is the notebook. The SessionStart entry runs `anb hook` when a session starts. The PreToolUse entry runs it before Claude Code reads, edits, writes or searches a file and before each shell command, and the hook prints something only the first time in a session that such a call names a file with records bound to it. The block in `CLAUDE.md` tells the agent where the records are. [Setup](../documentation/setup.md) explains every file setup writes, the other agents, CI and every option.
 
 ## Write a rule and a decision
 
-The service has two things a newcomer would get wrong, and the code doesn't explain either. Each request is signed over the exact bytes sent, so nothing may serialize the payload again after signing. And every failed attempt is retried except a 410, 4xx included, because customers' endpoints answer 404 while they deploy.
+A rule says how code here must be written, and a decision says why a piece of code is the way it is. The service has one of each that a newcomer would get wrong, and the code explains neither. Each request is signed over the exact bytes sent, so nothing may serialize the payload again after signing. And every failed attempt is retried except a 410, 4xx included, because customers' endpoints answer 404 while they deploy.
 
-The signing rule governs two files, so it is bound to both paths. The retry decision is about one function, the seven lines of `next` in `src/retry.ts`:
+The agent gets a record bound to the code it's about the first time it works with that code. The signing rule covers two files, so it is bound to both paths. The retry decision is about one function, the seven lines of `next` in `src/retry.ts`:
 
 <!-- output -->
 ```text
@@ -80,11 +80,11 @@ $ git add --all
 $ git commit --quiet --message "Record the signing rule and the retry decision"
 ```
 
-`add` takes the author from git and names the file after the title. The checksum stands for the text of the seven bound lines. [Bindings](../documentation/bindings.md) says exactly what it covers and what it ignores.
+`add` takes the author from git and names the file after the title. The checksum lets the check notice when those seven lines change; [Bindings](../documentation/bindings.md) says exactly what it covers.
 
 ## What Claude Code is told
 
-`anb context` prints in a terminal the same texts the hooks print into a session:
+The first time the agent reads `src/retry.ts`, Claude Code's hook prints the retry decision into the session, and nobody has to ask for it. `anb context` prints in a terminal the same texts the hooks print:
 
 <!-- output -->
 ```text
@@ -96,7 +96,7 @@ agent-notebook: 1 decision is bound to src/retry.ts
 Read it before you change what it describes: .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md
 ```
 
-A session that starts now gets one line: there is no current task, and the session-start text lists only rules that name no path. Both records here name paths, so they arrive at the first touch instead. The first time the agent reads, edits or writes a file in a session, the PreToolUse hook prints the rules and decisions bound to that file. `src/retry.ts` brings the retry decision, as above, and `src/deliver.ts` brings the signing rule. A record reaches a session once, until the session is cleared or compacted. [What a session receives](../documentation/what-a-session-receives.md) has every moment and its limits.
+A session that starts now gets one line: there is no current task, and the session-start text lists only rules that name no path. Both records here name paths, so they arrive at the first touch instead: the first time in a session the agent reads or changes a file with its file tools, points a search tool at it, or names it in a shell command. Then the PreToolUse hook prints the rules and decisions bound to that file. `src/retry.ts` brings the retry decision, as above, and `src/deliver.ts` brings the signing rule. Each record comes once per session, and again after the session is cleared or compacted. [What a session receives](../documentation/what-a-session-receives.md) has every moment and its limits.
 
 ## Change code under a decision
 
@@ -114,8 +114,8 @@ error[modified]: the bound lines have changed
 7 |     checksum: "0084667801219880"
   |               ^^^^^^^^^^^^^^^^^^ no lines in the repository have this checksum
   |
-  = note: src/retry.ts changed in 1 commit since the decision was written: e376866 (Imke Thornapple, 2026-12-01) Honour Retry-After on 429 and 503 responses
-  = help: `git diff 4008dd6 HEAD -- src/retry.ts` shows the change
+  = note: src/retry.ts changed in 1 commit since the decision was written: ae90b22 (Imke Thornapple, 2026-12-01) Honour Retry-After on 429 and 503 responses
+  = help: `git diff 2eccd95 HEAD -- src/retry.ts` shows the change
   = help: if the decision still holds, run `anb bind decision.every-failed-attempt-is-retried-except-a-410 'src/retry.ts#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
 
      Summary 2 records, 3 bindings: 1 error, 0 warnings
@@ -125,7 +125,7 @@ agent-notebook: no current task
 Check: 1 error. Run `anb check`.
 ```
 
-The check exits with 1 and names the commit that changed the lines. The next Claude Code session starts with that last line, so the agent learns that a decision is in question before it touches any code. [Messages](../documentation/messages.md) has every form of `error[modified]`.
+The check exits with 1 and names the commit that changed the lines. The next Claude Code session starts with that last line, so the agent learns that the check fails before it touches any code. [Messages](../documentation/messages.md) has every form of `error[modified]`.
 
 ## Confirm a decision after a change
 
@@ -155,7 +155,7 @@ $ anb check
 $ git commit --quiet --all --message "Bind the retry decision to its new lines"
 ```
 
-If the change had made the decision untrue, the record would be edited, replaced by a newer one or archived instead. [When a check fails](../daily-work/when-a-check-fails.md) covers that choice.
+If the change had made the decision untrue, the record would be edited, superseded by a newer one or archived instead. [When a check fails](../daily-work/when-a-check-fails.md) covers that choice.
 
 ## Remove setup and keep records
 
@@ -169,4 +169,6 @@ $ anb setup --remove
         Kept .agent-notebook/
 ```
 
-`--remove` takes out what setup installed in Claude Code's files. `CLAUDE.md` held nothing but the block and `.claude/settings.json` nothing but the hook entries, so both files went, and so did `.claude/`, which the removal left empty. After it, `git status` shows `CLAUDE.md`, `.claude/settings.json` and the skill's files deleted. The records stay in `.agent-notebook/` as Markdown that anyone can read, with or without anb. [Pick up where you left off](../daily-work/pick-up-where-you-left-off.md) adds a task to the same kind of work, and [Recipes](../recipes/index.md) show this service with other agents and methods.
+`--remove` takes out what setup installed in Claude Code's files. `CLAUDE.md` held only the block and `.claude/settings.json` only the hook entries, so both files went, and so did `.claude/` once it was empty. After it, `git status` shows `CLAUDE.md`, `.claude/settings.json` and the skill's files deleted. The records stay in `.agent-notebook/` as Markdown that anyone can read, with or without agent-notebook installed.
+
+Once you commit the setup and the records, every teammate gets them with `git pull`, and [Bring your team along](../daily-work/bring-your-team-along.md) covers what each of them does on a clone. [Pick up where you left off](../daily-work/pick-up-where-you-left-off.md) adds a task to the same kind of work, and [Recipes](../recipes/index.md) show this service with other agents and methods.

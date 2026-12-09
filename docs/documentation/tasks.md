@@ -1,13 +1,13 @@
 ---
 title: Tasks
-description: 'How anb finds the current task of a session, what start, log and close write, what a session sees of a task, and what close does with the records that name it.'
+description: 'How the current task of a session is found, what start, log and close write, what a session sees of a task, and what close does with the records that name it.'
 ---
 
-anb knows which task you are on by asking three places in order: the session, the working tree, and the branch. `anb start` writes the first two, and the branch answers through a field committed in the task. The task it finds is the one a session resumes, with its title, its next step and its last log entry. `anb close` ends a task with an outcome and decides what happens to the records that name it.
+When work stops in the middle of a change, its task says where it stopped. The next session, yours or a teammate's on another clone, opens on that task with its title, its next step and the last entry of its log, and whoever works on it, you or the agent, adds to that log with `anb log`. `anb` finds the current task by asking three places in order: the session, the working tree, and the branch. `anb start` writes the first two, and the branch answers through a field committed in the task. `anb close` ends a task with an outcome and keeps or archives the records that name it.
 
 ## Which task is current
 
-anb asks three places in this order and takes the first answer:
+The first of these places that answers decides:
 
 | Place | Written by | Holds |
 |---|---|---|
@@ -17,9 +17,9 @@ anb asks three places in this order and takes the first answer:
 
 Only an open task counts: a task in the archive is never current.
 
-The session comes first so that two agents in one working tree can work on two tasks. anb knows the session from `ANB_SESSION`, which the hooks of Claude Code and Pi export, or from `CODEX_THREAD_ID`, which Codex sets in every shell command ([Settings](settings.md)). A session's file is removed `session.forget-after-days` after its last change.
+The session comes first so that two agents in one working tree can work on two tasks. `anb` knows the session from `ANB_SESSION`, which the hooks of [Claude Code](https://code.claude.com/docs/en/overview) and [Pi](https://github.com/earendil-works/pi) export, or from `CODEX_THREAD_ID`, which [Codex](https://github.com/openai/codex) sets in every shell command ([Settings](settings.md)). A session's file is removed `session.forget-after-days` after its last change.
 
-The working tree's file is what an `anb start` in your own terminal sets, and what a new session falls back to. Switch to another branch and it stops counting; switch back and the task is current again.
+An `anb start` in your own terminal sets the working tree's file, and a new session falls back to it. Switch to another branch and it stops counting; switch back and the task is current again.
 
 The branch is the one place that travels. The `branch` field is committed with the task, so a fresh clone of that branch, on another machine or in another agent, finds the task with no file under `local/`. Here Alice starts the replay task on its branch, logs where she stopped, and commits:
 
@@ -70,7 +70,7 @@ A closed task is refused with `closed-task`; `anb restore` reopens it.
 
 ## Steps and log
 
-Steps are the task-list items of the body, `- [ ]` and `- [x]`, at any indentation. An item inside a fenced code block is a quotation and no step. Checking a box is an edit to the file: anb reads the steps and never writes them.
+Steps are the task-list items of the body, `- [ ]` and `- [x]`, at any indentation. An item inside a fenced code block is a quotation and no step. Checking a box is an edit to the file: `anb` reads the steps and never writes them.
 
 The log is the run of dated list items that ends the body:
 
@@ -113,7 +113,7 @@ A closed task in the archive keeps its whole log with the outcome at the end. `a
 
 ## Working files
 
-A task's working files live in `.agent-notebook/local/files/<task>/`: drafts, logs, outputs of a run, whatever the work produced and the team does not need. `anb show` on the task lists them with their sizes. `close` leaves them where they are and names the directory in its reply. They are under `local/`, so git never commits them, and another clone does not have them.
+A task's working files live in `.agent-notebook/local/files/<task>/`: drafts, logs, outputs of a run, whatever the work produced and the team does not need. `anb show` on the task lists them with their sizes. `close` leaves them where they are and names the directory in its reply. They are under `local/`, so git ignores them, and another clone doesn't have them.
 
 ## Parent tasks
 
@@ -121,6 +121,6 @@ A task's `task` field names its parent. `anb add task` fills it in with the curr
 
 ## Work without tasks
 
-Nothing in anb needs a task. Rules, decisions, notes, bindings and the check work the same with `tasks/` empty. A record written while no task is current has no `task` field, and the session-start text says `no current task`. A team that tracks work in another tool can leave tasks out altogether, and a method can declare its own fields on tasks ([Records](records.md#fields-a-team-declares)).
+Nothing in agent-notebook needs a task. Rules, decisions, notes, bindings and the check work the same with `tasks/` empty. A record written while no task is current has no `task` field, and the session-start text says `no current task`. A team that tracks work in another tool can leave tasks out, and a method can declare its own fields on tasks ([Records](records.md#fields-a-team-declares)).
 
 [Pick up where you left off](../daily-work/pick-up-where-you-left-off.md) walks through one day of work with these commands, and [Commands](commands.md#anb-close) lists every option of `start`, `log` and `close`.

@@ -29,8 +29,7 @@ use anb_core::write::{
 };
 use semver::Version;
 
-pub const ABOUT: &str =
-    "agent-notebook: a project's working memory as typed records in plain files";
+pub const ABOUT: &str = "agent-notebook: your team's rules in every agent session, its decisions with the files they are about";
 pub const CHECK_ABOUT: &str = "Check every record and binding of the notebook against the code";
 pub const FIX_HELP: &str = "Apply every repair that needs no judgment, then report what is left";
 pub const OUTPUT_FORMAT_HELP: &str = "The encoding of the report";
@@ -150,8 +149,8 @@ pub const SKILL_OPTION: &str = "Option";
 pub const SKILL_GLOBAL_OPTIONS: &str = "Options of every command";
 pub const SKILL_MEANING: &str = "Meaning";
 pub const SKILL_ONE_REPLY: &str = "One reply:";
-pub const SKILL_COMMANDS_INTRO: &str = "# Commands\n\nEvery command of anb with its synopsis, its options and one reply. `anb <command> --help` prints the same options.";
-pub const SKILL_MESSAGES_INTRO: &str = "# Messages\n\nEvery diagnostic and refusal anb prints, drawn with example values. The `help` lines say how to resolve each.";
+pub const SKILL_COMMANDS_INTRO: &str = "# Commands\n\nEvery `anb` command with its synopsis, its options and one reply. `anb <command> --help` prints the same options.";
+pub const SKILL_MESSAGES_INTRO: &str = "# Messages\n\nEvery diagnostic and refusal `anb` prints, drawn with example values. The `help` lines say how to resolve each.";
 pub const SKILL_DIAGNOSTICS: &str = "Diagnostics";
 pub const SKILL_DIAGNOSTICS_INTRO: &str = "What `anb check` and `anb skill --check` print. The command exits 1 when one of them is an error.";
 pub const SKILL_REFUSALS: &str = "Refusals";

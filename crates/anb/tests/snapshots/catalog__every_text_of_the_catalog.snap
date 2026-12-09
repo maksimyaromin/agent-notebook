@@ -1111,7 +1111,7 @@ task.stock-warning-email  The stock warning email is sent per warehouse (archive
 3 records, 1,204 more: pass --limit
 0 tasks
 
-agent-notebook: a project's working memory as typed records in plain files
+agent-notebook: your team's rules in every agent session, its decisions with the files they are about
 Check every record and binding of the notebook against the code
 Apply every repair that needs no judgment, then report what is left
 The encoding of the report
@@ -1186,10 +1186,10 @@ The directory to write SKILL.md and its references into
 Compare the directory with the skill instead of writing it, and exit 1 when they differ
 # Commands
 
-Every command of anb with its synopsis, its options and one reply. `anb <command> --help` prints the same options.
+Every `anb` command with its synopsis, its options and one reply. `anb <command> --help` prints the same options.
 # Messages
 
-Every diagnostic and refusal anb prints, drawn with example values. The `help` lines say how to resolve each.
+Every diagnostic and refusal `anb` prints, drawn with example values. The `help` lines say how to resolve each.
 ## Contents
 Option
 Options of every command

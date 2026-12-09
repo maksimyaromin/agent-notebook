@@ -1,6 +1,6 @@
 [package]
 name = "anb"
-description = "agent-notebook CLI: a project's working memory as typed records in plain files"
+description = "Gives Claude Code, Codex and Pi sessions on your repository the rules and decisions your team agreed on, from a notebook committed with the code."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -3,11 +3,11 @@ title: Why is this code like this?
 description: 'Find the records bound to a file, live and archived, the task a decision came from and how it ended, and every earlier state of a record.'
 ---
 
-You open `src/retry.ts` and find `next()` retrying a 404 as if it were a 500. Before you call it a bug, ask the notebook. `anb list --path src/retry.ts --archive` lists every record that names the file, including the ones that have ended. From each of them, `anb show` leads to the reason, the task that produced it and how that task ended.
+You open `src/retry.ts` and find `next()` retrying a 404 as if it were a 500. Before you call it a bug, ask the notebook. `anb list --path src/retry.ts --archive` lists every record bound to the file, the ones that have ended included. From each of them, `anb show` leads to the reason, the task that produced it and how that task ended.
 
 <!-- fixture: webhook-delivery -->
 
-In this repository Imke Thornapple taught the service to honour Retry-After in a task of its own. She replaced the retry decision with a wider one bound to the new lines, and closed the task with its outcome:
+In the webhook delivery service from [Try it in one repository](../start/try-it-in-one-repository.md), Imke Thornapple made the service honour Retry-After in a task of its own. She superseded the retry decision with a wider one bound to the new lines, and closed the task with its outcome:
 
 <!-- run: ANB_AUTHOR="Imke Thornapple" anb add task "Honour Retry-After on 429 and 503" --body "An endpoint that answers 429 or 503 with a Retry-After header asks for a later attempt. The backoff ignores the header and tries again after one minute." && ANB_AUTHOR="Imke Thornapple" anb start honour retry after -->
 <!-- run: git apply "$STEPS/retry-after.patch" && ANB_AUTHOR="Imke Thornapple" anb add decision "Every failed attempt is retried except a 410, and a 429 or 503 waits for Retry-After" --supersedes decision.every-failed-attempt-is-retried-except-a-410 --path 'src/retry.ts#L6-L23' --body "Every status other than a 2xx and 410 is retried, 4xx included, and so is an attempt that got no answer. Customers' endpoints answer 404 and 401 for minutes while they deploy, and a delivery that took those as final lost the event. A 429 or a 503 with a Retry-After header is retried at the time the header names, at most one day ahead; without the header, or with one that does not parse, it waits on the backoff. Only 410 Gone disables the endpoint at once." -->
@@ -26,7 +26,7 @@ decision.every-failed-attempt-is-retried-except-a-410  Every failed attempt is r
 2 records
 ```
 
-Without `--archive` you get what holds today, the same decision an agent working on this file is pointed to. With it, the decision it replaced comes back too, marked `(archived)`. Both answer the question for the whole file: a record bound to a few lines of it is listed, and so is a rule bound to the file as a whole.
+Without `--archive` you get what holds now, the same decision an agent working on this file gets. Both commands list a record bound to a few lines of the file as well as one bound to the whole file.
 
 ## Decision and its reason
 
@@ -53,7 +53,7 @@ paths:
 Every status other than a 2xx and 410 is retried, 4xx included, and so is an attempt that got no answer. Customers' endpoints answer 404 and 401 for minutes while they deploy, and a delivery that took those as final lost the event. A 429 or a 503 with a Retry-After header is retried at the time the header names, at most one day ahead; without the header, or with one that does not parse, it waits on the backoff. Only 410 Gone disables the endpoint at once.
 ```
 
-So the 404 retry was chosen: an endpoint in the middle of a deploy answers 404, and treating that as final dropped events. The lines above the file are what `show` adds, things the file cannot say about itself: the lines the decision is bound to, and the records it names, each marked `(archived)` once it has ended. The `task` field leads to the work that produced the decision, and `supersedes` to the decision it replaced.
+So the 404 retry was chosen: an endpoint in the middle of a deploy answers 404, and treating that as final dropped events. Everything above the first `---` is what `show` adds: the lines the decision is bound to, and the records it names, each marked `(archived)` once it has ended. The `task` field leads to the work that produced the decision, and `supersedes` to the decision it replaced.
 
 ## Task it came from
 
@@ -75,7 +75,7 @@ An endpoint that answers 429 or 503 with a Retry-After header asks for a later a
 - 2026-12-01 Imke Thornapple: Done: a 429 or 503 waits for its Retry-After, at most one day. The cap keeps a broken header from parking a delivery for weeks.
 ```
 
-A closed task keeps its body and its whole log in `archive/tasks/`. The last entry is the outcome `anb close --outcome` wrote, which here gives the reason for the one-day cap that the decision states without one. `records:` lists the records that name the task, so you can go from a task to everything it left behind as well as back.
+A closed task keeps its body and its whole log in `archive/tasks/`. The last entry is the outcome `anb close --outcome` wrote, and here it gives the reason for the one-day cap that the decision states without one. `records:` lists the records that name the task, so you can go from a task to everything it left behind, as well as back.
 
 ## Decision it replaced
 
@@ -99,7 +99,7 @@ paths:
 Every status other than a 2xx and 410 is retried on the backoff, 4xx included, and so is an attempt that got no answer. Customers' endpoints answer 404 and 401 for minutes while they deploy, and a delivery that took those as final lost the event. Only 410 Gone disables the endpoint at once.
 ```
 
-An archived record is kept as it was when it ended. Its binding is frozen: `src/retry.ts#L5-L11` names the lines of the code it was written about, and the check no longer compares them with today's file. Those lines are still in git, in the commit before the change that archived the decision:
+An archived record is kept as it was when it ended. Its binding is frozen: `src/retry.ts#L5-L11` names the lines of the code it was written about, and the check no longer compares them with the file as it is now. Those lines are still in git, in the commit before the change that archived the decision:
 
 <!-- output -->
 ```text
@@ -115,7 +115,7 @@ export function next(status: number | null, attempt: number, now: Date): Next {
 
 ## Every state of a record
 
-A record is a file in git, so its history is git's. `--follow` keeps it across the move into `archive/`:
+`git log --follow` gives a record's history, across its move into `archive/`:
 
 <!-- output -->
 ```text
@@ -128,15 +128,10 @@ ed8ddc4 Imke Thornapple 2026-12-01 Honour Retry-After on 429 and 503 responses
 
 ## When no record is bound
 
-`anb list <text> --archive` searches the names and titles of every record, ended ones included; each word you type must begin a word of the name or the title. When that finds nothing either, nobody wrote the reason down, and `git log` and `git blame` are what is left. Once you have the answer, a decision bound to the lines saves the next reader the search: [Tie a decision to its code](tie-a-decision-to-its-code.md) shows how to choose them.
+`anb list <text> --archive` searches the names and titles of every record, ended ones included, and each word you type must begin a word of the name or the title. It doesn't read bodies. A search that finds nothing tells you that no title uses your words: the reason may still be in a body, under other words, or in no record at all. `git log` and `git blame` on the lines are the next place to look. Once you have the answer, a decision bound to the lines saves the next reader the search, and [Bind a decision to its code](bind-a-decision-to-its-code.md) shows how to choose them.
 
 ## Asking an agent
 
-In a repository set up for its agent, a session receives the live decision once: in Claude Code at its first `Read`, `Edit` or `Write` of `src/retry.ts`, in Codex at its first `apply_patch` of the file, in Pi after its first `read`, `edit` or `write` tool on it. [What a session receives](../documentation/what-a-session-receives.md) gives each agent's moment. An agent can also ask for it with `anb context src/retry.ts`. Archived records never reach a session. To ask an agent why the code is the way it is, ask it to run `anb list --path src/retry.ts --archive` and read what it lists.
+In a repository set up for its agent, the hook gives the agent the live decision the first time in a session it works with `src/retry.ts`. [What a session receives](../documentation/what-a-session-receives.md) says what counts as working with a file in each agent. The hook never gives an agent an archived record. To ask an agent why the code is the way it is, ask it to run `anb list --path src/retry.ts --archive` and read what it lists.
 
-## Documentation for this page
-
-- [Records](../documentation/records.md): fields, links, and what happens to a record that is superseded or archived.
-- [Tasks](../documentation/tasks.md): the log, the outcome, and what `close` does with the records that name a task.
-- [Bindings](../documentation/bindings.md): what a binding claims and what it does not.
-- [Commands](../documentation/commands.md): every option of `list` and `show`.
+[Records](../documentation/records.md) covers a record's fields and links, and what happens to one that is superseded or archived. [Tasks](../documentation/tasks.md) covers the log, the outcome, and what `close` does with the records that name a task. [Bindings](../documentation/bindings.md) states what a binding claims, and [Commands](../documentation/commands.md) gives every option of `list` and `show`.

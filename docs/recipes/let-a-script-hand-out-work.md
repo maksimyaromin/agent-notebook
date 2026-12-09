@@ -1,11 +1,11 @@
 ---
 title: Let a script hand out work
-description: 'A shell loop picks the open task with the highest priority from anb list --json, starts it, and runs the agent with "Do the current task." Recorded with OpenCode and a method of the team''s own.'
+description: 'A method of your own in two files, and a shell loop that starts the most urgent open task and runs OpenCode with "Do the current task." The agent finds out which task that is from the notebook.'
 ---
 
-Recorded with OpenCode and a method of the team's own. The settings shown are `--json` for the script and `close.records = "archive"`.
+Uses: [OpenCode](https://opencode.ai/), a method of your own, `anb setup --agent agents-md`.
 
-A script can choose the task and tell the agent nothing more than "Do the current task." It reads the open tasks with `anb list tasks --json`, picks one and runs `anb start` on it. From then on `anb context` in that working tree names that task, and an agent that runs `anb context` when it starts opens on it. anb has no adapter for OpenCode and writes no hook for it, so here the block that `anb setup --agent agents-md` writes into `AGENTS.md` is what asks the agent to run `anb context`, and `anb context <path>` before it changes a file.
+Your team's own method can be two files: a settings file that declares a priority for tasks and archives a task's records when it closes, and a paragraph in [`AGENTS.md`](https://agents.md/) that says how to work a task. A shell loop then picks the most urgent open task, starts it, and runs [OpenCode](https://opencode.ai/) with one message, `Do the current task.` The agent learns which task that is by running `anb context`, so nobody types the task's name. When the agent closes the task, the notes written for it go to the archive with it. agent-notebook writes no hook for OpenCode. Instead, `anb setup --agent agents-md` writes a block into `AGENTS.md` that asks the agent to run `anb context` when it starts, and `anb context <path>` before it changes a file.
 
 ## Method in two files
 
@@ -32,7 +32,7 @@ $ anb setup --agent agents-md --extends anb.toml
              the agent-notebook block
 ```
 
-`--agent agents-md` wrote the block and no hook and no skill. The method itself is a paragraph after the block:
+The method itself is a paragraph after that block:
 
 <!-- run: printf '\n## Our method\n\nTasks carry a priority, p0 first. A script starts the task you work on. Do that task, log what you did, and close it with its outcome when it is done.\n' >> AGENTS.md -->
 
@@ -90,21 +90,9 @@ agent-notebook: the current task is task.honour-retry-after-on-429-and-503
   File: .agent-notebook/tasks/task.honour-retry-after-on-429-and-503.md
 ```
 
-That is the text the agent reads when it follows the block. The task's name is in it, and nobody typed it into the agent.
+That's the text the agent reads when it follows the block.
 
-## A run with OpenCode
-
-On 2026-12-08 one turn of this loop ran in a repository set up as above, with OpenCode 2.4.6. The run added `--standalone`, `--auto` and flags for the model and for JSON output to `opencode run`. The loop picked the Retry-After task, at `p1`, and started it. The agent's first words:
-
-```text
-I'll inspect the current task and the retry implementation, then make and verify the requested change.
-```
-
-- Its first shell commands were `anb --help` and `anb context`.
-- It ran `anb context src/retry.ts` before its first patch, as the block asks.
-- It ran `anb bind`, `anb log` and `anb close --outcome`, and the task is in `.agent-notebook/archive/`.
-
-No hook ran in this setup, so everything the agent learned from the notebook it fetched with those commands.
+This is one turn, for one agent at a time. agent-notebook keeps no queue and doesn't claim a task for anyone: `anb start` makes a task current in this working tree, and a second loop in another working tree can start the same task.
 
 ## Closing archives its records
 
@@ -123,4 +111,14 @@ $ anb close --outcome "Done: a 429 or 503 waits the Retry-After time, at most on
     Archived note.retry-after-is-read-as-seconds-or-as-an-http-date
 ```
 
-[Tasks](../documentation/tasks.md) describes `close` and its options for one task.
+[Tasks](../documentation/tasks.md#closing-a-task) describes `close` and its options for one task.
+
+## What your team shares
+
+The settings file and the paragraph are committed, so every clone works the method the same way, and the priorities are fields in committed task files that anyone can change in a pull request. The archive keeps each closed task with its outcome and the notes written for it.
+
+## When we ran it
+
+We ran one turn of this loop with OpenCode on a copy of the service set up as above. The loop picked the Retry-After task, the most urgent one, and started it. OpenCode began with `anb --help` and `anb context`, which named the task. It ran `anb context src/retry.ts` before its first patch, as the block asks, bound the retry decision to its new lines, logged its work and closed the task, which went to the archive. [Measurements](../sources/measurements.md#runs-on-a-webhook-service) has the run.
+
+[Bring any other agent](bring-any-other-agent.md) shows an agent whose hooks run `anb context` at the start of a session, and [A webhook service and its notebook](index.md) lists the other recipes.

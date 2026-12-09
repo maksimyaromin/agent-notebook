@@ -1,45 +1,16 @@
 ---
 title: Reviewing a change
-description: 'What a passing or failing anb check tells a reviewer about a pull request, which records the changed files touch, and what no check can see.'
+description: 'What the notebook shows a reviewer in a pull request: the records bound to the changed files, the decisions the change put in question, and how the author answered each one.'
 ---
 
-A passing check tells you that every bound range of lines still matches the checksum someone last confirmed, and that every file a record is bound to still exists. It does not tell you that the statement above those lines is still true. A binding checks that the cited text is unchanged, and the person who runs `anb bind` is the one who says the statement still holds. In review, that claim is yours to read, the same way you read the code.
+You're reviewing a pull request that changes code the team has rules and decisions about. `anb context` lists the records bound to the files it changes, and the check fails on every decision whose lines it rewrote. The author answers each of those decisions with a change to the decision's file in the same diff, so you read the answer the way you read the code.
 
 <!-- fixture: webhook-delivery -->
 
-Imke Thornapple's branch `retry-after` makes the service honour a Retry-After header on a 429 or a 503. The change sits inside the lines of the retry decision:
+In the webhook delivery service from [Try it in one repository](../start/try-it-in-one-repository.md), Imke Thornapple's branch `retry-after` makes the service honour a Retry-After header on a 429 or a 503. The change sits inside the lines of the retry decision:
 
 <!-- run: git switch -q -c retry-after -->
 <!-- run: git apply "$STEPS/retry-after.patch" && git -c user.name="Imke Thornapple" -c user.email=imke@example.com commit -qam "Honour Retry-After on 429 and 503 responses" -->
-
-## What a failing check prints in CI
-
-The job that `anb setup --ci github` writes runs `anb check --output-format github` on every pull request. On this branch it fails:
-
-<!-- output -->
-```text
-$ anb check --output-format github; echo "exit $?"
-::group::anb check: 1 annotation
-::error file=.agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md,line=7,col=15,endColumn=33,title=anb modified::the bound lines have changed%0Asrc/retry.ts changed in 1 commit since the decision was written: 0d46bab (Imke Thornapple, 2026-12-01) Honour Retry-After on 429 and 503 responses%0A`git diff 1f033db HEAD -- src/retry.ts` shows the change%0Aif the decision still holds, run `anb bind decision.every-failed-attempt-is-retried-except-a-410 'src/retry.ts#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
-::endgroup::
-error[modified]: the bound lines have changed
- --> .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md:7:15
-  |
-6 |   - path: src/retry.ts#L5-L11
-7 |     checksum: "0084667801219880"
-  |               ^^^^^^^^^^^^^^^^^^ no lines in the repository have this checksum
-  |
-  = note: src/retry.ts changed in 1 commit since the decision was written: 0d46bab (Imke Thornapple, 2026-12-01) Honour Retry-After on 429 and 503 responses
-  = help: `git diff 1f033db HEAD -- src/retry.ts` shows the change
-  = help: if the decision still holds, run `anb bind decision.every-failed-attempt-is-retried-except-a-410 'src/retry.ts#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
-
-     Summary 4 records, 3 bindings: 1 error, 0 warnings
-exit 1
-```
-
-The job prints one `::error` line for each error, in the format of GitHub's workflow commands, and then the full report. The job that setup writes fetches the whole history, so the note names the commit that changed the lines, with its author and date. [Check](../documentation/check.md) covers the other formats, GitLab's included, and a job that fetches less.
-
-A failing check is not a defect in the change. It says that the code under a decision moved, and that a person has to say whether the decision still holds. That choice belongs to the author, and [When a check fails](when-a-check-fails.md) walks through it.
 
 ## Records a change touches
 
@@ -58,11 +29,15 @@ agent-notebook: 1 decision is bound to src/retry.ts
 Read it before you change what it describes: .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md
 ```
 
-Two records come back, and each is a question for the review. The rule asks whether `deliver.ts` still signs the bytes it sends, and the diff only reads a response header there, so it does. The decision asks whether every failure other than a 410 is still retried. The check reports only the decision, because the rule is bound to whole files, and a binding to a file holds as long as the file exists.
+Each record is a question for the review. The rule asks whether `deliver.ts` still signs the bytes it sends. The diff only reads a response header there, so it does. The decision asks whether every failure other than a 410 is still retried.
 
-## What a pass after anb bind tells you
+## Decisions a change puts in question
 
-Imke reads the decision, sees that 4xx answers are still retried, and confirms it:
+Of the two, the check fails on the decision only. The rule is bound to whole files, and a binding to a file holds as long as the file exists. The decision is bound to the lines of `next()`, and Imke's change rewrote them. So `anb check` fails on this branch with `error[modified]`, wherever it runs, until the branch answers for the decision. The failure isn't a defect in the change: it asks the author to say whether the decision still holds, and [When a check fails](when-a-check-fails.md) walks through that answer. [Turn your project's principles into rules](../recipes/turn-your-projects-principles-into-rules.md) shows the job's report on a pull request, and [Check](../documentation/check.md) covers its formats, GitLab's included.
+
+## What a pass after `anb bind` tells you
+
+Imke reads the decision, sees that 4xx answers are still retried, and binds it to the new lines without touching its text:
 
 <!-- run: ANB_AUTHOR="Imke Thornapple" anb bind decision.every-failed-attempt-is-retried-except-a-410 'src/retry.ts#L6-L16' && git -c user.name="Imke Thornapple" -c user.email=imke@example.com commit -qam "Confirm the retry decision after Retry-After" -->
 <!-- output -->
@@ -90,19 +65,10 @@ index 61c2416..336d3ef 100644
  Every status other than a 2xx and 410 is retried on the backoff, 4xx included, and so is an attempt that got no answer. Customers' endpoints answer 404 and 401 for minutes while they deploy, and a delivery that took those as final lost the event. Only 410 Gone disables the endpoint at once.
 ```
 
-The check passes now because the decision points at the new lines. The diff of the notebook is where the claim sits: a new range and a new checksum, and a body nobody touched. Read that body against the code. It says every failure is retried "on the backoff", and a 429 or a 503 with a Retry-After header now waits for the time the header names. The statement is no longer quite true, and no check could have said so. The review asks Imke to edit the decision or to supersede it with one that names the header.
+The check passes because the decision now points at the new lines, and a pass says only that the bound lines match the checksum someone last confirmed. Imke's claim that the decision still holds is in the notebook's diff: a new range, a new checksum and a body nobody touched. Read that body against the code. It says every failure is retried "on the backoff", and a 429 or a 503 with a Retry-After header now waits for the time the header names. The statement is no longer quite true, and no check could have said so. The review asks Imke to edit the decision or to supersede it with one that names the header.
 
-Look at what the bind covers as well. `parseRetryAfter` on lines 18 to 23 and the cap of one day on line 4 are bound to nothing, so a later change to the cap reaches no record and no check. Whether the cap deserves a decision of its own is a question for the review, and [Tie a decision to its code](tie-a-decision-to-its-code.md) helps choose its lines.
+Look at what the bind covers as well. `parseRetryAfter` on lines 18 to 23 and the cap of one day on line 4 are bound to nothing, so a later change to the cap brings no record back and fails no check. Whether the cap deserves a decision of its own is a question for the review, and [Bind a decision to its code](bind-a-decision-to-its-code.md) helps choose its lines.
 
-## What no check sees
+The check also misses a change outside the bound lines that makes a statement false, in a callee, a type or a configuration value, and any change to code no record is bound to or inside a file a record binds as a whole. Once someone has run `anb bind`, a body that no longer matches its code is yours to catch, as it was here.
 
-- A change outside the bound lines that makes a statement false: a callee, a type, a configuration value.
-- Code bound to no record at all.
-- Changes inside a file that a record binds as a whole: the check holds such a binding as long as the file exists.
-- A body that no longer matches its code after someone ran `anb bind`.
-
-## Documentation for this page
-
-- [Check](../documentation/check.md): what the check reads, its output formats, exit codes and the CI job.
-- [Bindings](../documentation/bindings.md): what the checksum ignores, and what a binding does not claim.
-- [Commands](../documentation/commands.md): every option of `check`, `context` and `bind`.
+[Check](../documentation/check.md) covers what the check reads, its output formats, its exit codes and the CI job. [Bindings](../documentation/bindings.md) says what the checksum ignores and what a binding doesn't claim, and [Commands](../documentation/commands.md) gives every option of `check`, `context` and `bind`.

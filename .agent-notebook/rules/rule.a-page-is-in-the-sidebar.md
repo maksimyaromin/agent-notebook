@@ -1,5 +1,5 @@
 ---
-title: A page of the book is in the sidebar, and its output blocks are generated
+title: A page of the documentation is in the sidebar, and its output blocks are generated
 author: Maksim Yaromin
 agent: claude-code
 created: 2026-12-09

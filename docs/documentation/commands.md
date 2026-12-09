@@ -3,7 +3,7 @@ title: Commands
 description: Every anb command with its options and one reply, rendered from the binary.
 ---
 
-Every command of anb with its synopsis, its options and one reply. `anb <command> --help` prints the same options.
+Every `anb` command with its synopsis, its options and one reply. `anb <command> --help` prints the same options.
 
 ## Options of every command
 

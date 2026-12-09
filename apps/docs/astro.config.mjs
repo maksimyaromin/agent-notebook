@@ -45,7 +45,8 @@ export default defineConfig({
     linkRewriting,
     starlight({
       // Starlight runs its own Markdown transforms only on files under the
-      // collection directory it expects; the book lives in `docs/` instead.
+      // collection directory it expects; the documentation lives in `docs/`
+      // instead.
       markdown: { processedDirs: ['../../docs'] },
       // A wrapped part of a line keeps the line's indent plus 2 columns, so a
       // wrapped diagnostic or annotation reads as a continuation of its line.
@@ -62,7 +63,7 @@ export default defineConfig({
       customCss: ['./src/styles/content.css'],
       title: 'agent-notebook',
       description:
-        'A dependable CLI for agent working memory, with skills you can make your own.',
+        'Gives Claude Code, Codex and Pi sessions on your repository the rules and decisions your team agreed on, from a notebook committed with the code.',
       logo: { src: './src/assets/mark.svg', replacesTitle: false },
       // Starlight emits one link for the file named here. The rest are the
       // fallbacks it does not emit: a raster icon for the browsers that take
@@ -82,9 +83,9 @@ export default defineConfig({
         starlightLlmsTxt({
           projectName: 'agent-notebook',
           description:
-            'agent-notebook keeps what a team and its agents know about a repository as Markdown records committed with the code, checks them against the code, and tells an agent session what they hold.',
+            'agent-notebook gives every coding agent that works on a repository the rules and decisions its team has agreed on. The agent writes them at the steps of the team\'s process that an instruction in CLAUDE.md or AGENTS.md names, and they are Markdown files in .agent-notebook/, committed with the code.',
           details:
-            'Records are tasks, rules, decisions and notes. A decision can be bound to lines of code with a checksum, and anb check fails when those lines move, change or are deleted. anb context prints the current task and the rules at the start of a session, and the records bound to a file before the agent changes it; anb setup installs hooks that print the same texts.',
+            'In Claude Code, Codex and Pi, the hooks or the extension that anb setup installs print the current task with its last log entry and the titles of the rules that name no path when a session starts, and the rules and decisions bound to a file the first time in a session the agent works with that file. Codex runs those hooks after a person has reviewed them, and Pi loads the extension once the project is trusted. An agent without hooks gets the same texts from anb context and anb context <path>. A decision is bound to the lines of code that carry it out, and anb check fails when those lines change until someone binds it again, edits it, supersedes it or archives it. The check calls no model and no network.',
           optionalLinks: [
             {
               label: 'Commands',

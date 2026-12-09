@@ -1,8 +1,8 @@
 name: Pages
 
-# Astro reads the book from docs/ in place and everything around it from apps/docs, so a change that reaches neither
-# produces the same site and leaves the live deployment where it is. workflow_dispatch redeploys when that judgement
-# is wrong. A pull request does not deploy: the CI workflow builds the site and checks it there.
+# Astro reads the documentation from docs/ in place and everything around it from apps/docs, so a change that reaches
+# neither produces the same site and leaves the live deployment where it is. workflow_dispatch redeploys when that
+# judgement is wrong. A pull request does not deploy: the CI workflow builds the site and checks it there.
 on:
   push:
     branches:

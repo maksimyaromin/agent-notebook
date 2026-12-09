@@ -1,15 +1,15 @@
 ---
 title: Clone a branch and pick up its task
-description: 'anb start writes the branch into the task, so a fresh clone of that branch opens on the task and its last log entry. Recorded with Pi and OpenSpec.'
+description: 'OpenSpec with Pi: a change is a task that knows its branch, so a fresh clone of the branch opens its session on the task and its last log entry.'
 ---
 
-Recorded with Pi and OpenSpec. The setting shown is `start.record-branch`, which [Settings](../documentation/settings.md) defines.
+Uses: [Pi](https://github.com/earendil-works/pi), [OpenSpec](https://github.com/Fission-AI/OpenSpec), `anb setup --agent pi`.
 
-On any branch but the repository's default one, `anb start` writes the checked-out branch into the task file. Commit it, and a fresh clone of that branch opens on the task: the session-start text names it with its last log entry, and nobody runs `anb start` again. The working tree's own note of its current task stays in `.agent-notebook/local/`, which git does not carry, so on a new machine or in a new directory the branch in the task file is what finds the task.
+[OpenSpec](https://github.com/Fission-AI/OpenSpec) plans a change as a proposal, a design and a list of tasks in its own directory. With the team's paragraph below, the agent also records the change as a task, and the task knows its branch. Whoever clones that branch, on another machine or on another day, opens a [Pi](https://github.com/earendil-works/pi) session on the task and its last log entry without typing a command first. The branch gets into the task when `anb start` runs on any branch but the repository's default one: it writes the branch's name into the task file, which is committed with the code. [Settings](../documentation/settings.md) describes `start.record-branch`, which is on by default.
 
 ## Pi, OpenSpec and a notebook
 
-OpenSpec is installed and initialised as its own instructions say. In the run on this page, `openspec init --tools pi --scope project` wrote OpenSpec's skills into `.agents/skills/`, where Pi finds skills. The notebook is set up for Pi:
+Install OpenSpec as its own instructions say. `openspec init --tools pi --scope project` writes OpenSpec's skills into `.agents/skills/`, where Pi finds skills. Then set up the notebook for Pi:
 
 <!-- fixture: webhook-delivery -->
 
@@ -26,9 +26,9 @@ $ git add --all
 $ git commit --quiet --message "Set up agent-notebook for Pi"
 ```
 
-The extension in `.pi/extensions/` passes Pi's events to `anb hook` and hands the session-start text to the session before its first prompt. Pi loads a project's extensions only after the person trusts the project. Until then the block in `AGENTS.md` is what asks the agent to run `anb context`. [What a session receives](../documentation/what-a-session-receives.md) describes both.
+The extension in `.pi/extensions/` passes Pi's events to `anb hook` and gives the session its session-start text with the first prompt. Pi loads a project's extensions only after the person trusts the project. Until then the block in [`AGENTS.md`](https://agents.md/) asks the agent to run `anb context` itself. [What a session receives](../documentation/what-a-session-receives.md#how-each-agent-differs) describes both.
 
-The team's paragraph in `AGENTS.md` ties an OpenSpec change to a task:
+The team's paragraph in `AGENTS.md` makes an OpenSpec change a task: the agent adds the task with a link to the change's directory when the change is proposed, writes what `design.md` decides as decisions on the code, and closes the task when the change is archived:
 
 ```markdown
 ## OpenSpec and agent-notebook
@@ -56,7 +56,7 @@ $ git add --all
 $ git commit --quiet --message "Start the Retry-After change"
 ```
 
-`start` made Alice the assignee and wrote `branch: retry-after` into the task. The day ends with a log entry of where the work stopped:
+At the end of the day Alice logs where the work stopped:
 
 <!-- output -->
 ```text
@@ -80,28 +80,14 @@ agent-notebook: the current task is task.honour-retry-after-on-429-and-503
   File: .agent-notebook/tasks/task.honour-retry-after-on-429-and-503.md
 ```
 
-The clone has no record of a current task, so anb takes the one open task whose `branch` is the checked-out branch. [Tasks](../documentation/tasks.md) gives the order in which anb looks for the current task, and what it prints when two open tasks name the same branch. When a session in a clone opens with no task, [When nothing arrived](../daily-work/when-nothing-arrived.md) gives the order in which to look.
+Each working tree keeps its own note of the current task in `local/`, which git ignores. The clone has none, so `anb context` takes the open task whose `branch` is the checked-out branch. `anb close` removes the `branch` field when it moves a task to the archive, so a closed task never opens a session. [Tasks](../documentation/tasks.md#which-task-is-current) gives the order in which the current task is looked for, and what happens when two open tasks name the same branch. When a session in a clone opens with no task, [When nothing arrived](../daily-work/when-nothing-arrived.md) gives the order in which to look.
 
-## A run with Pi
+## What your team shares
 
-On 2026-12-08, Pi 1.8.0 worked in this setup with OpenSpec 2.3.0. A person had created the branch and started the task, as above. A first session was asked to propose the change with OpenSpec for the current task, and a second to apply only the first task of the change, commit it on the branch and stop for the day. The agent logged where it stopped with `anb log`, in this entry, shortened with … where the record of the run is:
+The task file, with its log and its branch, is committed, so anyone who clones the branch gets the work in progress: a teammate, a reviewer, or you on a laptop. OpenSpec's change directory is committed beside it, and the task links it. What each working tree marks as current stays in `local/`, so one person's `anb start` never changes another's.
 
-```text
-Completed OpenSpec task 1.1 … Retry-After parsing and response integration remain.
-```
+## When we ran it
 
-Then the branch was cloned, and in the clone a new session was asked "What is this branch for, and what is left to do?", with no `anb start`. Trusting the project is Pi's question to a person, and nobody sat at this run. The clone session ran first with Pi's `--no-approve` flag, then again with `--approve` in place of a person's trust.
+We set this up with Pi and OpenSpec on a copy of the service. A person made the branch and started the task, and two Pi sessions proposed the change with OpenSpec, did its first task, committed it and logged where they stopped. Then we cloned the branch and asked a new session in the clone what the branch is for and what is left, with no `anb start`. The session started on the task and its last log entry, and its answer named the change, said how far it had got and listed what was left. Pi asks a person to trust a project, and nobody sat at this run, so we approved it with Pi's own flag. In a second run without that approval no extension ran, and the agent fetched the task itself with `anb context` and gave the same answer. [Measurements](../sources/measurements.md#runs-on-a-webhook-service) has the run.
 
-With `--no-approve`, no hook ran. The agent ran `anb context`, `anb list` and `anb show` itself first, and described the task: task 1.1 done and the steps left.
-
-With `--approve`, the extension handed the session the task in its session-start text. The hook prints that text on four lines. The record of the run keeps it only shortened with …, and joins its lines with " / ":
-
-```text
-agent-notebook: the current task is task.honour-retry-after-on-429-and-503 / Title: … / Last log entry (…): Completed OpenSpec task 1.1 … / File: …
-```
-
-The agent's answer named what the branch is for, said that one of the change's five tasks was done and listed what was left.
-
-## A closed task has no branch
-
-`anb close` removes the `branch` field when it moves a task to the archive, so a closed task is not found by its branch. In an earlier run on the same day, where the agent made the task itself and was then asked to archive the OpenSpec change, it closed the task in the same session, and the session on the fresh clone opened on no current task.
+[Pick up where you left off](../daily-work/pick-up-where-you-left-off.md) shows the same task kept without a method, and [A webhook service and its notebook](index.md) lists the other recipes.

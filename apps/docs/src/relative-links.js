@@ -2,12 +2,12 @@ import { relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 /**
- * Rewrites a relative link between two pages of the book into the route the site serves it at.
+ * Rewrites a relative link between two pages of the documentation into the route the site serves it at.
  *
- * The book is written so that GitHub renders it too, which means a cross-page link is written as the target's path on
- * disk: `./failures.md`, `../reference/api.md`. Neither Astro nor Starlight touches such a link, so without this it
- * reaches the built HTML unchanged and answers 404 on every page of the site. `pnpm validate:docs` holds authors to
- * that form, so this is where the two spellings meet.
+ * The documentation is written so that GitHub renders it too, which means a cross-page link is written as the target's
+ * path on disk: `./failures.md`, `../reference/api.md`. Neither Astro nor Starlight touches such a link, so without
+ * this it reaches the built HTML unchanged and answers 404 on every page of the site. `pnpm docs:check` holds
+ * authors to that form, so this is where the two spellings meet.
  *
  * @see https://docs.astro.build/en/guides/markdown-content/
  */
@@ -16,7 +16,7 @@ const docsRoot = fileURLToPath(new URL('../../../docs/', import.meta.url))
 
 const hasScheme = /^[a-z][a-z\d+.-]*:/i
 
-/** The route a page is served at, derived the way `tools/docs/validate.ts` derives a sidebar slug. */
+/** The route a page is served at, derived the way `tools/docs/check.mjs` derives a sidebar slug. */
 function routeOf(path) {
   const slug = relative(docsRoot, path)
     .split(sep)
@@ -54,8 +54,9 @@ export function relativeMarkdownLinks() {
 
         const resolved = fileURLToPath(new URL(target, ctx.fileURL))
 
-        // Every page of the book lives under docs/, and a link out of that tree has no route to be rewritten into.
-        // The same link fails `pnpm validate:docs`, so reaching here means the two checks disagree.
+        // Every page of the documentation lives under docs/, and a link out of that tree has no route to be rewritten
+        // into.
+        // `pnpm docs:check` passes such a link when the file it names exists, so this is where it fails.
         if (!resolved.startsWith(docsRoot)) {
           throw new Error(`${href} in ${fileURLToPath(ctx.fileURL)} points outside ${docsRoot}`)
         }

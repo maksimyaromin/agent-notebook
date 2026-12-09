@@ -50,7 +50,7 @@ This is a pre-stable minor release with interface changes. Read the upgrade note
 - **A shorter completion workflow.** Record a Task's outcome with `close --body` or `--body-file`. Create a separate Note only when the finding deserves its own lifetime. Archiving a Task no longer archives related knowledge.
 - **Intent-oriented instructions.** The supplied skill teaches selective capture, consolidation, shared domain language and named-work discovery. It distinguishes responsibility for a result from assignment of its individual parts and explains when coordination is needed.
 - **Project customization without a skill fork.** Put workflow extensions in `.agents/anb.md`. Setup preserves that file and project-owned instructions while updating managed skills and supported startup hooks. Its discovery paragraph also explains how to read the Markdown without the CLI.
-- **Consistent text inputs.** Creation, editing, comments and outcomes accept the corresponding `--body` and `--body-file` inputs, including standard input and multiline text. The book, help and generated examples follow the revised workflow.
+- **Consistent text inputs.** Creation, editing, comments and outcomes accept the corresponding `--body` and `--body-file` inputs, including standard input and multiline text. The documentation, help and generated examples follow the revised workflow.
 
 ### Fixed
 
@@ -184,18 +184,18 @@ Packages in this release: `@supolka/agent-notebook@0.3.0` and its five platform 
 
 ## agent-notebook v2026.09.06.1
 
-The second release of the day, and the first named by the same-day counter. Notes take three new kinds, the skills teach the author's own method from an idea to its proof, and the book and the README present the product in that voice. The packages move to 0.2.0: an older binary refuses the new Note kinds.
+The second release of the day, and the first named by the same-day counter. Notes take three new kinds, the skills teach the author's own method from an idea to its proof, and the documentation and the README present the product in that voice. The packages move to 0.2.0: an older binary refuses the new Note kinds.
 
 ### New
 
 - **Three kinds of Note for shaping work.** `idea` keeps a request with its source, its constraints and where the agreement stands; `model` holds a piece of the domain as the project understands it; `spec` states what a change is expected to do. They join `fact`, `term` and `guide`, and none of them turns knowledge into a Task. (#39)
 - **The author method in the skill.** The `anb` skill starts a change from an idea Note, lets Tasks emerge `--from` it, keeps one Task active, cites what a record rests on and closes with evidence. The atlas skill applies the same method before it acts on review comments and tells a record's type from its kind. (#39)
-- **The Ideas and Domain guides.** Two pages in the book on capturing a request and keeping a domain model, beside the guides on the session, Tasks and knowledge. (#39)
+- **The Ideas and Domain guides.** Two pages in the documentation on capturing a request and keeping a domain model, beside the guides on the session, Tasks and knowledge. (#39)
 - **The project's mark.** The lockup at the top of the README, the mark beside the site title, the favicons and a brand directory with every variant. (#34, #38)
 
 ### Improved
 
-- **The book in the author's voice.** The README and the landing page present the product, the contribution guide addresses developers who know their craft, and the release guide follows the workflow as it runs, with recovery when publication only partly succeeds. (#39)
+- **Documentation in the author's voice.** The README and the landing page present the product, the contribution guide addresses developers who know their craft, and the release guide follows the workflow as it runs, with recovery when publication only partly succeeds. (#39)
 - **A release tag is its day.** The first release of a day is `vYYYY.MM.DD`; each further release that day appends `.N`, counting from 1. The Release workflow refuses a tag of another shape before it creates a release or publishes a package. (#40)
 - **The documentation build warns about nothing.** A declared translations collection, a 404 page of the site's own, and a chunk limit set just above the diagram grammar. (#36)
 
@@ -229,6 +229,6 @@ The first release. A project's working memory as typed records in plain markdown
 - **The atlas skill.** `anb graph --json` prints the notebook as records and edges, and `anb-atlas` teaches an agent to draw it as one self-contained page: a legend that filters, a side panel for the record, and comments that come back as lines the agent turns into commands. (#13, #22)
 - **Your own notebook.** `--global` names a notebook in the home directory for Decisions and Notes that outlive one repository; Tasks and Questions are refused there. The write paths and `check` read it too. (#8)
 - **Installs from npm or cargo.** `@supolka/agent-notebook` carries the launcher and one package per platform, macOS and Linux on x64 and arm64 and Windows on x64, with no postinstall download; `cargo install` builds from the repository. A tag builds every platform and publishes a GitHub release with the archives and their checksums. (#17, #18, #27)
-- **The book.** Documentation at agent-notebook.supolka.dev, with the command and refusal reference pages rendered from the binary and checked in CI, and a README with one default adoption path. (#15, #16, #20, #21, #26)
+- **Documentation.** A site at agent-notebook.supolka.dev, with the command and refusal reference pages rendered from the binary and checked in CI, and a README with one default adoption path. (#15, #16, #20, #21, #26)
 
 Packages in this release: `@supolka/agent-notebook@0.1.0` and its five platform packages at the same version.

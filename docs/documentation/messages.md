@@ -3,7 +3,7 @@ title: Messages
 description: Every diagnostic and refusal anb prints, with an example and the help line that resolves it, rendered from the binary.
 ---
 
-Every diagnostic and refusal anb prints, drawn with example values. The `help` lines say how to resolve each.
+Every diagnostic and refusal `anb` prints, drawn with example values. The `help` lines say how to resolve each.
 
 ## Diagnostics
 

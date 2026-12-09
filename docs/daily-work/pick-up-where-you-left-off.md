@@ -1,15 +1,15 @@
 ---
 title: Pick up where you left off
-description: 'Start a task, log where you stopped, and the next session opens on its next step and your last entry, after a clear, the next day or in another clone of its branch.'
+description: 'Start a task and log where you stop, and the next session opens on its next step and your last entry: after a clear, the next morning or on another clone of its branch.'
 ---
 
-A task you start becomes the current task of your working tree, and every session that starts there with anb's hooks opens on it: the title, the next unchecked step and the last entry of its log. So tomorrow's session opens on the step you reached and the last thing you logged, and the log entry is where you tell it where you stopped.
+You stopped halfway through a change yesterday, or cleared the session, or opened the branch on another machine. A task you started opens each of those sessions: in [Claude Code](https://code.claude.com/docs/en/overview), [Codex](https://github.com/openai/codex) and [Pi](https://github.com/earendil-works/pi), the hook `anb setup` installed prints the task's next step and the last thing you logged when the session starts, so neither you nor the agent has to work out where you were.
 
 <!-- fixture: webhook-delivery -->
 
 ## Start a task
 
-Alice picks up "Let a customer replay failed deliveries from the dashboard" on a branch of its own. `anb start` takes the task's name, or words that begin words of its title:
+In the webhook delivery service from [Try it in one repository](../start/try-it-in-one-repository.md), Alice picks up "Let a customer replay failed deliveries from the dashboard" on a branch of its own. `anb start` takes the task's name, or words that begin words of its title:
 
 <!-- output -->
 ```text
@@ -21,15 +21,15 @@ $ anb start replay
              branch: feat/replay, written to the task
 ```
 
-`start` made Alice the assignee, since the task had none, and wrote the branch into the task. [Tasks](../documentation/tasks.md) covers when a branch is recorded and how a session finds its task.
+`start` makes the person who starts a task its assignee only when it has none. [Tasks](../documentation/tasks.md) covers when a branch is recorded and how a session finds its task.
 
 ## Steps and log
 
-A task's steps are the checkboxes in its body, and anyone edits them like any Markdown. Alice writes four and checks the first one, the question the task left open.
+A task's steps are the checkboxes in its body, and anyone edits them like any Markdown. Alice writes four and checks the first one, the question the task left open. If your method writes plans, the plan can be the task: [Resume a plan where yesterday's session stopped](../recipes/resume-a-plan-where-yesterdays-session-stopped.md) keeps a [Superpowers](https://github.com/obra/superpowers) plan's checkbox steps as the task's steps.
 
 <!-- run: perl -0pi -e 's/(drops the replay\.\n)/$1\n- [x] decide whether a replay keeps the delivery id\n- [ ] add a replay endpoint to the dashboard API\n- [ ] send a replay through deliver.ts with a new id\n- [ ] show replays in the delivery list\n/' .agent-notebook/tasks/task.let-a-customer-replay-failed-deliveries-from-the-dashboard.md -->
 
-When she stops, she logs what she settled and what comes next. The next session reads that entry before anything else:
+When she stops, she logs what she decided and what comes next. The next session starts with that entry:
 
 <!-- output -->
 ```text
@@ -44,11 +44,11 @@ agent-notebook: the current task is task.let-a-customer-replay-failed-deliveries
   File: .agent-notebook/tasks/task.let-a-customer-replay-failed-deliveries-from-the-dashboard.md
 ```
 
-`anb context` prints the text a session starts with. Where anb is set up for your agent, its session-start hook prints the same text when a session starts, and again after `/clear` or a compaction, so a cleared session and tomorrow's session open on the same lines. An agent working on the task logs the same way, with `anb log` from its shell. [What a session receives](../documentation/what-a-session-receives.md) gives each harness's moments, and `session-start.log-entries` in [Settings](../documentation/settings.md) sets how many entries the text carries.
+`anb context` prints the text a session starts with. The hook prints it again after the session is cleared or compacted, so a cleared session and tomorrow's session open on the same lines. [What a session receives](../documentation/what-a-session-receives.md) lists those moments for each agent. An agent working on the task logs the same way, with `anb log` from its shell, and `session-start.log-entries` in [Settings](../documentation/settings.md) sets how many entries the text holds.
 
 ## Commit a task with its code
 
-The task is a file in the repository, and its log lives in that file. Once you commit it with the code and push the branch, it reaches every clone of that branch:
+Commit the task with the code and push the branch, and every clone of that branch has the task and its log:
 
 <!-- output -->
 ```text
@@ -74,7 +74,7 @@ agent-notebook: the current task is task.let-a-customer-replay-failed-deliveries
   File: .agent-notebook/tasks/task.let-a-customer-replay-failed-deliveries-from-the-dashboard.md
 ```
 
-The new worktree has no current task until someone starts one there, and starting one changes nothing in the first. git checks a branch out in one worktree at a time; once the first worktree has moved off `feat/replay`, a worktree that checks it out finds the replay task by its branch, the same way a clone does.
+Starting a task in the new worktree changes nothing in the first.
 
 ## Close it
 
@@ -91,6 +91,6 @@ $ anb context
 agent-notebook: no current task
 ```
 
-The outcome became the last entry of the log, and the branch was removed from the task. No session opens on a closed task. `close` warns when steps are still unchecked and closes the task anyway. [Decide what stays](decide-what-stays.md) is about what outlives the task.
+The outcome became the last entry of the log, and `close` took the branch out of the task. It warns when steps are still unchecked and closes the task anyway. [Decide what stays](decide-what-stays.md) is about what outlives the task.
 
 [Tasks](../documentation/tasks.md) covers how the current task is found, by session, working tree and branch, and every option of `close`. [Resume a plan where yesterday's session stopped](../recipes/resume-a-plan-where-yesterdays-session-stopped.md) shows an agent picking up a plan at its next step.

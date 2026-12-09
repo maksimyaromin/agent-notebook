@@ -1,6 +1,6 @@
 # Messages
 
-Every diagnostic and refusal anb prints, drawn with example values. The `help` lines say how to resolve each.
+Every diagnostic and refusal `anb` prints, drawn with example values. The `help` lines say how to resolve each.
 
 ## Contents
 

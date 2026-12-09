@@ -1,15 +1,15 @@
 ---
-title: Tie a decision to its code
-description: 'Bind a decision to the lines that would have to change for it to stop being true, bind a second place when there is one, and give rules patterns instead of lines.'
+title: Bind a decision to its code
+description: 'Choose the lines a decision is bound to, so that the agent gets it with its file and it comes back to whoever changes the code that makes it true. Bind a second place when there is one, and give rules patterns instead of lines.'
 ---
 
-Bind a decision to the lines that would have to change for the decision to stop being true. Those lines decide two things. When they change, the check asks someone to read the decision again. When an agent first touches their file, anb's hooks bring the decision into its session.
+Bind a decision to the lines that would have to change for it to stop being true. Whoever changes those lines then gets the decision back: the check fails until someone reads it and binds it again, edits it, supersedes it or archives it. The agent gets it too, from the hook `anb setup` installed, the first time in a session it works with that file.
 
 <!-- fixture: webhook-delivery -->
 
-## Lines that carry a statement
+## Which lines to bind
 
-The webhook service has one decision about retries, "Every failed attempt is retried except a 410". Its body says every status other than a 2xx and 410 is retried, 4xx included, and so is an attempt that got no answer. Here is the code:
+The webhook delivery service from [Try it in one repository](../start/try-it-in-one-repository.md) has one decision about retries, "Every failed attempt is retried except a 410". Its body says every status other than a 2xx and 410 is retried, 4xx included, and so is an attempt that got no answer. Here is the code:
 
 <!-- output -->
 ```text
@@ -29,13 +29,13 @@ $ cat -n src/retry.ts
 
 Imke bound the decision to lines 5 to 11, the whole of `next()`. The statement is about every status, so any new line in that function could break it. Bound to line 7 alone, the decision would pass the check after someone added `if (status === 404) return { kind: "failed" };` right under it, because line 7 would still be there, unchanged.
 
-She also left lines 1 to 3 out. The decision says nothing about how long each retry waits, so a change to `BACKOFF_MINUTES` shouldn't ask anyone to reread it.
+She left lines 1 to 3 out. The decision says nothing about how long each retry waits, so a change to `BACKOFF_MINUTES` shouldn't ask anyone to reread it.
 
-A binding to a file without lines is a different promise. The check only confirms that the file still exists, so it never notices a change inside it. Such a binding still brings the decision to a session that touches the file. Use it when the decision is about where something lives, and lines when it is about what the code does.
+A binding to a whole file only claims that the file exists, and the check passes whatever changes inside it. The agent still gets the decision the first time it works with the file. Bind a whole file when the decision is about which file holds something, and lines when it's about what the code does.
 
 ## A second place is a second binding
 
-Part of the statement lives in another file. "So is an attempt that got no answer" holds because `send()` in `src/deliver.ts` turns a failed request into a `null` status and passes it to `next()`. If someone changed that `catch` to give up, the decision would be false and `src/retry.ts` would be untouched. A second binding covers it:
+Part of the statement holds in another file. "So is an attempt that got no answer" is true because `send()` in `src/deliver.ts` turns a failed request into a `null` status and passes it to `next()`. If someone changed that `catch` to give up, the decision would be false and `src/retry.ts` would be untouched. A second binding covers it:
 
 <!-- output -->
 ```text
@@ -63,7 +63,7 @@ paths:
 Every status other than a 2xx and 410 is retried on the backoff, 4xx included, and so is an attempt that got no answer. Customers' endpoints answer 404 and 401 for minutes while they deploy, and a delivery that took those as final lost the event. Only 410 Gone disables the endpoint at once.
 ```
 
-The new binding was added beside the first. From now on the decision also arrives when an agent first touches `src/deliver.ts`:
+From now on the agent also gets the decision when it first works with `src/deliver.ts`:
 
 <!-- output -->
 ```text
@@ -74,11 +74,11 @@ agent-notebook: 2 records are bound to src/deliver.ts
 Read them before you change what they describe: .agent-notebook/rules/rule.a-request-is-signed-over-the-exact-bytes-sent.md, .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md
 ```
 
-A pass says the bound lines are unchanged, and code they call can still change what they mean. You choose the lines that carry the statement, and [Bindings](../documentation/bindings.md) states exactly what a binding claims, along with the ranges `add` and `bind` refuse.
+A passing check says only that the bound lines are unchanged. Code around them can still change what they mean, as `send()` could here, so choosing the lines is your call. [Bindings](../documentation/bindings.md) states exactly what a binding claims, and which ranges `add` and `bind` refuse.
 
 ## Rules take patterns
 
-The signing rule, "A request is signed over the exact bytes sent", is bound to `src/deliver.ts` and `src/sign.ts`. A rule's paths say where it applies: a session that touches a matching file receives the rule, and a harness that loads rule files reads those paths as patterns. A rule takes no lines:
+The signing rule, "A request is signed over the exact bytes sent", is bound to `src/deliver.ts` and `src/sign.ts`. A rule's paths say where it applies: the agent gets the rule the first time it works with a matching file, and [Claude Code](https://code.claude.com/docs/en/overview) set up with `--rules native` reads the same paths as the patterns of its own rule files. A rule takes no lines:
 
 <!-- output -->
 ```text
@@ -90,4 +90,4 @@ error[rule-with-lines]: a rule is bound to patterns, and this binding has lines
 
 A statement that stands on particular lines of code is a decision. Write it as one and bind it to those lines.
 
-[Bindings](../documentation/bindings.md) covers the forms of a binding, what the checksum ignores, how moved lines are found and every refusal at write time. [Commands](../documentation/commands.md) gives the options of `add` and `bind`.
+[Bindings](../documentation/bindings.md) covers the forms of a binding, what the checksum ignores, how moved lines are found and every refusal when a binding is written. [Commands](../documentation/commands.md) gives the options of `add` and `bind`.

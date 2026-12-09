@@ -1,17 +1,17 @@
 ---
 title: When a check fails
-description: 'An error from anb check means the code under a decision changed. Read the decision and the change, then bind it again, edit it, supersede it or archive it.'
+description: 'A check that fails with error[modified] means someone changed the code a decision is bound to. Read the decision and the change, then bind it again, edit it, supersede it or archive it.'
 ---
 
-`anb check` fails when the code a decision is bound to has changed since the decision was written. The check sees that the lines changed. Whether the decision is still true is for someone who reads it to say, and the error keeps that reading short: it names the change, prints the command that shows it, and prints the command that records your answer.
+`anb check` failed with `error[modified]`. Someone changed the code a decision is bound to, and the check won't pass until somebody says whether the decision still holds. You read the decision, read the change, and answer, with one command when the decision still holds as written. The answer is a change to the decision's file in the same pull request as the code, so every later session and every teammate gets a decision that matches the code it describes.
 
-You meet the error wherever the check runs: in your terminal, in a hook before a push, in CI, or as a line at the start of an agent's session. [Check](../documentation/check.md) describes each of those places and what the check prints there.
+You'll see the error wherever the check runs: in your terminal, in the pre-push hook or in the CI job. An agent's session starts with the count of errors. [Check](../documentation/check.md) covers each of those places. The check fails for other reasons too, such as a record with a broken field or a link to a record that doesn't exist, and when git itself fails in the repository it refuses with `error[git-failed]` and checks nothing. [Messages](../documentation/messages.md) lists every diagnostic with its repair.
 
 <!-- fixture: webhook-delivery -->
 
 ## What error[modified] says
 
-In the webhook service, Imke taught the retry logic to honour `Retry-After` on 429 and 503 responses and committed the change. The function she edited carries the decision "Every failed attempt is retried except a 410", and the decision is bound to it. Alice runs the check:
+In the webhook delivery service from [Try it in one repository](../start/try-it-in-one-repository.md), Imke changed the retry logic to honour `Retry-After` on 429 and 503 responses and committed the change. The decision "Every failed attempt is retried except a 410" is bound to the function she edited. Alice runs the check:
 
 <!-- run: git apply "$STEPS/retry-after.patch" && git -c user.name="Imke Thornapple" -c user.email=imke@example.com commit -qam "Honour Retry-After on 429 and 503 responses" -->
 
@@ -32,9 +32,9 @@ error[modified]: the bound lines have changed
      Summary 4 records, 3 bindings: 1 error, 0 warnings
 ```
 
-The arrow points into the record, at the checksum that no longer matches any lines in the repository. The note names the commits that touched `src/retry.ts` since the decision was written, each with its author, date and message. The first help line is the `git diff` that shows exactly that change. The second is the command to run if the decision still holds.
+The arrow points into the record, at the checksum that no longer matches any lines in the repository. The note names each commit that touched `src/retry.ts` since the decision was written, with its author, date and message. The first help line is the `git diff` that shows the change. The second is the command to run if the decision still holds.
 
-Until someone answers, a session that anb's hooks start in this repository opens with the count of errors. An agent that first touches `src/retry.ts` in a session gets the decision with a warning beside it; [What a session receives](../documentation/what-a-session-receives.md) says what counts as a first touch in each harness. `anb context` prints both texts:
+Until someone answers, the agents working here hear of it too. A session that the hooks start opens with the count of errors, and the first time in a session the agent works with `src/retry.ts` it gets the decision with a warning beside it. [What a session receives](../documentation/what-a-session-receives.md) says what counts as working with a file in each agent. `anb context` prints both texts:
 
 <!-- output -->
 ```text
@@ -50,6 +50,8 @@ Read it before you change what it describes: .agent-notebook/decisions/decision.
 ```
 
 ## Read a decision, then its change
+
+Start with the decision itself:
 
 <!-- output -->
 ```text
@@ -70,7 +72,7 @@ paths:
 Every status other than a 2xx and 410 is retried on the backoff, 4xx included, and so is an attempt that got no answer. Customers' endpoints answer 404 and 401 for minutes while they deploy, and a delivery that took those as final lost the event. Only 410 Gone disables the endpoint at once.
 ```
 
-`show` marks the binding `modified`. The help line's `git diff` starts at the commit that last wrote the decision, which here is the one before Imke's:
+The help line's `git diff` starts at the commit that last wrote the decision, which here is the one before Imke's:
 
 <!-- output -->
 ```text
@@ -106,7 +108,7 @@ index 6bb39b9..d05a038 100644
 +}
 ```
 
-The decision is about which failures end a delivery. After the change, every status except 410 is still retried, 4xx included, and an attempt with no answer still goes on the backoff. A 429 or a 503 that carries `Retry-After` now waits as long as the endpoint asks, up to 24 hours, before it is retried. Nothing that used to be retried has become final, so the decision holds.
+The decision is about which failures end a delivery. After the change, every status except 410 is still retried, 4xx included, and an attempt with no answer is still retried too. A 429 or a 503 that carries `Retry-After` now waits as long as the endpoint asks, at most one day. Nothing that used to be retried has become final, so the decision holds.
 
 ## Bind, edit, supersede or archive
 
@@ -115,13 +117,13 @@ No message makes this choice for you. Each answer leaves a change in the record 
 | What you found | What you do |
 |---|---|
 | The decision holds as written | `anb bind <name> '<path>#L<first>-L<last>'` binds it to the lines as they are now |
-| The decision holds, but its text no longer matches the code | edit the body, then bind it |
+| The decision holds, but a sentence of it no longer matches the code | edit the body, then bind it |
 | The team now chooses differently | `anb add decision "<title>" --supersedes <name>` writes the new decision, and the old one moves to the archive |
 | The code it describes is gone | `anb archive <name>` |
 
-The second row is a matter of how exact you want the text. The body says failures are retried "on the backoff", and a 429 with `Retry-After` no longer is. A team that keeps its decisions word for word edits that sentence in the same commit. Alice keeps the wording, since the decision's point is which failures are final.
+Alice's case is the second row. The body says failures are retried "on the backoff", and a 429 with `Retry-After` now waits for the time the header names. She rewrites that sentence to say so, then binds the decision to `next()` as it is now, lines 6 to 16. [Bind a decision to its code](bind-a-decision-to-its-code.md) is about choosing those lines.
 
-`next()` now spans lines 6 to 16, and Alice binds the decision to them. [Tie a decision to its code](tie-a-decision-to-its-code.md) is about choosing those lines.
+<!-- run: perl -pi -e 's/ is retried on the backoff, 4xx included, and so is an attempt that got no answer\./ is retried, 4xx included, and so is an attempt that got no answer. A retry waits on the backoff, or for the time a 429 or a 503 names in Retry-After, at most one day./' .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md -->
 
 <!-- output -->
 ```text
@@ -135,13 +137,15 @@ $ anb check
 $ git commit --quiet --all --message "Confirm the retry decision after Retry-After"
 ```
 
-`bind` replaced the failing binding and recorded the new checksum. The record's diff is two lines, the path and the checksum, and it goes into the same pull request as the code, where a reviewer sees that someone read the decision and kept it ([Reviewing a change](reviewing-a-change.md)). The reference skill gives an agent the same answers, so an agent that meets the error can make the same repair; whoever reviews the pull request sees which answer it chose.
+The decision's diff holds Alice's sentence, the new path and the new checksum, and it goes into the same pull request as the code. A reviewer reads in it the lines the decision is now bound to and the sentence Alice rewrote, and judges both against the code ([Reviewing a change](reviewing-a-change.md)).
+
+An agent that meets this error can give the same answers. The skill `anb setup` installs tells it how, and the pull request shows which answer it chose.
 
 A superseded decision stays readable in the archive, and [Decide what stays](decide-what-stays.md) walks through one.
 
 ## Lines that moved
 
-A binding is `moved` when its lines still exist, unchanged, in another file. When they exist in one other file only, `anb check --fix` repairs it without asking you anything; when they turn up in several, [Messages](../documentation/messages.md#moved) says how to choose. Alice renames `src/retry.ts` to `src/backoff.ts` and commits:
+A binding is `moved` when its lines still exist, unchanged, in another file. When they exist in one other file only, `anb check --fix` rewrites the binding. When they turn up in several, `--fix` leaves the binding alone, and the help line gives the `anb bind ... --replace` that names the right file. Alice renames `src/retry.ts` to `src/backoff.ts` and commits:
 
 <!-- run: git mv src/retry.ts src/backoff.ts && git commit -qm "Call the retry module backoff" -->
 
@@ -164,4 +168,4 @@ $ anb check --fix
      Summary 4 records, 3 bindings: no errors
 ```
 
-[Check](../documentation/check.md) gives the reach of `--fix`, and [Bindings](../documentation/bindings.md) defines all four statuses, `deleted` among them, with what git adds to a failing one. [Messages](../documentation/messages.md#modified) lists every diagnostic with its repair.
+[Check](../documentation/check.md) says what `--fix` repairs. [Bindings](../documentation/bindings.md) defines all four statuses, `deleted` among them, and what git adds to a failing one. [Messages](../documentation/messages.md#moved) lists every diagnostic with its repair.

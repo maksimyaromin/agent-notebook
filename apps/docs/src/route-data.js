@@ -6,9 +6,9 @@ import { defineRouteMiddleware } from '@astrojs/starlight/route-data'
  * Points each page's "Edit page" link at the file the page was built from.
  *
  * Starlight forms that link by joining `editLink.baseUrl` with the entry's path as the loader reports it, and the
- * loader reports a path relative to this app. The book is two directories above, so the joined string climbs back out
- * with `../../` and the URL constructor collapses those segments together with the `edit/main` they climb through.
- * Rebasing the path on the repository root first leaves nothing to collapse.
+ * loader reports a path relative to this app. The documentation is two directories above, so the joined string climbs
+ * back out with `../../` and the URL constructor collapses those segments together with the `edit/main` they climb
+ * through. Rebasing the path on the repository root first leaves nothing to collapse.
  *
  * @see https://starlight.astro.build/guides/route-data/
  */

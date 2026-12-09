@@ -1,11 +1,11 @@
 ---
 title: Hold a push until a person confirms
-description: 'A pre-push hook runs anb check: a push that changes the lines under a decision is refused until a person binds the decision again. No agent is involved.'
+description: 'A git pre-push hook runs the check, so a push that changes the code under a decision stops until whoever pushes has read the decision and answered for it. No agent is involved.'
 ---
 
 Uses: no agent, no method, `anb setup --agent none --git-hook`.
 
-You can hold the notebook against the code without any agent. `anb setup --agent none --git-hook` writes one git hook into this clone, and from then on `git push` runs `anb check` first. When a commit has changed the lines under a decision, the push is refused. The error tells whoever pushed which decision to read and which command confirms it.
+`git push` can stop until whoever pushes has answered for the decisions their change touches. `anb setup --agent none --git-hook` writes a pre-push hook into your clone, and from then on git runs `anb check` before every push. When a commit has changed the lines under a decision, the check fails and git refuses the push. The error names the decision to read and the command that answers for it. No agent is involved, so this works for a team that writes every line by hand.
 
 ## Set up
 
@@ -27,7 +27,7 @@ $ cat .git/hooks/pre-push
 exec anb check
 ```
 
-Setup writes the hook into this clone only, and every clone that wants the check runs the same command. With `--agent none`, setup writes nothing into any agent's files, so no session receives anything from anb. [Setup](../documentation/setup.md) lists what the other choices write.
+With `--agent none`, setup writes nothing into any agent's files, so no session gets anything from agent-notebook. If git itself fails in the clone, the check can't run, and the hook refuses the push for that reason too. [Setup](../documentation/setup.md) lists what the other choices write.
 
 ## Push that changes a decision's lines
 
@@ -53,7 +53,7 @@ error[modified]: the bound lines have changed
 error: failed to push some refs to '../hold-a-push-remote.git'
 ```
 
-The decision was bound to lines 5 to 11 of `src/retry.ts`, and no lines in the repository have that checksum any more. The note names the commit that changed them, its author and its date. The check failed, so the hook refused the push, and nothing reached the remote.
+Imke's commit changed the lines the retry decision is bound to, so the check failed, git refused the push and nothing reached the remote.
 
 ## Read what changed, then confirm
 
@@ -109,8 +109,14 @@ To ../hold-a-push-remote.git
    1f033db..5fef91b  main -> main
 ```
 
-The check passes, and git sends both commits. The second commit changes two lines of the decision's file, the binding and its checksum, so anyone who reads the history can see who confirmed the decision and when.
+The check passes, and git sends both commits.
 
 ## What a refusal tells you
 
-The check compares the bound lines with their checksum. It doesn't know what the decision means. It refused a change that keeps the decision, and it would refuse a change that breaks it in exactly the same way. Only the person who reads the decision and the diff can tell the two apart. When the decision no longer holds, you edit it, supersede it or archive it instead of binding it again, and [When a check fails](../daily-work/when-a-check-fails.md) walks through that choice. What the check reads, its output formats and the same check in CI are described on [Check](../documentation/check.md).
+A refused push means that code under a decision changed and nobody has said yet whether the decision still holds. Imke read the diff and answered with one command. Her answer is a two-line change to the decision's file, and the history shows who committed it and when. The check compares lines, not meaning, so it stops a change that keeps a decision the same way it stops one that breaks it, and the person who reads the diff tells the two apart. When a change does make a decision untrue, you edit, supersede or archive the decision instead of binding it again, and [When a check fails](../daily-work/when-a-check-fails.md) walks through that choice.
+
+## What your team shares
+
+The decisions and every answer to them are in the repository. Imke's bind is a commit, so anyone who reads the history sees who bound the decision again, after which change, and when. The hook stays in her clone, because git doesn't commit `.git/hooks/`. Each teammate who wants the check before a push runs the same setup command in their own clone, with `anb` installed, because the hook calls it by name. To check every pull request whoever pushes it, add the CI job that `anb setup --ci github` writes.
+
+[Check](../documentation/check.md) describes what the check reads, its output formats and the same check in CI, and [Turn your project's principles into rules](turn-your-projects-principles-into-rules.md) shows the CI job failing a pull request.

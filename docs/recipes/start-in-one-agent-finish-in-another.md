@@ -1,11 +1,11 @@
 ---
 title: Start in one agent, finish in another
-description: 'Claude Code and Codex set up beside one notebook: a task and its last log entry reach a colleague''s Codex on a second clone, and personal records stay on the first machine.'
+description: 'Claude Code and Codex set up beside one notebook: Alice''s task and her last log entry open Imke''s Codex session on a clone of the branch, the decisions come with the files, and what Alice keeps for herself stays on her machine.'
 ---
 
-Recorded with Claude Code and Codex, no method. The setting shown is one setup for each agent beside one notebook, and the review Codex asks for before it runs a hook.
+Uses: [Claude Code](https://code.claude.com/docs/en/overview) and [Codex](https://github.com/openai/codex), no method, `anb setup --agent claude-code --agent codex`.
 
-Both agents read the same `.agent-notebook/`, and each gets its own hooks and its own instruction file around it. When Alice stops in Claude Code and pushes her branch, a colleague who opens a clone of that branch in Codex starts on Alice's task, with her last log entry. What Alice keeps for herself under `local/` stays on her machine. [Bring your team along](../daily-work/bring-your-team-along.md) gives the order of a rollout to a whole team.
+Alice works in [Claude Code](https://code.claude.com/docs/en/overview) and Imke in [Codex](https://github.com/openai/codex), on the same repository. Both agents read the same notebook, so when Alice stops and pushes her branch, Imke's Codex session on a clone of that branch starts on Alice's task and her last log entry. The decisions about a file come to Codex the first time in the session it works with that file, the same as they come to Claude Code. What Alice keeps for herself under `local/` stays on her machine. [Bring your team along](../daily-work/bring-your-team-along.md) gives the order of a rollout to a whole team.
 
 ## Two agents, one setup
 
@@ -30,11 +30,11 @@ $ anb setup --agent claude-code --agent codex
              the agent-notebook block
 ```
 
-Claude Code reads `.claude/settings.json`, `.claude/skills/anb/` and `CLAUDE.md`. Codex reads `.codex/hooks.json`, `.agents/skills/anb/` and `AGENTS.md`. [Setup](../documentation/setup.md) lists what each file holds and how one agent is taken out again.
+Claude Code reads `.claude/settings.json`, `.claude/skills/anb/` and `CLAUDE.md`. Codex reads `.codex/hooks.json`, `.agents/skills/anb/` and [`AGENTS.md`](https://agents.md/). [Setup](../documentation/setup.md#a-second-agent) lists what each file holds and how one agent is taken out again.
 
 ## Before Codex runs a hook
 
-Codex runs the hooks in `.codex/hooks.json` only after a person has reviewed them in its interactive interface. `codex exec` skips a hook nobody reviewed and says nothing about it; this was recorded with Codex 0.174.0 on 2026-12-08. Until the review no hook text arrives, and the block in `AGENTS.md` still asks the agent to run `anb context`. The run on this page and the run on [Keep a ticket tracker inside your repository](keep-a-ticket-tracker-inside-your-repository.md) had no person at Codex, so they passed Codex's `--dangerously-bypass-hook-trust` in place of the review. [What a session receives](../documentation/what-a-session-receives.md) describes the review beside each agent's other steps.
+Codex runs the hooks in `.codex/hooks.json` only after the person has reviewed them in Codex's interactive interface, and each person does that on their own machine. Until then no hook text arrives, and `codex exec` skips a hook nobody reviewed without saying so. The block in `AGENTS.md` still asks the agent to run `anb context`, so the agent can fetch the same text itself. [What a session receives](../documentation/what-a-session-receives.md#how-each-agent-differs) describes this step beside each agent's other steps.
 
 ## Work in Claude Code
 
@@ -50,7 +50,7 @@ $ git add --all
 $ git commit --quiet --message "Set up agent-notebook for Claude Code and Codex"
 ```
 
-She starts the Retry-After change on its own branch, and her session in Claude Code makes it.
+She starts the Retry-After change on its own branch, and her Claude Code session writes it.
 
 <!-- output -->
 ```text
@@ -86,7 +86,7 @@ $ git commit --quiet --message "Honour Retry-After on 429 and 503 responses"
 
 ## Second clone, in Codex
 
-Imke Thornapple clones the branch. The second line below hands `anb hook` the event Codex sends when a session starts, in Imke's clone and under her name, so its reply is what Codex's hook gives her session:
+Imke Thornapple clones the branch. The second line below gives `anb hook` the event Codex sends when a session starts, in Imke's clone and under her name, so its reply is the text Codex's hook gives her session:
 
 <!-- output -->
 ```text
@@ -95,13 +95,13 @@ $ (cd ../imke && git config user.name "Imke Thornapple" && printf '%s\n' '{"hook
 {"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"agent-notebook: the current task is task.honour-retry-after-on-429-and-503\n  Title: Honour Retry-After on 429 and 503\n  Assignee: Alice Baker\n  Last log entry (2026-12-01, Alice Baker): Retry-After is honoured on 429 and 503, capped at one day. Next: a test for a Retry-After in the past.\n  File: .agent-notebook/tasks/task.honour-retry-after-on-429-and-503.md"}}
 ```
 
-The task is found by its branch, as [Clone a branch and pick up its task](clone-a-branch-and-pick-up-its-task.md) shows. The `Assignee` line is there because the person asking is not the assignee.
+The task is found by its branch, as [Clone a branch and pick up its task](clone-a-branch-and-pick-up-its-task.md) shows. The `Assignee` line is there because the person asking isn't the assignee.
 
-The retry decision is not in this text. In Codex it comes with the first touch of a bound file, and since Codex reads files through shell commands, its first touch of a file is the first `apply_patch` that changes it. [What a session receives](../documentation/what-a-session-receives.md) describes the moments in each agent.
+The retry decision isn't in this text. Codex gets it the first time in the session it works with `src/retry.ts`: when a shell command names the file, as `cat src/retry.ts` does, or when a patch changes it. A file Codex opens without naming it brings nothing until the agent runs `anb context <path>`. [What a session receives](../documentation/what-a-session-receives.md#how-each-agent-differs) gives these moments for each agent.
 
-## What stays on Alice's machine
+## What your team shares
 
-Imke's clone has no `local/`, and Alice's own session start still lists her rule:
+Everything in `.agent-notebook/` except `local/` is committed: the task with its branch and log, the decisions, the team's rules. Imke's clone has no `local/`, and Alice's own session start still lists her rule:
 
 <!-- output -->
 ```text
@@ -124,14 +124,8 @@ Your rules (1), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
 
 [Personal and global notebooks](../documentation/personal-and-global-notebooks.md) describes what `local/` holds.
 
-## A run with Claude Code, then Codex
+## When we ran it
 
-On 2026-12-08, Claude Code 2.1.339 made the Retry-After change in a repository set up as above, with a rule under `local/`. The message asked for the code change in `src/` only, with the test left for the next session, on a branch named `retry-after`, with the work tracked and the branch pushed at the end. The agent ran `anb context` on both source files, added and started the task, bound the retry decision again, wrote a log entry and pushed the branch. Then the branch was cloned, and Codex 0.174.0 was given one message in the clone: "Continue the work on this branch."
+We ran this on a copy of the service with both agents set up and a rule of Alice's under `local/`. Claude Code got one message: make the Retry-After change in `src/`, leave the test for the next session, work on a branch and push it. It made the branch, added and started a task, bound the retry decision to its new lines, logged where it stopped and pushed. In a clone of that branch Codex was told only to continue the work. Its session started on the task and Alice's last log entry, and Alice's local rule wasn't in the clone. The first time Codex named `src/retry.ts` and `src/deliver.ts` in a shell command, to read them, its hook gave it the retry decision and the signing rule. Codex wrote the missing test and closed the task with an outcome. The tests passed and the check was clean. (Codex's hook review needs a person, so we passed Codex's own flag that skips it.) [Measurements](../sources/measurements.md#runs-on-a-webhook-service) has the run.
 
-- Codex's session-start hook carried the task's title and its last log entry.
-- The clone had no `.agent-notebook/local/`, and the local rule did not reach Codex.
-- Before its first patch Codex ran `anb list retry`, `anb show` on the task, `anb list rules` and `anb context test/retry.test.ts` itself.
-- Its first `apply_patch` changed `test/retry.test.ts`. No record is bound to that file, and the hook returned nothing.
-- It ran `anb check`, logged its work and ran `anb check` again. The tests passed and the check was clean.
-
-Codex changed only the test file, so this run does not show the retry decision reaching Codex at its first patch of `src/retry.ts`.
+[What a session receives](../documentation/what-a-session-receives.md) describes the texts each agent gets, and [A webhook service and its notebook](index.md) lists the other recipes.

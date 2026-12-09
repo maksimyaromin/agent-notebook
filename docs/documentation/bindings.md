@@ -3,7 +3,7 @@ title: Bindings
 description: 'What a binding promises, what the checksum of bound lines ignores, how moved lines are found again, the four statuses, what git adds, and the exact definition for a second implementation.'
 ---
 
-A binding is one item in a record's `paths`. It makes one promise, and `anb check` tests exactly that promise. A path or a pattern promises that it matches at least one file. Lines with a checksum promise that lines with that checksum still exist in that file. When the promise breaks, the binding fails with `moved`, `modified` or `deleted`, and each is an error.
+A binding names the code a record is about. The first time in a session the agent works with a bound file, it gets the record's title, and when bound lines change, `anb check` fails until someone binds the record again, edits it, supersedes it or archives it. A binding is one item in a record's `paths`. It makes one promise, and `anb check` tests that promise. A path or a pattern promises that it matches at least one file. Lines with a checksum promise that lines with that checksum still exist in that file. When the promise breaks, the binding fails with `moved`, `modified` or `deleted`, and each is an error.
 
 ## Two forms
 
@@ -26,11 +26,11 @@ paths:
 | a path or a pattern | a string | it matches at least one file | a match against the files git lists |
 | lines of one file | a mapping of `path` and `checksum` | lines with this checksum exist in that file | the checksum, then a search ([Finding lines again](#finding-lines-again)) |
 
-`#L5-L11` is the fragment GitHub puts in a link to those lines, and `#L5` names one line. You write the path and the lines; anb writes the checksum, sixteen lowercase hexadecimal digits. The record holds no copy of the code and no revision.
+`#L5-L11` is the fragment GitHub puts in a link to those lines, and `#L5` names one line. You write the path and the lines; `anb` writes the checksum, sixteen lowercase hexadecimal digits. The record holds no copy of the code and no revision.
 
 A binding to a whole file says nothing about what is in the file. `src/sign.ts` passes as long as the file exists, whatever changes inside it. Only lines with a checksum notice a change of content.
 
-Every binding also says where the record is delivered: a session that first touches a file the pattern matches, or the file of the lines, gets the record's title. [Records](records.md#four-types) says which moment counts as a first touch in each harness, and [What a session receives](what-a-session-receives.md) has the rest. A rule takes patterns only, because its paths say where it applies and Claude Code reads them as patterns too. Lines on a rule are refused with `rule-with-lines`; a statement that stands on particular lines is a decision.
+Every binding also says where the record is delivered. The first time in a session the agent works with a file the pattern matches, or with the file of the lines, the first-touch text lists a rule or a decision by its title and counts a note with the command that lists it. [What a session receives](what-a-session-receives.md#at-first-touch-of-a-file) says what counts as working with a file in each agent. A rule takes patterns only, because its paths say where it applies and [Claude Code](https://code.claude.com/docs/en/overview) reads them as patterns too. Lines on a rule are refused with `rule-with-lines`; a statement that stands on particular lines is a decision.
 
 ## Patterns
 
@@ -63,7 +63,7 @@ A pattern is relative to the root of the repository and uses `/`. Its syntax is 
 
 They trim the range to its first and last lines with text before they compute the checksum.
 
-A binding written by hand is not refused, it is checked. Lines without a checksum are `no-checksum`, and a pattern that ends in a slash is `bad-binding`. [Check](check.md) says which of them `anb check --fix` repairs. A URL in `paths` is `bad-binding` and belongs in `links` ([Records](records.md#references-and-links)).
+A binding written by hand is checked instead: lines without a checksum are `no-checksum`, and a pattern that ends in a slash is `bad-binding`. [Check](check.md) says which of them `anb check --fix` repairs. A URL in `paths` is `bad-binding` and belongs in `links` ([Records](records.md#references-and-links)).
 
 ## What a checksum ignores
 
@@ -74,11 +74,11 @@ The checksum covers every character of the bound lines except three things: the 
 - the whole range is indented or dedented together, as when a function moves into a class or a block;
 - line endings change between LF and CRLF, or an editor strips trailing whitespace.
 
-Every other change gives a different checksum: a changed token, a changed comment, changed spacing inside a line, a line joined or split, an inserted blank line, one line indented differently from its neighbours. The last case matters in Python, YAML and Makefiles, where one line's indentation changes the meaning. The rule knows no programming language, so it never takes a changed text for an unchanged one. A change that only re-aligns columns is still `modified`, and a person or an agent confirms the record with one `anb bind`; [Measurements](../sources/measurements.md#how-strict-a-bindings-checksum-is) gives how often that happened in the history of real repositories.
+Every other change gives a different checksum: a changed token, a changed comment, changed spacing inside a line, a line joined or split, an inserted blank line, one line indented differently from its neighbours. The last case matters in Python, YAML and Makefiles, where one line's indentation changes the meaning. The checksum knows no programming language, so it counts each of these as a change, including the ones that mean nothing to a compiler. A change that only re-aligns columns is still `modified`, and a person or an agent confirms the record with one `anb bind`; [Measurements](../sources/measurements.md#how-strict-a-bindings-checksum-is) gives how often that happened in the history of real repositories.
 
 ## Finding lines again
 
-When the checksum is not at the recorded lines, anb searches before it reports anything. It looks first in the same file for a window of the same number of lines with the same checksum. Found there, the lines only shifted, and the binding passes with its old line numbers in the file until they are rewritten ([Check](check.md) covers `anb check --fix`). When several windows match, the one nearest the recorded lines counts. Not found there, anb searches the other files; found in one of them, the binding is `moved`, and the report names the new place.
+When the checksum is not at the recorded lines, the check searches before it reports anything. It looks first in the same file for a window of the same number of lines with the same checksum. Found there, the lines only shifted, and the binding passes with its old line numbers in the file until they are rewritten ([Check](check.md) covers `anb check --fix`). When several windows match, the one nearest the recorded lines counts. Not found there, it searches the other files; found in one of them, the binding is `moved`, and the report names the new place.
 
 The search reads the files git lists, tracked and untracked but not ignored, without `.agent-notebook/` and without files that have a zero byte in their first 8,000 bytes. It runs only for bindings that failed in place, so a passing check never pays for it. Its cost on a large repository is in [Measurements](../sources/measurements.md#search-for-moved-lines).
 
@@ -91,7 +91,7 @@ The search reads the files git lists, tracked and untracked but not ignored, wit
 | `modified` | the bound file exists and the bound text is not anywhere | error |
 | `deleted` | neither the bound file nor the bound text exists, or the pattern matches no file | error |
 
-For lines, anb reads the recorded range, then searches as above. When the text is nowhere and the file exists, the status is `modified`. When the file is gone, anb asks git whether it was renamed: a renamed file gives `modified` with its new path, and anything else gives `deleted`. For a pattern that matches nothing, anb asks git whether the file, or the directory, was renamed: a rename gives `moved`, and anything else `deleted`.
+For lines, the check reads the recorded range, then searches as above. When the text is nowhere and the file exists, the status is `modified`. When the file is gone, it asks git whether the file was renamed: a renamed file gives `modified` with its new path, and anything else gives `deleted`. For a pattern that matches nothing, it asks git whether the file, or the directory, was renamed: a rename gives `moved`, and anything else `deleted`.
 
 `moved` is an error because the path in a binding is also where the record is delivered, and a path that no longer exists delivers nothing. It needs no judgement, and [Check](check.md) says when `anb check --fix` rewrites it. `modified` and `deleted` need a person or an agent to read the record and decide; that choice is the subject of [When a check fails](../daily-work/when-a-check-fails.md), and [Messages](messages.md) has each diagnostic's text.
 
@@ -140,17 +140,17 @@ error[moved]: the bound file was renamed
 
 ## What git adds
 
-Whether a binding passes never depends on history: it is decided by the files of the working tree alone. History adds the story of a failure. For changed lines, anb names the commits that touched the file since the record was last written, the first few of them and a count of the rest (`messages.max-items` sets how many), and prints the `git diff` command that shows the change. For a missing path, it names the commit that renamed or deleted it, and follows a rename to the next one.
+Whether a binding passes never depends on history: the files of the working tree decide it. History only explains a failure. For changed lines, the check names the commits that touched the file since the record was last written, the first few of them and a count of the rest (`messages.max-items` sets how many), and prints the `git diff` command that shows the change. For a missing path, it names the commit that renamed or deleted it, and follows a rename to the next one.
 
-Without history, which means no git or a shallow clone, a failing binding is reported with the same status and no commit is named; a pattern whose file is gone is then `deleted`, since a rename cannot be told from a deletion. How much history the CI job setup writes fetches, and what a check prints there, is on [Check](check.md).
+Without history, which means no git or a shallow clone, a failing binding is reported with the same status and no commit is named; a pattern whose file is gone is then `deleted`, since a rename can't be told from a deletion. [Check](check.md) says how much history the CI job from `anb setup` fetches, and what the check prints there.
 
 ## What a binding does not claim
 
-A binding says that the cited text is unchanged. It does not say that the statement is still true. A callee, a type or a configuration value outside the bound lines can make a decision false without touching them, and no check of content sees that. The author chooses the lines that carry the statement, and a second binding covers a second place; [Tie a decision to its code](../daily-work/tie-a-decision-to-its-code.md) is about that choice.
+A binding says that the cited text is unchanged. It does not say that the statement is still true. A callee, a type or a configuration value outside the bound lines can make a decision false without touching them, and no check of content sees that. The author chooses which lines to bind, and a second binding covers a second place; [Bind a decision to its code](../daily-work/bind-a-decision-to-its-code.md) is about that choice.
 
 ## Exact definition
 
-A second implementation that follows these steps produces the same digits as anb.
+A second implementation that follows these steps produces the same digits as `anb`.
 
 The input is the bytes of a file and a range of lines `first..last`, numbered from 1 and separated by LF.
 
@@ -166,7 +166,7 @@ The input is the bytes of a file and a range of lines `first..last`, numbered fr
 5. The checksum of the range is `v1·B^(n−1) + v2·B^(n−2) + … + vn` modulo `p`, where `B = 145813207840665506`, the first eight bytes of SHA-256 over the ASCII text `agent-notebook/2`, read the same way. The format version is therefore part of every checksum.
 6. Write the result as sixteen lowercase hexadecimal digits.
 
-Step 3 is what makes shared indentation irrelevant and one line's indentation significant. Where a space and a tab are mixed in an order that makes neither indentation extend the other, step 3 writes the absolute indentation, and a shared shift then changes the checksum. Step 5 is a Karp-Rabin fingerprint: moving a window down one line costs one multiplication, one subtraction and one addition, so one pass over a file tests every window of one length against every wanted checksum of that length. Two different ranges of equal length collide with a probability of about `1/p`. The checksum is built to catch accidental change, not deliberate change: anb does not detect a checksum someone rewrote by hand, which shows only as a changed line in the record's diff.
+Step 3 makes shared indentation irrelevant and one line's indentation significant. Where a space and a tab are mixed in an order that makes neither indentation extend the other, step 3 writes the absolute indentation, and a shared shift then changes the checksum. Step 5 is a Karp-Rabin fingerprint: moving a window down one line costs one multiplication, one subtraction and one addition, so one pass over a file tests every window of one length against every wanted checksum of that length. Two different ranges of equal length collide with a probability of about `1/p`. The checksum is built to catch accidental change, not deliberate change: the check does not detect a checksum someone rewrote by hand, which shows only as a changed line in the record's diff.
 
 The repository ships conformance vectors in [`crates/anb-core/tests/vectors/`](https://github.com/maksimyaromin/agent-notebook/tree/main/crates/anb-core/tests/vectors). Each table is tab-separated, a line that begins with `#` is a comment, and every file a row names is in the same directory, kept byte for byte by its `.gitattributes`.
 

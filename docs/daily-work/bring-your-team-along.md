@@ -1,15 +1,15 @@
 ---
 title: Bring your team along
-description: 'Roll a notebook out to a team: what one person commits, what each person does on their own clone, one anb version for everyone, the check before a merge, and what a handoff carries.'
+description: 'One person sets the notebook up and commits it, and every teammate''s clone gets the rules, the tasks in progress and the method''s settings with git pull. What each person does on their clone, which version of anb they run, and how a handoff works.'
 ---
 
-One person runs `anb setup` once for every agent the team uses and commits what it writes. From then on each clone gets the records, the hooks and the CI job with `git pull`, and each person installs anb and does what their own agent asks before it runs a project's hooks. A teammate who picks up your branch gets the task, its log and the branch; what you kept under `local/` stays on your machine.
+You've set agent-notebook up in a repository and want the team on it, or a teammate has and you're joining. One person sets it up once and commits what setup writes. From then on each teammate's clone gets the rules, the tasks in progress and the method's settings with `git pull`. Their agent receives them once `anb` is installed on their machine and the agent's own step is done: [Codex](https://github.com/openai/codex) asks a person to review the project's hooks, and [Pi](https://github.com/earendil-works/pi) asks them to trust the project. What each person keeps for themselves stays on their machine.
 
 <!-- fixture: webhook-delivery -->
 
-## What a team commits
+## What your team shares
 
-Setup takes the agents it finds in the repository, and `--agent` names them where it finds none. It installs a CI job where it finds CI when it creates the notebook, and after that only where the job is installed already or `--ci` names it. Named once for each, two agents share one notebook:
+In the webhook delivery service from [Try it in one repository](../start/try-it-in-one-repository.md), the team works in [Claude Code](https://code.claude.com/docs/en/overview) and Codex and runs its CI on GitHub. The repository has no agent files yet, so `--agent` and `--ci` name what setup would otherwise find, and one command sets both agents up on one notebook:
 
 <!-- output -->
 ```text
@@ -29,33 +29,41 @@ $ anb setup --agent claude-code --agent codex --ci github
        Wrote .github/workflows/agent-notebook.yml
 ```
 
-Every file in that list is committed. Two things never are:
+Commit every file in that list. Here is who gets each part of a team's setup, and what stays with one person:
 
-| Path | Why it stays out of git |
+| Path | Who gets it |
 |---|---|
-| `.agent-notebook/local/` | one machine's settings, personal records, session state and working files; `.agent-notebook/.gitignore` keeps it out |
-| `.git/hooks/pre-push` | git hooks belong to one clone; `anb setup --git-hook` writes it in the clone that wants the check before a push |
+| `.agent-notebook/`, its records and `config.toml` | everyone, with `git pull` |
+| `.claude/`, `.codex/`, `.agents/skills/anb/`, and the block setup writes into `CLAUDE.md` and [`AGENTS.md`](https://agents.md/) | everyone's agents |
+| the team's paragraph in `CLAUDE.md` or `AGENTS.md` that tells the agent which results of its method to record | everyone's agents |
+| a method's settings file, named in `extends` in `config.toml` | everyone, with `git pull`: the file is in the repository |
+| `.github/workflows/agent-notebook.yml` | CI, on every pull request |
+| `.agent-notebook/local/` | one clone only: its settings, personal records, session state and working files; `.agent-notebook/.gitignore` keeps it out of git |
+| the global notebook, `~/.agent-notebook/` | one person, in every project on their machine |
+| `.git/hooks/pre-push` | one clone only: `anb setup --git-hook` writes it in the clone that wants the check before a push |
 
-Adding an agent later is the same command with that agent's name. Setup writes only its own parts of a file, so the team's own lines in `CLAUDE.md`, `AGENTS.md` and the settings files stay as they are. [Setup](../documentation/setup.md) lists what it writes for each agent and how `--remove` takes it out.
+Adding an agent later is the same command with that agent's name. Setup writes only its own parts of a file, so the team's own lines in `CLAUDE.md`, `AGENTS.md` and the settings files stay as they are. [Setup](../documentation/setup.md) lists what it writes for each agent and how `--remove` takes it out, and [Personal and global notebooks](../documentation/personal-and-global-notebooks.md) covers what stays with one person.
 
 <!-- run: git add -A && git commit -qm "Set up agent-notebook for Claude Code and Codex" -->
 
-## What each person does on a clone
+## Joining a repository that has a notebook
 
-- Install anb so that the hooks find it: `npm install -g @supolka/agent-notebook`. The other ways to get the binary are in [Setup](../documentation/setup.md).
-- In Codex, review the project's hooks; in Pi, trust the project. Until then the agent runs no hook of the project. [When nothing arrived](when-nothing-arrived.md) gives the order in which to look when a session received nothing.
+A teammate who clones the repository has the records, the hooks and the team's paragraph already. The rest happens on their machine:
 
-`anb setup --check` on a clone lists each part setup installs and writes nothing. A part that differs from what setup writes ends in `setup-differs` and exit 1; a part that is missing shows as `Writing` and the command exits 0, so read the list.
+- Install `anb` so that the hooks find it: `npm install -g @supolka/agent-notebook`. The other ways to get the binary are in [Setup](../documentation/setup.md).
+- In Codex, review the project's hooks. In Pi, trust the project. Until then the agent runs no hook of the project. [When nothing arrived](when-nothing-arrived.md) gives the order in which to look when a session received nothing.
 
-## One version for everyone
+To see whether a clone has every part, run `anb setup --check`: it lists each part setup installs and writes nothing. A part that differs from what setup writes ends in `setup-differs` and exit 1. A part that is missing shows as `Writing` and the command exits 0, so read the list.
 
-`min-version` in `.agent-notebook/config.toml` names the oldest anb that may write the notebook, and the CI job setup writes runs that version. [Versions](../documentation/versions.md) says what an older anb does with the notebook and in a session.
+## Which `anb` each person runs
 
-To move the team to a new release, one person installs it, runs `anb setup` again, which raises `min-version` and the version in the job and writes no job the team has not installed, and commits the result. Everyone else runs `anb update` after their next pull: it installs the version the notebook requires and, at a terminal, asks before it does.
+`min-version` in `.agent-notebook/config.toml` names the oldest `anb` that may write the notebook. Any newer one writes it too. An older one reads it and refuses to write, and tells the person and their agent which version to install. The CI job runs the version of `anb` that wrote it.
+
+To move the team to a new release, one person installs it, runs `anb setup` again and commits the result. Setup raises `min-version` and the version in the job, and writes no job the team hasn't installed. Everyone else runs `anb update` after their next pull: it installs the version the notebook requires and, at a terminal, asks before it does. [Versions](../documentation/versions.md) covers what an older `anb` does in a session.
 
 ## Check before a merge or a push
 
-The job setup wrote runs `anb check` on every pull request. A team without CI, or one that wants the answer before code leaves a laptop, adds `anb setup --git-hook` on each clone, which runs the same check before every `git push`. [Check](../documentation/check.md) covers what the check reads and prints. [Hold a push until a person confirms](../recipes/hold-a-push-until-a-person-confirms.md) shows a refused push in full.
+The job setup wrote runs `anb check` on every pull request. A team without CI, or one that wants the answer before code leaves a laptop, adds `anb setup --git-hook` on each clone, and git runs the same check before every `git push` from that clone. [Hold a push until a person confirms](../recipes/hold-a-push-until-a-person-confirms.md) shows a refused push in full.
 
 ## Handing work to a colleague
 
@@ -95,7 +103,7 @@ An endpoint that answers 429 or 503 with Retry-After asks for a later attempt; t
 $ git add -A && git commit -qm "Start the Retry-After change"
 ```
 
-`start` wrote the branch into the task, and `show` lists the working file beside it. The commit carries the task with its log. A clone of the branch stands in for Imke Thornapple's machine. Its notebook has no `local/`, and with no `anb start` it finds the task by the checked-out branch:
+The commit holds the task, its log and the branch `start` wrote into it. A clone of the branch stands in for Imke Thornapple's machine. Its notebook has no `local/`, and `anb context` finds the task by the checked-out branch, with no `anb start`:
 
 <!-- output -->
 ```text
@@ -116,14 +124,6 @@ agent-notebook: the current task is task.honour-retry-after-on-429-and-503
   File: .agent-notebook/tasks/task.honour-retry-after-on-429-and-503.md
 ```
 
-The session-start text Imke's agent receives is the one `anb context` printed in her clone. Alice's sample file stayed on her machine, and so would her personal rules and settings. Anything Imke needs from that file goes into the task's body, its log or a note before the push.
+The session-start text Imke's agent receives is the one `anb context` printed in her clone. Alice's sample file stayed on her machine, and so would her personal rules and settings. Anything Imke needs from that file goes into the task's body, its log or a note before the push. [Start in one agent, finish in another](../recipes/start-in-one-agent-finish-in-another.md) follows the same handoff from Claude Code to Codex.
 
-The same handoff was run between two agents: Claude Code 2.1.339 started the task, logged and pushed the branch, and Codex 0.174.0, on a second clone, received the task and its last log entry at session start, on 2026-12-08. In that run Codex's hook review was skipped with Codex's own flag for it, and a personal rule written under `local/` on the first clone did not reach the second. [Start in one agent, finish in another](../recipes/start-in-one-agent-finish-in-another.md) tells that run.
-
-## Documentation for this page
-
-- [Setup](../documentation/setup.md): what setup writes for each agent and CI, `--check` and `--remove`.
-- [Versions](../documentation/versions.md): `min-version`, `anb update` and the consent it asks for.
-- [Check](../documentation/check.md): the check in CI and before a push.
-- [Tasks](../documentation/tasks.md): how a session finds the current task, and working files under `local/files`.
-- [Personal and global notebooks](../documentation/personal-and-global-notebooks.md): what stays under `local/` and in the home directory.
+[Setup](../documentation/setup.md) covers what setup writes for each agent and for CI, with `--check` and `--remove`. [Versions](../documentation/versions.md) covers `min-version`, `anb update` and the consent it asks for, and [Check](../documentation/check.md) the check in CI and before a push. [Tasks](../documentation/tasks.md) says how a session finds the current task and where a task's working files go.

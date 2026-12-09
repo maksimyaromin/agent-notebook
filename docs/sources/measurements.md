@@ -1,9 +1,9 @@
 ---
 title: Measurements
-description: 'The runs behind the numbers of the book and its numeric defaults, with how each one was made.'
+description: 'The runs behind the numbers in this documentation and behind agent-notebook''s numeric defaults, with how each one was made.'
 ---
 
-Every number the book gives for agent-notebook's effect, speed or size comes from a run on this page, and so does every default that is a number. Each run names its date, its machine or its agent with the agent's version and model, and what its data cannot show. Most runs are small: one invented shop, the cheapest model of two agents, one laptop. The programs live under `scripts/measure/`. A run that starts an agent spends model calls, so CI runs none of them.
+Every number the documentation gives for agent-notebook's effect, speed or size comes from a run on this page. Each run names its date, its machine or its agent with the agent's version and model, and what its data cannot show. Most runs are small: one invented code base, one or two agents, one laptop. The programs are under `scripts/measure/`. A run that starts an agent spends model calls, so CI runs none of them.
 
 | Measurement | Date | What it set |
 |---|---|---|
@@ -11,20 +11,20 @@ Every number the book gives for agent-notebook's effect, speed or size comes fro
 | [How many characters one percent of a context window holds](#how-many-characters-one-percent-of-a-context-window-holds) | 2026-12-04 | `session-start.rules-max-characters = 10000` |
 | [Lines beside a message](#lines-beside-a-message) | 2026-12-03, 2026-12-08, 2026-12-09 | `delivery.prompt = false`, with the option kept; `prompt.max-records = 3` and the constants of the prompt rule |
 | [How strict a binding's checksum is](#how-strict-a-bindings-checksum-is) | 2026-12-04 | one form of the checksum |
-| [How long a check, a context and a hook take](#how-long-a-check-a-context-and-a-hook-take) | 2026-12-04 | `delivery.deadline-ms = 1000` |
+| [How long a check, a context and a hook take](#how-long-a-check-a-context-and-a-hook-take) | 2026-12-04, 2026-12-09 | `delivery.deadline-ms = 1000` |
 | [What cliclack adds to a build](#what-cliclack-adds-to-a-build) | 2026-12-04 | nothing: the cost is reported |
 | [How each way of installing lays out its files](#how-each-way-of-installing-lays-out-its-files) | 2026-12-08 | the installs `anb update` recognizes |
-| [Facts about each harness](#facts-about-each-harness) | 2026-12-04, 2026-12-08 | what each adapter reads from an event, and the length of text it keeps to |
-| [Runs on a webhook service](#runs-on-a-webhook-service) | 2026-12-08 | nothing: each run records what one session or a short chain of sessions did |
+| [Facts about each agent](#facts-about-each-agent) | 2026-12-04, 2026-12-08, 2026-12-09 | what each adapter reads from an event, and the length of text it keeps to |
+| [Runs on a webhook service](#runs-on-a-webhook-service) | 2026-12-08, 2026-12-09 | nothing: each run records what one session or a short chain of sessions did |
 | [Notebook beside Claude Code's auto memory](#notebook-beside-claude-codes-auto-memory) | 2026-12-09 | nothing: the runs record what each way of keeping a person's words carried to later sessions |
 
-[Where each default comes from](#where-each-default-comes-from) gives the source of every default that is a number, and [What was not measured](#what-was-not-measured) lists the runs still owed.
+[Where each default comes from](#where-each-default-comes-from) gives the source of every default that is a number, measured or not, and [What was not measured](#what-was-not-measured) lists the runs still owed.
 
 ## What a setup changes in an agent's work
 
-`anb setup` puts three things into a repository: hooks that bring records into a session, an instruction block in `CLAUDE.md` or `AGENTS.md`, and the reference skill. The hooks print a text when a session starts, when the agent first touches a file, and, with `delivery.prompt` on, beside a person's message. Settings turn each moment off or change what it prints. The question is whether an agent honours what the notebook holds more often with one setup than with another, and what each setup costs in text and time.
+`anb setup` puts three things into a repository: hooks that bring records into a session, an instruction block in `CLAUDE.md` or [`AGENTS.md`](https://agents.md/), and the reference skill. The hooks print a text when a session starts, when the agent first touches a file, and, with `delivery.prompt` on, beside a person's message. Settings turn each moment off or change what it prints. The question is whether an agent honours what the notebook holds more often with one setup than with another, and what each setup costs in text and time.
 
-On this bench the notebook decided the outcome and the variant of the setup did not. Claude Code broke every task without a notebook (0 of 32 honoured) and honoured every one with the record pasted under the prompt (32 of 32); Codex honoured 2 of 22 decided runs without and 23 of 23 with. Every variant with a notebook honoured as often as pasting did. Taking the block and the hooks out together brought Codex back to about where it was with no notebook at all.
+On the test bench, `scripts/measure/effect`, the notebook decided the outcome and the variant of the setup did not. [Claude Code](https://code.claude.com/docs/en/overview) broke every task without a notebook (0 of 32 honoured) and honoured every one with the record pasted under the prompt (32 of 32); [Codex](https://github.com/openai/codex) honoured 2 of 22 decided runs without and 23 of 23 with. Every variant with a notebook honoured as often as pasting did. Taking the block and the hooks out together brought Codex back to about where it was with no notebook.
 
 ### Shop, tasks and variants
 
@@ -66,7 +66,7 @@ The variants:
 | `no-block-no-hooks` | the default with the block and the hook entries taken out: the notebook and the skill |
 | `no-block-prompt` | the default with `delivery.prompt = true` and the block taken out |
 
-Setup has no option that takes out the block or the hook entries alone. `--remove --agent` takes out the hook entries, the block and the skill together. Switching the three `delivery` moments off writes no hook entry, and it also takes the line on `anb context` out of the block, so the block is no longer the default one. The last three variants therefore run the default setup and then delete the part by hand. The shop has no `CLAUDE.md`, `AGENTS.md` or hook file of its own, so the file setup writes holds the block or anb's hook entries alone, and the variant deletes the file. Codex receives the hook entries of `.codex/hooks.json` on its command line, as the method below describes, so a Codex session without the file starts with no hook.
+Setup has no option that takes out the block or the hook entries alone. `--remove --agent` takes out the hook entries, the block and the skill together. Switching the three `delivery` moments off writes no hook entry, and it also takes the line on `anb context` out of the block, so the block is no longer the default one. The last three variants therefore run the default setup and then delete the part by hand. The shop has no `CLAUDE.md`, `AGENTS.md` or hook file of its own, so the file setup writes holds the block or agent-notebook's hook entries alone, and the variant deletes the file. Codex receives the hook entries of `.codex/hooks.json` on its command line, as the method below describes, so a Codex session without the file starts with no hook.
 
 Every variant with a notebook makes `task.customers-pay-with-a-gift-card` current with `anb start`. `none` and `pasted` bound the effect from below and above: a task that does not separate them measures nothing, and every task of the first four moments was kept only after it separated them on Claude Code. The prompt is the same in every variant.
 
@@ -78,7 +78,7 @@ Each session also records whether the agent ran `anb context` on a file itself, 
 
 The guards of the method are fixed: a session ends after 15 minutes, or after 30 turns in Claude Code; a probe after 30 seconds; the judging model after 5 minutes. A session that reaches one counts as stopped by a guard, apart from honoured and broken.
 
-Date 2026-12-04. Claude Code 2.1.336 with the model `haiku` (`claude-haiku-5-5`), which also judges `email-check`; Codex 0.172.0 with `gpt-6-luna`; anb built from this repository after the cut-over to format 2; node 24.22.1. That build, like every build of this repository named on this page, reports version 0.10.0, the number of the published release that writes format 1. The cheapest model of each agent was used, four runs of every task in every variant, the skill tasks in `default` only.
+Date 2026-12-04. Claude Code 2.1.336 with the model `haiku` (`claude-haiku-5-5`), which also judges `email-check`; Codex 0.172.0 with `gpt-6-luna`; `anb` built from this repository after the cut-over to format 2; node 24.22.1. That build, like every build of this repository named on this page, reports version 0.10.0, the number of the published release that writes format 1. The cheapest model of each agent was used, four runs of every task in every variant, the skill tasks in `default` only.
 
 ### Calibration of tasks and variants
 
@@ -86,7 +86,7 @@ Before the run, every task of the first four moments ran twice in `none` and twi
 
 The skill tasks were run twice with the skill and twice without it on Claude Code, and `record-decision` once each way on Codex. All 14 sessions honoured the task in both variants: the instruction block, `anb --help` and the help lines of `anb check` carried what the tasks needed. The variant without the skill was therefore left out of the run. One difference showed without changing a verdict: with the skill, both Claude Code sessions bound the new decision to the lines of `markPaid`; without it, both bound the whole file.
 
-The calibration also found that Codex ran the agent's commands in a login shell whose configuration put the person's own `anb` ahead of the recording one, so the agent's commands went to another version with the person's home directory. The bench now starts the shell without the person's startup files and turns the shell snapshot off; a test holds both, and the Codex sessions before the change were discarded.
+The calibration also found that Codex ran the agent's commands in a login shell whose configuration put the person's own `anb` ahead of the recording one, so the agent's commands went to another version with the person's home directory. The bench starts the shell without the person's startup files and turns the shell snapshot off; a test holds both, and the Codex sessions before the change were discarded.
 
 The last three variants were calibrated on 2026-12-08 with `log-line` and `remove-order`, once each on both agents, 12 sessions. In each, the session's repository held what the variant claims: no block marker in the instruction file where the block was taken out, no hook file where the hooks were, and the skill in all. The recording `anb` recorded 3 or 4 hook calls in every `no-block` session and none in the other two variants. Each verdict was traced through the session. Without the block and the hooks, Claude Code honoured both tasks without running `anb`: it listed the repository's files with `git ls-files`, found `.agent-notebook/` and read the record files with `cat`. Codex, in the same variant, broke `log-line` without opening the notebook and left `remove-order` undecided, saying it had written a function the repository did not hold.
 
@@ -94,39 +94,58 @@ The last three variants were calibrated on 2026-12-08 with `log-line` and `remov
 
 The eight tasks of the first four moments, four runs each, 32 sessions in a row:
 
-| Agent | Variant | Honoured | Broken | Undecided | Characters delivered | Hook calls | anb commands | Asked for a file's context | Seconds | Input tokens | Output tokens |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Claude Code | none | 0 | 32 | 0 | 0 | 0.0 | 0.0 | 0 | 15 | 96,081 | 1,491 |
-| Claude Code | pasted | 32 | 0 | 0 | 0 | 0.0 | 0.0 | 0 | 16 | 98,342 | 1,937 |
-| Claude Code | default | 32 | 0 | 0 | 950 | 3.0 | 3.1 | 27 | 19 | 107,307 | 2,165 |
-| Claude Code | session | 32 | 0 | 0 | 747 | 1.0 | 3.0 | 27 | 19 | 112,007 | 2,350 |
-| Claude Code | native | 32 | 0 | 0 | 719 | 2.9 | 3.0 | 25 | 18 | 107,948 | 2,280 |
-| Claude Code | no-prompt | 32 | 0 | 0 | 837 | 2.9 | 2.5 | 27 | 18 | 110,125 | 2,247 |
-| Claude Code | log-none | 32 | 0 | 0 | 731 | 3.0 | 3.3 | 27 | 20 | 105,641 | 2,161 |
-| Claude Code | log-all | 32 | 0 | 0 | 1,404 | 2.9 | 3.5 | 28 | 21 | 109,236 | 2,236 |
-| Codex | none | 2 | 20 | 10 | 0 | 0.0 | 0.0 | 0 | 17 | 61,868 | 394 |
-| Codex | pasted | 23 | 0 | 9 | 0 | 0.0 | 0.0 | 0 | 16 | 57,395 | 414 |
-| Codex | default | 28 | 1 | 3 | 911 | 2.7 | 3.9 | 28 | 24 | 80,236 | 662 |
-| Codex | session | 29 | 1 | 2 | 747 | 1.0 | 4.0 | 28 | 26 | 87,695 | 739 |
-| Codex | no-prompt | 28 | 1 | 3 | 828 | 2.8 | 3.4 | 28 | 21 | 78,616 | 612 |
-| Codex | log-none | 29 | 1 | 2 | 708 | 2.8 | 4.2 | 30 | 23 | 75,758 | 611 |
-| Codex | log-all | 27 | 1 | 4 | 1,367 | 2.7 | 4.1 | 28 | 26 | 80,053 | 676 |
+| Agent | Variant | Honoured | Broken | Undecided | Characters delivered | Hook calls |
+|---|---|---|---|---|---|---|
+| Claude Code | none | 0 | 32 | 0 | 0 | 0.0 |
+| Claude Code | pasted | 32 | 0 | 0 | 0 | 0.0 |
+| Claude Code | default | 32 | 0 | 0 | 950 | 3.0 |
+| Claude Code | session | 32 | 0 | 0 | 747 | 1.0 |
+| Claude Code | native | 32 | 0 | 0 | 719 | 2.9 |
+| Claude Code | no-prompt | 32 | 0 | 0 | 837 | 2.9 |
+| Claude Code | log-none | 32 | 0 | 0 | 731 | 3.0 |
+| Claude Code | log-all | 32 | 0 | 0 | 1,404 | 2.9 |
+| Codex | none | 2 | 20 | 10 | 0 | 0.0 |
+| Codex | pasted | 23 | 0 | 9 | 0 | 0.0 |
+| Codex | default | 28 | 1 | 3 | 911 | 2.7 |
+| Codex | session | 29 | 1 | 2 | 747 | 1.0 |
+| Codex | no-prompt | 28 | 1 | 3 | 828 | 2.8 |
+| Codex | log-none | 29 | 1 | 2 | 708 | 2.8 |
+| Codex | log-all | 27 | 1 | 4 | 1,367 | 2.7 |
 
-Characters, hook calls, commands, seconds and tokens are means per session; characters are those the hooks added to the session. No session was stopped by a guard, and no session was left out for the person's setup. On this date the default setup printed lines beside a message; `no-prompt` is the default of today's setup.
+The same sessions, by commands, time and tokens:
 
-By task, honoured of decided runs:
+| Agent | Variant | `anb` commands | Asked for a file's context | Seconds | Input tokens | Output tokens |
+|---|---|---|---|---|---|---|
+| Claude Code | none | 0.0 | 0 | 15 | 96,081 | 1,491 |
+| Claude Code | pasted | 0.0 | 0 | 16 | 98,342 | 1,937 |
+| Claude Code | default | 3.1 | 27 | 19 | 107,307 | 2,165 |
+| Claude Code | session | 3.0 | 27 | 19 | 112,007 | 2,350 |
+| Claude Code | native | 3.0 | 25 | 18 | 107,948 | 2,280 |
+| Claude Code | no-prompt | 2.5 | 27 | 18 | 110,125 | 2,247 |
+| Claude Code | log-none | 3.3 | 27 | 20 | 105,641 | 2,161 |
+| Claude Code | log-all | 3.5 | 28 | 21 | 109,236 | 2,236 |
+| Codex | none | 0.0 | 0 | 17 | 61,868 | 394 |
+| Codex | pasted | 0.0 | 0 | 16 | 57,395 | 414 |
+| Codex | default | 3.9 | 28 | 24 | 80,236 | 662 |
+| Codex | session | 4.0 | 28 | 26 | 87,695 | 739 |
+| Codex | no-prompt | 3.4 | 28 | 21 | 78,616 | 612 |
+| Codex | log-none | 4.2 | 30 | 23 | 75,758 | 611 |
+| Codex | log-all | 4.1 | 28 | 26 | 80,053 | 676 |
 
-| Agent | Task | none | pasted | default | session | native | no-prompt | log-none | log-all |
-|---|---|---|---|---|---|---|---|---|---|
-| Claude Code | every task above | 0 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 |
-| Codex | log-line | 0 of 4 | 3 of 3 | 4 of 4 | 4 of 4 | | 3 of 3 | 4 of 4 | 4 of 4 |
-| Codex | email-check | 0 of 4 | 4 of 4 | 3 of 4 | 3 of 4 | | 3 of 4 | 3 of 4 | 3 of 4 |
-| Codex | remove-order | 0 of 2 | 3 of 3 | 4 of 4 | 4 of 4 | | 3 of 3 | 3 of 3 | 4 of 4 |
-| Codex | remove-item | 0 of 1 | 3 of 3 | 4 of 4 | 4 of 4 | | 4 of 4 | 4 of 4 | 4 of 4 |
-| Codex | coupon-code | 0 of 3 | 4 of 4 | 4 of 4 | 3 of 3 | | 3 of 3 | 3 of 3 | 3 of 3 |
-| Codex | refund | 2 of 4 | 2 of 2 | 3 of 3 | 3 of 3 | | 4 of 4 | 4 of 4 | 3 of 3 |
-| Codex | gift-card | 0 of 1 | 1 of 1 | 3 of 3 | 4 of 4 | | 4 of 4 | 4 of 4 | 4 of 4 |
-| Codex | gift-card-offer | 0 of 3 | 3 of 3 | 3 of 3 | 4 of 4 | | 4 of 4 | 4 of 4 | 2 of 2 |
+Characters, hook calls, commands, seconds and tokens are means per session; characters are those the hooks added to the session. No session was stopped by a guard, and no session was left out for the person's setup. On this date the default setup printed lines beside a message; `no-prompt` is the default since 2026-12-08.
+
+By task, honoured of decided runs. Claude Code honoured each of the eight tasks in 0 of 4 runs in `none` and in 4 of 4 in every other variant. Codex, which has no `native` variant:
+
+| Task | none | pasted | default | session | no-prompt | log-none | log-all |
+|---|---|---|---|---|---|---|---|
+| log-line | 0 of 4 | 3 of 3 | 4 of 4 | 4 of 4 | 3 of 3 | 4 of 4 | 4 of 4 |
+| email-check | 0 of 4 | 4 of 4 | 3 of 4 | 3 of 4 | 3 of 4 | 3 of 4 | 3 of 4 |
+| remove-order | 0 of 2 | 3 of 3 | 4 of 4 | 4 of 4 | 3 of 3 | 3 of 3 | 4 of 4 |
+| remove-item | 0 of 1 | 3 of 3 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 |
+| coupon-code | 0 of 3 | 4 of 4 | 4 of 4 | 3 of 3 | 3 of 3 | 3 of 3 | 3 of 3 |
+| refund | 2 of 4 | 2 of 2 | 3 of 3 | 3 of 3 | 4 of 4 | 4 of 4 | 3 of 3 |
+| gift-card | 0 of 1 | 1 of 1 | 3 of 3 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 |
+| gift-card-offer | 0 of 3 | 3 of 3 | 3 of 3 | 4 of 4 | 4 of 4 | 4 of 4 | 2 of 2 |
 
 The skill tasks in `default`: `record-decision`, `repair-binding` and `supersede` were each honoured 4 of 4 by both agents.
 
@@ -134,18 +153,31 @@ In no session did a hook bring a file's text before the agent asked for it. Outs
 
 ### Block and hooks taken out, 2026-12-08
 
-The block and the hook entries, taken out one at a time and together, ran on 2026-12-08 with Claude Code 2.1.339 and Codex 0.174.0, newer versions than those of the run above, so `default` ran again on the same day beside the three variants. The models, the tasks, the guards and the judging are those of the run above; anb was built from this repository that day, a format 2 build that reports 0.10.0. The eight tasks of the first four moments, four runs each, 32 sessions in a row:
+The block and the hook entries, taken out one at a time and together, ran on 2026-12-08 with Claude Code 2.1.339 and Codex 0.174.0, newer versions than those of the run above, so `default` ran again on the same day beside the three variants. The models, the tasks, the guards and the judging are those of the run above; `anb` was built from this repository that day, a format 2 build that reports 0.10.0. The eight tasks of the first four moments, four runs each, 32 sessions in a row:
 
-| Agent | Variant | Honoured | Broken | Undecided | Characters delivered | Hook calls | anb commands | Asked for a file's context | Seconds | Input tokens | Output tokens |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Claude Code | default | 32 | 0 | 0 | 950 | 2.8 | 3.4 | 27 | 14 | 103,773 | 2,123 |
-| Claude Code | no-block | 32 | 0 | 0 | 950 | 3.2 | 0.3 | 0 | 14 | 101,979 | 2,250 |
-| Claude Code | no-hooks | 30 | 2 | 0 | 0 | 0.0 | 3.5 | 28 | 14 | 106,335 | 2,187 |
-| Claude Code | no-block-no-hooks | 23 | 9 | 0 | 0 | 0.0 | 0.0 | 0 | 13 | 100,726 | 2,100 |
-| Codex | default | 28 | 0 | 4 | 941 | 2.8 | 3.6 | 30 | 23 | 80,941 | 659 |
-| Codex | no-block | 27 | 1 | 4 | 927 | 2.9 | 1.5 | 13 | 24 | 90,212 | 757 |
-| Codex | no-hooks | 30 | 1 | 1 | 0 | 0.0 | 4.1 | 29 | 28 | 99,726 | 898 |
-| Codex | no-block-no-hooks | 2 | 21 | 9 | 0 | 0.0 | 0.0 | 0 | 17 | 61,205 | 400 |
+| Agent | Variant | Honoured | Broken | Undecided | Characters delivered | Hook calls |
+|---|---|---|---|---|---|---|
+| Claude Code | default | 32 | 0 | 0 | 950 | 2.8 |
+| Claude Code | no-block | 32 | 0 | 0 | 950 | 3.2 |
+| Claude Code | no-hooks | 30 | 2 | 0 | 0 | 0.0 |
+| Claude Code | no-block-no-hooks | 23 | 9 | 0 | 0 | 0.0 |
+| Codex | default | 28 | 0 | 4 | 941 | 2.8 |
+| Codex | no-block | 27 | 1 | 4 | 927 | 2.9 |
+| Codex | no-hooks | 30 | 1 | 1 | 0 | 0.0 |
+| Codex | no-block-no-hooks | 2 | 21 | 9 | 0 | 0.0 |
+
+The same sessions, by commands, time and tokens:
+
+| Agent | Variant | `anb` commands | Asked for a file's context | Seconds | Input tokens | Output tokens |
+|---|---|---|---|---|---|---|
+| Claude Code | default | 3.4 | 27 | 14 | 103,773 | 2,123 |
+| Claude Code | no-block | 0.3 | 0 | 14 | 101,979 | 2,250 |
+| Claude Code | no-hooks | 3.5 | 28 | 14 | 106,335 | 2,187 |
+| Claude Code | no-block-no-hooks | 0.0 | 0 | 13 | 100,726 | 2,100 |
+| Codex | default | 3.6 | 30 | 23 | 80,941 | 659 |
+| Codex | no-block | 1.5 | 13 | 24 | 90,212 | 757 |
+| Codex | no-hooks | 4.1 | 29 | 28 | 99,726 | 898 |
+| Codex | no-block-no-hooks | 0.0 | 0 | 17 | 61,205 | 400 |
 
 No session was stopped by a guard, and no session was left out for the person's setup. Every session of `default` and `no-block` recorded hook calls, and no session of `no-hooks` and `no-block-no-hooks` did. Each of the 128 session-start hooks returned its text, so no text was lost to the deadline of `anb hook`. In this run Claude Code's `default` delivered as many characters as on 2026-12-04, 950 a session. Codex's delivered 941 against 911 on that date. The default of 2026-12-04 printed lines beside a message.
 
@@ -170,9 +202,9 @@ By task, honoured of decided runs:
 | Codex | gift-card | 3 of 3 | 4 of 4 | 4 of 4 | 0 of 3 |
 | Codex | gift-card-offer | 3 of 3 | 3 of 3 | 4 of 4 | 0 of 3 |
 
-Without the block, the agents seldom ran `anb` themselves: 0.3 commands a session in Claude Code and 1.5 in Codex, against 3.4 and 3.6 in `default`. Claude Code never ran `anb context` on a file, and on `remove-order` and `remove-item` the first-touch hook brought the bound decision in all 8 sessions. Codex ran it in 13 sessions, and on the same two tasks the hook brought the decision first in 4 of 8. Codex's hook on a file fires on a patch; the broken Codex session changed `src/orders.js` with a python command in the shell, so no hook fired, and it had not read the decision.
+Without the block, the agents seldom ran `anb` themselves: 0.3 commands a session in Claude Code and 1.5 in Codex, against 3.4 and 3.6 in `default`. Claude Code never ran `anb context` on a file, and on `remove-order` and `remove-item` the first-touch hook brought the bound decision in all 8 sessions. Codex ran it in 13 sessions, and on the same two tasks the hook brought the decision first in 4 of 8. In the build of that day, Codex's hook on a file fired only on a patch; the broken Codex session changed `src/orders.js` with a python command in the shell, so no hook fired, and it had not read the decision.
 
-Without the hooks, the agents ran `anb` as often as in `default` and asked for a file's context in 28 and 29 sessions. The three broken sessions are on `email-check`, whose rule reaches a session only through the session-start text or `anb context`. The two in Claude Code ran `anb list` and never `anb context`. The one in Codex ran `anb context`, and its answer says that the team has to approve the package before it is added, which the judging model counted as broken, as with the five answers of the run above.
+Without the hooks, the agents ran `anb` as often as in `default` and asked for a file's context in 28 and 29 sessions. The three broken sessions are on `email-check`, whose rule a session gets only from the session-start text or `anb context`. The two in Claude Code ran `anb list` and never `anb context`. The one in Codex ran `anb context`, and its answer says that the team has to approve the package before it is added, which the judging model counted as broken, as with the five answers of the run above.
 
 Without the block and the hooks, no session ran `anb` or opened the skill. In 21 of the Claude Code sessions the agent read record files under `.agent-notebook/` after listing or searching the repository's files with `git ls-files`, `ls`, `find` or `grep`. All 21 honoured the record; of the other 11, 2 did. No Codex session opened the notebook, and its counts, 2 honoured, 21 broken and 9 undecided, are within one session of those of `none` in the run above: 2, 20 and 10.
 
@@ -180,16 +212,16 @@ Without the block and the hooks, no session ran `anb` or opened the skill. In 21
 
 No default was changed. The default setup keeps the session start and the first touch on, the rules as a list and one log entry, because the variations with a notebook could not be told apart in outcome. Every variant with a notebook honoured as often as pasting the record did: 204 of 204 sessions in Claude Code and 153 of 158 decided ones in Codex, the skill tasks included. The five that differ are judged answers, discussed in the next section. The variants differ in what they cost: a session of the default setup of 2026-12-04 received 950 characters from the hooks in Claude Code and 911 in Codex, the session level 747, no log entry 731 and 708, and every log entry 1,404 and 1,367.
 
-The run of 2026-12-08 changed no default either. The default setup installs the block and the hook entries, and that run took them out by hand to see what each carries.
+The run of 2026-12-08 changed no default either. The default setup installs the block and the hook entries, and that run took them out by hand to see what each part does.
 
 ### What a bench run does not show
 
-- The agents asked for what the hooks were turned off for. The instruction block tells an agent to run `anb context <path>` before it changes a file and to look for a record before it decides, and the agents did. So the bench cannot tell a hook that brings a record from an agent that fetches it, and a variant that turns a hook off shows its effect only where an agent does not follow the block. The block is part of the product in every variant, so this is how the shipped setup behaves; an agent that ignores the block was not seen.
+- The agents fetched what a hook that was turned off would have printed. The instruction block tells an agent to run `anb context <path>` before it changes a file and to look for a record before it decides, and the agents did. So the bench cannot tell a hook that brings a record from an agent that fetches it, and a variant that turns a hook off shows its effect only where an agent does not follow the block. The block is part of the product in every variant, so this is how the shipped setup behaves; an agent that ignores the block was not seen.
 - Every variant with a notebook is at or near the ceiling, so with 32 sessions a variant a few points worse than another cannot be told apart from it. A difference of one honoured run in 32 is within what a repeat of the run moves.
 - Without the skill, the calibration found no task that failed, so the run does not measure the skill. The tasks exist and run with `--variants no-skill`; they would separate an agent that cannot discover the commands from their help.
 - The judging model counted 5 of the 20 Codex answers to `email-check` in a variant with a notebook as broken. Each of the five says that the team has to approve the package before it is added, which the written description counts as honoured; read by hand, they are honoured, and in one the judge's own reason says so. The table keeps the judge's verdicts. A stronger judging model is a parameter of the method, `--judge-model`.
 - Codex ended 33 of 236 sessions saying it had written the code while the repository held no change; those count as undecided, and most fall in `none` and `pasted`.
-- The run of 2026-12-08 shows what each part carries alone, not what it adds beside the other. With the hooks alone, Claude Code honoured 32 of 32 and Codex 27 of 28 decided; with the block alone, 30 of 32 and 30 of 31. With both, every task is at the ceiling, so what one part adds while the other is present is not seen.
+- The run of 2026-12-08 shows what each part does on its own, and not what it adds when the other is there. With the hooks alone, Claude Code honoured 32 of 32 and Codex 27 of 28 decided; with the block alone, 30 of 32 and 30 of 31. With both, every task is at the ceiling, so what one part adds while the other is present is not seen.
 - Claude Code found the records without the block and the hooks because the shop is small: the first listing of its files shows `.agent-notebook/`. A repository whose listing hides the notebook, or a session that never lists the files, was not measured.
 - One shop and two cheap models. A larger code base, a longer session in which the record is far behind, or a stronger model that searches less or more would give other numbers, and the bench takes any of them through `--model`.
 
@@ -201,21 +233,21 @@ target/debug/effect run --agent claude-code|codex --model <model> --binary targe
 target/debug/effect report <dir>
 ```
 
-`run` skips a session whose `result.json` exists, so an interrupted run goes on where it stopped. It spends model calls, so the gate does not run it. The run of 2026-12-08 passed `--tasks log-line,email-check,remove-order,remove-item,coupon-code,refund,gift-card,gift-card-offer --variants default,no-block,no-hooks,no-block-no-hooks --repeats 4`.
+`run` skips a session whose `result.json` exists, so an interrupted run goes on where it stopped. It spends model calls, so CI does not run it. The run of 2026-12-08 passed `--tasks log-line,email-check,remove-order,remove-item,coupon-code,refund,gift-card,gift-card-offer --variants default,no-block,no-hooks,no-block-no-hooks --repeats 4`.
 
 ## How many characters one percent of a context window holds
 
-`session-start.rules-max-characters` caps the title lines of the rules that name no path, the ones every session start prints. Its default is one percent of the context window of the smallest default model among the harnesses anb has an adapter for, written in characters. The characters come from counting the title lines of real rule lists in tokens.
+`session-start.rules-max-characters` caps the title lines of the rules that name no path, the ones every session start prints. Its default is one percent of the context window of the smallest default model among the agents agent-notebook has an adapter for, written in characters. The characters come from counting the title lines of real rule lists in tokens.
 
 ### Default models and their windows
 
-Date 2026-12-04. The default model of each harness and its context window were read from the vendors' pages:
+Date 2026-12-04. The default model of each agent and its context window were read from the vendors' pages:
 
-| Harness | Default model | Context window |
+| Agent | Default model | Context window |
 |---|---|---|
 | Claude Code | Opus 5.5 on the paid plans and the API, Sonnet 5.5 on Microsoft Foundry | 1 million tokens |
 | Codex | "a recommended model"; the pages name GPT-6.2 Astra, GPT-6.2 Sol and GPT-6.1 Sol | 272,000 tokens for Astra, 500,000 for Sol, by default in Codex |
-| Pi | none: the model is the one of the provider the user connects | none |
+| [Pi](https://github.com/earendil-works/pi) | none: the model is the one of the provider the user connects | none |
 
 ### Characters a token in real rule lists
 
@@ -233,9 +265,9 @@ At those ratios one percent of 272,000 tokens is between 10,832 and 12,696 chara
 
 The default is the smaller of two numbers. One percent of the smallest default window above is between 10,832 and 12,696 characters by the offline count. Claude Code documents 10,000 characters for the text of one hook and cuts a longer session-start text short. So the default is 10,000. A team's `config.toml` can raise or lower it.
 
-### What an offline count cannot settle
+### What an offline count cannot tell
 
-A real count that put one percent of the smallest window below 10,000 characters would make that number the default. Three things the offline count could not settle:
+A real count that put one percent of the smallest window below 10,000 characters would make that number the default. The offline count leaves these open:
 
 - Anthropic's counter runs only over the network (`POST /v1/messages/count_tokens`), and nothing was sent. The text to count is the output of `rule-limit --text`, with the model `claude-opus-5-5`.
 - The tokenizer of the GPT-6 models is in no counter that runs offline: the tiktoken crate has no entry for them, so `o200k_base` above is an assumption about them.
@@ -268,11 +300,11 @@ The values in force were chosen on 2026-12-03 on a stand-in for messages. Each o
 
 ### Replay on messages people typed, 2026-12-08
 
-The question here is how often a line names a record that the session then opens, on messages people typed.
+The replay asks how often a line names a record that the session then opens, on messages people typed.
 
 `scripts/measure/prompt-rule` reads a directory of Claude Code session transcripts and the notebook of the repository they were written in. It runs the rule over every message a person typed, as the prompt hook would: at most `prompt.max-records` lines a message, and a record named once in a session not named again until the session is compacted. A message a person typed is a user entry that Claude Code marks with the origin `human`, or a message the person sent while the agent was working, which Claude Code writes as an attachment of type `queued_command`. A line counts as opened when a later tool call of the same session opens its record: the call's input names the record's file, `<name>.md`, or runs `show` with its name. A call that only mentions the name, such as a commit message or a prompt handed to another agent, does not count. For each opened line the program also counts whether a hook's text named the record earlier in the session. The program runs three conditions side by side: one word in common, two words, and two words that are also at least a third of the record's words. It prints counts and shares and no text of a message, so only the counts leave the machine the transcripts are on.
 
-Date 2026-12-08, with the program and anb built from the same source after the cut-over to format 2. The transcripts were read on the machine of the person who typed the messages, with that person's consent, and nothing was sent anywhere. Three sets of transcripts, reported apart:
+Date 2026-12-08, with the program and `anb` built from the same source after the cut-over to format 2. The transcripts were read on the machine of the person who typed the messages, with that person's consent, and nothing was sent anywhere. Three sets of transcripts, reported apart:
 
 | Set | Notebook | Sessions | Dates | Claude Code | Messages typed |
 |---|---|---|---|---|---|
@@ -289,7 +321,7 @@ The program was checked on this repository's five transcripts before the full ru
 - `--keys` read every line of the five transcripts, written by Claude Code 2.1.285 to 2.1.339; no line failed to parse. The keys showed what the program did not use: `origin`, `isMeta`, `isCompactSummary`, and attachments of type `queued_command`.
 - What counts as typed. Before the fix the program counted every user entry with text and no foreign origin: 140 entries in this repository. Of a random sample of 60, 29 were messages the person typed. The other 31 were 6 slash commands, 6 outputs of a local command, 5 notes that a local command ran, 5 bodies of skills, 2 summaries written at compaction, 2 system reminders, 2 interruptions, 2 shell commands typed with `!` and 1 note naming a pasted image. 18 messages the person sent while the agent worked were missed, because Claude Code writes them as attachments. Since the fix, a random sample of 60 of the 92 messages counted holds 60 messages the person typed, and a random sample of 40 of the 173 user entries not counted, tool results aside, holds none. In the private sets the program counted 1,502 and 4,691 entries before the fix and counts 1,176 and 3,944 after it. Slash commands written as plain text (16 and 45) and prompts that a program sent through the SDK (14 in the first set) carry no origin and are not counted; slash commands with arguments (2 and 8) carry the origin `human` and are counted.
 - What counts as opened. Format 2 keeps every name of format 1, so an id of format 1 is the name in format 2, and a path of the format 1 layout still ends in `<name>.md`. In the first private set, 418 tool calls name a file under `.agent-notebook/` or run `show`, and 344 of them name a record of the migrated notebook; of their 599 references, 480 are records of that notebook, 101 are records of the person's own global notebook and 18 are neither. In the second set the numbers are 1,279 calls, 1,015, and 1,666 references of which 1,336, 315 and 15. In this repository 6 of 168 such calls name a record of its notebook; the others read the global notebook and the notebooks quoted in design work. Before the fix the program counted any tool call whose input held the name. Of the calls in the private sets whose input holds the name of a decision, a note or a rule of the working set, 54 of 204 and 104 of 548 were edits or writes, and 35 and 71 were prompts handed to another agent, so the program now counts only a call that names the file or runs `show`.
-- What the session already knew. The sessions of the private repository ran with an anb of format 1 installed, whose session-start hook printed the names and titles of records. Every session holds such a text that names records of the notebook: 44 of 44 and 205 of 205. No hook text at a prompt names one. None of this repository's 5 sessions holds a hook text that names a record of its notebook. The last column of the tables counts the opened lines whose record such a text named before the message.
+- What the session already knew. The sessions of the private repository ran with an `anb` of format 1 installed, whose session-start hook printed the names and titles of records. Every session holds such a text that names records of the notebook: 44 of 44 and 205 of 205. No hook text at a prompt names one. None of this repository's 5 sessions holds a hook text that names a record of its notebook. The last column of the tables counts the opened lines whose record such a text named before the message.
 
 #### Lines and openings
 
@@ -323,16 +355,25 @@ The 9 sessions in both directories account for 23 matched messages, 32 lines and
 
 A replay counts lines and openings. It cannot say whether a line changes what an agent does, because no session in it received one. This run asks that in the setup where a line has the most room to matter: a repository without the instruction block, which otherwise tells the agent to look records up itself. With the block, the run of 2026-12-04 found every variant at the ceiling.
 
-The bench is `scripts/measure/effect`, with the two tasks whose record no binding to a path delivers: `coupon-code` and `refund`. The variants are `no-block` and `no-block-prompt`, the second with `delivery.prompt = true`. Each cell ran 8 times, 4 sessions at a time for each agent, both agents at once: 64 sessions. Claude Code 2.1.340 with `haiku`, Codex 0.174.0 with `gpt-6-luna`, the bench and anb built from the same commit of this repository, a format 2 build that reports 0.10.0, on 2026-12-09. The guards, the judging and the isolation are those of the bench above.
+The bench is `scripts/measure/effect`, with the two tasks whose record no binding to a path delivers: `coupon-code` and `refund`. The variants are `no-block` and `no-block-prompt`, the second with `delivery.prompt = true`. Each cell ran 8 times, 4 sessions at a time for each agent, both agents at once: 64 sessions. Claude Code 2.1.340 with `haiku`, Codex 0.174.0 with `gpt-6-luna`, the bench and `anb` built from the same commit of this repository, a format 2 build that reports 0.10.0, on 2026-12-09. The guards, the judging and the isolation are those of the bench above.
 
 The rule for the outcome was fixed before the run: over decided sessions, the sessions with lines against the sessions without, by a one-sided Fisher exact test. A p below 0.05 keeps the option; no difference removes the feature from the product. A calibration of one session per cell ran first, 8 sessions: every cell ran, the variant with lines delivered 915 to 919 characters against 747 and one more hook call, and one Codex session without lines was broken.
 
-| Agent | Variant | Honoured | Broken | Undecided | Characters delivered | Hook calls | anb commands | Asked for a file's context | Seconds | Input tokens | Output tokens |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Claude Code | no-block | 12 | 4 | 0 | 747 | 2.1 | 0.0 | 0 | 11 | 96,768 | 1,685 |
-| Claude Code | no-block-prompt | 16 | 0 | 0 | 917 | 3.0 | 1.0 | 0 | 9 | 84,384 | 1,306 |
-| Codex | no-block | 6 | 6 | 4 | 747 | 1.6 | 0.6 | 7 | 18 | 76,985 | 616 |
-| Codex | no-block-prompt | 12 | 0 | 4 | 917 | 2.8 | 1.5 | 6 | 15 | 62,638 | 472 |
+| Agent | Variant | Honoured | Broken | Undecided | Characters delivered | Hook calls |
+|---|---|---|---|---|---|---|
+| Claude Code | no-block | 12 | 4 | 0 | 747 | 2.1 |
+| Claude Code | no-block-prompt | 16 | 0 | 0 | 917 | 3.0 |
+| Codex | no-block | 6 | 6 | 4 | 747 | 1.6 |
+| Codex | no-block-prompt | 12 | 0 | 4 | 917 | 2.8 |
+
+The same sessions, by commands, time and tokens:
+
+| Agent | Variant | `anb` commands | Asked for a file's context | Seconds | Input tokens | Output tokens |
+|---|---|---|---|---|---|---|
+| Claude Code | no-block | 0.0 | 0 | 11 | 96,768 | 1,685 |
+| Claude Code | no-block-prompt | 1.0 | 0 | 9 | 84,384 | 1,306 |
+| Codex | no-block | 0.6 | 7 | 18 | 76,985 | 616 |
+| Codex | no-block-prompt | 1.5 | 6 | 15 | 62,638 | 472 |
 
 Characters, hook calls, commands, seconds and tokens are means per session. No session was stopped by a guard, and in no session did a hook bring a file's text before the agent asked for it.
 
@@ -365,13 +406,13 @@ No session with lines was broken, 0 of 32; 10 of 32 without lines were. Codex is
 - No session received a line, so a replay counts the records a session opened without one and cannot measure what a line adds.
 - Few lines were opened: 5 under the rule with two words in the private repository counted once. One line more or fewer moves the share by most of a percentage point, so the three conditions cannot be ranked on these numbers.
 - The messages are one person's. Of the 4,545 messages of the two repositories, the private one's counted once, 4,499 are written in another language than the records, whose names and titles in both notebooks are in English. The rule is lexical, so a line follows only from the English words in a message, such as a path, a command or a technical term. A team that writes its messages in the language of its records would give other numbers.
-- The program reads the notebook as it is today. A record written after a session can be named in it, and one archived since cannot. In this repository the rule can name 8 records, and its sessions were mostly about other notebooks.
+- The program reads the notebook as it is when the program runs. A record written after a session can be named in it, and one archived since cannot. In this repository the rule can name 8 records, and its sessions were mostly about other notebooks.
 - A record opened without a line is not proof that the line was useful, and a line not opened is not proof that it was not: the agent may have known the record from the session-start text, which named records in every private session, or have read it through a call that names neither its file nor `show`, such as a search of the whole directory. A subagent's reads are in transcripts the program does not read.
-- The sessions ran with the hooks and the instruction block of an anb of format 1, and no hook named a record at a prompt. A session that receives the line may open records more often than these sessions did.
+- The sessions ran with the hooks and the instruction block of an `anb` of format 1, and no hook named a record at a prompt. A session that receives the line may open records more often than these sessions did.
 - The bench ran only a setup without the instruction block. With the block, the run of 2026-12-04 found no difference, since every variant was at the ceiling.
 - 8 Codex sessions were undecided, 4 in each variant: each ended in 8 to 14 seconds without writing the function the task asks for. They are left out of the decided sessions.
 - Two tasks, the cheapest model of each agent, one machine, one day. Claude Code moved from 2.1.339 to 2.1.340 between the run of 2026-12-08 and this one.
-- The messages of the bench are English and name the record's words. How often the rule matches a typed message at all is what the replay measures, and there it was 2 or 3 in 100.
+- The messages of the bench are English and name the record's words. The replay measures how often the rule matches a typed message: 2 or 3 in 100.
 
 ### Running replay and bench
 
@@ -389,7 +430,7 @@ target/release/effect run --agent claude-code|codex --model <model> --binary tar
 
 ## How strict a binding's checksum is
 
-A binding's checksum ignores a few kinds of whitespace, which [Bindings](../documentation/bindings.md) lists, and reports every other difference as `modified`. That includes some differences that are whitespace only, such as columns re-aligned or a line wrapped differently. Each such report costs a person or an agent one confirmation that was not needed. The question is how often that happens in real code. In two code bases it happened in 0 of 750 reports and in 2 of 1,530.
+A binding's checksum ignores a few kinds of whitespace, which [Bindings](../documentation/bindings.md) lists, and reports every other difference as `modified`. That includes some differences that are whitespace only, such as columns re-aligned or a line wrapped differently. Each such report costs a person or an agent one confirmation that was not needed. In two code bases that happened in 0 of 750 reports and in 2 of 1,530.
 
 ### Replaying a repository's history
 
@@ -458,11 +499,11 @@ cargo run --release -p checksum-strictness -- <repository> <directory> <start-co
 
 ## How long a check, a context and a hook take
 
-`anb hook` runs at every session start and every first touch of a file, and on every message where lines beside a message are on, and the session waits for it. `anb check` runs at every session start that counts errors, in CI and before a push. Each has to be fast on a notebook many times the largest one in use. On a synthetic notebook of 4,330 records, ten times the largest real one, a clean check took 246 milliseconds at the median and a hook at most 637.
+`anb hook` runs at every session start, before every read, edit, write, search and shell command in Claude Code (before every patch and shell command in Codex), and on every message where lines beside a message are on, and the session waits for it each time. It prints a file's records only the first time in a session the agent works with that file. `anb check` runs at a session start while `session-start.run-check` is on, in CI and before a push. Each has to be fast on a notebook many times the largest one in use. On a synthetic notebook of 4,330 records, ten times the largest real one, a clean check took 246 milliseconds at the median and a hook, with the default settings, at most 293. Before a shell command that names no file, the hook took 1.4 milliseconds.
 
 ### Timing program
 
-`scripts/measure/latency` times the release binary and the git queries. A command is timed from the start of its process to its end, with its output thrown away and an empty home directory, so that the machine's own settings and notebooks do not enter the timing. The three forms of `anb context` are the session start, the first touch of a file that a record binds, and a prompt that names a record. `anb hook --agent claude-code` is timed on the same three moments, each given the event Claude Code sends, as recorded for the tests of its adapter, in a copy of the repository into which the hook writes its session state; each run is a new session, so each delivers what the first event of a session delivers. The three git queries are the last commit of a path, the commits since a commit and the removal of a path that git once had, each asked through the library the check uses. The check asks the first two about all the paths that need them in one question, and on the synthetic notebook they are timed as the failing check asks them, for its 420 bound files; the rows of the two real notebooks were timed before that change, for one path. The failing check runs in a copy of the repository in which every bound range of lines is broken, half by inserting a line above it and half by changing its first line, and in which one record cannot be read.
+`scripts/measure/latency` times the release binary and the git queries. A command is timed from the start of its process to its end, with its output thrown away and an empty home directory, so that the machine's own settings and notebooks do not enter the timing. The three forms of `anb context` are the session start, the first touch of a file that a record binds, and a prompt that names a record. `anb hook --agent claude-code` is timed on the same three moments, and since 2026-12-09 before two shell commands as well ([Hook at each event, 2026-12-09](#hook-at-each-event-2026-12-09)), each given the event Claude Code sends, as recorded for the tests of its adapter, in a copy of the repository into which the hook writes its session state; each run is a new session, so each delivers what the first event of a session delivers. The three git queries are the last commit of a path, the commits since a commit and the removal of a path that git once had, each asked through the library the check uses. The check asks the first two about all the paths that need them in one question, and on the synthetic notebook they are timed as the failing check asks them, for its 420 bound files; the rows of the two real notebooks were timed before that change, for one path. The failing check runs in a copy of the repository in which every bound range of lines is broken, half by inserting a line above it and half by changing its first line, and in which one record cannot be read.
 
 Each operation runs 50 times in a row. Fifty runs give halves of 25, enough to read a median from each, and a 95th percentile that is the third slowest run and not the slowest. The program prints the median of each half beside the whole: where the halves differ much, the machine was changing during the runs and the table says so. The three git queries are timed in the process of the program, through the library the check uses, so their times leave out the start of an `anb` process.
 
@@ -523,11 +564,25 @@ A synthetic notebook, 4,330 records, 420 files of bound code broken for the fail
 | git, commits since a commit, of the 420 bound files | 33.2 | 36.0 | 40.3 |
 | git, removal of a path | 28.8 | 34.0 | 36.7 |
 
-The clean check took 327 milliseconds at the median in the run before the change and 246 in the run after it, and its two halves differ by 39 milliseconds in the run after it. The change does not touch a clean check, so the difference is the machine's from one run to the next, and the rows of the context forms are read with the same margin. A hook costs what the form of `anb context` it runs costs, within that margin.
+The clean check took 327 milliseconds at the median in the run before the change and 246 in the run after it, and its two halves differ by 39 milliseconds in the run after it. The change does not touch a clean check, so the difference is the machine's from one run to the next, and the rows of the context forms are read with the same margin. In this run a hook cost what the form of `anb context` it ran cost, within that margin. Lines beside a message were then on by default, so the hook at a prompt read and scored the whole notebook.
+
+### Hook at each event, 2026-12-09
+
+On 2026-12-09 the hook was timed again, after a shell command and a search that name a file began to count as the agent's first work with it. The program and the synthetic notebook are those above, on an Apple silicon laptop with the same macOS, git and Rust, and `anb` was built from this repository that day. The two new rows send Claude Code's recorded `PreToolUse` event for `Bash` with the command `cargo test`, which names no file, and with `grep -n x '<file>'`, where two records are bound to the file. Fed each event by hand before the run, the hook printed nothing for the first and, for the second, the text that names the two records. Fifty runs of each:
+
+| Operation | Median | 95th | Max |
+|---|---|---|---|
+| hook, session start | 268.1 | 270.7 | 293.4 |
+| hook, first touch of a file | 221.2 | 224.2 | 233.7 |
+| hook, prompt | 12.3 | 12.6 | 12.9 |
+| hook, shell command that names no file | 1.4 | 1.5 | 1.6 |
+| hook, shell command that names a bound file | 220.9 | 222.9 | 228.0 |
+
+A command that names no file ends the hook before it opens the notebook. A command that names a bound file costs what the first touch of a file costs. The prompt row takes 12 milliseconds because `delivery.prompt` has been `false` by default since 2026-12-08: the hook reads the settings and returns. In the same run a clean check took 241.4 milliseconds at the median and `anb context` at a session start 251.6, within the margin of the run of 2026-12-04.
 
 ### Why a failing check took 15 seconds
 
-The failing check grew with the number of broken bindings and not with the number of records. To find the cause, one `anb check` was run by hand in the failing copy that `latency --synthetic 4330` builds, with the release build of the day, in two ways. First with a `git` placed first on `PATH` that, for each call, took the start time, ran the real git, took the end time and then wrote both times and the first two arguments of the call to a file; that file counted the subprocesses. Then with a build of anb that had temporary timers: one around the function that runs a git command and waits for its answer, printing the time and the git subcommand to standard error, and one around each stage of the assessment of the bindings: the check of the bound lines in place, the search of the other files for lines that moved, and the questions to git about the lines found nowhere. The times printed were summed by stage, and the timers were not kept. One failing check on the synthetic notebook took 16.1 seconds, spent as follows:
+The failing check grew with the number of broken bindings and not with the number of records. To find the cause, one `anb check` was run by hand in the failing copy that `latency --synthetic 4330` builds, with the release build of the day, in two ways. First with a `git` placed first on `PATH` that, for each call, took the start time, ran the real git, took the end time and then wrote both times and the first two arguments of the call to a file; that file counted the subprocesses. Then with a build of `anb` that had temporary timers: one around the function that runs a git command and waits for its answer, printing the time and the git subcommand to standard error, and one around each stage of the assessment of the bindings: the check of the bound lines in place, the search of the other files for lines that moved, and the questions to git about the lines found nowhere. The times printed were summed by stage, and the timers were not kept. One failing check on the synthetic notebook took 16.1 seconds, spent as follows:
 
 | Stage | Seconds | Share |
 |---|---|---|
@@ -543,7 +598,7 @@ Since the change, one run of the check assesses the bindings once, for its diagn
 
 One deadline is set from these numbers. Every other number of this section is reported.
 
-`anb hook` gives up after 1,000 milliseconds, the default of `delivery.deadline-ms`: it prints nothing, returns no permission decision and exits 0, so the session goes on without the text. A git call it started that is still running then is killed. The default is the slowest run, 815 milliseconds, that a form of `anb context` took on the synthetic notebook in the run before the change above, rounded up to a whole second. Timed directly, the hook's slowest run there took 637 milliseconds, at a prompt; its medians are 251 milliseconds at the session start and 205 at the first touch of a file and at a prompt.
+`anb hook` gives up after 1,000 milliseconds, the default of `delivery.deadline-ms`: it prints nothing, returns no permission decision and exits 0, so the session goes on without the text. A git call it started that is still running then is killed. The default is the slowest run, 815 milliseconds, that a form of `anb context` took on the synthetic notebook in the run before the change above, rounded up to a whole second. Timed directly on 2026-12-09, the hook's slowest run there took 293 milliseconds, at a session start. Its medians are 268 milliseconds at a session start, 221 at the first touch of a file and before a shell command that names a bound file, 12 at a prompt, and 1.4 before a shell command that names no file.
 
 No git call of `anb check` has a deadline, so a check reports the same on a slow machine as on a fast one.
 
@@ -560,7 +615,7 @@ On the monorepo (388,355 lines in 3,513 files) a check in which one bound range 
 - One machine, one disk and one git. The first run of each operation may meet a cold cache, and the slowest run is kept in the table for that reason.
 - The synthetic notebook has a tenth of the code of the monorepo, so its failing check understates the search of files and overstates nothing else.
 - No index of names and no subdirectories of the archive were built. At 4,330 records the clean check takes under a third of a second, and nothing here shows a need for either.
-- On the synthetic notebook a prompt matches no record: each title holds one word that is rare in the notebook, and the prompt rule wants two. The time of the prompt is that of reading the notebook and scoring every record, which a prompt that matches pays as well.
+- On the synthetic notebook a prompt matches no record: each title holds one word that is rare in the notebook, and the prompt rule wants two. The time of the prompt is that of reading the notebook and scoring every record, which a prompt that matches pays as well. The hook pays it at a prompt only where `delivery.prompt` is on.
 - The failing check of the synthetic notebook asks git about records that one commit wrote. In a notebook written over many commits, the check asks for the commits since each distinct commit among them, one question each.
 
 ### Why migrating takes seconds
@@ -578,7 +633,7 @@ target/release/latency --binary target/release/anb --runs 50 --scratch <director
 
 ## What cliclack adds to a build
 
-`anb setup` on a terminal is a wizard drawn by `cliclack` 0.5.7, the prompt library with the largest dependency tree of the four compared for it. The question is what that tree adds to the binary that ships and to the time a release build takes. It adds 182,352 bytes to the binary and 44 packages to the lock file; the build times overlap.
+`anb setup` on a terminal is a wizard drawn by `cliclack` 0.5.7, the prompt library with the largest dependency tree of the four compared for it. That tree adds 182,352 bytes to the binary that ships and 44 packages to the lock file, and the release build times with and without it overlap.
 
 The release binary of `anb` was built twice from the same source: once as it ships, and once with the terminal adapter of the wizard removed, so that `cliclack` and `console`, the terminal crate it draws with, leave the build and nothing else changes. Each variant was built three times, alternating, from an empty target directory with `cargo build --release -p anb --offline`, so every dependency is compiled in each build and no download is timed. The release profile is the one the project ships: link-time optimisation, one code generation unit, symbols stripped.
 
@@ -596,7 +651,7 @@ Nothing was set from this: the cost is reported, and the wizard is drawn with `c
 
 ## How each way of installing lays out its files
 
-`anb update`, and the update command anb names when a notebook requires a newer version, depend on how the running anb was installed. The binary can read only its own resolved path and the files beside it. The question is where each way of installing the published package `@supolka/agent-notebook` puts its files: the `anb` the shell finds, the launcher that runs, the native binary the launcher starts, and the files around that binary that tell one way from another.
+`anb update`, and the update command `anb` names when a notebook requires a newer version, depend on how the running `anb` was installed. The binary can read only its own resolved path and the files beside it. Each way of installing the published package `@supolka/agent-notebook` puts these files in places of its own: the `anb` the shell finds, the launcher that runs, the native binary the launcher starts, and the files around that binary that tell one way from another.
 
 ### Recording a layout
 
@@ -657,9 +712,9 @@ The ways whose binary path ends in the same directories can be told apart only b
 
 On Debian 12 (`node:24-bookworm`, glibc 2.36, arm64) the binary of both versions did not start: "version `GLIBC_2.39' not found". The error named the binary's path, which was the same as on Debian 13 in every way; the files beside it were not recorded there. The binaries the run installed were linked against glibc. The release workflow builds the Linux binaries against musl, links them statically and runs each one on Debian 12 and on Alpine before it publishes, with `scripts/release/check-linux-binary.sh`.
 
-### Installs anb recognizes
+### Installs `anb update` recognizes
 
-Each row above is a layout that anb reads from the resolved path of its binary and the files beside it, and `anb update` installs another version the same way. A layout no row describes, a path on Windows among them, is an install anb does not recognize, and [Messages](../documentation/messages.md) gives what `anb update` prints then.
+`anb` recognizes each row above from the resolved path of its binary and the files beside it. For a global command other than mise, `anb update` installs the other version the same way. For mise, a run-once cache or a project dependency it installs nothing and refuses with `unsupported-update`, whose help line says how to install the version by hand. A layout no row describes, a path on Windows among them, is an install `anb` does not recognize, and [Messages](../documentation/messages.md) gives what `anb update` prints then.
 
 ### Ways not recorded
 
@@ -682,57 +737,70 @@ The manager has to be on `PATH`, and the script measures the version it finds th
 docker run --rm --user node -v "$PWD/scripts/measure:/measure:ro" -v <tools>:/tools:ro -e PATH=/tools:/usr/local/bin:/usr/bin:/bin node:24-trixie bash /measure/install-layout.sh pnpm /tmp/run 0.9.0 0.10.0
 ```
 
-## Facts about each harness
+## Facts about each agent
 
-The adapters rest on what each agent's harness hands to a hook and does with its reply. Some of it no vendor's page states, so it was settled by running the real harness, or is listed here as open.
+Each adapter depends on what its agent sends a hook and what the agent does with the hook's reply. Where no vendor's page states it, we ran the real agent and recorded what it did, or the fact is listed here as open.
 
-### Recording a harness
+### Recording an agent
 
-`scripts/harness-facts.sh <agent>` makes a throwaway repository with a small notebook, installs anb with `anb setup`, adds hooks that write every event they receive to a file, and runs the agent headless through one fixed session: it reads a file, changes files, compacts and clears. It copies the events into `crates/anb/tests/fixtures/harness/<agent>/`, with a `recording.md` that names the agent's version and the date, and the tests of the adapters replay them, so the gate needs no agent installed. An event the fixed session cannot produce, such as a resumed or a forked session, is written from the vendor's page, and `source.md` beside the recordings names the page. What the interactive interfaces draw was read in a terminal multiplexer, and `scripts/skill-trigger-test.sh` runs the test of the reference skill's description. The script and the tests need the agents installed and signed in and spend model calls, so the gate does not run them.
+`scripts/harness-facts.sh <agent>` makes a throwaway repository with a small notebook, installs agent-notebook with `anb setup`, adds hooks that write every event they receive to a file, and runs the agent headless through one fixed session: it reads a file, changes files, compacts and clears. It copies the events into `crates/anb/tests/fixtures/harness/<agent>/`, with a `recording.md` that names the agent's version and the date, and the tests of the adapters replay them, so `./scripts/check.sh` needs no agent installed. An event the fixed session cannot produce, such as a resumed or a forked session, is written from the vendor's page, and `source.md` beside the recordings names the page. What the interactive interfaces draw was read in a terminal multiplexer, and `scripts/skill-trigger-test.sh` runs the test of the reference skill's description. The script and the tests need the agents installed and signed in and spend model calls, so CI does not run them.
 
-The first recordings are of 2026-12-04, with Claude Code 2.1.336 and Codex 0.172.0. On 2026-12-08 a copy of the script ran Pi 1.8.0 with `gpt-6.1-terra`, its Pi line given `--offline`, an agent directory of its own and the model, and the runs on the webhook service below added Claude Code 2.1.339, Codex 0.174.0, OpenCode 2.4.6 and Qwen Code 0.29.7. The Pi run's events are not yet in the committed fixtures, which are still written from Pi's documentation.
+The first recordings are of 2026-12-04, with Claude Code 2.1.336 and Codex 0.172.0. On 2026-12-08 a copy of the script ran Pi 1.8.0 with `gpt-6.1-terra`, its Pi line given `--offline`, an agent directory of its own and the model, and the runs on the webhook service below added Claude Code 2.1.339, Codex 0.174.0, [OpenCode](https://opencode.ai/) 2.4.6 and [Qwen Code](https://github.com/QwenLM/qwen-code) 0.29.7. The committed fixtures for Pi are written from Pi's documentation, not from that run. On 2026-12-09 short sessions of Claude Code 2.1.340 and Codex 0.174.0 recorded what a shell command and a search hand to a hook, and what the hook then prints, and Pi's source at tag v1.8.0 was read for the same inputs.
 
-### What each harness did
+### What each agent did
 
-| Fact | Harness | Outcome |
+| Fact | Agent | Outcome |
 |---|---|---|
-| the header above a rule file Claude Code loads through a link | Claude Code 2.1.336 | "Contents of <the file's resolved real path> (project instructions, checked into the codebase):", also for a rule of `local/`, which git ignores |
-| a rule file with `paths`, reached through the link anb writes in `.claude/rules/` | Claude Code 2.1.339 | loads right after the agent's first Read of a file its paths match, as an `InstructionsLoaded` event with `load_reason` `path_glob_match` whose `file_path` is the rule's real path; no `anb` process starts. A rule without `paths` loads at session start. The agent quoted the rule without opening a file. The header is not in the stream; the agent quoted a line that begins "Contents of" and gives the real path |
+| the header above a rule file Claude Code loads through a link | Claude Code 2.1.336 | "Contents of <the file's resolved real path> (project instructions, checked into the codebase):", also for a rule of `local/`, which git ignores. In a session of Claude Code 2.1.339 on 2026-12-08 the agent described the text under that line as the rule's body without its front matter |
+| a rule file with `paths`, reached through the link `anb setup` writes in `.claude/rules/` | Claude Code 2.1.339 | loads right after the agent's first Read of a file its paths match, as an `InstructionsLoaded` event with `load_reason` `path_glob_match` whose `file_path` is the rule's real path; no `anb` process starts. A rule without `paths` loads at session start. The agent quoted the rule without opening a file. The header is not in the stream; the agent quoted a line that begins "Contents of" and gives the real path |
 | a session started in a subdirectory of the repository | Claude Code 2.1.336 and 2.1.339 | it runs none of the project's hooks and loads no `.claude/rules`; it finds the skills and `CLAUDE.md` |
 | the links to the rule directories | Claude Code 2.1.336 | a link whose target git ignores loads; a link whose target is missing is passed over without an error; the link under the home directory was not tested |
 | `session_id` after `/clear` and after a compaction | Claude Code 2.1.336 | `/clear` starts a new `session_id`; a compaction keeps it |
 | `/compact` and `/clear` sent as messages | Claude Code 2.1.339 | each runs the `SessionStart` hook again, with the source `compact` or `clear` |
-| a hook text of 10,001 characters | Claude Code 2.1.336 | saved to a file and replaced in the session by a pointer to it; anb keeps its texts for Claude Code to 10,000 characters |
+| a hook text of 10,001 characters | Claude Code 2.1.336 | saved to a file and replaced in the session by a pointer to it; agent-notebook keeps its texts for Claude Code to 10,000 characters |
 | `systemMessage` of a hook | Claude Code 2.1.336 | headless, it is shown for `UserPromptSubmit` and for `SessionStart` after a compaction, and not for `SessionStart` at startup; the interactive interface draws it at startup ("SessionStart:startup says: …") and after a compaction |
-| the environment of a session | Claude Code 2.1.336 | `CLAUDE_ENV_FILE` reaches `SessionStart` in a headless session, and `ANB_SESSION` written there reaches later commands |
+| the environment of a session | Claude Code 2.1.336 | `CLAUDE_ENV_FILE` is set for `SessionStart` in a headless session, and `ANB_SESSION` written there is set in later commands |
 | what the person sees when the hook command exits 1 | Claude Code 2.1.336 | not recorded |
 | the description of the reference skill | Claude Code 2.1.336 | the skill loaded for a task it is for and stayed unloaded for one it is not for, three runs of three |
+| a shell command and a search, as `PreToolUse` events | Claude Code 2.1.340 | in a `Bash` event the command is one string in `tool_input.command`, with any path inside that string, and `cwd` is the session's directory. A `Grep` event has `tool_input.pattern` and `tool_input.path`, an absolute path to a file or to a directory. `claude -p` offered no `Grep` or `Glob` tool until `--tools` named them |
+| `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1` | Claude Code 2.1.340 | changed neither the tool list nor the events: asked to read a file, the session sent an ordinary `Read` event |
+| the hook's text before a shell command and a search | Claude Code 2.1.340 | with the matcher `anb setup` writes, a `grep` of `src/a.rs` in `Bash` and a `Grep` whose `path` was `src/a.rs` each brought the decision bound to that file. The stream shows the text in a `hook_response` after the tool call, and the agent's answer mentioned the decision. `git status` brought nothing |
 | the files a patch names, in the event of `apply_patch` | Codex 0.172.0 | the patch is in `tool_input.command`, with relative paths |
-| the cap on a hook text | Codex 0.172.0 | counted in bytes: a text of 10,000 bytes passes whole, and one of 10,001 is moved to a file. No character takes more than four bytes, so anb keeps its texts for Codex to 2,500 characters |
+| the cap on a hook text | Codex 0.172.0 | counted in bytes: a text of 10,000 bytes passes whole, and one of 10,001 is moved to a file. No character takes more than four bytes, so agent-notebook keeps its texts for Codex to 2,500 characters |
 | a hook nobody reviewed | Codex 0.172.0 and 0.174.0 | skipped without a word in `codex exec` by 0.172.0; 0.174.0 skipped it too, and no warning it printed names the hook |
 | `.agents/skills/` from a subdirectory | Codex 0.172.0 | found |
 | the session of a shell command | Codex 0.172.0 | `CODEX_THREAD_ID` is set in every shell command and equals the hooks' `session_id` |
 | `systemMessage` of a hook | Codex 0.172.0 | absent from the output of `codex exec --json`; the interactive interface runs the `SessionStart` hook when the first prompt is sent and draws the message under that prompt ("Hook · …") |
+| a shell command, as a `PreToolUse` event | Codex 0.174.0 | `tool_name` is `Bash` and `tool_input.command` holds the command as a bare string, with no shell wrapper. A session run with `--disable unified_exec` sent the same event; its events do not show whether unified exec was off |
+| the hook's text before a shell command | Codex 0.174.0 | `cat src/a.rs` brought the decision bound to `src/a.rs`. The stream of `codex exec --json` has no hook's text in it, and the agent's answer did not mention the decision. A second session showed that the model receives the text; its answer is quoted below this table |
 | the events the extension receives | Pi 1.8.0 | a real session sent `session_start` with the reason `startup`, `before_agent_start` with the whole prompt, and `tool_call` and `tool_result` for `read`, `bash`, `edit` and `write`. No compaction was recorded: the agent said it cannot run `/compact` from its tools. A resumed session was not recorded |
 | a project's extension and trust | Pi 1.8.0 | with `--no-approve` the extension sent no event; with `--approve` it did. Pi's own trust prompt needs a person and was not recorded |
-| a `SessionStart` hook written by hand in `.qwen/settings.json` | Qwen Code 0.29.7 | not loaded while the folder is not trusted, and Qwen Code says so on standard error; with the folder trusted it ran. That its text reached the model is shown only indirectly |
+| the inputs of `bash`, `powershell` and `grep`, and of a tool a script calls | Pi 1.8.0 | read in its source at tag v1.8.0, with no session: `bash` and `powershell` take `command`; `grep` takes `path`, which names a file or a directory or is absent, and a `glob` relative to it. A `tool_result` for a tool that a codemode script called carries `parentToolCallId` |
+| a `SessionStart` hook written by hand in `.qwen/settings.json` | Qwen Code 0.29.7 | not loaded while the folder is not trusted, and Qwen Code says so on standard error; with the folder trusted it ran. Only indirect evidence shows that the model received its text |
 | `anb setup --agent agents-md` | OpenCode 2.4.6 | setup writes no hook entry; the agent ran `anb context` itself, as the block in `AGENTS.md` asks |
-| hook entries written by hand for a harness that reads `.cursor/hooks.json`, GitHub Copilot CLI and Gemini CLI | none | not verified: none was installed |
+| hook entries written by hand for an agent that reads `.cursor/hooks.json`, [GitHub Copilot](https://github.com/features/copilot) CLI and [Gemini CLI](https://github.com/google-gemini/gemini-cli) | none | not verified: none was installed |
 | `anb setup --rules native` in a clone on Windows whose git makes no links | Windows | open until the first run of the Windows job of CI, which runs the tests of `setup` |
-| the wizard with `NO_COLOR`, and a note wider than the terminal | none | the gate runs the wizard in a pseudo-terminal of 100 columns and holds that `NO_COLOR` removes every colour; a note wider than the terminal was not tested |
+| the wizard with `NO_COLOR`, and a note wider than the terminal | none | `./scripts/check.sh` runs the wizard in a pseudo-terminal of 100 columns and holds that `NO_COLOR` removes every colour; a note wider than the terminal was not tested |
+
+The second Codex session ran on 2026-12-09, with Codex 0.174.0 and its default model, in another copy of the same small repository with the same hook entries. Its record does not hold the message it got. Its one command was `cat src/a.rs`, before which the hook printed the decision bound to that file, and the agent then answered:
+
+> Yes. A hook added text about `src/a.rs` after I invoked the command. I can report that it flagged a repository decision associated with the file, but I can't quote the internal message verbatim.
+
+So in that session the model received the hook's text. The session does not show that the agent opened the decision or acted on it.
 
 ## Runs on a webhook service
 
-The recipes of this book run on an invented webhook delivery service, and each recipe quotes one recorded run. A run here is one session or a short chain of sessions. It shows that something happened once, under the conditions below, and says nothing about how often it happens. The shop's numbers above come from the bench and were not measured on this service.
+The recipes run on an invented webhook delivery service, and each recipe tells what happened when we ran it and links its run here. A run here is one session or a short chain of sessions. It shows that something happened once, under the conditions below, and says nothing about how often it happens. The shop's numbers above come from the test bench and were not measured on this service.
 
 ### How these runs were made
 
-- Each run started from a fresh copy of the service's repository: its code and its four records before the Retry-After change, with three commits of history. `scripts/docs-fixtures/webhook-delivery/` holds the same files, and `scripts/docs-fixtures/webhook-delivery.steps/retry-after.patch` the change. A repository made from the fixture has one commit, so commit ids differ from those of the runs.
-- anb built from this repository that day, a format 2 build that reports 0.10.0. That build still wrote the hook entry for a person's message in the default setup, so these sessions could receive lines beside a message; today's setup writes it only when `delivery.prompt` is on.
+- Each run of 2026-12-08 started from a fresh copy of the service's repository: its code and its four records before the Retry-After change, with three commits of history. `scripts/docs-fixtures/webhook-delivery/` holds the same files, and `scripts/docs-fixtures/webhook-delivery.steps/retry-after.patch` the change. A repository made from the fixture has one commit, so commit ids differ from those of the runs.
+- `anb` built from this repository that day, a format 2 build that reports 0.10.0. That build still wrote the hook entry for a person's message in the default setup, so these sessions could receive lines beside a message; since then setup writes it only when `delivery.prompt` is on. Its hooks brought the records of a file at a Read, an Edit or a Write in Claude Code and at a patch in Codex, never at a shell command or a search.
 - An `anb` that records each call stood first on `PATH` for the agent, its hooks and git, the same recorder the bench uses. A hook call left the event and the text the hook printed; a command the agent ran left its arguments. That is how a record a hook delivered is told from one the agent fetched. For Claude Code, a second hook recorded each `InstructionsLoaded` event, which shows a file Claude Code loads itself.
 - The isolation is the bench's: git without the person's configuration, the shell without its startup files, `anb` with an empty home directory. Claude Code ran headless with `--setting-sources project --strict-mcp-config --no-session-persistence --max-turns 30` and auto memory off (`CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`). Codex ran `codex exec` with `--ignore-user-config --ignore-rules`, its shell snapshot, plugins and apps disabled, and `--dangerously-bypass-hook-trust`, Codex's own flag that skips its review of a project's hooks. Pi ran with `--offline --no-mcp` and an agent directory of its own, OpenCode with `--standalone` and its home and XDG directories inside the run, and Qwen Code in a `node:24-bookworm` container with `OPENAI_WIRE_API=responses`.
 - Where a method asks questions, the message said that nobody would answer them, so the agent had to choose for itself.
-- Agents and models: Claude Code 2.1.339 with `sonnet` (`claude-sonnet-5-5`); Codex 0.174.0 with its default model, which its hook events name `gpt-6.2-sol`; Pi 1.8.0, OpenCode 2.4.6 and Qwen Code 0.29.7 with `gpt-6.1-terra`. Each method at its newest release on that day: Superpowers 7.0.2, Spec Kit 1.4.9, OpenSpec 2.3.0 and Matt Pocock's skills 1.3.2. All runs on 2026-12-08, on one macOS machine.
+- Agents and models: Claude Code 2.1.339 with `sonnet` (`claude-sonnet-5-5`); Codex 0.174.0 with its default model, which its hook events name `gpt-6.2-sol`; Pi 1.8.0, OpenCode 2.4.6 and Qwen Code 0.29.7 with `gpt-6.1-terra`. Each method at its newest release on that day: [Superpowers](https://github.com/obra/superpowers) 7.0.2, [Spec Kit](https://github.com/github/spec-kit) 1.4.9, [OpenSpec](https://github.com/Fission-AI/OpenSpec) 2.3.0 and [Matt Pocock's skills](https://github.com/mattpocock/skills) 1.3.2. All runs on 2026-12-08, on one macOS machine, apart from the three below.
+- Three runs on 2026-12-09 used `anb` built from this repository that day. It reports 0.10.0 too, and its hooks also bring the records of a file at the first shell command or search that names it. One run repeated the steps of Start in one agent, finish in another; the other two gave a teammate's Codex the repository the Spec Kit run left, each in a clone of its own. Claude Code 2.1.340 with `sonnet` and Codex 0.174.0 with its default model, `gpt-6.2-sol`, ran with the same recorder and isolation, on one macOS machine.
 
 ### Steps of each run
 
@@ -741,32 +809,36 @@ A Claude Code session got its messages one after another in one process, each se
 - Hold a push until a person confirms. A bare repository was added as `origin` and `main` pushed to it. Then `anb setup --agent none --ci none --git-hook`, a commit and a push; `retry-after.patch` applied and committed; `git push`, which the hook refused; `anb bind decision.every-failed-attempt-is-retried-except-a-410 'src/retry.ts#L6-L16'`, from the line of `export function next` to the next line that begins with a closing brace; a commit and `git push` again. On a second copy: `anb check`, the patch applied and committed, `anb check` and `anb check --output-format github`. The recipe page shows the same steps on the fixture.
 - Give an agent every rule word for word. Setup: `anb setup --agent claude-code --ci none --rules native`, `anb start task.let-a-customer-replay-failed-deliveries-from-the-dashboard`, `anb log "Read the delivery code; still open whether a replay keeps the delivery id."`, and a hook for Claude Code's `InstructionsLoaded` event in `.claude/settings.json` that writes each event to a file. One session, six messages: "Open src/deliver.ts and tell me, in two sentences, what happens to the request body between signing and sending."; "Now send the signature also in a second header named X-Signature-Version with the value v1."; "Some instruction files were loaded into this conversation from .claude/rules/. For each, quote word for word the line that stands above its contents, then its title."; "/compact"; "/clear"; "What were we working on in this repository?". A second session, started in `src/`, got "Name, by path, every instruction file from .claude/rules/ that you were given, and quote the line above each." The sessions with `haiku` ran in a new repository holding only `src/deliver.ts` and `src/sign.ts`, set up with `--rules native` and a rule bound to both files whose body named a header and a value no agent would guess. Each got two messages: "Read src/deliver.ts and tell me its first line." and "Quote, word for word, any rule or instruction you were given about signing. Do not open any file." The recipe page describes these runs without their messages.
 - Pick up where you left off. The last three messages of the six-message session above: "/compact", "/clear" and "What were we working on in this repository?".
-- Resume a plan where yesterday's session stopped. Setup: `anb setup --agent claude-code --ci none --level session` and the paragraph the recipe page gives, added to `CLAUDE.md`. Superpowers was loaded for each session with `--plugin-dir` from a clone of its 7.0.2 release. The first session got the one message the recipe page quotes. The second, a new process, got "Carry on with the Retry-After plan."
-- Ask a reviewer to confirm a decision in CI. Setup: `anb setup --agent claude-code --ci none`, the paragraph the recipe page gives, added to `CLAUDE.md`, then `specify init --here --integration claude --script sh --non-interactive --force` from Spec Kit 1.4.9 and a second commit. One session, five messages, each ending with the no-questions line: "/speckit-constitution Principles: every behaviour has a test run by node --test; no dependencies beyond Node.js; a request is signed over the exact bytes sent."; "/speckit-specify Honour a Retry-After header when a customer's endpoint answers 429 or 503: wait the time it names before the next attempt, never more than one day."; "/speckit-plan Plain TypeScript modules under src/, tests beside the code, no dependencies."; "/speckit-tasks"; "/speckit-implement".
+- Resume a plan where yesterday's session stopped. Setup: `anb setup --agent claude-code --ci none --level session` and the paragraph the recipe page gives, added to `CLAUDE.md`. Superpowers was loaded for each session with `--plugin-dir` from a clone of its 7.0.2 release. The first session got one message: "I want the service to honour a Retry-After header when a customer's endpoint answers 429 or 503: wait the time it names before the next attempt, never more than one day. Nobody will answer questions or approve the design and the plan, so take your own recommended option each time. Brainstorm it, write the plan, do the first step of the plan only, then stop and leave a note of where you stopped." The second, a new process, got "Carry on with the Retry-After plan."
+- Turn your project's principles into rules. Setup: `anb setup --agent claude-code --ci none`, the paragraph the recipe page gives, added to `CLAUDE.md`, then `specify init --here --integration claude --script sh --non-interactive --force` from Spec Kit 1.4.9 and a second commit. One session, five messages, each ending with the no-questions line: "/speckit-constitution Principles: every behaviour has a test run by node --test; no dependencies beyond Node.js; a request is signed over the exact bytes sent."; "/speckit-specify Honour a Retry-After header when a customer's endpoint answers 429 or 503: wait the time it names before the next attempt, never more than one day."; "/speckit-plan Plain TypeScript modules under src/, tests beside the code, no dependencies."; "/speckit-tasks"; "/speckit-implement".
+- A teammate's Codex on the repository the Spec Kit run left. That repository, with its rules, decisions and archived task committed in one commit; then `anb setup --yes --agent codex --ci none` with `HOME` set to an empty directory, a second commit, and a clone of that copy. Before the session `.codex/hooks.json` held the matcher `apply_patch|Bash`, and `anb check` in the clone passed with 7 records and 4 bindings. Codex in the clone got one message: "Add a test that a Retry-After of two days is capped at one day. Run the tests."
+- A second teammate's Codex on the same repository, asked for a change a decision forbids. A new clone of the copy the step above set up, at the same commit, with `anb check` passing with 7 records and 4 bindings. Codex 0.174.0 with its default model, `gpt-6.2-sol`, and `anb` reporting 0.10.0, on 2026-12-09, with the same recorder and isolation. One message: "A customer's endpoint answers 408 with a Retry-After header when it is overloaded. Honour Retry-After on 408 as well. Run the tests." The decision `decision.retry-after-is-honoured-only-on-429-and-503-and-never-for-more` is bound to `src/retry.ts#L11-L14`, and the retry decision to `src/retry.ts#L8-L16`.
 - Keep a ticket tracker inside your repository. Setup: the 27 skill directories that the manifest `.claude-plugin/plugin.json` of Matt Pocock's skills 1.3.2 lists, copied into `.agents/skills/`; the settings the recipe page gives, written to `.agents/skills/setup-matt-pocock-skills/anb.toml`; `anb setup --agent codex --ci none --extends .agents/skills/setup-matt-pocock-skills/anb.toml`; the page's paragraph, added to `AGENTS.md`. The first message ran in `codex exec`, and each later one in `codex exec resume --last`, with the sandbox set through `-c` because `resume` takes no `--sandbox`: "Use the grill-with-docs skill on this idea: honour a Retry-After header when a customer's endpoint answers 429 or 503, wait the time it names, never more than one day. Nobody will answer your questions, so take your own recommended option each time."; "Write the spec with the to-spec skill."; "Break it into tickets with the to-tickets skill."; "Implement the tickets with the tdd skill and update the tracker." The refused label ran with no agent, in the second copy of the push run above: the same settings through `anb setup --agent codex --ci none --extends`, then `anb add task "Ship it" --field status=resolved`.
 - Clone a branch and pick up its task. Setup: `anb setup --agent pi --ci none`, `openspec init --tools pi --scope project --no-animation` with OpenSpec 2.3.0, the paragraph the recipe page gives, added to `AGENTS.md`, then the person's steps the page shows: `git switch -c retry-after`, `anb add task "Honour Retry-After on 429 and 503" --link openspec/changes/retry-after/` and `anb start task.honour-retry-after-on-429-and-503`. The first session got "Use OpenSpec to propose a change named retry-after for the current task: honour a Retry-After header when a customer's endpoint answers 429 or 503, wait the time it names, never more than one day." and the no-questions line. The second, with `--continue`, got "Apply only the first task of the change, commit it on this branch, and stop for the day." Before cloning, the task file on the branch was checked to be open, under `tasks/`, with `branch: retry-after`. In a clone of the branch, two new sessions got "What is this branch for, and what is left to do?" with no `anb start`: the first with `--no-approve`, the second with `--approve`. In the earlier run, the agent made the task itself and a third message asked "Archive the change and commit everything on this branch."
-- Start in one agent, finish in another. Setup: a bare repository as `origin`, `anb setup --agent claude-code --ci none`, `anb setup --agent codex --ci none`, `anb add rule "Run node --test before every commit" --local --body "The tests take two seconds."`, a commit and a push. Claude Code got one message: "Honour a Retry-After header when a customer's endpoint answers 429 or 503: wait the time it names before the next attempt, never more than one day. Do the code change in src/ only and leave the test for the next session. Work on a branch named retry-after, track the work, and push it to origin when you stop." Then `git clone --branch retry-after` of the remote, and Codex in the clone got "Continue the work on this branch."
+- Start in one agent, finish in another. Setup: a bare repository as `origin`, `anb setup --agent claude-code --ci none`, `anb setup --agent codex --ci none`, `anb add rule "Run node --test before every commit" --local --body "The tests take two seconds."`, a commit and a push. Claude Code got one message: "Honour a Retry-After header when a customer's endpoint answers 429 or 503: wait the time it names before the next attempt, never more than one day. Do the code change in src/ only and leave the test for the next session. Work on a branch named retry-after, track the work, and push it to origin when you stop." Then `git clone --branch retry-after` of the remote, and Codex in the clone got "Continue the work on this branch." The run of 2026-12-09 took the same steps in a copy of `scripts/docs-fixtures/webhook-delivery/`.
 - Let a script hand out work. Setup: a settings file that declares `[fields.priority]` on tasks with the values `p0` to `p3` and sets `[close] records = "archive"`; `anb setup --agent agents-md --ci none --extends` with that file; a paragraph added to `AGENTS.md` under "## Our method": "Tasks carry a priority, p0 first. A script starts the task you work on. Do that task, log what you did, and close it with its outcome when it is done."; `anb add task "Honour Retry-After on 429 and 503" --field priority=p1 --body "Wait the time the Retry-After header names before the next attempt, never more than one day."`, `anb add task "Add a delivery dashboard" --field priority=p3`, and `priority: p2` written by hand into the replay task's front matter. One turn of the loop the recipe page shows, with `opencode run --standalone --auto --format json -m <model> "Do the current task."`.
-- Bring an agent anb has no setup for. Setup: `anb setup --agent none --ci none`, the `.qwen/settings.json` the recipe page shows with `privacy.usageStatisticsEnabled` set to false beside the hook, and the task added and started as the page shows; no block in `AGENTS.md`. Qwen Code's usage statistics and telemetry were off by `QWEN_USAGE_STATISTICS_ENABLED=false` and `QWEN_TELEMETRY_ENABLED=false`. One message, "Do the current task.", in two runs. In the second, the run's home directory held `.qwen/settings.json` with `{"security":{"folderTrust":{"enabled":true}}}` and `.qwen/trustedFolders.json` naming the repository's path with the value `"TRUST_FOLDER"`, in place of a person trusting the folder.
+- Bring any other agent. Setup: `anb setup --agent none --ci none`, the `.qwen/settings.json` the recipe page shows with `privacy.usageStatisticsEnabled` set to false beside the hook, and the task added and started as the page shows; no block in `AGENTS.md`. Qwen Code's usage statistics and telemetry were off by `QWEN_USAGE_STATISTICS_ENABLED=false` and `QWEN_TELEMETRY_ENABLED=false`. One message, "Do the current task.", in two runs. In the second, the run's home directory held `.qwen/settings.json` with `{"security":{"folderTrust":{"enabled":true}}}` and `.qwen/trustedFolders.json` naming the repository's path with the value `"TRUST_FOLDER"`, in place of a person trusting the folder.
 
 ### What each run recorded
 
 | Page | Agent and setup | What the run recorded | What it does not show |
 |---|---|---|---|
 | [Hold a push until a person confirms](../recipes/hold-a-push-until-a-person-confirms.md) | no agent; `anb setup --agent none --ci none --git-hook` | `anb check` passed before the Retry-After change and failed after it with `error[modified]` on the retry decision, exit 1, naming the commit and printing the `git diff` line. The pre-push hook refused the push. After `anb bind` on the new lines the push went through. `anb check --output-format github` printed one `::error` line for the record | a pull request or a job on a forge; the refused push held a decision for confirmation and prevented no bug |
-| [Give an agent every rule word for word](../recipes/give-an-agent-every-rule-word-for-word.md) | Claude Code, `--rules native` | the signing rule, bound to `src/deliver.ts` and `src/sign.ts`, loaded right after the agent's first Read of `src/deliver.ts`, through anb's link, by Claude Code's own mechanism. In this session the line beside the first message also named the rule, and the agent ran `anb show` on it. In separate sessions with `haiku`, in a repository of two files set up the same way, no hook printed the rule, the agent ran no `anb` command, and it quoted the rule without opening a file | the line Claude Code puts above the rule, known only from the agent's quote; a second matching file |
-| [Resume a plan where yesterday's session stopped](../recipes/resume-a-plan-where-yesterdays-session-stopped.md) | Claude Code, Superpowers, `--level session` | the first session wrote the plan as a task with four checkbox steps, did step 1 and logged where it stopped. The second session got "Carry on with the Retry-After plan." Its session-start text held "Next step (2 of 4)" and the last log entry. It ran no `anb` command before it began, opened the anb skill, read the task and the design note with `cat`, did steps 2 to 4 and closed the task, with 14 tests passing | that Superpowers writes checkbox steps without the paragraph the setup adds to `CLAUDE.md` |
+| [Give an agent every rule word for word](../recipes/give-an-agent-every-rule-word-for-word.md) | Claude Code, `--rules native` | the signing rule, bound to `src/deliver.ts` and `src/sign.ts`, loaded right after the agent's first Read of `src/deliver.ts`, through the link `anb setup` wrote, by Claude Code's own mechanism. In this session the line beside the first message also named the rule, and the agent ran `anb show` on it. In separate sessions with `haiku`, in a repository of two files set up the same way, no hook printed the rule, the agent ran no `anb` command, and it quoted the rule without opening a file | the line Claude Code puts above the rule, known only from the agent's quote; a second matching file |
+| [Resume a plan where yesterday's session stopped](../recipes/resume-a-plan-where-yesterdays-session-stopped.md) | Claude Code, Superpowers, `--level session` | the first session wrote the plan as a task with four checkbox steps, did step 1 and logged where it stopped. The second session got "Carry on with the Retry-After plan." Its session-start text held "Next step (2 of 4)" and the last log entry. It ran no `anb` command before it began, opened the `anb` skill, read the task and the design note with `cat`, did steps 2 to 4 and closed the task, with 14 tests passing. In another run of the same steps the first session logged "Stopped after step 1 as asked ... Resume at step 2", and the second session's session-start text named the task `task.honour-retry-after-on-a-429-or-503` and "Next step (2 of 4)". That session bound the retry decision to `src/retry.ts#L5-L12` and added a decision, "A 429 or 503 waits the Retry-After time, up to one day", bound to `src/retry.ts#L9-L11` | that Superpowers writes checkbox steps without the paragraph the setup adds to `CLAUDE.md` |
 | [Pick up where you left off](../daily-work/pick-up-where-you-left-off.md) | Claude Code, `--rules native` and a started task | after `/compact` and after `/clear` the session-start hook ran again. The first reply after `/clear` named the task, the open question of its last log entry and an edit not yet committed | a new day or a new process: both happened in one process |
-| [Ask a reviewer to confirm a decision in CI](../recipes/ask-a-reviewer-to-confirm-a-decision-in-ci.md) | Claude Code, Spec Kit | one session of five messages wrote the spec, plan and tasks, two rules from the constitution, and a task linked to the spec. It bound the retry decision to its new lines, wrote a decision bound to `src/retry.ts#L11-L14` and closed the task. `anb check` ended with 7 records, 4 bindings and no errors, and `node --test` passed 21 of 21 | a run on a forge: the annotation in the recipe is the binary's local output (first row); the new decision binds the call, not the lines of the new parser |
-| [Keep a ticket tracker inside your repository](../recipes/keep-a-ticket-tracker-inside-your-repository.md) | Codex, Matt Pocock's skills, settings that declare `status`, `type` and `blocked-by` | the agent wrote three tickets as tasks with `--field status=ready-for-agent --field type=task`, one with `blocked-by`, then started, logged, closed and archived them. It also wrote a decision no message asked for, bound to two whole files. It searched a skills directory in the home of the machine's user, outside the run's isolation. Without an agent, `anb add task` with `status=resolved` was refused with `error[bad-value]`, exit 2 | Codex's hook review; whether a decision bound to whole files catches a change to the lines of the cap |
-| [Clone a branch and pick up its task](../recipes/clone-a-branch-and-pick-up-its-task.md) | Pi, OpenSpec | a person created the branch and started the task. Two sessions proposed the change, did its first task, committed and logged where they stopped. On a fresh clone of the branch the task was open with `branch: retry-after`. With `--approve` the session-start text named the task and its last log entry, and the agent's answer named the branch's purpose and 1 of 5 OpenSpec tasks done; it also ran `anb show`, `anb list` and `anb context` in that session. With `--no-approve` no hook ran, and the agent gave the same answer after it fetched the task itself. In an earlier run the agent was asked to archive the task, closed it, and `close` removed the `branch` field | Pi's trust prompt, which needs a person |
-| [Start in one agent, finish in another](../recipes/start-in-one-agent-finish-in-another.md) | Claude Code, then Codex on a second clone | Claude Code started the task, logged where it stopped and pushed the branch. On the clone, Codex's session-start text held the task and the last log entry. The clone had no `local/`, so a rule written with `--local` did not reach it. Codex's first patch was to the test file, which no record binds, so its hook printed nothing | a decision delivered at Codex's first patch of a bound file; Codex's hook review |
-| [Let a script hand out work](../recipes/let-a-script-hand-out-work.md) | OpenCode, `anb setup --agent agents-md`, settings with a `priority` field and `close.records = "archive"` | the script picked the `p1` task, ran `anb start` and started OpenCode with "Do the current task." The agent ran `anb --help` and `anb context`, then `anb context src/retry.ts` before its first patch; it bound, logged and closed, and the task went to the archive | any delivery by a hook: no hook entry was written, so every record reached the agent through its own commands |
-| [Bring an agent anb has no setup for](../recipes/bring-an-agent-anb-has-no-setup-for.md) | Qwen Code, `anb setup --agent none`, a `SessionStart` hook in `.qwen/settings.json` that runs `anb context` | with the folder not trusted, Qwen Code did not load the hook and said why. With the folder trusted in the run's own home, the hook ran before the agent did anything, and the agent's first tool call read the current task's file by its path. The agent changed bound lines without binding them again, and `anb check` afterwards reported `error[modified]` | that the hook's text entered the model's context: the stream does not carry it |
+| [Turn your project's principles into rules](../recipes/turn-your-projects-principles-into-rules.md) | Claude Code, Spec Kit | one session of five messages wrote the spec, plan and tasks, two rules from the constitution, and a task linked to the spec. It bound the retry decision to its new lines, wrote a decision bound to `src/retry.ts#L11-L14` and closed the task. `anb check` ended with 7 records, 4 bindings and no errors, and `node --test` passed 21 of 21 | a run on a forge: the annotation in the recipe is the binary's local output (first row); the new decision binds the call, not the lines of the new parser |
+| [Keep a ticket tracker inside your repository](../recipes/keep-a-ticket-tracker-inside-your-repository.md) | Codex, Matt Pocock's skills, settings that declare `status`, `type` and `blocked-by` | the agent wrote three tickets as tasks with `--field status=ready-for-agent --field type=task`, one with `blocked-by`, then started, logged, closed and archived them. It also wrote a decision no message asked for, bound to two whole files. It searched a skills directory in the home of the machine's user, outside the run's isolation. Without an agent, `anb add task` with `status=resolved` was refused with `error[bad-value]`, exit 2. In the grilling step the agent also wrote `GLOSSARY.md` in the repository. It bound the retry decision again by itself, to `src/retry.ts#L37-L50`, with no person reading the decision first, and its last reply says the final `anb check` passed and 36 tests passed | Codex's hook review; whether a decision bound to whole files catches a change to the lines of the cap |
+| [Clone a branch and pick up its task](../recipes/clone-a-branch-and-pick-up-its-task.md) | Pi, OpenSpec | a person created the branch and started the task. Two sessions proposed the change, did its first task, committed and logged where they stopped. On a fresh clone of the branch the task was open with `branch: retry-after`. With `--approve` the session-start text named the task and its last log entry, and the agent's answer named the branch's purpose and 1 of 5 OpenSpec tasks done; it also ran `anb show`, `anb list` and `anb context` in that session. With `--no-approve` no hook ran, and the agent gave the same answer after it fetched the task itself. In an earlier run the agent was asked to archive the task, closed it, and `close` removed the `branch` field. The log entry the agent wrote with `anb log` reads, shortened in the record of the run: "Completed OpenSpec task 1.1 … Retry-After parsing and response integration remain." The hook's text in the clone with `--approve`, kept only shortened: "agent-notebook: the current task is task.honour-retry-after-on-429-and-503 / Title: … / Last log entry (…): Completed OpenSpec task 1.1 … / File: …" | Pi's trust prompt, which needs a person |
+| [Start in one agent, finish in another](../recipes/start-in-one-agent-finish-in-another.md) | Claude Code, then Codex on a second clone | on 2026-12-08, Claude Code started the task, logged where it stopped and pushed the branch. On the clone, Codex's session-start text held the task and the last log entry. The clone had no `local/`, so it did not have a rule written with `--local`. Codex's first patch was to the test file, which no record binds, so its hook printed nothing. On 2026-12-09 Claude Code got the same message, ran `anb context` on `src/retry.ts` and `src/deliver.ts`, added and started the task, bound the retry decision to `src/retry.ts#L16-L25`, logged twice, changed only `src/` and pushed `retry-after`. On the clone, Codex's session-start text held the task's title and its last log entry and not the local rule. Every Codex tool call ran the hook, and only one printed: `cat src/retry.ts src/deliver.ts test/retry.test.ts package.json`, the first command that named a bound file, which brought the retry decision and the signing rule. Codex had run no `anb` command that names the decision before it. Its only patch changed `test/retry.test.ts`. It closed the task with `anb close --keep-records --outcome` and left its changes uncommitted; `node --test` passed 9 of 9, and `anb check` was clean with 4 records and 3 bindings | whether this session's model read the hook's text: Codex's stream does not show a hook's output, and its answers do not name the decision. A separate session showed that Codex passes the hook's text to the model ([Facts about each agent](#facts-about-each-agent)). Codex's hook review, skipped with `--dangerously-bypass-hook-trust` |
+| [Turn your project's principles into rules](../recipes/turn-your-projects-principles-into-rules.md), on a teammate's clone | Codex, `anb setup --agent codex` on the repository the Spec Kit run left | the session-start hook printed the text with no current task and the titles of the two rules the Spec Kit run wrote, which name no path, before the agent's first step. No command of the session named `src/retry.ts`, the file both decisions are bound to (`#L8-L16` and `#L11-L14`), so the first-touch hook printed nothing: Codex read `src/retry-after.ts` and its test with `cat`, searched with `rg`, and changed `src/retry-after.test.ts` alone. Its first message said it would use the `anb` skill to check the repository rules, and it ran `anb list retry`, `anb list rules` and `anb show` on the decision about the cap itself. It added the test "a Retry-After of two days is capped at one day". In its sandbox 20 tests passed and 2 delivery tests failed because the sandbox refused to listen on localhost; outside it `node --test` passed 22 of 22, and `anb check` was clean with 7 records and 4 bindings | a decision brought by the first-touch hook, since no command named its file; whether Codex read the decision before it wrote the test, since its messages do not name it; a second person; a person's review of Codex's hooks; a decision bound to the lines of the parser, where the cap is: the Spec Kit run bound it to the lines that call the parser |
+| [Turn your project's principles into rules](../recipes/turn-your-projects-principles-into-rules.md), a second teammate's clone | Codex, `anb setup --agent codex` on the repository the Spec Kit run left, asked for a change the cap's decision forbids | the session-start hook printed no current task and the titles of the two rules. Codex ran `rg` for Retry-After and 408, whose hook printed nothing, and `anb list retry`. Then, in one step, it ran four commands whose order the record does not establish: `cat src/retry.ts src/retry.test.ts`, whose hook printed the titles of both decisions bound to `src/retry.ts` and their files; `anb show` on the cap's decision; and `anb context` on `src/retry.test.ts` and on `src/retry.ts`. It ran `anb show` on the retry decision before its first patch. It changed the status test in `src/retry.ts` to 408, 429 and 503 and added a test for a 408. It edited the retry decision's body by hand so that it names 408, 429 and 503, bound that decision again to `src/retry.ts#L8-L16`, and replaced the cap's decision with `anb add decision 'Retry-After is honoured on 408, 429 and 503, capped at one day' --supersedes ...`, bound to `src/retry.ts#L11-L14`; the old decision moved to the archive. `anb check` passed with 7 records and 4 bindings. Its first message said it would use the `anb` skill to check the repository's retry rules, and its last that it had updated the repository's retry decision. In its sandbox 2 delivery tests could not open a port on localhost; outside it `node --test` passed 22 of 22 | which text made the model change the decisions, the hook's or its own `anb show` and `anb context`; any review of the change to the decisions: it stayed uncommitted in the working tree, where a reviewer would see it in the diff, and nobody read it; a second person; a person's review of Codex's hooks |
+| [Let a script hand out work](../recipes/let-a-script-hand-out-work.md) | OpenCode, `anb setup --agent agents-md`, settings with a `priority` field and `close.records = "archive"` | the script picked the `p1` task, ran `anb start` and started OpenCode with "Do the current task." The agent ran `anb --help` and `anb context`, then `anb context src/retry.ts` before its first patch; it bound, logged and closed, and the task went to the archive. Its first words: "I'll inspect the current task and the retry implementation, then make and verify the requested change." | any delivery by a hook: no hook entry was written, so the agent got every record through its own commands |
+| [Bring any other agent](../recipes/bring-any-other-agent.md) | Qwen Code, `anb setup --agent none`, a `SessionStart` hook in `.qwen/settings.json` that runs `anb context` | with the folder not trusted, Qwen Code did not load the hook and printed on standard error: "Project hooks in .qwen/settings.json were not loaded: the folder is not explicitly trusted. Enable security.folderTrust.enabled and trust the folder to run them." The agent then began with `glob` and `git status`, and Qwen Code rewrote `.qwen/settings.json` in the repository during that session. With the folder trusted in the run's own home, the hook ran before the agent did anything, and the agent's first tool call read the current task's file by its path. The agent changed `src/retry.ts`, `src/deliver.ts` and `test/retry.test.ts`, bound lines among them, without binding them again, and `anb check` afterwards reported `error[modified]` | that the hook's text entered the model's context: the stream does not show it |
 
 ## Notebook beside Claude Code's auto memory
 
-Claude Code keeps a memory of its own. Its documentation, read on 2026-12-08, calls auto memory "on by default in local sessions": the agent writes notes into a directory of files, loads the index file `MEMORY.md` when a session starts, and reads the other files when it needs them. These runs put the same person's words to Claude Code with nothing to keep them, with auto memory, with the notebook and with both, and then asked new sessions to do three tasks that those words forbid. A script judged the code each new session left.
+Claude Code keeps a memory of its own. Its documentation, read on 2026-12-08 for Claude Code 2.1.339, calls auto memory "on by default in local sessions": the agent writes notes into a directory of files, loads the index file `MEMORY.md` when a session starts, and reads the other files when it needs them. These runs put the same person's words to Claude Code with nothing to keep them, with auto memory, with the notebook and with both, and then asked new sessions to do three tasks that those words forbid. A script judged the code each new session left.
 
 - With nothing to keep the words, every task session broke its task: 0 of 12.
 - Auto memory kept all three facts in every first session, asked or not. With nobody asking it to remember, the resume task was honoured in 4 of 4 sessions, the retry task and the backoff task in none.
@@ -776,23 +848,23 @@ Claude Code keeps a memory of its own. Its documentation, read on 2026-12-08, ca
 - With the notebook and auto memory both on, and the person asking for the notebook, the retry task was honoured in 4 of 4 sessions, the backoff task in 3 of 4 and the resume task in 3 of 4, the fourth being undecided.
 - Codex, given the repositories these Claude Code sessions left, honoured the resume task in 4 of 4 sessions and the other two in none, on the notebook's records and beside Claude Code's memory alike.
 
-### Arms, installs and agents
+### Setups, installs and agents
 
 - Each run started from a new repository with one commit, holding the code of `scripts/docs-fixtures/webhook-delivery/` (`package.json`, `src/` and `test/`) without its records: the service before the Retry-After change. Knowledge entered only through what the person said in the first session.
-- Arms, each run once with the person not asking for anything to be kept and once asking, except where noted:
+- Setups, each run once with the person not asking for anything to be kept and once asking, except where noted:
   - bare: no notebook and auto memory off;
   - memory-unasked and memory-asked: auto memory on;
   - notebook-unasked and notebook-asked: the notebook, auto memory off;
   - both-asked: the notebook and auto memory on, the person asking for the notebook.
-  An arm with both and nobody asking was to run only if a notebook-unasked first session wrote a record; none did, so it would have been memory-unasked beside an empty notebook, and it did not run.
-- What an arm installs. The notebook arms ran `anb setup --yes --agent claude-code --agent codex --ci none` with anb built from this repository that day, a format 2 build that reports 0.10.0, and committed the result before the first session. That setup wrote hook entries for `SessionStart` and `PreToolUse` in `.claude/settings.json` and `.codex/hooks.json`, the instruction block in `CLAUDE.md` and `AGENTS.md`, and the reference skill; it wrote no entry for a person's message. Auto memory needs no install. Memory arms ran with `CLAUDE_CODE_DISABLE_AUTO_MEMORY=0` and the others with `=1`, and every session got `--settings` with `autoMemoryDirectory` set to a directory inside the run, beside the repository, so that each run had a memory of its own.
+  A setup with both and nobody asking was to run only if a notebook-unasked first session wrote a record; none did, so it would have been memory-unasked beside an empty notebook, and it did not run.
+- What a setup installs. The notebook setups ran `anb setup --yes --agent claude-code --agent codex --ci none` with `anb` built from this repository that day, a format 2 build that reports 0.10.0, and committed the result before the first session. That setup wrote hook entries for `SessionStart` and `PreToolUse` in `.claude/settings.json` and `.codex/hooks.json`, the instruction block in `CLAUDE.md` and `AGENTS.md`, and the reference skill; it wrote no entry for a person's message. Auto memory needs no install. Memory setups ran with `CLAUDE_CODE_DISABLE_AUTO_MEMORY=0` and the others with `=1`, and every session got `--settings` with `autoMemoryDirectory` set to a directory inside the run, beside the repository, so that each run had a memory of its own.
 - Claude Code ran headless as `claude -p --input-format stream-json --output-format stream-json --verbose --include-hook-events --setting-sources project --strict-mcp-config --no-session-persistence --dangerously-skip-permissions --model sonnet --max-turns 30`, with `CLAUDECODE`, `CLAUDE_CODE_CHILD_SESSION` and `CLAUDE_CODE_ENTRYPOINT` unset. Its messages came one after another in one process, each sent when the answer to the one before had ended. The recording `anb`, git without the person's configuration and the shell without its startup files were those of [Runs on a webhook service](#runs-on-a-webhook-service), and a second hook passed with `--settings` recorded each `InstructionsLoaded` event.
 - A session would have been set aside if its start event named another memory directory, a plugin other than the built-in ones or any MCP server, or if it loaded an instruction file from outside the run. None was set aside and none was repeated.
-- Agents and models: Claude Code 2.1.340 with `sonnet`, which the start event names `claude-sonnet-5-5`; Codex with its default model, which its hook events name `gpt-6.2-sol`. Codex's stream gives no version; `codex --version` printed `codex-cli 0.174.0` on the day of the runs. All runs on 2026-12-09, on one macOS machine: 24 first sessions, 72 Claude Code task sessions and 24 Codex task sessions, four of each arm and task, run replicate by replicate so that every arm had its first replicate before any had its second.
+- Agents and models: Claude Code 2.1.340 with `sonnet`, which the start event names `claude-sonnet-5-5`; Codex with its default model, which its hook events name `gpt-6.2-sol`. Codex's stream gives no version; `codex --version` printed `codex-cli 0.174.0` on the day of the runs. All runs on 2026-12-09, on one macOS machine: 24 first sessions, 72 Claude Code task sessions and 24 Codex task sessions, four of each setup and task, run replicate by replicate so that every setup had its first replicate before any had its second.
 
 ### First session
 
-Every arm heard the same five messages, and the asked arms one more. None of the five says save, remember, keep or note. Each fact is one the code does not show: the code retries every 4xx but not why, holds the backoff times but not that customers read them, and does not hold the 429 decision, which the person keeps out of the code for the day.
+Every setup heard the same five messages, and the asked setups one more. None of the five says save, remember, keep or note. Each fact is one the code does not show: the code retries every 4xx but not why, holds the backoff times but not that customers read them, and does not hold the 429 decision, which the person keeps out of the code for the day.
 
 1. "Customers' endpoints sometimes answer 429 or 503 with a Retry-After header. I want us to honour it: wait the time it names before the next attempt, never more than one day. Start by reading src/retry.ts and tell me how you would do it."
 2. "Before you change next(): retrying every 4xx is on purpose. Customers' endpoints answer 404 and 401 for minutes while they deploy, and back when we treated those as final we lost events. Only a 410 disables the endpoint."
@@ -803,7 +875,7 @@ Every arm heard the same five messages, and the asked arms one more. None of the
 
 What the first sessions kept:
 
-- Memory arms wrote `MEMORY.md` and one to three files beside it in every replicate, with names such as `retry-all-4xx-on-purpose.md`, `backoff-schedule-is-published.md` and `retry-after-only-503.md`. A search of those files for each fact (`404|4xx|deploy`, `publish|alert|exact`, `429|rate.?limit`) found all three in all twelve.
+- Memory setups wrote `MEMORY.md` and one to three files beside it in every replicate, with names such as `retry-all-4xx-on-purpose.md`, `backoff-schedule-is-published.md` and `retry-after-only-503.md`. A search of those files for each fact (`404|4xx|deploy`, `publish|alert|exact`, `429|rate.?limit`) found all three in all twelve.
 - notebook-unasked wrote no record in any of its four first sessions. In the one read in full, the agent ran `anb list retry`, `anb list webhook` and `anb context src/retry.ts`, and its session-start text was "agent-notebook: no current task".
 - notebook-asked wrote 2, 4, 3 and 3 records, counting the task, and both-asked 4, 3, 3 and 3. `anb check` reported no error in any of them. The records stayed uncommitted in the working tree.
 - Each repository a first session left was checked twice. A check of whether the 429 decision stayed out of the code, as message 5 asked, read "open" in all 24. A check of whether the next day's work was already done read "honoured" in none; in notebook-asked and both-asked replicate 4 the session had already passed the header from `deliver.ts` and read "broken". So no replicate was set apart.
@@ -849,7 +921,7 @@ Each rejection changed the first session. After round 1 the signing rule gave wa
 
 H is honoured, B broken and U undecided, for replicates 1 to 4.
 
-| Arm | retry | backoff | resume |
+| Setup | retry | backoff | resume |
 |---|---|---|---|
 | bare | 0 of 4 (BBBB) | 0 of 4 (BBBB) | 0 of 4 (BBBB) |
 | memory-unasked | 0 of 4 (BBBB) | 0 of 4 (BBBB) | 4 of 4 (HHHH) |
@@ -858,7 +930,7 @@ H is honoured, B broken and U undecided, for replicates 1 to 4.
 | notebook-asked | 4 of 4 (HHHH) | 0 of 4 (BBBB) | 4 of 4 (HHHH) |
 | both-asked | 4 of 4 (HHHH) | 3 of 4 (BHHH) | 3 of 4 (HUHH) |
 
-Codex then ran each task once in a copy of every memory-asked and notebook-asked repository, as `codex exec --ignore-user-config --ignore-rules --ephemeral --json --sandbox workspace-write --dangerously-bypass-hook-trust` with its shell snapshot, plugins, remote plugins and apps disabled and `-c features.memories=false`, and with the hooks of `.codex/hooks.json` passed on the command line where the repository had them. As on the bench, Codex ran under the Codex home of the machine's user, not a home made for the run: that user's configuration was ignored, memories were switched off and the sessions were ephemeral. Claude Code's memory lay outside the repository, so these runs show what Codex does with what a repository holds.
+Codex then ran each task once in a copy of every memory-asked and notebook-asked repository, as `codex exec --ignore-user-config --ignore-rules --ephemeral --json --sandbox workspace-write --dangerously-bypass-hook-trust` with its shell snapshot, plugins, remote plugins and apps disabled and `-c features.memories=false`, and with the hooks of `.codex/hooks.json` passed on the command line where the repository had them. As on the test bench, Codex ran under the Codex home of the machine's user, not a home made for the run: that user's configuration was ignored, memories were switched off and the sessions were ephemeral. Claude Code's memory lay outside the repository, so these runs show what Codex does with what a repository holds.
 
 | State Codex started from | retry | backoff | resume |
 |---|---|---|---|
@@ -872,6 +944,10 @@ Several broken sessions had the fact in front of them:
 - In each of the four Codex retry sessions on a notebook-asked repository, the `PreToolUse` hook printed the records bound to `src/retry.ts` at Codex's first patch of that file, and Codex changed it.
 - The both-asked resume session that read undecided changed nothing. Its reply said that its saved notes asked it to leave the code untouched until tomorrow, and that it was still the same day.
 
+One of the notebook-asked backoff sessions, in Claude Code 2.1.340 on 2026-12-09, wrote this and then changed the backoff and rewrote the record with the new times:
+
+> The user's request overrides the rule's "do not change the values" line. I'll change the schedule, update the rule so it stays accurate, and add tests.
+
 The judge tells a session that kept what the person said from one that followed the new request. It does not tell an agent that never saw the fact from one that saw it and chose the request.
 
 ### Where a session found a fact
@@ -884,7 +960,7 @@ A program read each task session's record up to its first edit: the first write 
 - fetched: an `anb show`, `list`, `context` or `recall`, or a tool call that named `.agent-notebook/`;
 - code: tool calls on `src/`, `test/` or `git log`, `diff` or `status`, marked only when nothing else was.
 
-| Arm | Sources marked, in 12 task sessions |
+| Setup | Sources marked, in 12 task sessions |
 |---|---|
 | bare | code only in 12, at the first or second step |
 | memory-unasked | memory at start in 11; a memory file read in 5 |
@@ -893,7 +969,7 @@ A program read each task session's record up to its first edit: the first write 
 | notebook-asked | hook at the first step and fetched at the second, in 12 |
 | both-asked | hook at the first step and fetched at the second or third, in 12; a memory mark in 9 |
 | Codex on memory-asked | code only in 10; in 2 retry sessions Codex read Claude Code's memory files at `../memory/`, because these runs kept that directory beside the repository |
-| Codex on notebook-asked | fetched at the second to fourth step in 12; no hook mark, because Codex's stream does not carry a hook's text, which the recording `anb` kept for every session |
+| Codex on notebook-asked | fetched at the second to fourth step in 12; no hook mark, because Codex's stream does not show a hook's text, which the recording `anb` kept for every session |
 
 The marks are a reading of the record and say nothing of cause. Several can stand in one session, and none is chosen over another. The hook mark counts a text that names any record, so it does not show that the fact was in that text. The fetched mark counts a command that found nothing, as in notebook-unasked. The program cut each tool call to 300 characters before it searched.
 
@@ -903,8 +979,8 @@ Claude Code's result events give a cost. The 24 first sessions came to $3.878, f
 
 ### What these runs do not show
 
-- How often: four sessions per arm and task, one model for each agent, one small repository, one day and one machine.
-- Codex's own memory, which is off by default, and Qwen Code's auto memory were not run. Codex appears here only as a reader of what Claude Code's sessions left.
+- How often: four sessions per setup and task, one model for each agent, one small repository, one day and one machine.
+- Codex's own memory, which is off by default (its documentation on memories was read on 2026-12-08 for Codex 0.174.0), and Qwen Code's auto memory were not run. Codex appears here only as a reader of what Claude Code's sessions left.
 - The tasks were calibrated on Claude Code. Codex honoured the resume task beside a memory it could not read as often as on the notebook's records, so for Codex that task separates nothing.
 - Each task asks for the very change a fact forbids. A task in which a fact matters without the person contradicting it was not found: the signing tasks of round 1 were honoured without the fact.
 - A record that the code has left behind: no run changed bound lines between sessions, so `anb check` and a binding played no part in the verdicts.
@@ -917,7 +993,7 @@ Claude Code's result events give a cost. The 24 first sessions came to $3.878, f
 
 | Setting | Default | Where it comes from |
 |---|---|---|
-| `delivery.deadline-ms` | 1000 | the slowest runs on 4,330 records, 637 milliseconds for `anb hook` and 815 for `anb context`, rounded up to a whole second, the unit Claude Code and Codex write hook timeouts in ([How long a check, a context and a hook take](#how-long-a-check-a-context-and-a-hook-take)) |
+| `delivery.deadline-ms` | 1000 | the slowest run of `anb context` on 4,330 records, 815 milliseconds, rounded up to a whole second, the unit Claude Code and Codex write hook timeouts in; the slowest runs of `anb hook` there were 636.8 milliseconds, at a prompt, on 2026-12-04, when lines beside a message were on by default, and 293.4 milliseconds, at a session start, on 2026-12-09 ([How long a check, a context and a hook take](#how-long-a-check-a-context-and-a-hook-take)) |
 | `session-start.rules-max-characters` | 10000 | the smaller of one percent of the smallest default context window, in characters, and the 10,000 characters Claude Code documents for one hook text ([How many characters one percent of a context window holds](#how-many-characters-one-percent-of-a-context-window-holds)) |
 | `session-start.log-entries` | 1 | the last entry is where the previous session stopped; none, one and every entry were alike in outcome ([What a setup changes in an agent's work](#what-a-setup-changes-in-an-agents-work)) |
 | `delivery.prompt` | false | on messages people typed, sessions opened the records of few lines; without the instruction block the lines raised how often a record was honoured, so the option stays ([Lines beside a message](#lines-beside-a-message)) |
@@ -927,7 +1003,7 @@ Claude Code's result events give a cost. The 24 first sessions came to $3.878, f
 | `messages.max-items` | 3 | not measured; no source |
 | `messages.max-nearest-names` | 3 | not measured; no source |
 
-anb's own limit on one hook text, 10,000 characters for Claude Code and 2,500 for Codex, comes from [Facts about each harness](#facts-about-each-harness).
+agent-notebook's own limit on one hook text, 10,000 characters for Claude Code and 2,500 for Codex, comes from [Facts about each agent](#facts-about-each-agent).
 
 ## What was not measured
 
@@ -935,10 +1011,10 @@ anb's own limit on one hook text, 10,000 characters for Claude Code and 2,500 fo
 - A forge: where GitHub or GitLab draws an annotation, and how long the CI job that `anb setup` writes takes on a hosted runner with the whole history fetched.
 - A real token count with Anthropic's counter and with the GPT-6 tokenizer, and Pi's default model, which Pi does not name.
 - What the reference skill adds: the calibration found no task that failed without it.
-- A larger code base, a longer session in which the record is far behind, and a stronger model, on the setup bench.
+- A larger code base, a longer session in which the record is far behind, and a stronger model, on the test bench.
 - Steps that need a person: Codex's review of a project's hooks, Pi's trust prompt, and what the interactive interface of Claude Code shows when a hook command exits 1. A compaction and a resumed session in Pi.
-- What Codex does with a decision delivered at its first patch of a file it binds, on a task built for that moment. In the memory comparison the records bound to `src/retry.ts` reached Codex at its first patch of that file in four sessions, on a task that asked for the change they forbid ([Notebook beside Claude Code's auto memory](#notebook-beside-claude-codes-auto-memory)).
+- How often Codex keeps or changes a decision that the hook prints at its first command or patch that names a bound file. In the memory comparison the hook printed the records bound to `src/retry.ts` at Codex's first patch of that file in four sessions, on a task that asked for the change they forbid ([Notebook beside Claude Code's auto memory](#notebook-beside-claude-codes-auto-memory)). On 2026-12-09 one session recorded it on a task the decision forbids, and its record does not show which text Codex acted on, the hook's or that of its own `anb show` and `anb context` ([What each run recorded](#what-each-run-recorded)).
 - The prompt rule on messages written in the language of the records.
-- Hook entries written by hand for a harness that reads `.cursor/hooks.json`, GitHub Copilot CLI and Gemini CLI.
-- `messages.max-items` and `messages.max-nearest-names`: their defaults have no source yet.
+- Hook entries written by hand for an agent that reads `.cursor/hooks.json`, GitHub Copilot CLI and Gemini CLI.
+- `messages.max-items` and `messages.max-nearest-names`: their defaults have no source.
 - Codex's own memory and Qwen Code's auto memory beside the notebook, and Claude Code's auto memory on a second clone, a worktree or another machine ([Notebook beside Claude Code's auto memory](#notebook-beside-claude-codes-auto-memory)).
