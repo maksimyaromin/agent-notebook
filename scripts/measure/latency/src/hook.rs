@@ -14,10 +14,13 @@ pub const FIRST_TOUCH: &str = include_str!(
 pub const PROMPT: &str = include_str!(
     "../../../../crates/anb/tests/fixtures/harness/claude-code/user-prompt-submit.json"
 );
+pub const SHELL_COMMAND: &str = include_str!(
+    "../../../../crates/anb/tests/fixtures/harness/claude-code/pre-tool-use-bash.json"
+);
 
 /// The `recorded` event as session `session` sends it from the repository
 /// at `root`: a file it reads is `file`, relative to `root`, and a prompt
-/// is `prompt`.
+/// or a shell command is `text`.
 ///
 /// # Errors
 /// A recorded event that is not a JSON object.
@@ -26,7 +29,7 @@ pub fn event(
     root: &Path,
     session: &str,
     file: &str,
-    prompt: &str,
+    text: &str,
 ) -> Result<String, String> {
     let mut event: Value = serde_json::from_str(recorded).map_err(|error| error.to_string())?;
     let fields = event
@@ -35,13 +38,17 @@ pub fn event(
     fields.insert("session_id".to_owned(), session.into());
     fields.insert("cwd".to_owned(), root.display().to_string().into());
     if fields.contains_key("prompt") {
-        fields.insert("prompt".to_owned(), prompt.into());
+        fields.insert("prompt".to_owned(), text.into());
     }
     if let Some(input) = fields.get_mut("tool_input").and_then(Value::as_object_mut) {
-        input.insert(
-            "file_path".to_owned(),
-            root.join(file).display().to_string().into(),
-        );
+        if input.contains_key("command") {
+            input.insert("command".to_owned(), text.into());
+        } else {
+            input.insert(
+                "file_path".to_owned(),
+                root.join(file).display().to_string().into(),
+            );
+        }
     }
     Ok(event.to_string())
 }
@@ -82,6 +89,23 @@ mod tests {
         .unwrap();
         assert_eq!(field(&text, "prompt"), "queue retry");
         assert_eq!(field(&text, "hook_event_name"), "UserPromptSubmit");
+    }
+
+    #[test]
+    fn a_shell_command_runs_the_text_it_is_given_and_gains_no_file() {
+        let text = event(
+            SHELL_COMMAND,
+            Path::new("/work/repo"),
+            "latency-4",
+            "src/a.ts",
+            "grep -n x src/a.ts",
+        )
+        .unwrap();
+        let event: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(event["cwd"], "/work/repo");
+        assert_eq!(event["tool_name"], "Bash");
+        assert_eq!(event["tool_input"]["command"], "grep -n x src/a.ts");
+        assert_eq!(event["tool_input"]["file_path"], Value::Null);
     }
 
     #[test]

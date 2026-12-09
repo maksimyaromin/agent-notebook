@@ -48,7 +48,7 @@ pub fn measure(setup: &Setup) -> Result<Vec<(String, Distribution)>, String> {
     ];
     let hooked = setup.hooked;
     let mut session = 0;
-    let mut hook = |name: &str, recorded: &str| {
+    let mut hook = |name: &str, recorded: &str, text: &str| {
         let timings = repeat(setup.runs, || {
             // A new session each run, so every run delivers what a first
             // event of a session delivers.
@@ -58,7 +58,7 @@ pub fn measure(setup: &Setup) -> Result<Vec<(String, Distribution)>, String> {
                 hooked,
                 &format!("latency-{session}"),
                 &probe.bound,
-                &probe.title,
+                text,
             )?;
             run_with_input(
                 setup.binary,
@@ -71,9 +71,19 @@ pub fn measure(setup: &Setup) -> Result<Vec<(String, Distribution)>, String> {
         })?;
         Ok::<_, String>((name.to_owned(), shape(&timings)?))
     };
-    rows.push(hook("hook, session start", hook::SESSION_START)?);
-    rows.push(hook("hook, first touch of a file", hook::FIRST_TOUCH)?);
-    rows.push(hook("hook, prompt", hook::PROMPT)?);
+    rows.push(hook("hook, session start", hook::SESSION_START, "")?);
+    rows.push(hook("hook, first touch of a file", hook::FIRST_TOUCH, "")?);
+    rows.push(hook("hook, prompt", hook::PROMPT, &probe.title)?);
+    rows.push(hook(
+        "hook, shell command that names no file",
+        hook::SHELL_COMMAND,
+        "cargo test",
+    )?);
+    rows.push(hook(
+        "hook, shell command that names a bound file",
+        hook::SHELL_COMMAND,
+        &format!("grep -n x '{}'", probe.bound),
+    )?);
     let history = GitHistory::open(clean).ok_or("the repository has no usable history")?;
     let git = |name: &str, ask: &dyn Fn() -> usize| {
         let timings = repeat(setup.runs, || Ok(time(ask)))?;
@@ -152,6 +162,8 @@ mod tests {
                 "hook, session start",
                 "hook, first touch of a file",
                 "hook, prompt",
+                "hook, shell command that names no file",
+                "hook, shell command that names a bound file",
                 "git, last commits of the bound files",
                 "git, commits since a commit of the bound files",
                 "git, removal of a path",
