@@ -60,7 +60,7 @@ $ git status --short
 ?? .agent-notebook/tasks/task.honour-retry-after-on-a-429-or-503.md
 ```
 
-## Open the next session
+## Open tomorrow's session
 
 Start a new session the next morning. Its hook prints this into the session before you type anything, and `anb context` prints the same at a terminal:
 

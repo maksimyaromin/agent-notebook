@@ -9,7 +9,7 @@ If your agent isn't one that setup knows, but it can run a shell command when a 
 
 <!-- fixture: webhook-delivery -->
 
-## Add the entry
+## Add one hook entry
 
 Run `anb setup --agent none` in your repository. It writes the notebook, `.agent-notebook/`, and nothing outside it. Then put this in `.qwen/settings.json`, so that Qwen Code runs `anb context` when a session starts and gives the model what it prints:
 
@@ -25,7 +25,7 @@ Run `anb setup --agent none` in your repository. It writes the notebook, `.agent
 
 Qwen Code runs a project's hooks only once its folder trust is on (`security.folderTrust.enabled`) and you've trusted the folder.
 
-## Start a session on the team's work
+## Start a session on your team's work
 
 <!-- run: mkdir -p .qwen && printf '%s\n' '{' '  "hooks": {' '    "SessionStart": [' '      { "hooks": [{ "type": "command", "command": "anb context" }] }' '    ]' '  }' '}' > .qwen/settings.json && ANB_AUTHOR="Imke Thornapple" anb add rule "Add no dependency for anything Node.js already ships" --agent claude-code --body "Use Node.js built-ins (node:crypto, fetch, node:test and so on) instead of adding a package for something the runtime already provides. Fewer dependencies means less supply-chain risk and less to upgrade." && anb add task "Honour Retry-After on 429 and 503" --body "Wait the time the Retry-After header names before the next attempt, never more than one day." && anb start task.honour-retry-after-on-429-and-503 && git add --all && git commit -qm "Run anb context when a Qwen Code session starts" -->
 
@@ -42,7 +42,7 @@ Rules of this repository (1). Each is a file in .agent-notebook/rules/ that give
   Add no dependency for anything Node.js already ships
 ```
 
-## Get the decisions with the files
+## Get decisions with their files
 
 A decision comes with the lines of code it is about, and the entry doesn't bring it. The agent gets a file's decisions when it runs `anb context <file>`:
 

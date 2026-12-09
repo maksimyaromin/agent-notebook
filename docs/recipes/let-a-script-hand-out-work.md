@@ -62,7 +62,7 @@ opencode run "Do the current task."
 
 The first line picks the open task with the highest priority. `anb start` makes the task current in this working tree, and `Do the current task.` is all the agent is told.
 
-## What the second turn gets
+## What a second turn gets
 
 Say the first turn took the Retry-After task. Its agent changed `src/retry.ts` and closed the task, as in our run, and with the method's last sentence it also recorded what it chose as a decision. The second turn starts the replay task, and the two commands the block asks its agent for print this:
 

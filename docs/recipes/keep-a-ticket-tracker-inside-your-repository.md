@@ -58,7 +58,7 @@ The skills' setup skill would write a block of its own into [`AGENTS.md`](https:
 The issue tracker, the domain glossary and the decision log of this repository are the notebook in `.agent-notebook/`, written with `anb`. A spec is a note of its task (`anb add note --task <task>`), a ticket is a task (`anb add task`) with the fields `status`, `blocked-by` and `type` (`--field status=needs-triage`), whose values are the triage labels, and a comment on a ticket is an entry in its log (`anb log --task <task>`).
 ```
 
-## Write a ticket and read the queue
+## Write a ticket and read your queue
 
 A ticket is a task with its labels as `--field` values, which Codex writes as you would at a terminal. The tickets you already have in another tracker stay there; one you want in the queue is written again with the same `anb add task`:
 

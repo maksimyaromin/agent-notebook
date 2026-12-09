@@ -81,7 +81,7 @@ Read them before you change what they describe: .agent-notebook/decisions/decisi
 
 A decision comes with its file, so a session that never works with that file gets it only by looking it up. That's why it pays to bind a decision to every place that carries it out.
 
-### Let your process write the notebook
+### Let your process write records
 
 Nobody typed the second decision above. The service's team plans with [Spec Kit](https://github.com/github/spec-kit), and its `CLAUDE.md` tells Claude Code which of Spec Kit's results to record:
 
@@ -89,7 +89,7 @@ Nobody typed the second decision above. The service's team plans with [Spec Kit]
 Each article of `.specify/memory/constitution.md` is also a rule of the notebook (`anb add rule "<article>" --body "<its text>"`), so it reaches every session. What `plan.md` and `research.md` decide is written as a decision bound to the code that carries it out, once that code exists (`anb add decision "<decision>" --path <file>#L<first>-L<last>`).
 ```
 
-When we ran Spec Kit's commands with that paragraph, Claude Code wrote the constitution's principles as rules while it ran `/speckit-constitution`, and recorded the Retry-After decision once it had written the code. [Measurements](sources/measurements.md#runs-on-a-webhook-service) has the recorded runs. A rule that covers the whole repository is listed at the start of every session, so every teammate's session now starts like this:
+When we ran Spec Kit's commands with that paragraph, Claude Code wrote two rules from the constitution, and recorded the Retry-After decision once it had written the code. [Measurements](sources/measurements.md#runs-on-a-webhook-service) has the recorded runs. A rule that covers the whole repository is listed at the start of every session, so every teammate's session now starts like this:
 
 <!-- output -->
 ```text
@@ -124,16 +124,16 @@ Rules of this repository (2). Each is a file in .agent-notebook/rules/ that give
 
 Nobody told the teammate's agent which task to take. The task names its branch.
 
-## Recipes by method and agent
+## Recipes
 
-Each recipe runs the same service with a method and an agent you may already use.
+Each recipe below makes the same change to the same service.
 
-- Every principle of your project becomes a rule: [Spec Kit](https://github.com/github/spec-kit) on Claude Code, in [Turn your project's principles into rules](recipes/turn-your-projects-principles-into-rules.md).
-- Tomorrow's session opens on the next step of today's plan: [Superpowers](https://github.com/obra/superpowers) on Claude Code, in [Resume a plan where yesterday's session stopped](recipes/resume-a-plan-where-yesterdays-session-stopped.md).
-- Your tickets are tasks in the repository, and a misspelled triage label is refused: [Matt Pocock's skills](https://github.com/mattpocock/skills) on Codex, in [Keep a ticket tracker inside your repository](recipes/keep-a-ticket-tracker-inside-your-repository.md).
-- A shell loop hands out the work, and the agent opens on the next task: a team's own method on [OpenCode](https://opencode.ai/), in [Let a script hand out work](recipes/let-a-script-hand-out-work.md).
+- What your design picks and the conventions you state become decisions and rules: a process of your own on Claude Code, in [Start with your own process](recipes/index.md#start-with-your-own-process).
+- Every principle of your constitution becomes a rule every session starts with: [Spec Kit](https://github.com/github/spec-kit) on Claude Code, in [Turn your project's principles into rules](recipes/turn-your-projects-principles-into-rules.md).
+- Tomorrow's session starts with the next step of today's plan: [Superpowers](https://github.com/obra/superpowers) on Claude Code, in [Resume a plan where yesterday's session stopped](recipes/resume-a-plan-where-yesterdays-session-stopped.md).
+- A shell loop hands out the work, and the agent starts on the task it was given: [OpenCode](https://opencode.ai/), in [Let a script hand out work](recipes/let-a-script-hand-out-work.md).
 
-[Recipes](recipes/index.md) has the rest, with [OpenSpec](https://github.com/Fission-AI/OpenSpec) on Pi, [Qwen Code](https://github.com/QwenLM/qwen-code), and a push held until a person confirms.
+[Recipes](recipes/index.md) has the rest, with [Matt Pocock's skills](https://github.com/mattpocock/skills) on Codex, [OpenSpec](https://github.com/Fission-AI/OpenSpec) on Pi, [Qwen Code](https://github.com/QwenLM/qwen-code), and a push held until a person confirms.
 
 ## Next steps
 

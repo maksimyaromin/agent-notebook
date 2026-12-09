@@ -40,7 +40,7 @@ Spec Kit keeps your project's principles in its constitution, `.specify/memory/c
 Each article of `.specify/memory/constitution.md` is also a rule of the notebook (`anb add rule "<article>" --body "<its text>"`), so it reaches every session. What `plan.md` and `research.md` decide is written as a decision bound to the code that carries it out, once that code exists (`anb add decision "<decision>" --path <file>#L<first>-L<last>`).
 ```
 
-## Bring in the constitution you have
+## Bring in your existing constitution
 
 Your constitution was probably written before the notebook existed. Ask once:
 
@@ -62,7 +62,7 @@ Rules of this repository (2). Each is a file in .agent-notebook/rules/ that give
   No Dependencies Beyond Node.js
 ```
 
-Start a fresh session to see it, or run `anb context` at a terminal. A principle you add later with `/speckit-constitution` becomes a rule the same way.
+Start a fresh session to see it, or run `anb context` at a terminal. The paragraph asks for a principle you add later with `/speckit-constitution` as a rule too.
 
 ## Implement a plan, and its decision comes back
 
@@ -111,6 +111,6 @@ The teammate reviews the project's hooks in Codex once. From then on their sessi
 
 ## When we ran it
 
-With the task sentences above in its paragraph, Claude Code wrote the principles as rules while it ran `/speckit-constitution` and recorded the plan's decision once the code existed. Claude Code had put the header's parser in a file of its own and bound no decision to it, so a teammate's Codex, which read that file and changed only its test, got no decision. Bind a decision to every place that carries it out. The runs are on [Measurements](../sources/measurements.md#runs-on-a-webhook-service).
+With the task sentences above in its paragraph, Claude Code wrote two rules from the constitution and recorded the plan's decision once the code existed. Claude Code had put the header's parser in a file of its own and bound no decision to it, so a teammate's Codex, which read that file and changed only its test, got no decision. Bind a decision to every place that carries it out. The runs are on [Measurements](../sources/measurements.md#runs-on-a-webhook-service).
 
 [Bind a decision to its code](../daily-work/bind-a-decision-to-its-code.md) helps you choose the lines, and [Recipes](index.md) lists the others.

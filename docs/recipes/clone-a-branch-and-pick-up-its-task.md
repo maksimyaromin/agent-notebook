@@ -38,7 +38,7 @@ A task is the notebook's record of a piece of work: a file with its steps and a 
 OpenSpec keeps its files, and the notebook in `.agent-notebook/` adds to them through `anb`. A change is a task that links its directory (`anb add task "<change>" --link openspec/changes/<name>/`), made current with `anb start` when the change is proposed. When the change is archived, the task is closed with `anb close --outcome`.
 ```
 
-## Start the change on its branch
+## Start a change on its branch
 
 Create the branch before you start the task. `anb start` makes the task current, the one a session in this working tree starts with, and on any branch but the default one it also writes the branch's name into the task:
 
@@ -71,7 +71,7 @@ $ anb log "Task 1.1 of the change is done: next() takes the Retry-After value. P
 
 <!-- run: git commit -qam "Log where the Retry-After change stopped" -->
 
-## Pull on the other machine
+## Pull on your other machine
 
 Here a second directory, `../laptop`, stands in for your other machine: a checkout of the repository that already has the branch from the day before. A `git pull` there brings the code and the log entry, and `anb context` prints what a Pi session in that checkout starts with:
 

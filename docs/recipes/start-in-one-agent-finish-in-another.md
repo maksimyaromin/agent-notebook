@@ -46,7 +46,7 @@ Claude Code made the branch, added a task and started it there, made the change,
 
 <!-- run: git switch -qc retry-after && anb add task "Honour Retry-After on 429 and 503" && anb start task.honour-retry-after-on-429-and-503 && git apply "$STEPS/retry-after.patch" && anb bind decision.every-failed-attempt-is-retried-except-a-410 'src/retry.ts#L6-L16' && anb log "Retry-After is honoured on 429 and 503, capped at one day. Next: a test for a Retry-After in the past." && git add --all && git commit -qm "Honour Retry-After on 429 and 503 responses" -->
 
-## Open the branch in Codex
+## Open your branch in Codex
 
 Your teammate clones the branch. When their Codex session starts, its hook gives it the text `anb context` prints in the clone:
 
@@ -66,6 +66,7 @@ Nobody told Codex which task to take: the task names its branch, and the clone i
 ## Make it yours
 
 Any two agents that setup knows hand over the same way, in either direction. For a teammate on [Pi](https://github.com/earendil-works/pi), run `anb setup --agent pi`; they trust the project in Pi once, and their session starts with your task too. [Setup](../documentation/setup.md#a-second-agent) covers adding an agent to a repository that already has one.
+
 ## When we ran it
 
 The message never named the notebook: "track the work" was enough for Claude Code to keep the change as a task, and it also bound the retry decision to the lines it rewrote. In a clone of the branch, Codex was told only to continue the work: its session started on the task and the last log entry, and it wrote the missing test, logged it and left `anb check` clean. For the run we skipped Codex's review of the hooks with Codex's own flag. The run is on [Measurements](../sources/measurements.md#runs-on-a-webhook-service).

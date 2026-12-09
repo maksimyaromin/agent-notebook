@@ -9,7 +9,7 @@ If your team works in [Claude Code](https://code.claude.com/docs/en/overview), a
 
 <!-- fixture: webhook-delivery -->
 
-## Start from a rule and the files it covers
+## Start from a rule and its files
 
 The service's rule names the files it covers in `paths`, and its body says why:
 
@@ -56,7 +56,7 @@ $ anb setup --agent claude-code --rules native
 
 Setup links the notebook's rules into `.claude/rules/`, where Claude Code looks for rules of its own. In a `CLAUDE.md` you already keep, setup adds a short block after your text and leaves the rest alone. The other two links are for rules you keep for yourself ([Personal and global notebooks](../documentation/personal-and-global-notebooks.md)).
 
-## Open the code the rule covers
+## Open `src/deliver.ts`
 
 Ask Claude Code for anything that makes it read `src/deliver.ts`. Right after the read, Claude Code loads the rule's file, and the session has its whole text. To see it, ask the agent to quote any rule it was given about signing. agent-notebook's own hook leaves these rules out, since Claude Code already has them, and still brings the decisions bound to the file.
 

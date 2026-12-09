@@ -97,7 +97,7 @@ Rules of this repository (1). Each is a file in .agent-notebook/rules/ that give
 
 In your own repository, start a fresh session to see it, or run `anb context` at a terminal.
 
-### Open the code in a later session
+### Open `src/retry.ts` in a later session
 
 The first time a later session reads or changes `src/retry.ts`, its hook prints this into the session, which is what `anb context src/retry.ts` prints at a terminal:
 
@@ -124,7 +124,7 @@ Claude Code wrote the design, the new decision and the rule, and bound the old d
 
 ## Same steps with a method or an agent you use
 
-Every recipe below makes the same change to the same service.
+Every recipe below runs on the same service, and all but [Give an agent every rule word for word](give-an-agent-every-rule-word-for-word.md) make the same change to it.
 
 ### By method
 
@@ -146,6 +146,6 @@ Every recipe below makes the same change to the same service.
 
 ## A webhook delivery service
 
-The recipes run on a small TypeScript service that posts a product's events to the URLs its customers register. It signs each request with the customer's secret, retries a failed attempt on a backoff, and disables an endpoint that answers 410. Every recipe makes the same change to it: when an endpoint answers 429 or 503 with a `Retry-After` header, the next attempt waits the time the header names.
+The recipes run on a small TypeScript service that posts a product's events to the URLs its customers register. It signs each request with the customer's secret, retries a failed attempt on a backoff, and disables an endpoint that answers 410. Every recipe but one makes the same change to it: when an endpoint answers 429 or 503 with a `Retry-After` header, the next attempt waits the time the header names.
 
 [Try it in one repository](../start/try-it-in-one-repository.md) sets up the same service step by step, and [Decide what stays](../daily-work/decide-what-stays.md) helps you choose which steps of your work deserve a record.
