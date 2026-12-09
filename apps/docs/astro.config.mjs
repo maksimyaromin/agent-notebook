@@ -87,7 +87,7 @@ export default defineConfig({
       customCss: ['./src/styles/content.css'],
       title: 'agent-notebook',
       description:
-        'Gives Claude Code, Codex and Pi sessions on your repository the rules and decisions your team agreed on, from a notebook committed with the code.',
+        'One notebook for a team and all its coding agents: the agents write the team\'s rules and decisions as they work, and a decision fails the check when the code it is about changes.',
       logo: { src: './src/assets/mark.svg', replacesTitle: false },
       // Starlight emits one link for the file named here. The rest are the
       // fallbacks it does not emit: a raster icon for the browsers that take
@@ -107,9 +107,9 @@ export default defineConfig({
         starlightLlmsTxt({
           projectName: 'agent-notebook',
           description:
-            'agent-notebook gives every coding agent that works on a repository the rules and decisions its team has agreed on. The agent writes them at the steps of the team\'s process that an instruction in CLAUDE.md or AGENTS.md names, and they are Markdown files in .agent-notebook/, committed with the code.',
+            'agent-notebook is one notebook for the rules and decisions a team makes as it works, shared by everyone on the team and every coding agent they use: Claude Code, Codex and Pi. The agent writes it at the steps of the team\'s process that an instruction in CLAUDE.md or AGENTS.md names, and a decision about a piece of code fails anb check when that code changes, until someone says whether it still holds.',
           details:
-            'In Claude Code, Codex and Pi, the hooks or the extension that anb setup installs print the current task with its last log entry and the titles of the rules that name no path when a session starts, and the rules and decisions bound to a file the first time in a session the agent works with that file. Codex runs those hooks after a person has reviewed them, and Pi loads the extension once the project is trusted. An agent without hooks gets the same texts from anb context and anb context <path>. A decision is bound to the lines of code that carry it out, and anb check fails when those lines change until someone binds it again, edits it, supersedes it or archives it. The check calls no model and no network.',
+            'A rule that names no path is listed by title when a session starts, and the rules and decisions bound to a file arrive the first time in a session the agent works with that file: reads or changes it with its file tools, points a search tool at it, or names it in a shell command. In Claude Code and Codex the hooks that anb setup installs print these texts, and in Pi its extension does. Codex runs the hooks once a person has reviewed them, and Pi loads the extension once the project is trusted. An agent without hooks gets the same texts from anb context and anb context <path>. A session that starts on a task\'s branch opens on the task and its last log entry, on any clone. When the lines under a decision change, anb check fails and names the decision until someone binds it again, edits it, supersedes it or archives it; lines that only shift or are indented together still pass. The check calls no model and no network.',
           optionalLinks: [
             {
               label: 'Commands',

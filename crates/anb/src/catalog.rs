@@ -29,7 +29,7 @@ use anb_core::write::{
 };
 use semver::Version;
 
-pub const ABOUT: &str = "agent-notebook: your team's rules in every agent session, its decisions with the files they are about";
+pub const ABOUT: &str = "agent-notebook: one notebook for a team and all its coding agents";
 pub const CHECK_ABOUT: &str = "Check every record and binding of the notebook against the code";
 pub const FIX_HELP: &str = "Apply every repair that needs no judgment, then report what is left";
 pub const OUTPUT_FORMAT_HELP: &str = "The encoding of the report";

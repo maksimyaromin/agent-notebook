@@ -1,6 +1,6 @@
 [package]
 name = "anb"
-description = "Gives Claude Code, Codex and Pi sessions on your repository the rules and decisions your team agreed on, from a notebook committed with the code."
+description = "One notebook for a team and all its coding agents: the agents write the team's rules and decisions as they work, and a decision fails the check when the code it is about changes."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
