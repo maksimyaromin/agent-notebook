@@ -1,11 +1,13 @@
 /**
  * Documentation check, `pnpm docs:check`.
  *
- * Three rules over the book. The sidebar reaches every page under docs/, so
- * none is unreachable. Every relative link in a page resolves to a file, and
- * a link naming a heading finds one. And after the site is built, every
+ * Four rules over the documentation. The sidebar reaches every page under
+ * docs/, so none is unreachable. Every relative link in a page resolves to a
+ * file, and a link naming a heading finds one. After the site is built, every
  * reference a built page makes to this site names a file the build wrote,
- * which is what a reader would otherwise meet as a 404.
+ * which is what a reader would otherwise meet as a 404. And every code block
+ * of the built site wraps a line longer than the column, so no block scrolls
+ * sideways; a fence marked `wrap=false` fails here.
  */
 import { spawnSync } from 'node:child_process'
 import { existsSync, globSync, readFileSync, statSync } from 'node:fs'
@@ -102,8 +104,19 @@ for (const html of globSync('**/*.html', { cwd: dist })) {
   }
 }
 
+// 4. Every code block of the built site wraps its long lines.
+const preTag = /<pre\b([^>]*)>/g
+const classOf = (attributes) => attributes.match(/\bclass="([^"]*)"/)?.[1].split(/\s+/) ?? []
+for (const html of globSync('**/*.html', { cwd: dist })) {
+  const file = join(dist, html)
+  for (const [, attributes] of readFileSync(file, 'utf8').matchAll(preTag)) {
+    if (!/\bdata-language="/.test(attributes) || classOf(attributes).includes('wrap')) continue
+    fail(file, 'a code block has no wrap, so a line longer than the column scrolls sideways')
+  }
+}
+
 if (failures.length > 0) {
   console.error(failures.join('\n'))
   process.exit(1)
 }
-console.log(`docs: ${pages.length} pages reachable, every link resolves, the built site is whole`)
+console.log(`docs: ${pages.length} pages reachable, every link resolves, the built site is whole, every code block wraps`)

@@ -47,6 +47,19 @@ export default defineConfig({
       // Starlight runs its own Markdown transforms only on files under the
       // collection directory it expects; the book lives in `docs/` instead.
       markdown: { processedDirs: ['../../docs'] },
+      // A wrapped part of a line keeps the line's indent plus 2 columns, so a
+      // wrapped diagnostic or annotation reads as a continuation of its line.
+      // A Markdown paragraph gets no extra indent, or it would read as a list
+      // item. The copy button still copies the original lines.
+      expressiveCode: {
+        defaultProps: {
+          wrap: true,
+          preserveIndent: true,
+          hangingIndent: 2,
+          overridesByLang: { 'markdown,md': { hangingIndent: 0 } },
+        },
+      },
+      customCss: ['./src/styles/content.css'],
       title: 'agent-notebook',
       description:
         'A dependable CLI for agent working memory, with skills you can make your own.',
