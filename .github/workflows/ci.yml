@@ -41,10 +41,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-      # The runner makes links once git is asked to; the test of the refusal
-      # where git makes none sets core.symlinks to false in its own clone.
-      - run: git config --global core.symlinks true
+      # The runner makes links once git is asked to. The tests give git a home
+      # directory of their own, where it finds no global configuration, so the
+      # setting goes into a file that GIT_CONFIG_GLOBAL names. The test of the
+      # refusal where git makes no links sets core.symlinks to false in its
+      # own clone, which overrides this file.
+      - run: git config --file "$env:RUNNER_TEMP/gitconfig" core.symlinks true
       - run: cargo test -p anb --test setup --locked
+        env:
+          GIT_CONFIG_GLOBAL: ${{ runner.temp }}/gitconfig
       # anb update tells how anb was installed from the path of its own
       # binary. These steps print where npm and pnpm put that binary, and the
       # command each links on PATH, for a global install on Windows. Each
