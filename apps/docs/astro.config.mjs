@@ -31,6 +31,29 @@ const linkRewriting = {
   },
 }
 
+/**
+ * Keeps two or three hyphens in prose as typed. The Markdown processor sets
+ * `--` as an en dash and `---` as an em dash by default, and an option
+ * named in plain text, such as `node --test` in a rule's title or a flag in
+ * a help line rendered onto a lookup page, would then copy as a command that
+ * does not run. Curly quotes and the ellipsis stay as the processor sets them.
+ *
+ * @see https://docs.astro.build/en/reference/configuration-reference/#markdownprocessor
+ * @type {import('astro').AstroIntegration}
+ */
+const plainDashes = {
+  name: 'plain-dashes',
+  hooks: {
+    'astro:config:setup': ({ config }) => {
+      const { options } = /** @type {{ options: { features: Record<string, unknown> } }} */ (
+        config.markdown.processor
+      )
+
+      options.features.smartPunctuation = { dashes: false }
+    },
+  },
+}
+
 /** @param {string} slug */
 const pageUrl = (slug) => new URL(`/${slug}/`, site).href
 
@@ -43,6 +66,7 @@ export default defineConfig({
   integrations: [
     mermaid({ theme: 'neutral', autoTheme: true }),
     linkRewriting,
+    plainDashes,
     starlight({
       // Starlight runs its own Markdown transforms only on files under the
       // collection directory it expects; the documentation lives in `docs/`
