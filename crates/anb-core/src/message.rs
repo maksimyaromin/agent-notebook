@@ -145,7 +145,22 @@ pub enum Message {
     /// beside `directory`, the notebook's directory, are committed: git did
     /// not start, or failed in a repository. `detail` is git's first error
     /// line, or why git did not start; `None` when git printed nothing.
-    GitUnanswered {
+    #[serde(rename = "git-failed")]
+    GitFailedForMigration {
+        directory: String,
+        detail: Option<String>,
+    },
+    /// git did not start, or failed in the repository at `directory`, the
+    /// absolute project directory, so a command that checks or writes did
+    /// nothing. `detail` as for `GitFailedForMigration`.
+    GitFailed {
+        directory: String,
+        detail: Option<String>,
+    },
+    /// git did not start, or failed in the repository at `directory`, so a
+    /// command that only reads answered from every file under it. `detail`
+    /// as for `GitFailedForMigration`.
+    GitFailedReading {
         directory: String,
         detail: Option<String>,
     },
@@ -154,15 +169,6 @@ pub enum Message {
     #[serde(rename = "no-repository")]
     NoRepositoryForHook {
         directory: String,
-    },
-    /// `anb setup --git-hook` found `.git` in `directory`, the project
-    /// directory, or above it, but git did not give the path of the
-    /// pre-push hook: it did not start, or failed. `detail` as for
-    /// `GitUnanswered`.
-    #[serde(rename = "git-unanswered")]
-    GitUnansweredForHook {
-        directory: String,
-        detail: Option<String>,
     },
     /// `anb migrate` found journals of 0.10 migrations that did not finish
     /// in `directory`, the notebook's directory.
@@ -655,6 +661,7 @@ impl Message {
             Message::MissingMention { .. } => Some(Warning::MissingMention),
             Message::MissingLink { .. } => Some(Warning::MissingLink),
             Message::SharedBranch { .. } => Some(Warning::SharedBranch),
+            Message::GitFailedReading { .. } => Some(Warning::GitFailedReading),
             Message::CheckedByOlderVersion { .. } | Message::ReadByOlderVersion { .. } => {
                 Some(Warning::VersionTooOld)
             }

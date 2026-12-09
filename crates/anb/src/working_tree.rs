@@ -1,7 +1,7 @@
 //! The repository's files as git sees them: the production adapter of the
 //! Tree seam.
 
-use crate::git::answered;
+use crate::git::{self, Probe, answered};
 use anb_core::tree::{Kind, Tree, TreeError};
 use std::fs;
 use std::io::ErrorKind;
@@ -9,24 +9,39 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// The files of the repository at `root`: those git lists, tracked or not
-/// and not ignored, or every file below `root` where there is no git.
+/// and not ignored, or every file below `root` where there is no git. Where
+/// git fails it lists none, unless it was opened for every file.
 #[derive(Debug, Clone)]
 pub struct WorkingTree {
     root: PathBuf,
-    git: bool,
+    probe: Probe,
+    every_file: bool,
 }
 
 impl WorkingTree {
     #[must_use]
     pub fn open(root: PathBuf) -> Self {
-        let git = answered(
-            Command::new("git")
-                .current_dir(&root)
-                .args(["rev-parse", "--is-inside-work-tree"]),
-            String::new(),
-        )
-        .is_some_and(|answer| answer.starts_with(b"true"));
-        WorkingTree { root, git }
+        WorkingTree {
+            probe: git::probe(&root),
+            root,
+            every_file: false,
+        }
+    }
+
+    /// What git answered when the tree was opened.
+    #[must_use]
+    pub fn probe(&self) -> &Probe {
+        &self.probe
+    }
+
+    /// The tree listing every file below the root, files git ignores
+    /// included, as it does where there is no git.
+    #[must_use]
+    pub fn with_every_file(self) -> Self {
+        WorkingTree {
+            every_file: true,
+            ..self
+        }
     }
 
     fn listed(&self) -> Result<Vec<String>, TreeError> {
@@ -61,6 +76,9 @@ impl WorkingTree {
             let entries = fs::read_dir(&directory).map_err(|error| failed(&directory, &error))?;
             for entry in entries {
                 let entry = entry.map_err(|error| failed(&directory, &error))?;
+                if entry.file_name() == ".git" {
+                    continue;
+                }
                 let kind = entry
                     .file_type()
                     .map_err(|error| failed(&entry.path(), &error))?;
@@ -79,10 +97,14 @@ impl WorkingTree {
 
 impl Tree for WorkingTree {
     fn files(&self) -> Result<Vec<String>, TreeError> {
-        let mut files = if self.git {
-            self.listed()?
-        } else {
-            self.walked()?
+        let mut files = match (&self.probe, self.every_file) {
+            (Probe::NoRepository, _) | (_, true) => self.walked()?,
+            (Probe::Repository, false) => self.listed()?,
+            (Probe::Failed { detail }, false) => {
+                return Err(TreeError::Unlisted {
+                    detail: detail.clone(),
+                });
+            }
         };
         files.sort();
         Ok(files)

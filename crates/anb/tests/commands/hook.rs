@@ -322,6 +322,92 @@ mod a_notebook_that_requires_a_newer_anb {
     }
 }
 
+#[cfg(unix)]
+mod a_repository_where_git_fails {
+    use super::*;
+    use crate::git_fails::{GIT_LINE, failing_git};
+
+    /// The hook with [`failing_git`] the only program on `PATH`, under a
+    /// deadline long enough for a machine busy with other tests.
+    fn hook_where_git_fails(repository: &Repository, event: &Value) -> Output {
+        unhurried(repository);
+        let programs = failing_git();
+        let mut command = repository.command(&["hook", "--agent", "claude-code"]);
+        command
+            .env_remove("CLAUDE_ENV_FILE")
+            .env("PATH", programs.path());
+        Repository::fed(command, event)
+    }
+
+    fn unhurried(repository: &Repository) {
+        repository.write(
+            ".agent-notebook/local/config.toml",
+            "[delivery]\ndeadline-ms = 10000\n",
+        );
+    }
+
+    fn git_failed_part() -> String {
+        format!(
+            "agent-notebook: git failed in this repository
+  Detail: {GIT_LINE}
+  Until `git status` succeeds, `anb check` and every anb command that changes this repository's notebook refuse, and commands that only read build their answers from every file, ignored files included. Tell the user."
+        )
+    }
+
+    fn git_failed_notice() -> String {
+        format!(
+            "agent-notebook: git failed in this repository. Until `git status` succeeds, `anb check` and every anb command that changes this repository's notebook refuse. Detail: {GIT_LINE}"
+        )
+    }
+
+    #[test]
+    fn closes_the_session_start_text_with_git_s_line_and_tells_the_person() {
+        let repository = with_rules();
+        let event = event(&repository, "session-start-startup");
+        let output = hook_where_git_fails(&repository, &event);
+        assert_eq!(output.status.code(), Some(0), "{output:?}");
+        let reply: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(
+            reply["hookSpecificOutput"]["additionalContext"],
+            json!(format!("{SESSION_START}\n\n{}", git_failed_part())),
+            "{reply}"
+        );
+        assert_eq!(
+            reply["systemMessage"],
+            json!(git_failed_notice()),
+            "{reply}"
+        );
+    }
+
+    #[test]
+    fn tells_the_person_of_git_after_the_required_version() {
+        let repository = requiring("999.0.0");
+        let event = event(&repository, "session-start-startup");
+        let reply: Value =
+            serde_json::from_slice(&hook_where_git_fails(&repository, &event).stdout).unwrap();
+        assert_eq!(
+            reply["systemMessage"],
+            json!(format!("{}\n{}", notice(), git_failed_notice())),
+            "{reply}"
+        );
+    }
+
+    #[test]
+    fn brings_a_file_s_records_on_first_touch_and_no_line_of_git() {
+        let with_git = with_rules();
+        unhurried(&with_git);
+        let without = with_rules();
+        let expected = added(
+            &with_git.hook(&touching(&with_git, "read", "src/index.ts")),
+            &touching(&with_git, "read", "src/index.ts"),
+        );
+        let event = touching(&without, "read", "src/index.ts");
+        let text = added(&hook_where_git_fails(&without, &event), &event);
+        assert_eq!(text, expected);
+        assert!(!expected.is_empty());
+    }
+}
+
 mod every_event {
     use super::*;
 
@@ -400,6 +486,13 @@ mod every_event {
     /// then runs the real git.
     #[cfg(unix)]
     fn slow_git(delay: &str) -> (TempDir, std::ffi::OsString) {
+        git_slow_where("[ \"$1 $4\" = 'symbolic-ref HEAD' ]", delay)
+    }
+
+    /// A `git` first on `PATH` that sleeps `delay` seconds when the shell
+    /// test `condition` on its arguments holds, then runs the real git.
+    #[cfg(unix)]
+    fn git_slow_where(condition: &str, delay: &str) -> (TempDir, std::ffi::OsString) {
         use std::os::unix::fs::PermissionsExt;
         let path = std::env::var_os("PATH").unwrap();
         let real = std::env::split_paths(&path)
@@ -411,7 +504,7 @@ mod every_event {
         fs::write(
             &git,
             format!(
-                "#!/bin/sh\n[ \"$1 $4\" = 'symbolic-ref HEAD' ] && sleep {delay}\nexec '{}' \"$@\"\n",
+                "#!/bin/sh\n{condition} && sleep {delay}\nexec '{}' \"$@\"\n",
                 real.display()
             ),
         )
@@ -459,6 +552,26 @@ mod every_event {
         std::thread::sleep(after);
         drop(input);
         child.wait_with_output().unwrap()
+    }
+
+    /// The first question, whether git reads the repository, gets no answer
+    /// by the end of the hook's opening second: git was slow, and nothing
+    /// says it failed.
+    #[cfg(unix)]
+    #[test]
+    fn whose_question_to_git_outlasts_the_opening_prints_nothing() {
+        let repository = with_rules();
+        repository.write(
+            ".agent-notebook/local/config.toml",
+            "[delivery]\ndeadline-ms = 10000\n",
+        );
+        let (_tools, path) = git_slow_where("[ \"$1\" = ls-files ]", "1.5");
+        repository.anb(&["--version"]);
+        let mut command = repository.command(&["hook", "--agent", "claude-code"]);
+        command.env("PATH", path);
+        let output = Repository::fed(command, &event(&repository, "session-start-startup"));
+        assert_eq!(output.status.code(), Some(0));
+        assert_eq!(stdout(&output), "");
     }
 
     #[cfg(unix)]

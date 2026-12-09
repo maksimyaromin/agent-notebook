@@ -356,22 +356,34 @@ fn messages() -> Vec<Message> {
         Message::NoRepository {
             directory: ".agent-notebook".to_owned(),
         },
-        Message::GitUnanswered {
+        Message::GitFailedForMigration {
             directory: ".agent-notebook".to_owned(),
             detail: Some("fatal: .git/index: index file smaller than expected".to_owned()),
         },
-        Message::GitUnanswered {
+        Message::GitFailedForMigration {
             directory: ".agent-notebook".to_owned(),
             detail: None,
         },
         Message::NoRepositoryForHook {
             directory: "/home/alice/shop".to_owned(),
         },
-        Message::GitUnansweredForHook {
+        Message::GitFailed {
             directory: "/home/alice/shop".to_owned(),
-            detail: Some("fatal: detected dubious ownership in repository at '/home/alice/shop'".to_owned()),
+            detail: Some("fatal: .git/index: index file smaller than expected".to_owned()),
         },
-        Message::GitUnansweredForHook {
+        Message::GitFailed {
+            directory: "/home/alice/shop".to_owned(),
+            detail: Some("git did not start: No such file or directory (os error 2)".to_owned()),
+        },
+        Message::GitFailed {
+            directory: "/home/alice/shop".to_owned(),
+            detail: None,
+        },
+        Message::GitFailedReading {
+            directory: "/home/alice/shop".to_owned(),
+            detail: Some("fatal: .git/index: index file smaller than expected".to_owned()),
+        },
+        Message::GitFailedReading {
             directory: "/home/alice/shop".to_owned(),
             detail: Some("git did not start: No such file or directory (os error 2)".to_owned()),
         },
@@ -1553,11 +1565,11 @@ fn helps() -> String {
 }
 
 /// The texts a check prints for CI beside its diagnostics: the note for a
-/// history question git failed to answer, and the title of GitHub's group
-/// of annotations.
+/// history question that failed, and the title of GitHub's group of
+/// annotations.
 fn ci_texts() -> String {
     [
-        catalog::HISTORY_UNANSWERED.to_owned(),
+        catalog::HISTORY_FAILED.to_owned(),
         catalog::annotations(1),
         catalog::annotations(12),
     ]
@@ -1813,13 +1825,28 @@ fn session_texts() -> String {
             matched("decision.git-answers-in-one-second"),
             matched("decision.git-answers-in-five-seconds"),
         ]),
-        catalog::hook_session_start(&started, ".agent-notebook", &missing(1, None), None, 10_000),
-        catalog::hook_session_start(&started, ".agent-notebook", &missing(2, None), None, 10_000),
+        catalog::hook_session_start(
+            &started,
+            ".agent-notebook",
+            &missing(1, None),
+            None,
+            &[],
+            10_000,
+        ),
+        catalog::hook_session_start(
+            &started,
+            ".agent-notebook",
+            &missing(2, None),
+            None,
+            &[],
+            10_000,
+        ),
         catalog::hook_session_start(
             &started,
             ".agent-notebook",
             &missing(1, Some(("~/tools/claude", None))),
             None,
+            &[],
             10_000,
         ),
         catalog::hook_session_start(
@@ -1827,6 +1854,7 @@ fn session_texts() -> String {
             ".agent-notebook",
             &missing(1, Some(("~/tools/claude", Some("~/.claude")))),
             None,
+            &[],
             10_000,
         ),
         catalog::hook_session_start(
@@ -1834,6 +1862,7 @@ fn session_texts() -> String {
             ".agent-notebook",
             &missing(2, Some(("~/tools/claude", Some("~/.claude")))),
             None,
+            &[],
             10_000,
         ),
         catalog::hook_session_start(
@@ -1841,10 +1870,45 @@ fn session_texts() -> String {
             ".agent-notebook",
             &missing(3, Some(("~/tools/claude", Some("~/.claude")))),
             None,
+            &[],
             10_000,
         ),
-        catalog::hook_session_start(&started, ".agent-notebook", &missing(0, None), None, 600),
-        catalog::hook_session_start(&many_rules, ".agent-notebook", &missing(0, None), None, 400),
+        catalog::hook_session_start(
+            &started,
+            ".agent-notebook",
+            &missing(0, None),
+            None,
+            &[],
+            600,
+        ),
+        catalog::hook_session_start(
+            &many_rules,
+            ".agent-notebook",
+            &missing(0, None),
+            None,
+            &[],
+            400,
+        ),
+        catalog::hook_session_start(
+            &started,
+            ".agent-notebook",
+            &missing(0, None),
+            None,
+            &catalog::git_failed_lines(Some("fatal: .git/index: index file smaller than expected")),
+            10_000,
+        ),
+        catalog::hook_session_start(
+            &started,
+            ".agent-notebook",
+            &missing(0, None),
+            None,
+            &catalog::git_failed_lines(None),
+            600,
+        ),
+        vec![catalog::git_failed_notice(Some(
+            "git did not start: No such file or directory (os error 2)",
+        ))],
+        vec![catalog::git_failed_notice(None)],
         catalog::hook_first_touch(&one, false, 10_000).lines,
         catalog::hook_first_touch(&touched, true, 400).lines,
         catalog::hook_session_start(
@@ -1852,6 +1916,7 @@ fn session_texts() -> String {
             ".agent-notebook",
             &missing(1, None),
             None,
+            &[],
             10_000,
         ),
         vec![catalog::UNREADABLE_NOTEBOOK.to_owned()],

@@ -273,6 +273,15 @@ warning[version-too-old]: this notebook requires anb 0.12.0 or newer; running an
  = help: run `anb update 0.12.0`, then repeat the check
 ```
 
+### git-failed-reading
+
+```text
+warning[git-failed-reading]: git failed in /home/alice/shop, so this answer was built from every file under it, ignored files included, and names no commit
+ |
+ = note: fatal: .git/index: index file smaller than expected
+ = help: run `git status` in the project to see what git reports; once it succeeds, run the command again
+```
+
 ### skill-differs
 
 ```text
@@ -425,20 +434,20 @@ error[no-repository]: /home/alice/shop is not in a git repository
  = help: put the project in a git repository with `git init`, then run the same setup again; or run setup without `--git-hook`
 ```
 
-### git-unanswered
+### git-failed
 
 ```text
-error[git-unanswered]: migration of .agent-notebook did not start because git could not check whether the files the migration changes are committed
+error[git-failed]: migration of .agent-notebook did not start because git failed, so anb cannot tell whether the files the migration changes are committed
  |
  = note: fatal: .git/index: index file smaller than expected
  = help: run `git status` in the project to see what git reports; once it succeeds, run `anb migrate` again
 ```
 
 ```text
-error[git-unanswered]: setup wrote nothing in /home/alice/shop because git could not give the path of the pre-push hook
+error[git-failed]: git failed in /home/alice/shop, so this command did nothing
  |
- = note: fatal: detected dubious ownership in repository at '/home/alice/shop'
- = help: run `git status` in the project to see what git reports; once it succeeds, run the same setup again
+ = note: fatal: .git/index: index file smaller than expected
+ = help: run `git status` in the project to see what git reports; once it succeeds, run the command again
 ```
 
 ### unfinished-migration

@@ -36,6 +36,11 @@ pub enum TreeError {
         path: String,
         detail: String,
     },
+    /// The adapter lists no files, because the program that lists them
+    /// failed; `detail` is what it said, when it said anything.
+    Unlisted {
+        detail: Option<String>,
+    },
 }
 
 impl std::fmt::Display for TreeError {
@@ -43,6 +48,10 @@ impl std::fmt::Display for TreeError {
         match self {
             TreeError::NotFound { path } => write!(f, "not found: {path}"),
             TreeError::Io { path, detail } => write!(f, "tree error on {path}: {detail}"),
+            TreeError::Unlisted {
+                detail: Some(detail),
+            } => write!(f, "no files listed: {detail}"),
+            TreeError::Unlisted { detail: None } => write!(f, "no files listed"),
         }
     }
 }
@@ -53,7 +62,8 @@ pub trait Tree {
     /// Every file of the repository that git does not ignore, sorted.
     ///
     /// # Errors
-    /// [`TreeError::Io`] when the adapter cannot list the files.
+    /// [`TreeError::Io`] when the adapter cannot list the files, and
+    /// [`TreeError::Unlisted`] when it lists none.
     fn files(&self) -> Result<Vec<String>, TreeError>;
 
     /// The bytes of the file at `path`.

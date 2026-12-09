@@ -503,7 +503,7 @@ fn json_refusal(output: &Output) -> serde_json::Value {
     serde_json::from_slice(&output.stdout).unwrap()
 }
 
-mod where_git_gives_no_answer {
+mod where_git_fails {
     use super::*;
 
     #[test]
@@ -517,7 +517,7 @@ mod where_git_gives_no_answer {
             .output()
             .unwrap();
         let refusal = json_refusal(&refused);
-        assert_eq!(refusal["code"], "git-unanswered");
+        assert_eq!(refusal["code"], "git-failed");
         assert!(
             refusal["detail"]
                 .as_str()
@@ -543,7 +543,7 @@ mod where_git_gives_no_answer {
             .unwrap();
         assert_eq!(refused.status.code(), Some(2), "{refused:?}");
         assert!(
-            stderr(&refused).starts_with("error[git-unanswered]"),
+            stderr(&refused).starts_with("error[git-failed]"),
             "{refused:?}"
         );
         assert!(!stderr(&refused).contains(" = note:"), "{refused:?}");
@@ -563,7 +563,7 @@ mod where_git_gives_no_answer {
         fs::write(repository.root().join(".git/index"), b"not an index").unwrap();
         let before = notebook_files(&repository);
         let refusal = json_refusal(&repository.anb(&["--json", "migrate"]));
-        assert_eq!(refusal["code"], "git-unanswered");
+        assert_eq!(refusal["code"], "git-failed");
         assert!(
             refusal["detail"]
                 .as_str()

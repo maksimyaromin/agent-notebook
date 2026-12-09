@@ -5,7 +5,7 @@ use crate::catalog;
 use crate::fs_storage::{
     FsStorage, NOTEBOOK_DIR, NOTEBOOK_ENV, personal_root, project_anchor, user_root,
 };
-use crate::git::{self, GitHistory, Uncommitted};
+use crate::git::{self, GitHistory, Probe, Uncommitted};
 use crate::harness::{self, ClaudeCode, Codex, Directories, Event, Hooks, Moment, Pi, RuleLinks};
 use crate::prompter::Cliclack;
 use crate::report::{
@@ -715,6 +715,76 @@ fn open(location: &NotebookDir, tree: &impl Tree) -> Result<(FsStorage, Config),
     Ok((storage, config))
 }
 
+/// The files of the project for a command whose answer or writes depend
+/// on git's view of them, refused where git fails.
+fn tree_to_write(location: &NotebookDir) -> Result<WorkingTree, Refusal> {
+    let tree = WorkingTree::open(location.root.clone());
+    if let Probe::Failed { detail } = tree.probe() {
+        return Err(git_failed(location, detail.clone()));
+    }
+    Ok(tree)
+}
+
+/// Refuses a command that changes a project's notebook where git fails,
+/// for a command that lists no files. The global notebook stands in no
+/// repository, so git is not asked.
+fn ensure_git_works(location: &NotebookDir) -> Result<(), Refusal> {
+    if location.global {
+        return Ok(());
+    }
+    match git::probe(&location.root) {
+        Probe::Failed { detail } => Err(git_failed(location, detail)),
+        Probe::Repository | Probe::NoRepository => Ok(()),
+    }
+}
+
+fn git_failed(location: &NotebookDir, detail: Option<String>) -> Refusal {
+    Box::new(Message::GitFailed {
+        directory: location.root.display().to_string(),
+        detail,
+    })
+}
+
+/// The files of the project for a command that only reads: where git
+/// fails, every file under the project directory.
+fn tree_to_read(location: &NotebookDir) -> WorkingTree {
+    let tree = WorkingTree::open(location.root.clone());
+    match tree.probe() {
+        Probe::Failed { .. } => tree.with_every_file(),
+        Probe::Repository | Probe::NoRepository => tree,
+    }
+}
+
+/// The warning a command that only reads prints before its answer when
+/// git failed as `tree` was opened.
+fn git_failed_reading(location: &NotebookDir, tree: &WorkingTree) -> Option<Message> {
+    let Probe::Failed { detail } = tree.probe() else {
+        return None;
+    };
+    Some(Message::GitFailedReading {
+        directory: location.root.display().to_string(),
+        detail: detail.clone(),
+    })
+}
+
+/// Writes `warning` to standard error, as an object with `json`, unless
+/// the settings silence it.
+fn warn(warning: Option<Message>, config: &Config, json: bool) {
+    let Some(warning) = warning.filter(|warning| check::level(warning, config).is_some()) else {
+        return;
+    };
+    let stderr = io::stderr();
+    let _ = if json {
+        writeln!(
+            stderr.lock(),
+            "{}",
+            serde_json::to_value(&warning).unwrap_or_default()
+        )
+    } else {
+        report::diagnostic(&warning, styled(&stderr), &mut stderr.lock())
+    };
+}
+
 /// Refuses a notebook of format 1: one whose `config.toml` names format 1,
 /// or one without `config.toml`, which 0.10 never wrote and `setup` and
 /// `migrate` always write. A directory that cannot be read is not refused
@@ -835,7 +905,7 @@ fn run_add(start: &Origin, args: &AddArgs, json: bool) -> Result<ExitCode, Refus
     if args.global {
         return add(&location, &MemoryTree::new(), args, json);
     }
-    let tree = WorkingTree::open(location.root.clone());
+    let tree = tree_to_write(&location)?;
     add(&location, &tree, args, json)
 }
 
@@ -956,7 +1026,7 @@ fn run_start(start: &Origin, args: &StartArgs, json: bool) -> Result<ExitCode, R
     if location.global {
         return start_task(&location, &MemoryTree::new(), args, json);
     }
-    let tree = WorkingTree::open(location.root.clone());
+    let tree = tree_to_write(&location)?;
     start_task(&location, &tree, args, json)
 }
 
@@ -1006,6 +1076,7 @@ fn branch(location: &NotebookDir) -> Option<String> {
 /// `anb log`.
 fn run_log(start: &Origin, args: &LogArgs, json: bool) -> Result<ExitCode, Refusal> {
     let location = find_notebook(start, args.global)?;
+    ensure_git_works(&location)?;
     let (mut storage, config) = open_to_write(&location, &MemoryTree::new())?;
     let entry = entry(&args.text)?;
     let _lock = lock(&location)?;
@@ -1026,6 +1097,7 @@ fn run_archive_or_restore(
     move_records: MoveRecords,
 ) -> Result<ExitCode, Refusal> {
     let location = find_notebook(start, args.global)?;
+    ensure_git_works(&location)?;
     let (mut storage, config) = open_to_write(&location, &MemoryTree::new())?;
     let _lock = lock(&location)?;
     let notebook = read_notebook(&storage, &location)?;
@@ -1039,7 +1111,7 @@ fn run_close(start: &Origin, args: &CloseArgs, json: bool) -> Result<ExitCode, R
     if location.global {
         return close_task(&location, &MemoryTree::new(), args, json);
     }
-    let tree = WorkingTree::open(location.root.clone());
+    let tree = tree_to_write(&location)?;
     close_task(&location, &tree, args, json)
 }
 
@@ -1162,7 +1234,7 @@ fn run_bind(start: &Origin, args: &BindArgs, json: bool) -> Result<ExitCode, Ref
     if location.global {
         return bind(&location, &MemoryTree::new(), &NoHistory, args, json);
     }
-    let tree = WorkingTree::open(location.root.clone());
+    let tree = tree_to_write(&location)?;
     match GitHistory::open(&location.root) {
         Some(history) => bind(&location, &tree, &history, args, json),
         None => bind(&location, &tree, &NoHistory, args, json),
@@ -1234,12 +1306,18 @@ fn run_show(start: &Origin, args: &ShowArgs, json: bool) -> Result<ExitCode, Ref
 
 fn project_view(start: &Origin, name: &str, json: bool) -> Result<View, Refusal> {
     let location = find_notebook(start, false)?;
-    let tree = WorkingTree::open(location.root.clone());
+    let tree = tree_to_read(&location);
     let (storage, config) = open(&location, &tree)?;
     warn_reader(&config, json);
+    let git_failed = git_failed_reading(&location, &tree);
+    let history = match git_failed {
+        Some(_) => None,
+        None => GitHistory::open(&location.root),
+    };
+    warn(git_failed, &config, json);
     let notebook = read_notebook(&storage, &location)?;
     let file = write::existing(&notebook, name, &config)?;
-    match GitHistory::open(&location.root) {
+    match history {
         Some(history) => view(&location, &notebook, &config, file, &tree, &history),
         None => view(&location, &notebook, &config, file, &tree, &NoHistory),
     }
@@ -1382,7 +1460,7 @@ fn run_migrate(start: &Origin, args: &MigrateArgs, json: bool) -> Result<ExitCod
     let tree: Box<dyn Tree> = if args.global {
         Box::new(MemoryTree::new())
     } else {
-        Box::new(WorkingTree::open(location.root.clone()))
+        Box::new(tree_to_read(&location))
     };
     let plan = |storage: &FsStorage, personal: Option<&FsStorage>| {
         migrate::plan(
@@ -1586,10 +1664,16 @@ fn run_setup(start: &Origin, args: &SetupArgs, json: bool) -> Result<ExitCode, R
     })
 }
 
-/// Refuses a setup of a notebook that requires a newer anb, its `--check`
-/// as well: the check lists what setup would write, and setup writes
-/// nothing there.
+/// Refuses a setup where git fails, and a setup of a notebook that
+/// requires a newer anb, its `--check` as well: the check lists what setup
+/// would write, and setup writes nothing there.
 fn gate_setup(site: &setup::Site) -> Result<(), Refusal> {
+    if let Probe::Failed { detail } = git::probe(&site.repository) {
+        return Err(Box::new(Message::GitFailed {
+            directory: site.repository.display().to_string(),
+            detail,
+        }));
+    }
     if !site.notebook.is_dir() {
         return Ok(());
     }
@@ -1709,7 +1793,7 @@ fn undoable(
         Uncommitted::NoRepository => Err(Box::new(Message::NoRepository {
             directory: location.name.clone(),
         })),
-        Uncommitted::Unanswered { detail } => Err(Box::new(Message::GitUnanswered {
+        Uncommitted::Failed { detail } => Err(Box::new(Message::GitFailedForMigration {
             directory: location.name.clone(),
             detail,
         })),
@@ -1775,7 +1859,7 @@ fn run_move(start: &Origin, args: &MoveArgs, json: bool) -> Result<ExitCode, Ref
         Destination::Global
     };
     let location = find_notebook(start, false)?;
-    let tree = WorkingTree::open(location.root.clone());
+    let tree = tree_to_write(&location)?;
     let (mut storage, config) = open_to_write(&location, &tree)?;
     let _lock = lock(&location)?;
     let notebook = read_notebook(&storage, &location)?;
@@ -1833,21 +1917,24 @@ fn same_directory(one: &Path, other: &Path) -> bool {
 fn run_context(start: &Origin, args: &ContextArgs, json: bool) -> Result<ExitCode, Refusal> {
     let location = find_notebook(start, args.global)?;
     if location.global {
-        return context_of(start, &location, &MemoryTree::new(), args, json);
+        return context_of(start, &location, &MemoryTree::new(), None, args, json);
     }
-    let tree = WorkingTree::open(location.root.clone());
-    context_of(start, &location, &tree, args, json)
+    let tree = tree_to_read(&location);
+    let warning = git_failed_reading(&location, &tree);
+    context_of(start, &location, &tree, warning, args, json)
 }
 
 fn context_of(
     start: &Origin,
     location: &NotebookDir,
     tree: &impl Tree,
+    git_failed: Option<Message>,
     args: &ContextArgs,
     json: bool,
 ) -> Result<ExitCode, Refusal> {
     let (storage, config) = open(location, tree)?;
     warn_reader(&config, json);
+    warn(git_failed, &config, json);
     let notebook = read_notebook(&storage, location)?;
     let none = BTreeSet::new();
     let mut stdout = io::stdout().lock();
@@ -1926,8 +2013,10 @@ fn run_hook(start: &Origin, args: &HookArgs) -> ExitCode {
     let opened = within(opening.saturating_sub(begun.elapsed()), move || {
         HookNotebook::open(origin)
     });
+    // A git call the opening's end killed reads as git failing, so a
+    // notebook opened after that end brings nothing.
     let notebook = match opened {
-        Some(Ok(notebook)) => notebook,
+        Some(Ok(notebook)) if begun.elapsed() < opening => notebook,
         Some(Err(Unopened::OlderFormat { directory })) => {
             git::wait_for_calls();
             print_older_format(harness.as_ref(), &event.moment, &directory);
@@ -2097,7 +2186,7 @@ impl HookNotebook {
     /// The notebook of the project `origin` runs in.
     fn open(origin: Origin) -> Result<Self, Unopened> {
         let location = find_notebook(&origin, false).map_err(|_| Unopened::None)?;
-        let tree = WorkingTree::open(location.root.clone());
+        let tree = tree_to_read(&location);
         let (storage, config) = open(&location, &tree).map_err(|refusal| match *refusal {
             Message::OlderFormat => Unopened::OlderFormat {
                 directory: location.name.clone(),
@@ -2162,15 +2251,28 @@ fn brought(notebook: &HookNotebook, harness: &dyn Hooks, event: &Event) -> Broug
     match lines {
         Ok(lines) => Brought {
             text: lines.join("\n"),
-            notice: match (&event.moment, &requirement) {
-                (Moment::SessionStart { .. }, Some(requirement)) => {
-                    Some(catalog::notice(requirement))
-                }
-                _ => None,
+            notice: match &event.moment {
+                Moment::SessionStart { .. } => session_notice(requirement.as_ref(), tree.probe()),
+                Moment::Touch { .. } | Moment::Prompt { .. } => None,
             },
         },
         Err(ReadFailed) => catalog::UNREADABLE_NOTEBOOK.to_owned().into(),
     }
+}
+
+/// The line for the person at a session start: the one of the required
+/// version, then the one of git's failure, each on a line of its own.
+fn session_notice(requirement: Option<&Requirement>, probe: &Probe) -> Option<String> {
+    let git_failed = match probe {
+        Probe::Failed { detail } => Some(catalog::git_failed_notice(detail.as_deref())),
+        Probe::Repository | Probe::NoRepository => None,
+    };
+    let lines: Vec<String> = requirement
+        .map(catalog::notice)
+        .into_iter()
+        .chain(git_failed)
+        .collect();
+    (!lines.is_empty()).then(|| lines.join("\n"))
 }
 
 /// A notebook, or a file the check reads, that a hook could not read.
@@ -2208,6 +2310,10 @@ impl Hook<'_> {
         .map_err(|_| ReadFailed)?;
         let facts = global.named_in(facts);
         let listed = self.listed_rules();
+        let git_failed = match self.tree.probe() {
+            Probe::Failed { detail } => catalog::git_failed_lines(detail.as_deref()),
+            Probe::Repository | Probe::NoRepository => Vec::new(),
+        };
         let kept = |listed: bool, titles: Vec<String>| if listed { titles } else { Vec::new() };
         let facts = Session {
             rules: kept(listed.shared, facts.rules),
@@ -2220,6 +2326,7 @@ impl Hook<'_> {
             &self.location.name,
             &listed.missing,
             self.requirement,
+            &git_failed,
             self.harness.cap(),
         ))
     }
@@ -2583,7 +2690,7 @@ fn run_check(start: &Origin, args: &CheckArgs) -> Result<ExitCode, Box<Message>>
     if location.global {
         return checked(&location, &MemoryTree::new(), &NoHistory, false, args);
     }
-    let tree = WorkingTree::open(location.root.clone());
+    let tree = tree_to_write(&location)?;
     match GitHistory::open(&location.root) {
         Some(history) => checked(&location, &tree, &history, true, args),
         None => checked(&location, &tree, &NoHistory, false, args),
@@ -2650,10 +2757,10 @@ fn checked(
             .map(|file| file.record.paths().len())
             .sum(),
         fixable: diagnosis.fixable,
-        history: match (asked, history.answered_all()) {
+        history: match (asked, history.none_failed()) {
             (false, _) => HistoryAnswer::Absent,
             (true, true) => HistoryAnswer::Answered,
-            (true, false) => HistoryAnswer::Unanswered,
+            (true, false) => HistoryAnswer::Failed,
         },
         styled: false,
         source: &source,
@@ -2739,6 +2846,7 @@ fn tree_unreadable(error: TreeError) -> Box<Message> {
     let (path, detail) = match error {
         TreeError::NotFound { path } => (path, ErrorKind::NotFound.to_string()),
         TreeError::Io { path, detail } => (path, detail),
+        TreeError::Unlisted { detail } => (".".to_owned(), detail.unwrap_or_default()),
     };
     Box::new(Message::Unreadable { path, detail })
 }

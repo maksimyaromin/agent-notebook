@@ -151,11 +151,11 @@ fn a_shallow_clone_has_no_history() {
 }
 
 #[test]
-fn a_question_git_fails_to_answer_leaves_the_history_not_answered_in_full() {
+fn a_question_that_fails_is_remembered_as_a_failure() {
     let (directory, _) = three_files();
     let history = GitHistory::open(directory.path()).unwrap();
     history.last_commits(&paths(&["a.rs"]));
-    assert!(history.answered_all());
+    assert!(history.none_failed());
     history.commits_since("0000000", &paths(&["a.rs"]));
-    assert!(!history.answered_all());
+    assert!(!history.none_failed());
 }

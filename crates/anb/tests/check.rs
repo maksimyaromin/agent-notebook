@@ -863,7 +863,7 @@ mod a_git_that_is_slow_or_fails {
     }
 
     #[test]
-    fn reports_a_history_question_git_failed_to_answer_where_the_commit_would_be() {
+    fn reports_a_history_question_that_failed_where_the_commit_would_be() {
         let (repository, _) = renamed_file();
         let checked = check_with_git(
             &repository,
@@ -871,7 +871,7 @@ mod a_git_that_is_slow_or_fails {
         );
         assert!(
             stdout(&checked).contains(
-                "= note: git failed to answer a question about the history; the commit is not named\n"
+                "= note: a git command on the history failed or timed out; the commit is not named\n"
             ),
             "{}",
             stdout(&checked)

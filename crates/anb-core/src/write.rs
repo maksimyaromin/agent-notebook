@@ -1772,6 +1772,7 @@ fn unreadable(error: TreeError) -> Refusal {
     let (path, detail) = match error {
         TreeError::NotFound { path } => (path, "not found".to_owned()),
         TreeError::Io { path, detail } => (path, detail),
+        TreeError::Unlisted { detail } => (".".to_owned(), detail.unwrap_or_default()),
     };
     Box::new(Message::Unreadable { path, detail })
 }

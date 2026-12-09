@@ -54,9 +54,9 @@ pub enum GitPath {
     Found(PathBuf),
     /// No directory from the root up holds `.git`.
     NoRepository,
-    /// As [`Uncommitted::Unanswered`]; `detail` is `None` as well when the
+    /// As [`Uncommitted::Failed`]; `detail` is `None` as well when the
     /// path git printed is not UTF-8.
-    Unanswered {
+    Failed {
         detail: Option<String>,
     },
 }
@@ -72,9 +72,9 @@ pub fn hook_path(root: &Path, name: &str) -> GitPath {
     );
     match ran.map(String::from_utf8) {
         Ok(Ok(path)) => GitPath::Found(PathBuf::from(path.trim())),
-        Ok(Err(_)) => GitPath::Unanswered { detail: None },
+        Ok(Err(_)) => GitPath::Failed { detail: None },
         Err(failure) => failed(root, failure, GitPath::NoRepository, |detail| {
-            GitPath::Unanswered { detail }
+            GitPath::Failed { detail }
         }),
     }
 }
@@ -163,7 +163,7 @@ pub enum Uncommitted {
     NoRepository,
     /// git did not start, or failed in a repository: `detail` is its first
     /// error line or why it did not start, `None` when it printed nothing.
-    Unanswered { detail: Option<String> },
+    Failed { detail: Option<String> },
 }
 
 /// The changes git has not committed under `paths` in the repository at
@@ -181,25 +181,60 @@ pub fn uncommitted(root: &Path, paths: &[PathBuf]) -> Uncommitted {
     match ran {
         Ok(bytes) => Uncommitted::Files(status_paths(&bytes)),
         Err(failure) => failed(root, failure, Uncommitted::NoRepository, |detail| {
-            Uncommitted::Unanswered { detail }
+            Uncommitted::Failed { detail }
+        }),
+    }
+}
+
+/// Whether git reads the repository at `root`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Probe {
+    Repository,
+    /// No directory from the root up holds `.git`.
+    NoRepository,
+    /// As [`Uncommitted::Failed`].
+    Failed {
+        detail: Option<String>,
+    },
+}
+
+/// Whether git reads the repository at `root`, asked once for the files
+/// of the notebook's directory in the index: a damaged index and a
+/// repository of another owner fail it, as git missing from `PATH` does.
+#[must_use]
+pub fn probe(root: &Path) -> Probe {
+    let ran = ran(
+        Command::new("git").current_dir(root).args([
+            "ls-files",
+            "-z",
+            "--cached",
+            "--",
+            crate::fs_storage::NOTEBOOK_DIR,
+        ]),
+        String::new(),
+    );
+    match ran {
+        Ok(_) => Probe::Repository,
+        Err(failure) => failed(root, failure, Probe::NoRepository, |detail| Probe::Failed {
+            detail,
         }),
     }
 }
 
 /// What a git call at `root` that gave no answer means: `no_repository`
-/// where no directory from `root` up holds `.git`, else `unanswered` with
-/// git's first error line or why git did not start, `None` when git
-/// printed nothing or the end came first.
+/// where no directory from `root` up holds `.git`, else
+/// `failed_in_repository` with git's first error line or why git did not
+/// start, `None` when git printed nothing or the end came first.
 fn failed<T>(
     root: &Path,
     failure: Failure,
     no_repository: T,
-    unanswered: impl FnOnce(Option<String>) -> T,
+    failed_in_repository: impl FnOnce(Option<String>) -> T,
 ) -> T {
     if !crate::fs_storage::in_repository(root) {
         return no_repository;
     }
-    unanswered(match failure {
+    failed_in_repository(match failure {
         Failure::NotStarted(error) => Some(catalog::git_did_not_start(&error.to_string())),
         Failure::Exited { line } => line,
         Failure::Late => None,
@@ -374,7 +409,7 @@ fn read_all(mut pipe: impl std::io::Read) -> Vec<u8> {
 #[derive(Debug, Clone)]
 pub struct GitHistory {
     root: PathBuf,
-    unanswered: Cell<bool>,
+    failed: Cell<bool>,
 }
 
 /// A commit's abbreviated hash, author, date and subject, one field each,
@@ -390,7 +425,7 @@ impl GitHistory {
     pub fn open(root: &Path) -> Option<Self> {
         let history = GitHistory {
             root: root.to_path_buf(),
-            unanswered: Cell::new(false),
+            failed: Cell::new(false),
         };
         let shallow = history.ask(&["rev-parse", "--is-shallow-repository"], String::new())?;
         (shallow.trim() == "false").then_some(history)
@@ -403,7 +438,7 @@ impl GitHistory {
         )
         .and_then(|bytes| String::from_utf8(bytes).ok());
         if answer.is_none() {
-            self.unanswered.set(true);
+            self.failed.set(true);
         }
         answer
     }
@@ -543,8 +578,8 @@ impl History for GitHistory {
             .collect()
     }
 
-    fn answered_all(&self) -> bool {
-        !self.unanswered.get()
+    fn none_failed(&self) -> bool {
+        !self.failed.get()
     }
 }
 

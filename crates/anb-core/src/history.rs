@@ -52,10 +52,10 @@ pub trait History {
     /// are missing.
     fn removals(&self, paths: &[String]) -> BTreeMap<String, Removal>;
 
-    /// Whether every question asked so far was answered. A question the
-    /// adapter failed to answer reads as an answer that names no commit, so
-    /// a caller that names commits asks this to tell the two apart.
-    fn answered_all(&self) -> bool {
+    /// Whether no question asked so far failed. A question that failed
+    /// reads as an answer that names no commit, so a caller that names
+    /// commits asks this to tell the two apart.
+    fn none_failed(&self) -> bool {
         true
     }
 }

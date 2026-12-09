@@ -1895,7 +1895,7 @@ mod git_hook {
                 .command(&SETUP_FOR_CLAUDE_CODE)
                 .env("PATH", programs.path()),
         );
-        assert_eq!(refusal["code"], "git-unanswered", "{refusal}");
+        assert_eq!(refusal["code"], "git-failed", "{refusal}");
         assert_eq!(
             refusal["directory"],
             project_directory(&repository),
@@ -1915,7 +1915,7 @@ mod git_hook {
                 .command(&SETUP_FOR_CLAUDE_CODE)
                 .env("PATH", no_programs.path()),
         );
-        assert_eq!(refusal["code"], "git-unanswered", "{refusal}");
+        assert_eq!(refusal["code"], "git-failed", "{refusal}");
         assert!(
             refusal["detail"]
                 .as_str()

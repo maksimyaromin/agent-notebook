@@ -201,12 +201,12 @@ error[no-repository]: .agent-notebook is not in a git repository
  |
  = help: put the project in a git repository and commit it first, so that git can undo what the migration changes in the committed files
 
-error[git-unanswered]: migration of .agent-notebook did not start because git could not check whether the files the migration changes are committed
+error[git-failed]: migration of .agent-notebook did not start because git failed, so anb cannot tell whether the files the migration changes are committed
  |
  = note: fatal: .git/index: index file smaller than expected
  = help: run `git status` in the project to see what git reports; once it succeeds, run `anb migrate` again
 
-error[git-unanswered]: migration of .agent-notebook did not start because git could not check whether the files the migration changes are committed
+error[git-failed]: migration of .agent-notebook did not start because git failed, so anb cannot tell whether the files the migration changes are committed
  |
  = help: run `git status` in the project to see what git reports; once it succeeds, run `anb migrate` again
 
@@ -215,15 +215,29 @@ error[no-repository]: /home/alice/shop is not in a git repository
  = note: `--git-hook` writes the pre-push hook into the repository's git directory, so setup wrote nothing
  = help: put the project in a git repository with `git init`, then run the same setup again; or run setup without `--git-hook`
 
-error[git-unanswered]: setup wrote nothing in /home/alice/shop because git could not give the path of the pre-push hook
+error[git-failed]: git failed in /home/alice/shop, so this command did nothing
  |
- = note: fatal: detected dubious ownership in repository at '/home/alice/shop'
- = help: run `git status` in the project to see what git reports; once it succeeds, run the same setup again
+ = note: fatal: .git/index: index file smaller than expected
+ = help: run `git status` in the project to see what git reports; once it succeeds, run the command again
 
-error[git-unanswered]: setup wrote nothing in /home/alice/shop because git could not give the path of the pre-push hook
+error[git-failed]: git failed in /home/alice/shop, so this command did nothing
  |
  = note: git did not start: No such file or directory (os error 2)
- = help: run `git status` in the project to see what git reports; once it succeeds, run the same setup again
+ = help: run `git status` in the project to see what git reports; once it succeeds, run the command again
+
+error[git-failed]: git failed in /home/alice/shop, so this command did nothing
+ |
+ = help: run `git status` in the project to see what git reports; once it succeeds, run the command again
+
+warning[git-failed-reading]: git failed in /home/alice/shop, so this answer was built from every file under it, ignored files included, and names no commit
+ |
+ = note: fatal: .git/index: index file smaller than expected
+ = help: run `git status` in the project to see what git reports; once it succeeds, run the command again
+
+warning[git-failed-reading]: git failed in /home/alice/shop, so this answer was built from every file under it, ignored files included, and names no commit
+ |
+ = note: git did not start: No such file or directory (os error 2)
+ = help: run `git status` in the project to see what git reports; once it succeeds, run the command again
 
 error[unfinished-migration]: .agent-notebook holds a migration of 0.10 that did not finish
  |
@@ -762,7 +776,7 @@ error[duplicate-name]: a record named decision.emails-are-in-english exists
  = note: ~/.agent-notebook/archive/decisions/decision.emails-are-in-english.md
  = help: keep the record where it is
 
-     Summary 19,526 records, 1 binding: 112 errors, 23 warnings
+     Summary 19,526 records, 1 binding: 113 errors, 25 warnings
              6 errors can be fixed with `anb check --fix`
 
        Fixed decision.order-delete-keeps-invoices
@@ -813,11 +827,14 @@ error[older-format] this notebook is format 1
 error[current-format] this notebook is format 2 already
 error[uncommitted-changes] migration would change files that have uncommitted changes
 error[no-repository] .agent-notebook is not in a git repository
-error[git-unanswered] migration of .agent-notebook did not start because git could not check whether the files the migration changes are committed
-error[git-unanswered] migration of .agent-notebook did not start because git could not check whether the files the migration changes are committed
+error[git-failed] migration of .agent-notebook did not start because git failed, so anb cannot tell whether the files the migration changes are committed
+error[git-failed] migration of .agent-notebook did not start because git failed, so anb cannot tell whether the files the migration changes are committed
 error[no-repository] /home/alice/shop is not in a git repository
-error[git-unanswered] setup wrote nothing in /home/alice/shop because git could not give the path of the pre-push hook
-error[git-unanswered] setup wrote nothing in /home/alice/shop because git could not give the path of the pre-push hook
+error[git-failed] git failed in /home/alice/shop, so this command did nothing
+error[git-failed] git failed in /home/alice/shop, so this command did nothing
+error[git-failed] git failed in /home/alice/shop, so this command did nothing
+warning[git-failed-reading] git failed in /home/alice/shop, so this answer was built from every file under it, ignored files included, and names no commit
+warning[git-failed-reading] git failed in /home/alice/shop, so this answer was built from every file under it, ignored files included, and names no commit
 error[unfinished-migration] .agent-notebook holds a migration of 0.10 that did not finish
 error[copy-exists] ~/.agent-notebook.format-1 exists already
 error[no-notebook] no notebook here
@@ -906,7 +923,7 @@ error[project-reference] decision.emails-are-in-english refers to 2 records of t
 error[project-reference] 1 record of this project refers to decision.emails-are-in-english
 error[project-reference] 2 records of the global notebook refer to decision.emails-are-in-english
 error[duplicate-name] a record named decision.emails-are-in-english exists
-     Summary 19,526 records, 1 binding: 112 errors, 23 warnings
+     Summary 19,526 records, 1 binding: 113 errors, 25 warnings
              6 errors can be fixed with `anb check --fix`
 
 warning[bad-config]: delivery.rules cannot be "lists"
@@ -1429,6 +1446,44 @@ Rules of this repository (8). Each is a file in .agent-notebook/rules/ that give
 
 Check: 1 error. Run `anb check`.
 
+agent-notebook: the current task is task.abandoned-cart-loses-discount
+  Title: An abandoned cart loses its discount
+  Assignee: Bob Carter
+  Next step (2 of 3): price the abandoned cart
+  Log entry (2026-11-11, Bob Carter/claude-code): Reproduced on main.
+  Last log entry (2026-11-12, Bob Carter/claude-code): The discount ends before the cart.
+    The fix is in review.
+  File: .agent-notebook/tasks/task.abandoned-cart-loses-discount.md
+
+Rules of this repository (1). Each is a file in .agent-notebook/rules/ that gives its reason.
+  Do not ship an order until its payment is confirmed
+
+Your rules (1), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
+  Never refund without a receipt
+
+agent-notebook: git failed in this repository
+  Detail: fatal: .git/index: index file smaller than expected
+  Until `git status` succeeds, `anb check` and every anb command that changes this repository's notebook refuse, and commands that only read build their answers from every file, ignored files included. Tell the user.
+
+Check: 2 errors. Run `anb check`.
+
+agent-notebook: the current task is task.abandoned-cart-loses-discount
+  Title: An abandoned cart loses its discount
+  Assignee: Bob Carter
+  Next step (2 of 3): price the abandoned cart
+  Last log entry (2026-11-12, Bob Carter/claude-code): …
+  File: .agent-notebook/tasks/task.abandoned-cart-loses-discount.md
+2 more rules: `anb list rules`
+
+agent-notebook: git failed in this repository
+  Until `git status` succeeds, `anb check` and every anb command that changes this repository's notebook refuse, and commands that only read build their answers from every file, ignored files included. Tell the user.
+
+Check: 2 errors. Run `anb check`.
+
+agent-notebook: git failed in this repository. Until `git status` succeeds, `anb check` and every anb command that changes this repository's notebook refuse. Detail: git did not start: No such file or directory (os error 2)
+
+agent-notebook: git failed in this repository. Until `git status` succeeds, `anb check` and every anb command that changes this repository's notebook refuse.
+
 agent-notebook: 1 decision is bound to crates/anb/src/git.rs
   decision.git-answers-in-one-second: A git call that does not answer in one second is abandoned
 Read it before you change what it describes: .agent-notebook/decisions/decision.git-answers-in-one-second.md
@@ -1557,6 +1612,6 @@ a symlink is not a directory of the notebook
 a symlink is not private metadata
 private metadata needs an internal .gitignore containing only '*'; preserve and inspect the existing file
 
-git failed to answer a question about the history; the commit is not named
+a git command on the history failed or timed out; the commit is not named
 anb check: 1 annotation
 anb check: 12 annotations

@@ -33,24 +33,27 @@ pub enum Warning {
     SharedBranch,
     BadConfig,
     VersionTooOld,
+    GitFailedReading,
 }
 
 impl Warning {
-    pub const ALL: [Warning; 5] = [
+    pub const ALL: [Warning; 6] = [
         Warning::MissingMention,
         Warning::MissingLink,
         Warning::SharedBranch,
         Warning::BadConfig,
         Warning::VersionTooOld,
+        Warning::GitFailedReading,
     ];
 
     /// The code of each warning, in the order of [`Warning::ALL`].
-    pub const CODES: [&'static str; 5] = [
+    pub const CODES: [&'static str; 6] = [
         Warning::MissingMention.code(),
         Warning::MissingLink.code(),
         Warning::SharedBranch.code(),
         Warning::BadConfig.code(),
         Warning::VersionTooOld.code(),
+        Warning::GitFailedReading.code(),
     ];
 
     #[must_use]
@@ -61,6 +64,7 @@ impl Warning {
             Warning::SharedBranch => "shared-branch",
             Warning::BadConfig => "bad-config",
             Warning::VersionTooOld => "version-too-old",
+            Warning::GitFailedReading => "git-failed-reading",
         }
     }
 

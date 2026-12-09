@@ -190,10 +190,10 @@ pub fn annotations(diagnostics: usize) -> String {
     )
 }
 
-/// The note that stands where a commit would be named, when git failed to
-/// answer a question the check asked of the repository's history.
-pub const HISTORY_UNANSWERED: &str =
-    "git failed to answer a question about the history; the commit is not named";
+/// The note that stands where a commit would be named, when a question the
+/// check asked of the repository's history failed.
+pub const HISTORY_FAILED: &str =
+    "a git command on the history failed or timed out; the commit is not named";
 
 /// The detail of the storage error on writing a record's file that is a
 /// symlink.
@@ -317,8 +317,18 @@ pub fn text(message: &Message) -> Text {
         Message::NoRepository { directory } => {
             Text::new(format!("{directory} is not in a git repository")).help(NO_REPOSITORY_HELP)
         }
-        Message::GitUnanswered { directory, detail } => {
-            let mut text = Text::new(format!("migration of {directory} did not start because git could not check whether the files the migration changes are committed")).help(GIT_UNANSWERED_HELP);
+        Message::GitFailedForMigration { directory, detail } => {
+            let mut text = Text::new(format!("migration of {directory} did not start because git failed, so anb cannot tell whether the files the migration changes are committed")).help(GIT_FAILED_HELP);
+            text.notes = detail.iter().cloned().collect();
+            text
+        }
+        Message::GitFailed { directory, detail } => {
+            let mut text = Text::new(format!("git failed in {directory}, so this command did nothing")).help(GIT_FAILED_HELP_AGAIN);
+            text.notes = detail.iter().cloned().collect();
+            text
+        }
+        Message::GitFailedReading { directory, detail } => {
+            let mut text = Text::new(format!("git failed in {directory}, so this answer was built from every file under it, ignored files included, and names no commit")).help(GIT_FAILED_HELP_AGAIN);
             text.notes = detail.iter().cloned().collect();
             text
         }
@@ -326,11 +336,6 @@ pub fn text(message: &Message) -> Text {
             Text::new(format!("{directory} is not in a git repository"))
                 .note("`--git-hook` writes the pre-push hook into the repository's git directory, so setup wrote nothing")
                 .help(NO_REPOSITORY_FOR_HOOK_HELP)
-        }
-        Message::GitUnansweredForHook { directory, detail } => {
-            let mut text = Text::new(format!("setup wrote nothing in {directory} because git could not give the path of the pre-push hook")).help(GIT_UNANSWERED_FOR_HOOK_HELP);
-            text.notes = detail.iter().cloned().collect();
-            text
         }
         Message::UnfinishedMigration { directory, journals } => {
             let mut text = Text::new(format!(
@@ -1734,18 +1739,19 @@ pub fn listed_count(printed: usize, left_out: usize, record_type: Option<Type>) 
 const UNCOMMITTED_HELP: &str =
     "commit these files first, so that git can undo what the migration changes in them";
 
-/// The help of a migration refused because git gave no answer.
-const GIT_UNANSWERED_HELP: &str = "run `git status` in the project to see what git reports; once it succeeds, run `anb migrate` again";
+/// The help of a migration refused because git failed.
+const GIT_FAILED_HELP: &str = "run `git status` in the project to see what git reports; once it succeeds, run `anb migrate` again";
 
-/// The `detail` of `git-unanswered` when git did not start, with the
-/// system's `reason` as it gave it.
+/// The help of a command refused, or of an answer built from every file,
+/// because git failed.
+const GIT_FAILED_HELP_AGAIN: &str = "run `git status` in the project to see what git reports; once it succeeds, run the command again";
+
+/// The `detail` of `git-failed` when git did not start, with the system's
+/// `reason` as it gave it.
 #[must_use]
 pub fn git_did_not_start(reason: &str) -> String {
     format!("git did not start: {reason}")
 }
-
-/// The help of `anb setup --git-hook` refused because git gave no answer.
-const GIT_UNANSWERED_FOR_HOOK_HELP: &str = "run `git status` in the project to see what git reports; once it succeeds, run the same setup again";
 
 /// The help of `anb setup --git-hook` refused outside a git repository.
 const NO_REPOSITORY_FOR_HOOK_HELP: &str = "put the project in a git repository with `git init`, then run the same setup again; or run setup without `--git-hook`";
@@ -2421,7 +2427,14 @@ pub fn session_start(
     directory: &str,
     requirement: Option<&Requirement>,
 ) -> Vec<String> {
-    SessionText::new(session, directory, &MissingLinks::default(), requirement).lines()
+    SessionText::new(
+        session,
+        directory,
+        &MissingLinks::default(),
+        requirement,
+        &[],
+    )
+    .lines()
 }
 
 /// The links that should hand rules to the harness and are not there.
@@ -2444,18 +2457,21 @@ pub struct MissingGlobalLink {
 
 /// The session-start text a hook prints in at most `cap` characters, with
 /// the lines that name the `missing` links that hand rules to the
-/// harness. Over the cap, the task's log gives way first, from
+/// harness, and the lines of [`git_failed_lines`] after the rules when git
+/// failed. Over the cap, the task's log gives way first, from
 /// its oldest entry to the end of its last, and then the rules from the
-/// last, counted in one line. The part of the `requirement` is never cut.
+/// last, counted in one line. The part of the `requirement` and the git
+/// lines are never cut.
 #[must_use]
 pub fn hook_session_start(
     session: &Session,
     directory: &str,
     missing: &MissingLinks,
     requirement: Option<&Requirement>,
+    git_failed: &[String],
     cap: usize,
 ) -> Vec<String> {
-    let mut text = SessionText::new(session, directory, missing, requirement);
+    let mut text = SessionText::new(session, directory, missing, requirement, git_failed);
     loop {
         let lines = text.lines();
         let over = printed_length(&lines).saturating_sub(cap);
@@ -2473,6 +2489,7 @@ struct SessionText<'a> {
     directory: &'a str,
     missing: &'a MissingLinks,
     requirement: Option<&'a Requirement>,
+    git_failed: &'a [String],
     shown_rules: usize,
 }
 
@@ -2482,6 +2499,7 @@ impl<'a> SessionText<'a> {
         directory: &'a str,
         missing: &'a MissingLinks,
         requirement: Option<&'a Requirement>,
+        git_failed: &'a [String],
     ) -> Self {
         Self {
             shown_rules: session.rules.len() + session.local.len() + session.global.len(),
@@ -2489,6 +2507,7 @@ impl<'a> SessionText<'a> {
             directory,
             missing,
             requirement,
+            git_failed,
         }
     }
 
@@ -2506,6 +2525,7 @@ impl<'a> SessionText<'a> {
             directory,
             missing,
             requirement,
+            git_failed,
             shown_rules,
         } = self;
         let mut lines = requirement
@@ -2546,6 +2566,10 @@ impl<'a> SessionText<'a> {
                     "rules"
                 }
             ));
+        }
+        if !git_failed.is_empty() {
+            lines.push(String::new());
+            lines.extend(git_failed.iter().cloned());
         }
         for place in &session.older_format {
             lines.push(String::new());
@@ -2651,6 +2675,28 @@ pub fn older_format_session(directory: &str, version: &Version) -> Vec<String> {
         ),
         "  `anb migrate --dry-run` shows what migration changes.".to_owned(),
     ]
+}
+
+/// The part of a hook's session-start text that tells the agent git failed
+/// in the repository; `detail` is git's first error line, or why git did
+/// not start.
+#[must_use]
+pub fn git_failed_lines(detail: Option<&str>) -> Vec<String> {
+    let mut lines = vec!["agent-notebook: git failed in this repository".to_owned()];
+    lines.extend(detail.map(|detail| format!("  Detail: {detail}")));
+    lines.push("  Until `git status` succeeds, `anb check` and every anb command that changes this repository's notebook refuse, and commands that only read build their answers from every file, ignored files included. Tell the user.".to_owned());
+    lines
+}
+
+/// The line a harness shows the person at a session start in a repository
+/// where git failed.
+#[must_use]
+pub fn git_failed_notice(detail: Option<&str>) -> String {
+    let notice = "agent-notebook: git failed in this repository. Until `git status` succeeds, `anb check` and every anb command that changes this repository's notebook refuse.";
+    match detail {
+        Some(detail) => format!("{notice} Detail: {detail}"),
+        None => notice.to_owned(),
+    }
 }
 
 /// The line a harness shows the person beside

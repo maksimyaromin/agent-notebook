@@ -395,6 +395,10 @@ fn diagnostics() -> Vec<Message> {
                 .to_vec(),
             ),
         },
+        Message::GitFailedReading {
+            directory: "/home/alice/shop".to_owned(),
+            detail: Some("fatal: .git/index: index file smaller than expected".to_owned()),
+        },
         Message::SkillDiffers {
             file: ".claude/skills/anb/SKILL.md".to_owned(),
             directory: ".claude/skills/anb".to_owned(),
@@ -483,17 +487,13 @@ fn refusals() -> Vec<Message> {
         Message::NoRepositoryForHook {
             directory: "/home/alice/shop".to_owned(),
         },
-        Message::GitUnanswered {
+        Message::GitFailedForMigration {
             directory: NOTEBOOK.to_owned(),
             detail: Some("fatal: .git/index: index file smaller than expected".to_owned()),
         },
-        Message::GitUnansweredForHook {
+        Message::GitFailed {
             directory: "/home/alice/shop".to_owned(),
-            // git's documented wording for a repository another user owns;
-            // a run on one account cannot produce it to copy from.
-            detail: Some(
-                "fatal: detected dubious ownership in repository at '/home/alice/shop'".to_owned(),
-            ),
+            detail: Some("fatal: .git/index: index file smaller than expected".to_owned()),
         },
         Message::UnfinishedMigration {
             directory: NOTEBOOK.to_owned(),

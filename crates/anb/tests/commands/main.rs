@@ -8,6 +8,7 @@ mod bind;
 mod close;
 mod context;
 mod current_task;
+mod git_fails;
 mod global;
 mod help;
 mod hook;

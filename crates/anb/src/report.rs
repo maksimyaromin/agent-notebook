@@ -41,8 +41,8 @@ pub enum HistoryAnswer {
     Answered,
     /// No history to ask: no git, or a shallow clone.
     Absent,
-    /// History was asked and git failed to answer a question.
-    Unanswered,
+    /// History was asked and a question failed.
+    Failed,
 }
 
 /// What a check found and repaired, with what the layout needs to show it.
@@ -90,7 +90,7 @@ impl Report<'_> {
         let note = match self.history {
             HistoryAnswer::Answered => None,
             HistoryAnswer::Absent => Some(catalog::NO_HISTORY),
-            HistoryAnswer::Unanswered => Some(catalog::HISTORY_UNANSWERED),
+            HistoryAnswer::Failed => Some(catalog::HISTORY_FAILED),
         };
         if let Some(note) = note.filter(|_| names_no_commit(message)) {
             text.notes.push(note.to_owned());
@@ -717,9 +717,10 @@ fn place(message: &Message) -> Place {
         | Message::CurrentFormat { .. }
         | Message::UncommittedChanges { .. }
         | Message::NoRepository { .. }
-        | Message::GitUnanswered { .. }
+        | Message::GitFailedForMigration { .. }
+        | Message::GitFailed { .. }
+        | Message::GitFailedReading { .. }
         | Message::NoRepositoryForHook { .. }
-        | Message::GitUnansweredForHook { .. }
         | Message::UnfinishedMigration { .. }
         | Message::CopyExists { .. }
         | Message::NoNotebook { .. }

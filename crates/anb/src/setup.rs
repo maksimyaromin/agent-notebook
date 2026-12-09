@@ -1582,8 +1582,8 @@ fn pre_push_row(site: &Site) -> Result<Row, Box<Message>> {
                 directory: directory(),
             }));
         }
-        GitPath::Unanswered { detail } => {
-            return Err(Box::new(Message::GitUnansweredForHook {
+        GitPath::Failed { detail } => {
+            return Err(Box::new(Message::GitFailed {
                 directory: directory(),
                 detail,
             }));

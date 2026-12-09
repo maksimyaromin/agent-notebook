@@ -44,7 +44,7 @@ pub fn extended(repository: &impl Tree, path: &str) -> Content {
     match repository.read(path) {
         Ok(bytes) => String::from_utf8(bytes).map_or(Content::Unreadable, |text| parse(&text)),
         Err(TreeError::NotFound { .. }) => Content::Missing,
-        Err(TreeError::Io { .. }) => Content::Unreadable,
+        Err(TreeError::Io { .. } | TreeError::Unlisted { .. }) => Content::Unreadable,
     }
 }
 

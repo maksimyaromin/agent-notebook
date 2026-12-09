@@ -4,8 +4,8 @@ Every diagnostic and refusal anb prints, drawn with example values. The `help` l
 
 ## Contents
 
-- Diagnostics: no-frontmatter, bad-frontmatter, bad-name, duplicate-name, missing-field, bad-value, misplaced-field, unknown-field, missing-record, missing-mention, missing-link, local-reference, cycle, superseded, superseded-twice, bad-binding, rule-with-lines, no-checksum, moved, modified, deleted, rules-over-limit, shared-branch, bad-config, version-too-old, skill-differs, setup-differs
-- Refusals: no-notebook, older-format, newer-format, version-too-old, no-consent, unknown-install, unsupported-update, update-failed, shadowed, current-format, uncommitted-changes, no-repository, git-unanswered, unfinished-migration, copy-exists, unreadable, unwritable, not-managed, unclosed-block, no-claude-code, not-claude-config-dir, no-links, no-author, no-record, duplicate-name, no-task, ambiguous-task, closed-task, archived, not-archived, local-reference, project-reference, not-a-task, no-outcome, no-paths, undeclared-field, bad-value, bad-name, no-path, no-match, outside, bad-range, ambiguous-lines, not-text, rule-with-lines, bad-binding, ambiguous-binding, no-binding
+- Diagnostics: no-frontmatter, bad-frontmatter, bad-name, duplicate-name, missing-field, bad-value, misplaced-field, unknown-field, missing-record, missing-mention, missing-link, local-reference, cycle, superseded, superseded-twice, bad-binding, rule-with-lines, no-checksum, moved, modified, deleted, rules-over-limit, shared-branch, bad-config, version-too-old, git-failed-reading, skill-differs, setup-differs
+- Refusals: no-notebook, older-format, newer-format, version-too-old, no-consent, unknown-install, unsupported-update, update-failed, shadowed, current-format, uncommitted-changes, no-repository, git-failed, unfinished-migration, copy-exists, unreadable, unwritable, not-managed, unclosed-block, no-claude-code, not-claude-config-dir, no-links, no-author, no-record, duplicate-name, no-task, ambiguous-task, closed-task, archived, not-archived, local-reference, project-reference, not-a-task, no-outcome, no-paths, undeclared-field, bad-value, bad-name, no-path, no-match, outside, bad-range, ambiguous-lines, not-text, rule-with-lines, bad-binding, ambiguous-binding, no-binding
 
 ## Diagnostics
 
@@ -275,6 +275,15 @@ warning[version-too-old]: this notebook requires anb 0.12.0 or newer; running an
  = help: run `anb update 0.12.0`, then repeat the check
 ```
 
+### git-failed-reading
+
+```text
+warning[git-failed-reading]: git failed in /home/alice/shop, so this answer was built from every file under it, ignored files included, and names no commit
+ |
+ = note: fatal: .git/index: index file smaller than expected
+ = help: run `git status` in the project to see what git reports; once it succeeds, run the command again
+```
+
 ### skill-differs
 
 ```text
@@ -427,20 +436,20 @@ error[no-repository]: /home/alice/shop is not in a git repository
  = help: put the project in a git repository with `git init`, then run the same setup again; or run setup without `--git-hook`
 ```
 
-### git-unanswered
+### git-failed
 
 ```text
-error[git-unanswered]: migration of .agent-notebook did not start because git could not check whether the files the migration changes are committed
+error[git-failed]: migration of .agent-notebook did not start because git failed, so anb cannot tell whether the files the migration changes are committed
  |
  = note: fatal: .git/index: index file smaller than expected
  = help: run `git status` in the project to see what git reports; once it succeeds, run `anb migrate` again
 ```
 
 ```text
-error[git-unanswered]: setup wrote nothing in /home/alice/shop because git could not give the path of the pre-push hook
+error[git-failed]: git failed in /home/alice/shop, so this command did nothing
  |
- = note: fatal: detected dubious ownership in repository at '/home/alice/shop'
- = help: run `git status` in the project to see what git reports; once it succeeds, run the same setup again
+ = note: fatal: .git/index: index file smaller than expected
+ = help: run `git status` in the project to see what git reports; once it succeeds, run the command again
 ```
 
 ### unfinished-migration
