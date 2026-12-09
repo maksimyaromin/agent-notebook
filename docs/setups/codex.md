@@ -119,7 +119,8 @@ Each change to `.codex/hooks.json` is a changed hook definition, which Codex ski
 <!-- output -->
 ```text
 $ anb setup --remove
-     Removed 2 hook entries from .codex/hooks.json
+     Removed .codex/hooks.json
+             it held only anb's 2 hook entries: SessionStart, PreToolUse
      Removed .agents/skills/anb/
      Removed the agent-notebook block from AGENTS.md
         Kept .agent-notebook/

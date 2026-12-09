@@ -493,19 +493,29 @@ fn drawn(report: &Report, diagnostic: &Diagnostic) -> String {
         } else {
             AnnotationKind::Context
         };
-        elements.push(match source {
-            Some(source) => excerpt(
+        if let Some(source) = source {
+            elements.push(excerpt(
                 source,
                 span,
                 kind,
                 label.as_deref(),
                 shows_line_above(message),
-            ),
-            None => Origin::path(span.file.as_str())
-                .line(span.line)
-                .char_column(span.column)
-                .into(),
-        });
+            ));
+        } else {
+            elements.push(
+                Origin::path(span.file.as_str())
+                    .line(span.line)
+                    .char_column(span.column)
+                    .into(),
+            );
+            if let Some(label) = label {
+                elements.push(
+                    annotate_snippets::Level::NOTE
+                        .message(label.as_str())
+                        .into(),
+                );
+            }
+        }
     }
     if sources.is_empty()
         && let Some(file) = &place.file

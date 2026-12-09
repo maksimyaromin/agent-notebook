@@ -150,7 +150,8 @@ Each harness caps the text of one hook, and each agent's page states its cap wit
 <!-- output -->
 ```text
 $ anb setup --remove
-     Removed 2 hook entries from .claude/settings.json
+     Removed .claude/settings.json
+             it held only anb's 2 hook entries: SessionStart, PreToolUse
      Removed the agent-notebook block from CLAUDE.md
      Removed .claude/skills/anb/
      Removed .github/workflows/agent-notebook.yml

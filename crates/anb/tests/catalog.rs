@@ -267,10 +267,24 @@ fn messages() -> Vec<Message> {
             line: 2,
             required: version("0.12.0"),
             version: version("0.11.4"),
+            command: Some(npm_install("0.12.0")),
+        },
+        Message::CheckedByOlderVersion {
+            file: ".agent-notebook/config.toml".to_owned(),
+            line: 2,
+            required: version("0.12.0"),
+            version: version("0.11.4"),
+            command: None,
         },
         Message::ReadByOlderVersion {
             required: version("0.12.0"),
             version: version("0.11.4"),
+            command: Some(npm_install("0.12.0")),
+        },
+        Message::ReadByOlderVersion {
+            required: version("0.12.0"),
+            version: version("0.11.4"),
+            command: None,
         },
         Message::NoConsent,
         Message::UnknownInstall {
@@ -1055,7 +1069,7 @@ fn replies() -> String {
                     target: None,
                     facts: vec![SetupFact::Setting {
                         key: "claude-config-dir".to_owned(),
-                        value: "\"~/.claude-team\"".to_owned(),
+                        value: "\"~/.claude-shop\"".to_owned(),
                     }],
                 },
                 SetupFile {
@@ -1065,7 +1079,7 @@ fn replies() -> String {
                     facts: Vec::new(),
                 },
                 SetupFile {
-                    file: "~/.claude-team/rules/agent-notebook".to_owned(),
+                    file: "~/.claude-shop/rules/agent-notebook".to_owned(),
                     action: SetupAction::Linked,
                     target: Some("~/.agent-notebook/rules".to_owned()),
                     facts: vec![
@@ -1091,6 +1105,52 @@ fn replies() -> String {
                 }],
             }],
             check: false,
+        },
+        Reply::SetUp {
+            found: Vec::new(),
+            found_nothing: false,
+            files: vec![
+                SetupFile {
+                    file: ".claude/settings.json".to_owned(),
+                    action: SetupAction::Removed,
+                    target: None,
+                    facts: vec![SetupFact::OnlyHookEntries {
+                        events: vec!["SessionStart".to_owned(), "PreToolUse".to_owned()],
+                    }],
+                },
+                SetupFile {
+                    file: ".codex/hooks.json".to_owned(),
+                    action: SetupAction::Removed,
+                    target: None,
+                    facts: vec![SetupFact::OnlyHookEntries {
+                        events: vec!["SessionStart".to_owned()],
+                    }],
+                },
+                SetupFile {
+                    file: ".git/info/exclude".to_owned(),
+                    action: SetupAction::Removed,
+                    target: None,
+                    facts: vec![SetupFact::Line {
+                        line: "/.claude/rules/agent-notebook-local".to_owned(),
+                    }],
+                },
+            ],
+            check: false,
+        },
+        Reply::SetUp {
+            found: Vec::new(),
+            found_nothing: false,
+            files: vec![SetupFile {
+                file: ".claude/rules/agent-notebook".to_owned(),
+                action: SetupAction::Linked,
+                target: Some("../../.agent-notebook/rules".to_owned()),
+                facts: vec![SetupFact::RulesWithoutPaths {
+                    count: 1,
+                    characters: 119,
+                    home: false,
+                }],
+            }],
+            check: true,
         },
         Reply::Moved {
             record: name("decision.emails-are-in-english"),
@@ -1183,6 +1243,7 @@ fn replies() -> String {
 /// A migration of a notebook of 93 records, the global notebook's
 /// migration and its dry run, and a dry run of two records with every
 /// change a field can undergo.
+#[allow(clippy::too_many_lines)]
 fn migrations() -> Vec<Reply> {
     let counted = [
         (Place::Shared, Type::Task, 12),
@@ -1219,6 +1280,28 @@ fn migrations() -> Vec<Reply> {
         removed: vec![".agent-notebook/.lock".to_owned()],
         directories: Vec::new(),
         files: Vec::new(),
+        parts: vec![
+            SetupFile {
+                file: ".claude/settings.json".to_owned(),
+                action: SetupAction::Wrote,
+                target: None,
+                facts: vec![
+                    SetupFact::HookEntries {
+                        events: vec!["SessionStart".to_owned(), "PreToolUse".to_owned()],
+                    },
+                    SetupFact::EarlierEntryReplaced {
+                        command: "anb hook".to_owned(),
+                        events: vec!["SessionStart".to_owned()],
+                    },
+                ],
+            },
+            SetupFile {
+                file: "CLAUDE.md".to_owned(),
+                action: SetupAction::Wrote,
+                target: None,
+                facts: vec![SetupFact::Block, SetupFact::EarlierLineRemoved],
+            },
+        ],
         dry_run: false,
     };
     let dropped = |field: &str, value: &str| FieldChange::Dropped {
@@ -1235,6 +1318,7 @@ fn migrations() -> Vec<Reply> {
         removed: Vec::new(),
         directories: Vec::new(),
         files: Vec::new(),
+        parts: Vec::new(),
         dry_run: false,
     };
     let global_planned = Reply::Migrated {
@@ -1247,6 +1331,7 @@ fn migrations() -> Vec<Reply> {
         removed: Vec::new(),
         directories: Vec::new(),
         files: Vec::new(),
+        parts: Vec::new(),
         dry_run: true,
     };
     let planned = Reply::Migrated {
@@ -1310,6 +1395,28 @@ fn migrations() -> Vec<Reply> {
             FileText {
                 path: ".agent-notebook/.gitignore".to_owned(),
                 text: "local/\n".to_owned(),
+            },
+        ],
+        parts: vec![
+            SetupFile {
+                file: ".codex/hooks.json".to_owned(),
+                action: SetupAction::Wrote,
+                target: None,
+                facts: vec![
+                    SetupFact::HookEntries {
+                        events: vec!["SessionStart".to_owned(), "PreToolUse".to_owned()],
+                    },
+                    SetupFact::EarlierEntryReplaced {
+                        command: "anb hook".to_owned(),
+                        events: vec!["SessionStart".to_owned()],
+                    },
+                ],
+            },
+            SetupFile {
+                file: "AGENTS.md".to_owned(),
+                action: SetupAction::Wrote,
+                target: None,
+                facts: vec![SetupFact::Block, SetupFact::EarlierLineRemoved],
             },
         ],
         dry_run: true,
@@ -1473,7 +1580,13 @@ fn wizard_texts() -> String {
         file("CLAUDE.md", SetupAction::Unchanged, vec![]),
         file(".codex/hooks.json", SetupAction::Removed, vec![]),
     ];
-    let nowhere = setup::found(std::path::Path::new("/nonexistent"));
+    let nowhere = setup::found(&setup::Site {
+        repository: "/nonexistent".into(),
+        notebook: "/nonexistent/.agent-notebook".into(),
+        name: ".agent-notebook".to_owned(),
+        home: None,
+        claude_config_dir: None,
+    });
     let plan = setup::plan(
         &nowhere,
         Options {
@@ -1573,6 +1686,7 @@ fn session_texts() -> String {
             .collect(),
         local: Vec::new(),
         global: Vec::new(),
+        older_format: Vec::new(),
         errors: Some(1),
     };
     let started = Session {
@@ -1580,6 +1694,7 @@ fn session_texts() -> String {
         rules: vec!["Do not ship an order until its payment is confirmed".to_owned()],
         local: Vec::new(),
         global: vec!["Never refund without a receipt".to_owned()],
+        older_format: Vec::new(),
         errors: Some(2),
     };
     let several = Session {
@@ -1594,6 +1709,15 @@ fn session_texts() -> String {
         rules: Vec::new(),
         local: Vec::new(),
         global: Vec::new(),
+        older_format: Vec::new(),
+        errors: Some(1),
+    };
+    let beside_older_global = Session {
+        task: SessionTask::None,
+        rules: vec!["Do not ship an order until its payment is confirmed".to_owned()],
+        local: Vec::new(),
+        global: Vec::new(),
+        older_format: vec!["~/.agent-notebook".to_owned()],
         errors: Some(1),
     };
     let bound =
@@ -1704,7 +1828,17 @@ fn session_texts() -> String {
         catalog::hook_session_start(&many_rules, ".agent-notebook", &missing(0, None), None, 400),
         catalog::hook_first_touch(&one, false, 10_000).lines,
         catalog::hook_first_touch(&touched, true, 400).lines,
+        catalog::hook_session_start(
+            &beside_older_global,
+            ".agent-notebook",
+            &missing(1, None),
+            None,
+            10_000,
+        ),
         vec![catalog::UNREADABLE_NOTEBOOK.to_owned()],
+        vec![catalog::UNKNOWN_HOOK_COMMAND.to_owned()],
+        catalog::older_format_session(".agent-notebook", &Version::new(0, 11, 0)),
+        vec![catalog::OLDER_FORMAT_NOTICE.to_owned()],
         catalog::instruction_block(true),
         catalog::instruction_block(false),
     ]

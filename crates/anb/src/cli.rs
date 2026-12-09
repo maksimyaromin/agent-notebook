@@ -29,7 +29,9 @@ use anb_core::migrate;
 use anb_core::notebook::{Notebook, Place, Query, RecordFile, Reference};
 use anb_core::record::{Entry, Name, Type};
 use anb_core::tree::{MemoryTree, Tree, TreeError};
-use anb_core::write::{self, AuthorSource, Destination, Draft, Opened, Reply, WorkingFiles};
+use anb_core::write::{
+    self, AuthorSource, Destination, Draft, Opened, Reply, SetupFile, WorkingFiles,
+};
 use anb_core::{Storage, StorageError};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use std::cmp::Ordering;
@@ -411,15 +413,53 @@ impl Origin {
     }
 }
 
+/// Whether `error` is a command line of `anb hook` that does not parse,
+/// as opposed to a request for help or the version: the subcommand is the
+/// first word that is neither a global option nor the value of one.
+fn is_hook(error: &clap::Error) -> bool {
+    use clap::error::ErrorKind;
+    if matches!(
+        error.kind(),
+        ErrorKind::DisplayHelp
+            | ErrorKind::DisplayVersion
+            | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand
+    ) {
+        return false;
+    }
+    let mut words = std::env::args_os().skip(1);
+    while let Some(word) = words.next() {
+        match word.to_str() {
+            Some("--json") => {}
+            Some("--notebook") => {
+                words.next();
+            }
+            Some(option) if option.starts_with("--notebook=") => {}
+            subcommand => return subcommand == Some("hook"),
+        }
+    }
+    false
+}
+
 fn notebook_variable() -> Option<std::ffi::OsString> {
     std::env::var_os(NOTEBOOK_ENV).filter(|named| !named.is_empty())
 }
 
 /// The entry point of the command line. A wrong command line exits
-/// with clap's code 2, as a command that cannot run does.
+/// with clap's code 2, as a command that cannot run does, except for
+/// `anb hook`: an agent's harness blocks the session's action on exit 2
+/// from a hook, so a hook entry this anb cannot parse exits 1, which the
+/// harness reports without blocking anything.
 #[must_use]
 pub fn main() -> ExitCode {
-    let cli = Cli::parse();
+    let cli = match Cli::try_parse() {
+        Ok(cli) => cli,
+        Err(error) if is_hook(&error) => {
+            let _ = error.print();
+            eprintln!("{}", catalog::UNKNOWN_HOOK_COMMAND);
+            return ExitCode::FAILURE;
+        }
+        Err(error) => error.exit(),
+    };
     let origin = Origin {
         directory: std::env::current_dir().unwrap_or_default(),
         notebook: cli.notebook,
@@ -679,14 +719,27 @@ fn ensure_writable(config: &Config) -> Result<(), Refusal> {
     config
         .ensure_writable(&update::version())
         .map_err(|mut refusal| {
-            if let Message::VersionTooOld {
-                required, command, ..
-            } = refusal.as_mut()
-            {
-                *command = update::command(required).ok();
-            }
+            name_install_command(refusal.as_mut());
             refusal
         })
+}
+
+/// Fills the `command` of a message about an unmet `min-version`: the one
+/// that installs the required version the way this anb was installed. The
+/// Core leaves it `None` because it knows no package manager.
+fn name_install_command(message: &mut Message) {
+    if let Message::VersionTooOld {
+        required, command, ..
+    }
+    | Message::CheckedByOlderVersion {
+        required, command, ..
+    }
+    | Message::ReadByOlderVersion {
+        required, command, ..
+    } = message
+    {
+        *command = update::command(required).ok();
+    }
 }
 
 /// The notebook's `min-version` when this anb does not meet it.
@@ -710,12 +763,18 @@ fn warn_reader(config: &Config, json: bool) {
         return;
     }
     let Some(Requirement {
-        required, version, ..
+        required,
+        version,
+        command,
     }) = requirement(config)
     else {
         return;
     };
-    let message = Message::ReadByOlderVersion { required, version };
+    let message = Message::ReadByOlderVersion {
+        required,
+        version,
+        command,
+    };
     let _ = report::diagnostic(&message, styled(&stderr), &mut stderr.lock());
 }
 
@@ -1308,12 +1367,31 @@ fn run_migrate(start: &Origin, args: &MigrateArgs, json: bool) -> Result<ExitCod
         })
         .map_err(unreadable)
     };
-    if args.dry_run {
-        let planned = plan(&storage, personal.as_ref())?;
-        return print_replies(
-            &[planned.reply(&location.name, &personal_name, copy_name, true)],
+    // A refusal of the installed parts follows the reply of the records,
+    // which a real run has written by then.
+    let reply = |planned: &migrate::Plan, parts: Result<Vec<SetupFile>, Refusal>| {
+        let (parts, refusal) = match parts {
+            Ok(parts) => (parts, None),
+            Err(refusal) => (Vec::new(), Some(refusal)),
+        };
+        let printed = print_replies(
+            &[planned.reply(
+                &location.name,
+                &personal_name,
+                copy_name,
+                parts,
+                args.dry_run,
+            )],
             json,
         );
+        match refusal {
+            Some(refusal) => Err(refusal),
+            None => printed,
+        }
+    };
+    if args.dry_run {
+        let planned = plan(&storage, personal.as_ref())?;
+        return reply(&planned, installed_parts(&location, args.global, true));
     }
     let begun = migrate::begun(&storage).map_err(unreadable)?;
     if !begun {
@@ -1338,14 +1416,7 @@ fn run_migrate(start: &Origin, args: &MigrateArgs, json: bool) -> Result<ExitCod
     )
     .map_err(|error| unwritable(&location.root, error))?;
     remove_directories(&location.directory, store.as_deref(), &planned);
-    print_replies(
-        &[planned.reply(&location.name, &personal_name, copy_name, false)],
-        json,
-    )?;
-    if args.global {
-        return Ok(ExitCode::SUCCESS);
-    }
-    rewrite_installed(location, json)
+    reply(&planned, installed_parts(&location, args.global, false))
 }
 
 /// Refuses a migration of a notebook that requires a newer anb, that is
@@ -1377,23 +1448,29 @@ fn ensure_migratable(storage: &FsStorage, location: &NotebookDir) -> Result<(), 
     }))
 }
 
-/// Rewrites the parts 0.10 installed into the repository of the migrated
-/// notebook at `location`, as `anb setup` writes them.
-fn rewrite_installed(location: NotebookDir, json: bool) -> Result<ExitCode, Refusal> {
+/// The parts 0.10 installed into the repository of the notebook at
+/// `location`, rewritten as `anb setup` writes them; with `dry_run`
+/// written nowhere. The global notebook stands in no repository, so it
+/// has none.
+fn installed_parts(
+    location: &NotebookDir,
+    global: bool,
+    dry_run: bool,
+) -> Result<Vec<SetupFile>, Refusal> {
+    if global {
+        return Ok(Vec::new());
+    }
     let home = std::env::var_os("HOME")
         .filter(|home| !home.is_empty())
         .map(PathBuf::from);
     let site = setup::Site {
-        repository: location.root,
-        notebook: location.directory,
-        name: location.name,
+        repository: location.root.clone(),
+        notebook: location.directory.clone(),
+        name: location.name.clone(),
         claude_config_dir: home.as_deref().map(setup::ConfigDir::recorded),
         home,
     };
-    match setup::migration(&site)? {
-        Some(reply) => print_replies(&[reply], json),
-        None => Ok(ExitCode::SUCCESS),
-    }
+    setup::migration(&site, dry_run)
 }
 
 fn run_setup(start: &Origin, args: &SetupArgs, json: bool) -> Result<ExitCode, Refusal> {
@@ -1434,12 +1511,12 @@ fn run_setup(start: &Origin, args: &SetupArgs, json: bool) -> Result<ExitCode, R
         claude_config_dir: home.as_deref().map(setup::ConfigDir::recorded),
         home,
     };
-    gate_setup(&site, args.instead.check, json)?;
+    gate_setup(&site)?;
     if args.instead.remove {
         let reply = setup::removal(&site, options.agents.as_deref())?.write()?;
         return print_replies(&[reply], json);
     }
-    let found = setup::found(&site.repository);
+    let found = setup::found(&site);
     let plan = if args.names_nothing() && !json && on_a_terminal() {
         match wizard::ask(&found, &site, &mut Cliclack::new(styled(&io::stderr())))? {
             Some(plan) => plan,
@@ -1476,9 +1553,10 @@ fn run_setup(start: &Origin, args: &SetupArgs, json: bool) -> Result<ExitCode, R
     })
 }
 
-/// Refuses a setup of a notebook that requires a newer anb, and warns
-/// before `--check`, which writes nothing.
-fn gate_setup(site: &setup::Site, check: bool, json: bool) -> Result<(), Refusal> {
+/// Refuses a setup of a notebook that requires a newer anb, its `--check`
+/// as well: the check lists what setup would write, and setup writes
+/// nothing there.
+fn gate_setup(site: &setup::Site) -> Result<(), Refusal> {
     if !site.notebook.is_dir() {
         return Ok(());
     }
@@ -1489,12 +1567,7 @@ fn gate_setup(site: &setup::Site, check: bool, json: bool) -> Result<(), Refusal
         &site.name,
         false,
     );
-    if check {
-        warn_reader(&config, json);
-        Ok(())
-    } else {
-        ensure_writable(&config)
-    }
+    ensure_writable(&config)
 }
 
 /// Whether a person sits at this run: the wizard reads standard input and
@@ -1741,13 +1814,14 @@ fn context_of(
         let person = author().ok().map(|(person, _)| person);
         let session = context::session(
             &notebook,
-            global.as_ref(),
+            global.notebook(),
             tree,
             &current,
             person.as_deref(),
             &config,
         )
         .map_err(tree_unreadable)?;
+        let session = global.named_in(session);
         let text = catalog::session_start(&session, &location.name, requirement(&config).as_ref());
         report::context(&text, &session, json, &mut stdout)
     } else {
@@ -1773,7 +1847,9 @@ fn context_of(
 
 /// `anb hook`: the text the event on standard input brings, in the reply
 /// its harness reads. It prints nothing when there is nothing to deliver
-/// and always exits 0, so a hook never stops the session it runs in.
+/// and exits 0 once its arguments parse, so a hook never stops the session
+/// it runs in. In a notebook of format 1 it tells the session so at its
+/// start, and nothing else.
 ///
 /// The notebook's `delivery.deadline-ms` bounds the work from the start of
 /// the hook to its reply. Until that setting is read, the bound is its
@@ -1813,9 +1889,24 @@ fn run_hook(start: &Origin, args: &HookArgs) -> ExitCode {
     let opened = within(opening.saturating_sub(begun.elapsed()), move || {
         HookNotebook::open(origin)
     });
-    let Some(Some(notebook)) = opened else {
-        git::wait_for_calls();
-        return ExitCode::SUCCESS;
+    let notebook = match opened {
+        Some(Ok(notebook)) => notebook,
+        Some(Err(Unopened::OlderFormat { directory }))
+            if matches!(event.moment, Moment::SessionStart { .. }) =>
+        {
+            git::wait_for_calls();
+            let text = catalog::older_format_session(&directory, &update::version()).join("\n");
+            let _ = write!(
+                io::stdout(),
+                "{}",
+                harness.reply(&event.moment, &text, Some(catalog::OLDER_FORMAT_NOTICE))
+            );
+            return ExitCode::SUCCESS;
+        }
+        _ => {
+            git::wait_for_calls();
+            return ExitCode::SUCCESS;
+        }
     };
     let end = begun + milliseconds(notebook.config.delivery.deadline_ms);
     git::end_by(end);
@@ -1896,14 +1987,26 @@ struct HookNotebook {
     config: Config,
 }
 
+/// Why a hook reads no notebook.
+enum Unopened {
+    /// The project has none, or it cannot be opened.
+    None,
+    /// The notebook at `directory`, from the repository root, is format 1.
+    OlderFormat { directory: String },
+}
+
 impl HookNotebook {
-    /// The notebook of the project `origin` runs in; `None` where there is
-    /// none, or it is of format 1.
-    fn open(origin: Origin) -> Option<Self> {
-        let location = find_notebook(&origin, false).ok()?;
+    /// The notebook of the project `origin` runs in.
+    fn open(origin: Origin) -> Result<Self, Unopened> {
+        let location = find_notebook(&origin, false).map_err(|_| Unopened::None)?;
         let tree = WorkingTree::open(location.root.clone());
-        let (storage, config) = open(&location, &tree).ok()?;
-        Some(HookNotebook {
+        let (storage, config) = open(&location, &tree).map_err(|refusal| match *refusal {
+            Message::OlderFormat => Unopened::OlderFormat {
+                directory: location.name.clone(),
+            },
+            _ => Unopened::None,
+        })?;
+        Ok(HookNotebook {
             origin,
             location,
             tree,
@@ -1998,13 +2101,14 @@ impl Hook<'_> {
         let person = author().ok().map(|(person, _)| person);
         let facts = context::session(
             self.notebook,
-            global.as_ref(),
+            global.notebook(),
             self.tree,
             &current,
             person.as_deref(),
             self.config,
         )
         .map_err(|_| ReadFailed)?;
+        let facts = global.named_in(facts);
         let listed = self.listed_rules();
         let kept = |listed: bool, titles: Vec<String>| if listed { titles } else { Vec::new() };
         let facts = Session {
@@ -2165,21 +2269,48 @@ struct Listed {
     missing: catalog::MissingLinks,
 }
 
-/// The global notebook, when it exists, is not the project's own and is
-/// written in format 2 or later. A global notebook of format 1 is left out
-/// until it is migrated.
-fn global_notebook(start: &Origin, project: &NotebookDir) -> Result<Option<Notebook>, Refusal> {
+/// The global notebook beside a project's.
+enum GlobalNotebook {
+    /// There is none, or it is the project's own.
+    None,
+    Read(Notebook),
+    /// It is still format 1, so none of its records is read; the place
+    /// is how a text names it.
+    OlderFormat(String),
+}
+
+impl GlobalNotebook {
+    fn notebook(&self) -> Option<&Notebook> {
+        match self {
+            GlobalNotebook::Read(notebook) => Some(notebook),
+            GlobalNotebook::None | GlobalNotebook::OlderFormat(_) => None,
+        }
+    }
+
+    /// The facts of a session beside this global notebook.
+    fn named_in(&self, session: Session) -> Session {
+        match self {
+            GlobalNotebook::OlderFormat(place) => Session {
+                older_format: vec![place.clone()],
+                ..session
+            },
+            GlobalNotebook::None | GlobalNotebook::Read(_) => session,
+        }
+    }
+}
+
+fn global_notebook(start: &Origin, project: &NotebookDir) -> Result<GlobalNotebook, Refusal> {
     let Ok(global) = find_notebook(start, true) else {
-        return Ok(None);
+        return Ok(GlobalNotebook::None);
     };
     if same_directory(&global.directory, &project.directory) {
-        return Ok(None);
+        return Ok(GlobalNotebook::None);
     }
     let storage = FsStorage::new(global.directory.clone());
     if settings::format(&storage).is_none_or(|format| format < i64::from(FORMAT)) {
-        return Ok(None);
+        return Ok(GlobalNotebook::OlderFormat(global.name));
     }
-    read_notebook(&storage, &global).map(Some)
+    read_notebook(&storage, &global).map(GlobalNotebook::Read)
 }
 
 /// `path`, given from the working directory `directory` or absolute, as a
@@ -2391,6 +2522,10 @@ fn checked(
     }
     let diagnosis = check::diagnose(&notebook, tree, history, &config).map_err(tree_unreadable)?;
     let diagnostics = check::required_version(&config, &update::version())
+        .map(|mut message| {
+            name_install_command(&mut message);
+            message
+        })
         .into_iter()
         .chain(diagnosis.messages)
         .filter_map(|message| {

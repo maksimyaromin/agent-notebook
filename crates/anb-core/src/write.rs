@@ -140,6 +140,9 @@ pub enum Reply {
         directories: Vec<String>,
         /// The files other than records and the settings that it writes.
         files: Vec<crate::migrate::FileText>,
+        /// anb's parts installed in the repository that the migration
+        /// rewrites as `anb setup` writes them, one row for each file.
+        parts: Vec<SetupFile>,
         dry_run: bool,
     },
 }
@@ -176,6 +179,17 @@ pub enum SetupAction {
 pub enum SetupFact {
     /// anb's hook entries, one for each event.
     HookEntries { events: Vec<String> },
+    /// A hook file removed whole: anb's entries, one for each event, were
+    /// all it held.
+    OnlyHookEntries { events: Vec<String> },
+    /// The hook entries were written in place of an earlier release's
+    /// entry, which ran `command` on `events`.
+    EarlierEntryReplaced {
+        command: String,
+        events: Vec<String>,
+    },
+    /// The line 0.10 wrote into this instruction file was taken out.
+    EarlierLineRemoved,
     /// The instruction block.
     Block,
     /// The file stays as it is: it imports `file`, which holds the block.

@@ -20,27 +20,27 @@ use anb_core::write::{
 use clap::{Arg, CommandFactory as _};
 use std::fmt::Write as _;
 
-const DECISION: &str = "decision.git-never-asks-for-a-password";
-const DECISION_FILE: &str = ".agent-notebook/decisions/decision.git-never-asks-for-a-password.md";
-const TASK: &str = "task.check-asks-git-for-renames";
-const TASK_FILE: &str = ".agent-notebook/tasks/task.check-asks-git-for-renames.md";
-const BINDING: &str = "crates/anb/src/git.rs#L216-L222";
-const CHECKSUM: &str = "0435a486e20de888";
+const DECISION: &str = "decision.a-charge-is-never-retried";
+const DECISION_FILE: &str = ".agent-notebook/decisions/decision.a-charge-is-never-retried.md";
+const TASK: &str = "task.handle-timeouts-of-the-payment-provider";
+const TASK_FILE: &str = ".agent-notebook/tasks/task.handle-timeouts-of-the-payment-provider.md";
+const BINDING: &str = "src/gateway.js#L3-L9";
+const CHECKSUM: &str = "087cabf57a444494";
 const AUTHOR: &str = "Ada";
 const DATE: &str = "2026-12-03";
 
 /// The decision the examples read, show and check.
 const DECISION_TEXT: &str = "---
-title: git never asks for a password
+title: A charge is never retried
 author: Ada
 agent: claude-code
 created: 2026-12-03
-task: task.check-asks-git-for-renames
+task: task.handle-timeouts-of-the-payment-provider
 paths:
-  - path: crates/anb/src/git.rs#L216-L222
-    checksum: 0435a486e20de888
+  - path: src/gateway.js#L3-L9
+    checksum: 087cabf57a444494
 ---
-anb runs every git command with `GIT_TERMINAL_PROMPT=0`, so a command that would ask for a password fails at once instead of waiting for an answer.
+`charge` sends each charge to the payment provider once and returns its answer, declined or not. A charge sent again after a timeout can take the customer's money twice, so `chargeStatus` asks the provider what became of it instead.
 ";
 
 /// The text of `references/commands.md`.
@@ -155,7 +155,7 @@ fn reply(command: &str) -> Option<String> {
         "setup" => ("anb setup --yes", replied(&set_up())),
         "check" => ("anb check", checked()),
         "add" => (
-            "anb add decision \"git never asks for a password\" --path crates/anb/src/git.rs#L216-L222",
+            "anb add decision \"A charge is never retried\" --path src/gateway.js#L3-L9",
             replied(&Reply::Added {
                 record: name(DECISION),
                 record_type: Type::Decision,
@@ -168,50 +168,50 @@ fn reply(command: &str) -> Option<String> {
             }),
         ),
         "bind" => (
-            "anb bind decision.git-never-asks-for-a-password crates/anb/src/git.rs#L216-L222",
+            "anb bind decision.a-charge-is-never-retried src/gateway.js#L3-L9",
             replied(&Reply::Bound {
                 record: name(DECISION),
                 binding: decision_binding(),
                 replaced: Some(Replaced::Checksum(
-                    "9b1a52c0de5d7e20".parse().expect("an example checksum"),
+                    "1c97f4f4f9b3c5b9".parse().expect("an example checksum"),
                 )),
             }),
         ),
-        "show" => ("anb show decision.git-never-asks-for-a-password", shown()),
-        "list" => ("anb list decisions git", listed()),
+        "show" => ("anb show decision.a-charge-is-never-retried", shown()),
+        "list" => ("anb list decisions charge", listed()),
         "start" => (
-            "anb start check renames",
+            "anb start handle timeouts",
             replied(&Reply::Started {
                 record: name(TASK),
                 file: TASK_FILE.to_owned(),
                 assignee: Some(AUTHOR.to_owned()),
-                branch: Some("feat/check-renames".to_owned()),
+                branch: Some("feat/provider-timeouts".to_owned()),
                 branch_written: true,
                 next_step: Some(NextStep {
                     position: 2,
                     count: 3,
-                    text: "name the commit of a rename".to_owned(),
+                    text: "look up the charge status after a timeout".to_owned(),
                 }),
             }),
         ),
         "log" => (
-            "anb log \"git log --follow finds the rename; the check names its commit.\"",
+            "anb log \"The provider completed the charge after the request timed out. A status lookup found it.\"",
             replied(&Reply::Logged {
                 record: name(TASK),
                 entry: Entry {
                     date: DATE.to_owned(),
                     author: AUTHOR.to_owned(),
                     agent: Some("claude-code".to_owned()),
-                    text: "git log --follow finds the rename; the check names its commit."
+                    text: "The provider completed the charge after the request timed out. A status lookup found it."
                         .to_owned(),
                 },
             }),
         ),
         "close" => (
-            "anb close --outcome \"Done: check names the commit of every rename.\"",
+            "anb close --outcome \"Done: a timeout triggers a status lookup. The charge is never sent again.\"",
             replied(&Reply::Closed {
                 record: name(TASK),
-                file: ".agent-notebook/archive/tasks/task.check-asks-git-for-renames.md".to_owned(),
+                file: ".agent-notebook/archive/tasks/task.handle-timeouts-of-the-payment-provider.md".to_owned(),
                 kept: vec![name(DECISION)],
                 archived: Vec::new(),
                 files: None,
@@ -227,26 +227,26 @@ fn reply(command: &str) -> Option<String> {
             }),
         ),
         "archive" => (
-            "anb archive note.git-version-floor",
+            "anb archive note.provider-status-codes",
             replied(&Reply::Archived {
-                record: name("note.git-version-floor"),
-                file: ".agent-notebook/archive/notes/note.git-version-floor.md".to_owned(),
+                record: name("note.provider-status-codes"),
+                file: ".agent-notebook/archive/notes/note.provider-status-codes.md".to_owned(),
                 referrers: Vec::new(),
             }),
         ),
         "restore" => (
-            "anb restore note.git-version-floor",
+            "anb restore note.provider-status-codes",
             replied(&Reply::Restored {
-                record: name("note.git-version-floor"),
-                file: ".agent-notebook/notes/note.git-version-floor.md".to_owned(),
+                record: name("note.provider-status-codes"),
+                file: ".agent-notebook/notes/note.provider-status-codes.md".to_owned(),
             }),
         ),
         "move" => (
-            "anb move note.git-version-floor --shared",
+            "anb move note.provider-status-codes --shared",
             replied(&Reply::Moved {
-                record: name("note.git-version-floor"),
-                from: ".agent-notebook/local/notes/note.git-version-floor.md".to_owned(),
-                to: ".agent-notebook/notes/note.git-version-floor.md".to_owned(),
+                record: name("note.provider-status-codes"),
+                from: ".agent-notebook/local/notes/note.provider-status-codes.md".to_owned(),
+                to: ".agent-notebook/notes/note.provider-status-codes.md".to_owned(),
                 git: GitChange::NewFile,
             }),
         ),
@@ -290,7 +290,7 @@ fn checked() -> String {
             column: 11,
             length: BINDING.len(),
         },
-        path: "crates/anb/src/git.rs".to_owned(),
+        path: "src/gateway.js".to_owned(),
         renamed: None,
         changes: Some(Changes {
             since: "3b12d9b".to_owned(),
@@ -298,7 +298,7 @@ fn checked() -> String {
                 id: "4be1a07".to_owned(),
                 author: AUTHOR.to_owned(),
                 date: "2026-12-09".to_owned(),
-                subject: "let git ask for a password at a terminal".to_owned(),
+                subject: "feat: retry a charge with a request key".to_owned(),
             }],
             count: 1,
         }),
@@ -343,12 +343,12 @@ fn shown() -> String {
 fn listed() -> String {
     let storage = MemoryStorage::from_files([
         (
-            "decisions/decision.git-never-asks-for-a-password.md",
+            "decisions/decision.a-charge-is-never-retried.md",
             DECISION_TEXT,
         ),
         (
-            "decisions/decision.git-renames-at-fifty-percent.md",
-            "---\ntitle: git counts a file as renamed at fifty percent similarity\nauthor: Ada\ncreated: 2026-12-02\n---\n",
+            "decisions/decision.a-charge-status-is-never-cached.md",
+            "---\ntitle: A charge status is never cached\nauthor: Ada\ncreated: 2026-12-02\n---\n",
         ),
     ]);
     let Ok(notebook) = Notebook::load(&storage, ".agent-notebook") else {
@@ -357,7 +357,7 @@ fn listed() -> String {
     let selected = notebook.select(&Query {
         places: vec![Place::Shared, Place::Local],
         record_type: Some(Type::Decision),
-        text: vec!["git".to_owned()],
+        text: vec!["charge".to_owned()],
         tag: None,
         author: None,
         assignee: None,
@@ -374,24 +374,25 @@ fn session_start() -> String {
     let session = Session {
         task: SessionTask::One(Box::new(Task {
             name: name(TASK),
-            title: "check names the commit that renamed a bound file".to_owned(),
+            title: "Handle timeouts of the payment provider".to_owned(),
             file: TASK_FILE.to_owned(),
             assignee: None,
             next_step: Some(NextStep {
                 position: 2,
                 count: 3,
-                text: "name the commit of a rename".to_owned(),
+                text: "look up the charge status after a timeout".to_owned(),
             }),
             log: vec![Entry {
                 date: DATE.to_owned(),
                 author: AUTHOR.to_owned(),
                 agent: Some("claude-code".to_owned()),
-                text: "git log --follow finds the rename; the check names its commit.".to_owned(),
+                text: "The provider completed the charge after the request timed out. A status lookup found it.".to_owned(),
             }],
         })),
-        rules: vec!["Never ship an order before it is paid".to_owned()],
+        rules: vec!["Parcel weights include the packaging".to_owned()],
         local: Vec::new(),
         global: Vec::new(),
+        older_format: Vec::new(),
         errors: Some(1),
     };
     let mut text = catalog::session_start(&session, ".agent-notebook", None).join("\n");
@@ -404,11 +405,12 @@ fn migrated() -> String {
         notebook: ".agent-notebook".to_owned(),
         copy: None,
         records: vec![Rewrite {
-            record: name("decision.ship-only-paid-orders"),
+            record: name("decision.parcel-weights-include-the-packaging"),
             record_type: Type::Rule,
             place: Place::Shared,
-            from: ".agent-notebook/decisions/decision.ship-only-paid-orders.md".to_owned(),
-            to: ".agent-notebook/rules/decision.ship-only-paid-orders.md".to_owned(),
+            from: ".agent-notebook/decisions/decision.parcel-weights-include-the-packaging.md"
+                .to_owned(),
+            to: ".agent-notebook/rules/decision.parcel-weights-include-the-packaging.md".to_owned(),
             changes: vec![FieldChange::Dropped {
                 field: "kind".to_owned(),
                 value: "rule".to_owned(),
@@ -420,6 +422,7 @@ fn migrated() -> String {
         removed: Vec::new(),
         directories: Vec::new(),
         files: Vec::new(),
+        parts: Vec::new(),
         dry_run: false,
     })
 }

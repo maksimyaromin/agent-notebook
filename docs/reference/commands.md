@@ -71,15 +71,15 @@ One reply:
 ```text
 $ anb check
 error[modified]: the bound lines have changed
- --> .agent-notebook/decisions/decision.git-never-asks-for-a-password.md:8:11
+ --> .agent-notebook/decisions/decision.a-charge-is-never-retried.md:8:11
   |
 7 | paths:
-8 |   - path: crates/anb/src/git.rs#L216-L222
-  |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ no lines in the repository have this checksum
+8 |   - path: src/gateway.js#L3-L9
+  |           ^^^^^^^^^^^^^^^^^^^^ no lines in the repository have this checksum
   |
-  = note: crates/anb/src/git.rs changed in 1 commit since the decision was written: 4be1a07 (Ada, 2026-12-09) let git ask for a password at a terminal
-  = help: `git diff 3b12d9b HEAD -- crates/anb/src/git.rs` shows the change
-  = help: if the decision still holds, run `anb bind decision.git-never-asks-for-a-password 'crates/anb/src/git.rs#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
+  = note: src/gateway.js changed in 1 commit since the decision was written: 4be1a07 (Ada, 2026-12-09) feat: retry a charge with a request key
+  = help: `git diff 3b12d9b HEAD -- src/gateway.js` shows the change
+  = help: if the decision still holds, run `anb bind decision.a-charge-is-never-retried 'src/gateway.js#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
 
      Summary 12 records, 9 bindings: 1 error, 0 warnings
 ```
@@ -114,13 +114,13 @@ anb add [OPTIONS] <TYPE> <TITLE>
 One reply:
 
 ```text
-$ anb add decision "git never asks for a password" --path crates/anb/src/git.rs#L216-L222
-       Added decision.git-never-asks-for-a-password
-             .agent-notebook/decisions/decision.git-never-asks-for-a-password.md
+$ anb add decision "A charge is never retried" --path src/gateway.js#L3-L9
+       Added decision.a-charge-is-never-retried
+             .agent-notebook/decisions/decision.a-charge-is-never-retried.md
              author: Ada (git user.name)
-             task: task.check-asks-git-for-renames
-       Bound crates/anb/src/git.rs#L216-L222
-             checksum: 0435a486e20de888
+             task: task.handle-timeouts-of-the-payment-provider
+       Bound src/gateway.js#L3-L9
+             checksum: 087cabf57a444494
 ```
 
 ## anb bind
@@ -142,11 +142,11 @@ anb bind [OPTIONS] <RECORD> [BINDING]...
 One reply:
 
 ```text
-$ anb bind decision.git-never-asks-for-a-password crates/anb/src/git.rs#L216-L222
-       Bound decision.git-never-asks-for-a-password
-             path: crates/anb/src/git.rs#L216-L222
-             checksum: 0435a486e20de888
-             replaces checksum: 9b1a52c0de5d7e20
+$ anb bind decision.a-charge-is-never-retried src/gateway.js#L3-L9
+       Bound decision.a-charge-is-never-retried
+             path: src/gateway.js#L3-L9
+             checksum: 087cabf57a444494
+             replaces checksum: 1c97f4f4f9b3c5b9
 ```
 
 ## anb show
@@ -165,23 +165,23 @@ anb show [OPTIONS] <NAME>
 One reply:
 
 ```text
-$ anb show decision.git-never-asks-for-a-password
-decision.git-never-asks-for-a-password
+$ anb show decision.a-charge-is-never-retried
+decision.a-charge-is-never-retried
   type: decision
-  file: .agent-notebook/decisions/decision.git-never-asks-for-a-password.md
-  bound to: crates/anb/src/git.rs#L216-L222
+  file: .agent-notebook/decisions/decision.a-charge-is-never-retried.md
+  bound to: src/gateway.js#L3-L9
 
 ---
-title: git never asks for a password
+title: A charge is never retried
 author: Ada
 agent: claude-code
 created: 2026-12-03
-task: task.check-asks-git-for-renames
+task: task.handle-timeouts-of-the-payment-provider
 paths:
-  - path: crates/anb/src/git.rs#L216-L222
-    checksum: 0435a486e20de888
+  - path: src/gateway.js#L3-L9
+    checksum: 087cabf57a444494
 ---
-anb runs every git command with `GIT_TERMINAL_PROMPT=0`, so a command that would ask for a password fails at once instead of waiting for an answer.
+`charge` sends each charge to the payment provider once and returns its answer, declined or not. A charge sent again after a timeout can take the customer's money twice, so `chargeStatus` asks the provider what became of it instead.
 ```
 
 ## anb list
@@ -209,9 +209,9 @@ anb list [OPTIONS] [TEXT]...
 One reply:
 
 ```text
-$ anb list decisions git
-decision.git-never-asks-for-a-password  git never asks for a password
-decision.git-renames-at-fifty-percent  git counts a file as renamed at fifty percent similarity
+$ anb list decisions charge
+decision.a-charge-is-never-retried  A charge is never retried
+decision.a-charge-status-is-never-cached  A charge status is never cached
 2 decisions
 ```
 
@@ -231,12 +231,12 @@ anb start [OPTIONS] <TASK>...
 One reply:
 
 ```text
-$ anb start check renames
-     Started task.check-asks-git-for-renames
-             .agent-notebook/tasks/task.check-asks-git-for-renames.md
+$ anb start handle timeouts
+     Started task.handle-timeouts-of-the-payment-provider
+             .agent-notebook/tasks/task.handle-timeouts-of-the-payment-provider.md
              assignee: Ada
-             branch: feat/check-renames, written to the task
-             next step (2 of 3): name the commit of a rename
+             branch: feat/provider-timeouts, written to the task
+             next step (2 of 3): look up the charge status after a timeout
 ```
 
 ## anb log
@@ -256,9 +256,9 @@ anb log [OPTIONS] <TEXT>
 One reply:
 
 ```text
-$ anb log "git log --follow finds the rename; the check names its commit."
-      Logged task.check-asks-git-for-renames
-             2026-12-03 Ada/claude-code: git log --follow finds the rename; the check names its commit.
+$ anb log "The provider completed the charge after the request timed out. A status lookup found it."
+      Logged task.handle-timeouts-of-the-payment-provider
+             2026-12-03 Ada/claude-code: The provider completed the charge after the request timed out. A status lookup found it.
 ```
 
 ## anb close
@@ -280,10 +280,10 @@ anb close [OPTIONS] [TASK]
 One reply:
 
 ```text
-$ anb close --outcome "Done: check names the commit of every rename."
-      Closed task.check-asks-git-for-renames
-             .agent-notebook/archive/tasks/task.check-asks-git-for-renames.md
-        Kept decision.git-never-asks-for-a-password
+$ anb close --outcome "Done: a timeout triggers a status lookup. The charge is never sent again."
+      Closed task.handle-timeouts-of-the-payment-provider
+             .agent-notebook/archive/tasks/task.handle-timeouts-of-the-payment-provider.md
+        Kept decision.a-charge-is-never-retried
              it names this task and stays in the working set
 ```
 
@@ -303,9 +303,9 @@ anb archive [OPTIONS] <NAME>...
 One reply:
 
 ```text
-$ anb archive note.git-version-floor
-    Archived note.git-version-floor
-             .agent-notebook/archive/notes/note.git-version-floor.md
+$ anb archive note.provider-status-codes
+    Archived note.provider-status-codes
+             .agent-notebook/archive/notes/note.provider-status-codes.md
 ```
 
 ## anb restore
@@ -324,9 +324,9 @@ anb restore [OPTIONS] <NAME>...
 One reply:
 
 ```text
-$ anb restore note.git-version-floor
-    Restored note.git-version-floor
-             .agent-notebook/notes/note.git-version-floor.md
+$ anb restore note.provider-status-codes
+    Restored note.provider-status-codes
+             .agent-notebook/notes/note.provider-status-codes.md
 ```
 
 ## anb move
@@ -347,10 +347,10 @@ anb move [OPTIONS] <--shared|--local|--global> <NAME>...
 One reply:
 
 ```text
-$ anb move note.git-version-floor --shared
-       Moved note.git-version-floor
-             from: .agent-notebook/local/notes/note.git-version-floor.md
-             to: .agent-notebook/notes/note.git-version-floor.md
+$ anb move note.provider-status-codes --shared
+       Moved note.provider-status-codes
+             from: .agent-notebook/local/notes/note.provider-status-codes.md
+             to: .agent-notebook/notes/note.provider-status-codes.md
              git: a new file; it reaches the team when it is committed
 ```
 
@@ -372,14 +372,14 @@ One reply:
 
 ```text
 $ anb context
-agent-notebook: the current task is task.check-asks-git-for-renames
-  Title: check names the commit that renamed a bound file
-  Next step (2 of 3): name the commit of a rename
-  Last log entry (2026-12-03, Ada/claude-code): git log --follow finds the rename; the check names its commit.
-  File: .agent-notebook/tasks/task.check-asks-git-for-renames.md
+agent-notebook: the current task is task.handle-timeouts-of-the-payment-provider
+  Title: Handle timeouts of the payment provider
+  Next step (2 of 3): look up the charge status after a timeout
+  Last log entry (2026-12-03, Ada/claude-code): The provider completed the charge after the request timed out. A status lookup found it.
+  File: .agent-notebook/tasks/task.handle-timeouts-of-the-payment-provider.md
 
 Rules of this repository (1). Each is a file in .agent-notebook/rules/ that gives its reason.
-  Never ship an order before it is paid
+  Parcel weights include the packaging
 
 Check: 1 error. Run `anb check`.
 ```

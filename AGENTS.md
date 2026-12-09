@@ -11,7 +11,7 @@ This file is for whoever changes that code, human or agent, and follows the [AGE
 pnpm install && pnpm docs:check # the docs job: the site builds, every page reachable, every link resolves
 ```
 
-`rust-toolchain.toml` pins the Rust toolchain and `.nvmrc` the Node version; rustup and pnpm pick them up. Two committed trees are renderings of the binary and the gate fails when they drift: `anb skill .agents/skills/anb` regenerates the skill, `./scripts/docs-reference.sh` the two reference pages under `docs/reference/`.
+`rust-toolchain.toml` pins the Rust toolchain and `.nvmrc` the Node version; rustup and pnpm pick them up. Two committed trees are renderings of the binary and the gate fails when they drift: `anb skill .agents/skills/anb` regenerates the skill, and `./scripts/docs-reference.sh` renders the two lookup pages and every output block of a page that names a fixture.
 
 ## The notebook
 

@@ -73,6 +73,7 @@ $ anb add task "Show the shipping fee on the receipt" --field priority=p1
 $ anb add task "Accept gift cards" --field priority=urgent
 error[bad-value]: priority cannot be "urgent"
 --> .agent-notebook/tasks/task.accept-gift-cards.md:5:11
+ = note: expected one of p0, p1, p2 and 1 more
  = help: use one of these values, or add this one to the values of [fields.priority] in .agent-notebook/config.toml
 $ anb add task "Accept gift cards" --field priority=p2
        Added task.accept-gift-cards
@@ -198,7 +199,7 @@ agent-notebook: 1 record matches this message
   decision.the-receipt-prints-the-fee-on-its-own-line: The receipt prints the fee on its own line
 `anb show <name>` prints a record.
 $ anb context --json
-{"task":{"current":"one","name":"task.show-the-shipping-fee-on-the-receipt","title":"Show the shipping fee on the receipt","file":".agent-notebook/tasks/task.show-the-shipping-fee-on-the-receipt.md","assignee":null,"next_step":null,"log":[{"date":"2026-12-01","author":"Alice Baker","agent":null,"text":"The fee line is under the total."},{"date":"2026-12-01","author":"Alice Baker","agent":null,"text":"The total line reads Total with shipping."}]},"rules":[],"local":[],"global":[],"errors":0}
+{"task":{"current":"one","name":"task.show-the-shipping-fee-on-the-receipt","title":"Show the shipping fee on the receipt","file":".agent-notebook/tasks/task.show-the-shipping-fee-on-the-receipt.md","assignee":null,"next_step":null,"log":[{"date":"2026-12-01","author":"Alice Baker","agent":null,"text":"The fee line is under the total."},{"date":"2026-12-01","author":"Alice Baker","agent":null,"text":"The total line reads Total with shipping."}]},"rules":[],"local":[],"global":[],"older_format":[],"errors":0}
 ```
 
 A hook of any harness that can run a command and pass its output to the agent is one line, `anb context`; the two other forms take the path the agent is about to change and the message the person sent. `anb list` and `anb show` read the records:

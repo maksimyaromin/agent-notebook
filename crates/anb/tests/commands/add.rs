@@ -419,6 +419,28 @@ mod a_declared_field {
     }
 
     #[test]
+    fn with_a_value_outside_its_values_is_refused_with_the_values_it_takes() {
+        let repository = Repository::new();
+        repository.write(
+            ".agent-notebook/config.toml",
+            "format = 2\n\n[fields.priority]\non = [\"task\"]\nvalues = [\"low\", \"high\"]\n",
+        );
+        let added = repository.anb(&[
+            "add",
+            "task",
+            "Weigh every parcel",
+            "--field",
+            "priority=urgent",
+        ]);
+        assert_eq!(added.status.code(), Some(2), "{added:?}");
+        let refused = stderr(&added);
+        assert!(
+            refused.contains("low") && refused.contains("high"),
+            "{refused}"
+        );
+    }
+
+    #[test]
     fn that_nobody_declared_is_refused() {
         let repository = Repository::new();
         let added = repository.anb(&["add", "task", "Weigh every parcel", "--field", "priority=1"]);
@@ -584,5 +606,33 @@ mod with_json {
         let refusal: serde_json::Value = serde_json::from_str(&stdout(&added)).unwrap();
         assert_eq!(refusal["code"], "no-path");
         assert_eq!(refusal["path"], "src/constants.ts");
+    }
+}
+
+mod a_local_record {
+    use super::*;
+
+    #[test]
+    fn leaves_nothing_under_local_for_git_to_track_without_the_notebook_s_gitignore() {
+        let repository = Repository::new();
+        let _ = fs::remove_file(repository.root().join(".agent-notebook/.gitignore"));
+        let added = repository.anb(&["add", "--local", "note", "Weigh parcels before labels"]);
+        assert_eq!(added.status.code(), Some(0), "{added:?}");
+        let untracked = repository.git(&["status", "--porcelain", "--untracked-files=all"]);
+        assert!(!untracked.contains(".agent-notebook/local/"), "{untracked}");
+    }
+}
+
+mod a_shared_record {
+    use super::*;
+
+    #[test]
+    fn leaves_nothing_under_local_for_git_to_track_without_the_notebook_s_gitignore() {
+        let repository = Repository::new();
+        let _ = fs::remove_file(repository.root().join(".agent-notebook/.gitignore"));
+        let added = repository.anb(&["add", "note", "Weigh parcels before labels"]);
+        assert_eq!(added.status.code(), Some(0), "{added:?}");
+        let untracked = repository.git(&["status", "--porcelain", "--untracked-files=all"]);
+        assert!(!untracked.contains(".agent-notebook/local/"), "{untracked}");
     }
 }

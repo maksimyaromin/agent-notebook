@@ -184,6 +184,7 @@ The ticket kept `status: ready-for-agent` when it was closed: a closed task is i
 $ anb add task "Show the shipping fee on the receipt" --field status=resolved
 error[bad-value]: status cannot be "resolved"
 --> .agent-notebook/tasks/task.show-the-shipping-fee-on-the-receipt.md:5:9
+ = note: expected one of needs-triage, needs-info, ready-for-agent and 2 more
  = help: use one of these values, or add this one to the values of [fields.status] in .agent-notebook/config.toml
 $ anb add task "Show the shipping fee on the receipt" --field status=needs-triage --field type=task
        Added task.show-the-shipping-fee-on-the-receipt
@@ -225,8 +226,8 @@ error[modified]: the bound lines have changed
 8 |     checksum: 1c73d8f99ce490ed
   |               ^^^^^^^^^^^^^^^^ no lines in the repository have this checksum
   |
-  = note: src/cart.js changed in 1 commit since the decision was written: a661214 (Bob Carter, 2026-12-01) Lower free shipping to 40.00
-  = help: `git diff bcda721 HEAD -- src/cart.js` shows the change
+  = note: src/cart.js changed in 1 commit since the decision was written: aeaae70 (Bob Carter, 2026-12-01) Lower free shipping to 40.00
+  = help: `git diff 425c322 HEAD -- src/cart.js` shows the change
   = help: if the decision still holds, run `anb bind decision.free-shipping-is-checked-against-the-cart-total-after-the 'src/cart.js#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
 
      Summary 6 records, 1 binding: 1 error, 0 warnings

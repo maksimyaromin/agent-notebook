@@ -13,7 +13,7 @@ use crate::config::{DeclaredField, FORMAT, MIN_VERSION};
 use crate::notebook::{Place, type_directory};
 use crate::record::{BUILT_IN_FIELDS, FieldValue, Name, Type, compose};
 use crate::tree::{Kind, Tree};
-use crate::write::Reply;
+use crate::write::{Reply, SetupFile};
 use crate::{Storage, StorageError};
 use grammar::Format1Record;
 use semver::Version;
@@ -21,8 +21,8 @@ use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
-/// The settings file of format 1, which keeps one line after a migration
-/// so that a 0.10 binary reports the notebook as another version's.
+/// The settings file of format 1, which keeps one line after a migration:
+/// the line that marks the migration as begun, which [`begun`] reads.
 const FORMAT_1_SETTINGS: &str = "config";
 const SETTINGS: &str = "config.toml";
 const GITIGNORE: &str = ".gitignore";
@@ -271,14 +271,16 @@ impl Plan {
 
     /// The reply of `anb migrate` for the notebook in `directory`, a path
     /// from the repository root, the personal records 0.10 kept in
-    /// `personal`, and `copy`, the copy made of a notebook git cannot
-    /// restore.
+    /// `personal`, `copy`, the copy made of a notebook git cannot
+    /// restore, and `parts`, the host's rows of the installed parts it
+    /// rewrites.
     #[must_use]
     pub fn reply(
         &self,
         directory: &str,
         personal: &str,
         copy: Option<&str>,
+        parts: Vec<SetupFile>,
         dry_run: bool,
     ) -> Reply {
         let rewrites = self
@@ -326,6 +328,7 @@ impl Plan {
                     text: self.gitignore.clone(),
                 },
             ],
+            parts,
             dry_run,
         }
     }

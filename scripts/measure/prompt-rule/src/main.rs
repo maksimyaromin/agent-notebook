@@ -21,6 +21,7 @@ use anb::working_tree::WorkingTree;
 use anb_core::context::Vocabulary;
 use anb_core::notebook::Notebook;
 use count::{Condition, Count};
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use transcript::{Event, Session};
@@ -165,42 +166,48 @@ fn share(part: usize, whole: usize) -> String {
     format!("{:.1}%", 100.0 * part as f64 / whole as f64)
 }
 
-fn print(measurement: &Measurement) {
-    println!("sessions: {}", measurement.sessions);
-    println!("messages typed by a person: {}", measurement.messages);
-    println!("lines a message, at most: {}", measurement.limit);
-    println!(
+fn print(measurement: &Measurement, out: &mut impl Write) -> io::Result<()> {
+    writeln!(out, "sessions: {}", measurement.sessions)?;
+    writeln!(out, "messages typed by a person: {}", measurement.messages)?;
+    writeln!(out, "lines a message, at most: {}", measurement.limit)?;
+    writeln!(
+        out,
         "lines of the transcripts that are not JSON: {}",
         measurement.unreadable
-    );
+    )?;
     for (condition, count) in &measurement.counts {
-        println!("{}", condition.label());
-        println!(
-            "  messages that get a line: {} of {} ({})",
+        writeln!(out, "{}", condition.label())?;
+        writeln!(
+            out,
+            "  messages the rule would print a line for: {} of {} ({})",
             count.messages,
             measurement.messages,
             share(count.messages, measurement.messages)
-        );
-        println!("  lines the rule would print: {}", count.lines);
-        println!(
+        )?;
+        writeln!(out, "  lines the rule would print: {}", count.lines)?;
+        writeln!(
+            out,
             "  lines whose record a later tool call opened: {} ({})",
             count.opened,
             share(count.opened, count.lines)
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "  of them, named earlier in the session by a hook's text: {}",
             count.named_by_hook
-        );
+        )?;
     }
+    Ok(())
 }
 
 fn run(run: &Run) -> Result<(), String> {
     match &run.repository {
         _ if run.keys => print_keys(&run.transcripts),
-        Some(repository) => {
-            print(&measure(&run.transcripts, repository, run.limit)?);
-            Ok(())
-        }
+        Some(repository) => print(
+            &measure(&run.transcripts, repository, run.limit)?,
+            &mut io::stdout().lock(),
+        )
+        .map_err(|error| error.to_string()),
         None => Err(USAGE.to_owned()),
     }
 }
@@ -388,6 +395,37 @@ mod tests {
                     (Condition::TwoWordsAndAThird, counted(6, 6, 3)),
                 ],
             })
+        );
+    }
+
+    #[test]
+    fn the_report_names_each_condition_with_the_messages_the_rule_would_print_a_line_for() {
+        let shop = shop();
+        let measurement = measure(&transcripts(), shop.path(), None).unwrap();
+        let mut report = Vec::new();
+        print(&measurement, &mut report).unwrap();
+        assert_eq!(
+            String::from_utf8(report).unwrap(),
+            "sessions: 2
+messages typed by a person: 8
+lines a message, at most: 3
+lines of the transcripts that are not JSON: 1
+one word
+  messages the rule would print a line for: 6 of 8 (75.0%)
+  lines the rule would print: 8
+  lines whose record a later tool call opened: 3 (37.5%)
+  of them, named earlier in the session by a hook's text: 0
+two words
+  messages the rule would print a line for: 6 of 8 (75.0%)
+  lines the rule would print: 7
+  lines whose record a later tool call opened: 3 (42.9%)
+  of them, named earlier in the session by a hook's text: 0
+two words, and at least a third of the record's words
+  messages the rule would print a line for: 6 of 8 (75.0%)
+  lines the rule would print: 6
+  lines whose record a later tool call opened: 3 (50.0%)
+  of them, named earlier in the session by a hook's text: 0
+"
         );
     }
 }

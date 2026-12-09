@@ -111,7 +111,7 @@ A setting that returns to its default is removed from `config.toml`:
 <!-- output -->
 ```text
 $ anb setup --level full
-       Found .claude/, .github/workflows/
+       Found .claude/, .github/workflows/agent-notebook.yml
        Wrote .agent-notebook/config.toml
              delivery.first-touch removed; its default applies
    Unchanged .agent-notebook/.gitignore
@@ -127,7 +127,8 @@ $ anb setup --level full
 <!-- output -->
 ```text
 $ anb setup --remove
-     Removed 2 hook entries from .claude/settings.json
+     Removed .claude/settings.json
+             it held only anb's 2 hook entries: SessionStart, PreToolUse
      Removed the agent-notebook block from CLAUDE.md
      Removed .claude/skills/anb/
      Removed .github/workflows/agent-notebook.yml

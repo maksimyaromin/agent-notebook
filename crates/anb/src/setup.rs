@@ -126,9 +126,12 @@ impl Found {
     }
 }
 
-/// The agents and the forges `repository` already uses.
+/// The agents and the forges the repository at `site` already uses. Once
+/// the notebook has its settings, a forge is one whose job setup installed,
+/// so a run of setup leaves out a job the team declined.
 #[must_use]
-pub fn found(repository: &Path) -> Found {
+pub fn found(site: &Site) -> Found {
+    let repository = site.repository.as_path();
     let has = |path: &str| repository.join(path).exists();
     let directory = |path: &str| repository.join(path).is_dir();
     let mut found = Found {
@@ -156,13 +159,21 @@ pub fn found(repository: &Path) -> Found {
         found.agents.push(Agent::AgentsMd);
         found.agent_marks.push("AGENTS.md");
     }
-    if directory(".github/workflows") {
-        found.forges.push(Forge::Github);
-        found.forge_marks.push(".github/workflows/");
-    }
-    if has(".gitlab-ci.yml") {
-        found.forges.push(Forge::Gitlab);
-        found.forge_marks.push(".gitlab-ci.yml");
+    let marks = if site.notebook.join(SETTINGS).is_file() {
+        [Forge::Github, Forge::Gitlab].map(|forge| (forge, has(forge.file()), forge.file()))
+    } else {
+        [
+            (
+                Forge::Github,
+                directory(".github/workflows"),
+                ".github/workflows/",
+            ),
+            (Forge::Gitlab, has(".gitlab-ci.yml"), ".gitlab-ci.yml"),
+        ]
+    };
+    for (forge, _, mark) in marks.into_iter().filter(|(_, present, _)| *present) {
+        found.forges.push(forge);
+        found.forge_marks.push(mark);
     }
     found
 }
@@ -199,6 +210,7 @@ pub struct Plan {
 #[must_use]
 pub fn plan(found: &Found, options: Options) -> Plan {
     let mut marks = Vec::new();
+    let named_agents = options.agents.is_some();
     let agents = options.agents.unwrap_or_else(|| {
         marks.extend(&found.agent_marks);
         found.agents.clone()
@@ -209,7 +221,11 @@ pub fn plan(found: &Found, options: Options) -> Plan {
         found.forges.clone()
     });
     Plan {
-        found_nothing: marks.is_empty() && agents.is_empty() && forges.is_empty() && !named_forges,
+        found_nothing: marks.is_empty()
+            && agents.is_empty()
+            && forges.is_empty()
+            && !named_agents
+            && !named_forges,
         agents,
         level: options.level,
         rules: options.rules,
@@ -432,10 +448,29 @@ impl Row {
             (Part::Imports(file), _) => vec![SetupFact::Imports {
                 file: (*file).to_owned(),
             }],
-            (Part::HookEntries(events), SetupAction::Wrote | SetupAction::Removed) => {
+            (Part::HookEntries { events, .. }, SetupAction::Removed) if !stays => {
+                vec![SetupFact::OnlyHookEntries {
+                    events: events.clone(),
+                }]
+            }
+            (Part::HookEntries { events, .. }, SetupAction::Removed) => {
                 vec![SetupFact::HookEntries {
                     events: events.clone(),
                 }]
+            }
+            (Part::HookEntries { events, replaced }, SetupAction::Wrote) => {
+                std::iter::once(SetupFact::HookEntries {
+                    events: events.clone(),
+                })
+                .chain(
+                    replaced
+                        .iter()
+                        .map(|entry| SetupFact::EarlierEntryReplaced {
+                            command: entry.command.clone(),
+                            events: entry.events.clone(),
+                        }),
+                )
+                .collect()
             }
             (Part::Block, SetupAction::Wrote) => vec![SetupFact::Block],
             (Part::Block, SetupAction::Removed) if stays => vec![SetupFact::Block],
@@ -556,8 +591,20 @@ pub fn changes(site: &Site, plan: &Plan) -> Result<Setup, Box<Message>> {
     let (settings, delivery) = settings_row(site, plan)?;
     setup.push(settings);
     setup.push(gitignore_row(site)?);
+    install(site, plan, &delivery, &mut setup)?;
+    Ok(setup)
+}
+
+/// Adds to `setup` what installing anb's parts for `plan` changes, beside
+/// the notebook's own files, with `delivery` as the settings give it.
+fn install(
+    site: &Site,
+    plan: &Plan,
+    delivery: &Delivery,
+    setup: &mut Setup,
+) -> Result<(), Box<Message>> {
     for agent in &plan.agents {
-        let mut changes = agent.harness().installation(&site.repository, &delivery)?;
+        let mut changes = agent.harness().installation(&site.repository, delivery)?;
         let rest = changes.split_off(1);
         for change in changes {
             setup.push(Row::of(site, change));
@@ -579,7 +626,7 @@ pub fn changes(site: &Site, plan: &Plan) -> Result<Setup, Box<Message>> {
             }
         }
     }
-    rule_link_rows(site, plan, delivery.rules, &mut setup)?;
+    rule_link_rows(site, plan, delivery.rules, setup)?;
     for forge in &plan.forges {
         setup.push(job_row(site, *forge)?);
     }
@@ -589,7 +636,7 @@ pub fn changes(site: &Site, plan: &Plan) -> Result<Setup, Box<Message>> {
     for row in atlas_rows(site)? {
         setup.push(row);
     }
-    Ok(setup)
+    Ok(())
 }
 
 /// What `anb setup --remove` takes out: the parts of `agents`, or with
@@ -656,6 +703,9 @@ pub fn removal(site: &Site, agents: Option<&[Agent]>) -> Result<Setup, Box<Messa
         }
     }
     setup.rows.retain(|row| row.action == SetupAction::Removed);
+    for row in &mut setup.rows {
+        row.emptied = parents(&row.changes);
+    }
     if site.notebook.is_dir() {
         setup.push(Row::new(
             format!("{}/", site.name),
@@ -679,6 +729,31 @@ pub fn removal(site: &Site, agents: Option<&[Agent]>) -> Result<Setup, Box<Messa
         }
     }
     Ok(setup)
+}
+
+/// The directories above each file `changes` delete, deepest first, from
+/// the repository root and never inside git's own directory: a removal
+/// takes out the directories it empties, as `git rm` does.
+fn parents(changes: &[Change]) -> Vec<PathBuf> {
+    let mut directories: Vec<PathBuf> = changes
+        .iter()
+        .filter(|change| matches!(change.after, After::Deleted | After::Unlinked))
+        .flat_map(|change| change.file.ancestors().skip(1))
+        .filter(|directory| {
+            directory.is_relative()
+                && !directory.as_os_str().is_empty()
+                && !directory.starts_with(".git")
+        })
+        .map(Path::to_path_buf)
+        .collect();
+    directories.sort_by(|a, b| {
+        b.components()
+            .count()
+            .cmp(&a.components().count())
+            .then_with(|| a.cmp(b))
+    });
+    directories.dedup();
+    directories
 }
 
 impl Setup {
@@ -819,20 +894,24 @@ pub fn global_removal(site: &Site) -> Setup {
     setup
 }
 
-/// After `anb migrate`: anb's parts of 0.10 rewritten as setup writes
-/// them, for the agents that had them, and nothing for any other.
-/// `None` where 0.10 had installed nothing.
+/// For `anb migrate`: anb's parts of 0.10 rewritten as setup writes
+/// them, for the agents that had them, and nothing for any other; with
+/// `dry_run` written nowhere. The notebook's own files are the
+/// migration's to write, so no row names them. No row where 0.10 had
+/// installed nothing.
 ///
 /// # Errors
 /// As [`changes`], and a file that cannot be written.
-pub fn migration(site: &Site) -> Result<Option<Reply>, Box<Message>> {
+pub fn migration(site: &Site, dry_run: bool) -> Result<Vec<SetupFile>, Box<Message>> {
     let agents = version_0_10::installed(site)?;
     if agents.is_empty() {
-        return Ok(None);
+        return Ok(Vec::new());
     }
     let mut cleaned = Vec::new();
     for change in version_0_10::removal(site)? {
-        harness::write(&site.repository, std::slice::from_ref(&change))?;
+        if !dry_run {
+            harness::write(&site.repository, std::slice::from_ref(&change))?;
+        }
         cleaned.push(Row::of(site, change));
     }
     let plan = Plan {
@@ -845,13 +924,32 @@ pub fn migration(site: &Site) -> Result<Option<Reply>, Box<Message>> {
         found: Vec::new(),
         found_nothing: false,
     };
-    let mut setup = changes(site, &plan)?;
+    let settings = PathBuf::from(&site.name).join(SETTINGS);
+    let text = site
+        .read(&settings)?
+        .unwrap_or_else(|| NEW_SETTINGS.to_owned());
+    let delivery = settings::team(
+        &text,
+        &WorkingTree::open(site.repository.clone()),
+        &site.name,
+    )
+    .delivery;
+    let mut setup = Setup::new(&site.repository);
+    install(site, &plan, &delivery, &mut setup)?;
     for row in cleaned.into_iter().rev() {
-        if !setup.rows.iter().any(|later| later.file == row.file) {
-            setup.rows.insert(0, row);
+        match setup.rows.iter_mut().find(|later| later.file == row.file) {
+            Some(later) if row.changes.iter().any(|change| change.part == Part::Block) => {
+                later.facts.push(SetupFact::EarlierLineRemoved);
+            }
+            Some(_) => {}
+            None => setup.rows.insert(0, row),
         }
     }
-    setup.write().map(Some)
+    let files = setup.files();
+    if !dry_run {
+        setup.write()?;
+    }
+    Ok(files)
 }
 
 /// The agents whose own parts are in the repository: Claude Code's hook
@@ -1341,7 +1439,7 @@ fn link_row(site: &Site, change: Change, place: LinkPlace) -> Row {
 }
 
 /// What Claude Code loads from the rules in `directory`: the rules that
-/// name no path in every session, with the characters of their bodies, and
+/// name no path in every session, with the characters of their files, and
 /// those that name one with the files they name.
 fn rule_facts(directory: &Path, personal: bool, home: bool) -> Vec<SetupFact> {
     let (mut without, mut characters, mut with) = (0, 0, 0);
@@ -1361,7 +1459,7 @@ fn rule_facts(directory: &Path, personal: bool, home: bool) -> Vec<SetupFact> {
         };
         if record.paths().is_empty() {
             without += 1;
-            characters += record.body().chars().count();
+            characters += text.chars().count();
         } else {
             with += 1;
         }
@@ -1411,11 +1509,10 @@ fn exclude_row(site: &Site, add: bool) -> Result<Option<Row>, Box<Message>> {
         }
     };
     let mut row = written(site, &file, text, present);
-    if add {
-        row.facts = vec![SetupFact::Line {
-            line: EXCLUDED.to_owned(),
-        }];
-    } else {
+    row.facts = vec![SetupFact::Line {
+        line: EXCLUDED.to_owned(),
+    }];
+    if !add {
         row.action = SetupAction::Removed;
     }
     Ok(Some(row))

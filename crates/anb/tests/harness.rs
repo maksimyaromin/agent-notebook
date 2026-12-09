@@ -147,25 +147,25 @@ mod installed {
     }
 
     #[test]
-    fn and_removed_from_settings_it_created_leaves_an_empty_object() {
+    fn and_removed_from_settings_it_created_deletes_the_file() {
         let repository = TempDir::new().unwrap();
         ClaudeCode.install(repository.path(), &full()).unwrap();
         assert_eq!(
             edit_of(ClaudeCode.remove(repository.path()), SETTINGS),
             Ok(Edit::Removed)
         );
-        assert_eq!(settings(repository.path()), "{}\n");
+        assert!(!repository.path().join(SETTINGS).exists());
     }
 
     #[test]
-    fn and_removed_from_empty_settings_of_a_team_leaves_the_file_as_it_was() {
+    fn and_removed_from_empty_settings_of_a_team_deletes_the_file_that_held_only_its_entries() {
         let repository = repository_with("{}\n");
         ClaudeCode.install(repository.path(), &full()).unwrap();
         assert_eq!(
             edit_of(ClaudeCode.remove(repository.path()), SETTINGS),
             Ok(Edit::Removed)
         );
-        assert_eq!(settings(repository.path()), "{}\n");
+        assert!(!repository.path().join(SETTINGS).exists());
     }
 
     #[test]

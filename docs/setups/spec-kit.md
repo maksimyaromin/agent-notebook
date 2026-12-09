@@ -158,8 +158,8 @@ error[modified]: the bound lines have changed
 9 |     checksum: 1582c6d68885dee6
   |               ^^^^^^^^^^^^^^^^ no lines in the repository have this checksum
   |
-  = note: src/shipping.js changed in 1 commit since the decision was written: 80cfda6 (Bob Carter, 2026-12-01) Lower free shipping to 40.00
-  = help: `git diff 658e936 HEAD -- src/shipping.js` shows the change
+  = note: src/shipping.js changed in 1 commit since the decision was written: f79ba53 (Bob Carter, 2026-12-01) Lower free shipping to 40.00
+  = help: `git diff 0118658 HEAD -- src/shipping.js` shows the change
   = help: if the decision still holds, run `anb bind decision.shipping-has-its-own-module-src-shipping-js 'src/shipping.js#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
 
 error[modified]: the bound lines have changed
@@ -169,7 +169,7 @@ error[modified]: the bound lines have changed
 9 |     checksum: 1582c6d68885dee6
   |               ^^^^^^^^^^^^^^^^ no lines in the repository have this checksum
   |
-  = help: `git diff 658e936 HEAD -- src/shipping.js` shows the change
+  = help: `git diff 0118658 HEAD -- src/shipping.js` shows the change
   = help: if the decision still holds, run `anb bind decision.shippingcents-takes-the-discounted-cart-total-in-cents 'src/shipping.js#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
 
      Summary 5 records, 2 bindings: 2 errors, 0 warnings

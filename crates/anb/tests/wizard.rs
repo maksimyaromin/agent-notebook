@@ -57,7 +57,8 @@ impl Repository {
     /// prompter with what it was asked and shown.
     fn ask(&self, answers: Vec<Answer>) -> (Option<Plan>, Scripted) {
         let mut prompter = Scripted::new(answers);
-        let plan = wizard::ask(&setup::found(self.root()), &self.site(), &mut prompter).unwrap();
+        let site = self.site();
+        let plan = wizard::ask(&setup::found(&site), &site, &mut prompter).unwrap();
         (plan, prompter)
     }
 
@@ -66,7 +67,7 @@ impl Repository {
         let words = shlex::split(command).unwrap();
         assert_eq!(words[..2], ["anb", "setup"], "{command}");
         let options = anb::cli::setup_options(&words[2..]).unwrap();
-        setup::plan(&setup::found(self.root()), options)
+        setup::plan(&setup::found(&self.site()), options)
     }
 }
 
@@ -250,6 +251,10 @@ mod a_level_the_settings_do_not_hold {
         repository.write(
             ".agent-notebook/config.toml",
             "format = 2\n\n[delivery]\nfirst-touch = false\n",
+        );
+        repository.write(
+            ".github/workflows/agent-notebook.yml",
+            "name: agent-notebook\n",
         );
         let (plan, prompter) = repository.ask(vec![ENTER, choose(&[0]), ENTER, ENTER]);
         assert_eq!(plan.unwrap().level, Some(setup::Level::Full));

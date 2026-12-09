@@ -162,6 +162,9 @@ pub const SKILL_CHECK_HELP: &str =
 /// The one line a hook prints when the notebook cannot be read.
 pub const UNREADABLE_NOTEBOOK: &str =
     "agent-notebook: the notebook could not be read. Run `anb check`.";
+/// The line on standard error after clap's own error, when `anb hook` is
+/// run with arguments it cannot parse.
+pub const UNKNOWN_HOOK_COMMAND: &str = "agent-notebook: this anb's setup writes `anb hook --agent <agent>`, not this hook command. Remove an entry written by hand from the agent's settings file. This failure does not block the session.";
 
 pub const CONTEXT_PATHS_HELP: &str = "Print the rules and decisions bound to these files instead";
 pub const CONTEXT_PROMPT_HELP: &str =
@@ -278,22 +281,23 @@ pub fn text(message: &Message) -> Text {
             version,
             command,
             ..
-        } => {
-            let text = Text::new(requires(required, version));
-            match command {
-                Some(_) => text.help(format!("run `anb update {required}`")),
-                None => text.help(install_by_hand(required)),
-            }
         }
+        | Message::ReadByOlderVersion {
+            required,
+            version,
+            command,
+        } => Text::new(requires(required, version)).help(install_help(required, command.as_ref())),
         Message::CheckedByOlderVersion {
-            required, version, ..
+            required,
+            version,
+            command,
+            ..
         } => Text::new(requires(required, version))
             .note("check results may differ with a newer anb")
             .help(format!(
-                "run `anb update {required}`, then repeat the check"
+                "{}, then repeat the check",
+                install_help(required, command.as_ref())
             )),
-        Message::ReadByOlderVersion { required, version } => Text::new(requires(required, version))
-            .help(format!("run `anb update {required}`")),
         Message::OlderFormat => Text::new("this notebook is format 1")
             .help("`anb migrate --dry-run` shows what migration changes"),
         Message::GlobalOlderFormat => Text::new("this notebook is format 1")
@@ -826,6 +830,7 @@ pub fn reply(reply: &Reply) -> Vec<Status> {
             removed,
             directories,
             files,
+            parts,
             dry_run,
         } => {
             let mut lines: Vec<Status> = copy
@@ -836,29 +841,25 @@ pub fn reply(reply: &Reply) -> Vec<Status> {
                     facts: vec![format!("undo: replace {notebook} with the copy")],
                 })
                 .collect();
+            let migration = Migration {
+                records,
+                settings,
+                min_version: min_version.as_ref(),
+                fields,
+                removed,
+                directories,
+                files,
+                parts,
+            };
             if *dry_run {
-                lines.extend(migration_plan(&Migration {
-                    records,
-                    settings,
-                    min_version: min_version.as_ref(),
-                    fields,
-                    removed,
-                    directories,
-                    files,
-                }));
+                lines.extend(migration_plan(&migration));
             } else {
                 let next = if copy.is_some() {
                     format!("anb check --notebook {notebook}")
                 } else {
                     "anb check".to_owned()
                 };
-                lines.extend(migrated(
-                    records,
-                    settings,
-                    min_version.as_ref(),
-                    fields,
-                    next,
-                ));
+                lines.extend(migrated(&migration, next));
             }
             lines
         }
@@ -906,7 +907,7 @@ fn set_up(found: &[String], found_nothing: bool, files: &[SetupFile], check: boo
                 (None, _, _) => file.file.clone(),
             },
             facts: if removed_part(file).is_some() {
-                Vec::new()
+                file.facts.iter().filter_map(removed_line).collect()
             } else {
                 file.facts.iter().map(setup_fact).collect()
             },
@@ -928,8 +929,18 @@ fn removed_part(file: &SetupFile) -> Option<String> {
             Some(count(events.len(), "hook entry", "hook entries"))
         }
         SetupFact::Block => Some("the agent-notebook block".to_owned()),
+        SetupFact::Line { .. } => Some("1 line".to_owned()),
         _ => None,
     })
+}
+
+/// The line a removal took from a file that stays, shown under the row
+/// whose subject already counts it.
+fn removed_line(fact: &SetupFact) -> Option<String> {
+    match fact {
+        SetupFact::Line { line } => Some(line.clone()),
+        _ => None,
+    }
 }
 
 fn setup_fact(fact: &SetupFact) -> String {
@@ -939,6 +950,15 @@ fn setup_fact(fact: &SetupFact) -> String {
             count(events.len(), "hook entry", "hook entries"),
             events.join(", ")
         ),
+        SetupFact::OnlyHookEntries { events } => format!(
+            "it held only anb's {}: {}",
+            count(events.len(), "hook entry", "hook entries"),
+            events.join(", ")
+        ),
+        SetupFact::EarlierEntryReplaced { command, events } => {
+            format!("in place of `{command}` on {}", events.join(", "))
+        }
+        SetupFact::EarlierLineRemoved => "the line of 0.10 removed".to_owned(),
         SetupFact::Block => "the agent-notebook block".to_owned(),
         SetupFact::Imports { file } => format!("it imports {file}"),
         SetupFact::Setting { key, value } => format!("{key} = {value}"),
@@ -955,9 +975,15 @@ fn setup_fact(fact: &SetupFact) -> String {
             characters,
             home,
         } => format!(
-            "{} without paths, {}: Claude Code loads them in {}",
+            "{} without paths, {} in {}: Claude Code loads {} in {}",
             count(*rules, "rule", "rules"),
             count(*characters, "character", "characters"),
+            if *rules == 1 {
+                "its file"
+            } else {
+                "their files"
+            },
+            if *rules == 1 { "it" } else { "them" },
             if *home {
                 "every project on this machine"
             } else {
@@ -1172,36 +1198,41 @@ pub fn setup_command(plan: &Plan) -> String {
     words.join(" ")
 }
 
-/// The reply of a migration: the records by place and type, the
-/// settings it wrote, and `next`, the check to run.
-fn migrated(
-    records: &[Rewrite],
-    settings: &str,
-    min_version: Option<&Version>,
-    fields: &[String],
-    next: String,
-) -> Vec<Status> {
-    vec![
-        Status {
-            word: "Migrated",
-            subject: format!(
-                "{} to format {}",
-                count(records.len(), "record", "records"),
-                config::FORMAT
-            ),
-            facts: places(records),
-        },
-        Status {
-            word: "Wrote",
-            subject: settings.to_owned(),
-            facts: settings_written(min_version, fields),
-        },
-        Status {
-            word: "Next",
-            subject: next,
-            facts: Vec::new(),
-        },
-    ]
+/// The reply of a migration: the records by place and type, the files of
+/// 0.10 it removed, the settings it wrote, the installed parts it
+/// rewrote, and `next`, the check to run.
+fn migrated(migration: &Migration, next: String) -> Vec<Status> {
+    let mut lines = vec![Status {
+        word: "Migrated",
+        subject: format!(
+            "{} to format {}",
+            count(migration.records.len(), "record", "records"),
+            config::FORMAT
+        ),
+        facts: places(migration.records),
+    }];
+    lines.extend(removed_files(migration, "Removed"));
+    lines.push(Status {
+        word: "Wrote",
+        subject: migration.settings.to_owned(),
+        facts: settings_written(migration.min_version, migration.fields),
+    });
+    lines.extend(set_up(&[], false, migration.parts, false));
+    lines.push(Status {
+        word: "Next",
+        subject: next,
+        facts: Vec::new(),
+    });
+    lines
+}
+
+/// The files of 0.10 a migration removes, under `word`.
+fn removed_files(migration: &Migration, word: &'static str) -> Option<Status> {
+    (!migration.removed.is_empty()).then(|| Status {
+        word,
+        subject: count(migration.removed.len(), "file of 0.10", "files of 0.10"),
+        facts: migration.removed.to_vec(),
+    })
 }
 
 /// The count of `records` of each type in each place that holds one.
@@ -1242,7 +1273,7 @@ fn places(records: &[Rewrite]) -> Vec<String> {
     facts
 }
 
-/// What `anb migrate --dry-run` reads from a planned migration.
+/// What the reply of `anb migrate` reads from a migration.
 struct Migration<'a> {
     records: &'a [Rewrite],
     settings: &'a str,
@@ -1251,12 +1282,13 @@ struct Migration<'a> {
     removed: &'a [String],
     directories: &'a [String],
     files: &'a [FileText],
+    parts: &'a [SetupFile],
 }
 
 /// What `anb migrate --dry-run` prints: the changes made to every record
 /// once, then each record with its move and the changes of its own, the
-/// files and directories removed, the files written, and the totals the
-/// migration would reply with.
+/// files and directories removed, the files written, the installed parts
+/// rewritten, and the totals the migration would reply with.
 fn migration_plan(migration: &Migration) -> Vec<Status> {
     let mut lines: Vec<Status> = every_record(migration.records).into_iter().collect();
     lines.extend(migration.records.iter().map(|found| {
@@ -1278,13 +1310,7 @@ fn migration_plan(migration: &Migration) -> Vec<Status> {
             facts,
         }
     }));
-    if !migration.removed.is_empty() {
-        lines.push(Status {
-            word: "Removing",
-            subject: count(migration.removed.len(), "file of 0.10", "files of 0.10"),
-            facts: migration.removed.to_vec(),
-        });
-    }
+    lines.extend(removed_files(migration, "Removing"));
     if !migration.directories.is_empty() {
         lines.push(Status {
             word: "Removing",
@@ -1302,6 +1328,7 @@ fn migration_plan(migration: &Migration) -> Vec<Status> {
         subject: migration.settings.to_owned(),
         facts: settings_written(migration.min_version, migration.fields),
     });
+    lines.extend(set_up(&[], false, migration.parts, true));
     lines.push(Status {
         word: "Summary",
         subject: format!(
@@ -1926,6 +1953,15 @@ fn requires(required: &Version, version: &Version) -> String {
     format!("this notebook requires anb {required} or newer; running anb {version}")
 }
 
+/// The help that installs `required`: `anb update` where anb can tell how
+/// it was installed, which a `command` shows, else the package to install.
+fn install_help(required: &Version, command: Option<&Vec<String>>) -> String {
+    match command {
+        Some(_) => format!("run `anb update {required}`"),
+        None => install_by_hand(required),
+    }
+}
+
 /// The help that names the package to install where anb cannot tell how
 /// it was installed.
 fn install_by_hand(version: &Version) -> String {
@@ -2339,9 +2375,10 @@ fn value_words(value: &Value) -> String {
 }
 
 /// The session-start text: the current task, the rules that name no path,
-/// this machine's rules and the errors of the check, a blank line between
-/// parts. `directory` is the notebook's, from the repository root. A
-/// `requirement` the running anb does not meet opens the text.
+/// this machine's rules, a global notebook still of format 1 and the
+/// errors of the check, a blank line between parts. `directory` is the
+/// notebook's, from the repository root. A `requirement` the running anb
+/// does not meet opens the text.
 #[must_use]
 pub fn session_start(
     session: &Session,
@@ -2474,6 +2511,10 @@ impl<'a> SessionText<'a> {
                 }
             ));
         }
+        for place in &session.older_format {
+            lines.push(String::new());
+            lines.push(format!("The global notebook, {place}/, is format 1, so its rules are not listed. `anb migrate --global --dry-run` shows what migration changes."));
+        }
         if missing.count > 0 {
             lines.push(String::new());
             lines.extend(missing_links(missing));
@@ -2557,6 +2598,28 @@ fn requirement_lines(requirement: &Requirement, directory: &str) -> Vec<String> 
         String::new(),
     ]
 }
+
+/// The session-start text of a hook in a notebook of format 1, which this
+/// anb does not read. `directory` is the notebook's, from the repository
+/// root; `version` is the running anb's, which every teammate needs once
+/// the notebook is migrated.
+#[must_use]
+pub fn older_format_session(directory: &str, version: &Version) -> Vec<String> {
+    vec![
+        format!(
+            "agent-notebook: this notebook is format 1; this anb reads format {}, so no record reaches this session",
+            config::FORMAT
+        ),
+        format!(
+            "  Leave the files under {directory}/ unchanged and tell the user that the notebook is format 1: migrating it is one commit for the whole team, and every teammate needs anb {version} or newer after it."
+        ),
+        "  `anb migrate --dry-run` shows what migration changes.".to_owned(),
+    ]
+}
+
+/// The line a harness shows the person beside
+/// [`older_format_session`].
+pub const OLDER_FORMAT_NOTICE: &str = "agent-notebook: this notebook is format 1, so no record reaches this session. `anb migrate` rewrites it in format 2.";
 
 /// The line a harness shows the person, beside the session-start text,
 /// while the running anb does not meet the notebook's `min-version`.
@@ -2935,8 +2998,8 @@ metadata:
 |---|---|---|---|
 | task | `tasks/` | a piece of work with its steps and its log | at session start, while it is the current task |
 | rule | `rules/` | a standing instruction for whoever works here | at session start when it names no path, otherwise on the first touch of a file its paths match |
-| decision | `decisions/` | a choice that was made, and why | on the first touch of a file it is bound to, or when a message matches its title |
-| note | `notes/` | a fact, a term or an idea | when a search finds it, or when a message matches its title |
+| decision | `decisions/` | a choice that was made, and why | on the first touch of a file it is bound to, or when a search finds it; where `delivery.prompt` is on, also when a message matches its title |
+| note | `notes/` | a fact, a term or an idea | when a search finds it; where `delivery.prompt` is on, also when a message matches its title |
 
 A record's name is its file name without `.md`. A name never changes, so a rule can have a name that begins with `decision.`. `archive/` holds the records that have ended, `local/` holds records that stay on this machine, and `~/.agent-notebook/` is the global notebook, with the same layout.
 
@@ -2944,16 +3007,16 @@ A decision bound to seven lines of code:
 
 ```markdown
 ---
-title: git never asks for a password
+title: A charge is never retried
 author: Ada
 agent: claude-code
 created: 2026-12-03
-task: task.check-asks-git-for-renames
+task: task.handle-timeouts-of-the-payment-provider
 paths:
-  - path: crates/anb/src/git.rs#L216-L222
-    checksum: 0435a486e20de888
+  - path: src/gateway.js#L3-L9
+    checksum: 087cabf57a444494
 ---
-anb runs every git command with `GIT_TERMINAL_PROMPT=0`, so a command that would ask for a password fails at once instead of waiting for an answer.
+`charge` sends each charge to the payment provider once and returns its answer, declined or not. A charge sent again after a timeout can take the customer's money twice, so `chargeStatus` asks the provider what became of it instead.
 ```
 
 ## Finding a record
@@ -2978,9 +3041,9 @@ A binding is one item of a record's `paths`, and it has one of two shapes:
 
 ```yaml
 paths:
-  - crates/anb/src/hook/**
-  - path: crates/anb/src/git.rs#L29-L35
-    checksum: 0e574e0c0e6a14d3
+  - src/shipping/**
+  - path: src/gateway.js#L11-L17
+    checksum: 1b6e83c2240f8885
 ```
 
 A bare string is a file, a directory or a pattern, written from the repository root in the syntax Claude Code reads in the `paths` of a rule. A directory is written as `dir/**`. A mapping binds lines of one file, named with GitHub's fragment `#L<first>-L<last>`, and holds the checksum of those lines. `anb add --path` and `anb bind` compute the checksum. A rule takes patterns only, and lines belong to a decision.
@@ -2997,5 +3060,5 @@ A failing binding is `moved`, `modified` or `deleted`. `anb check --fix` rewrite
 
 ## Lines that begin with `agent-notebook:`
 
-A hook that `anb setup` installs adds a text that begins with `agent-notebook:` when a session starts, when a file is first read or changed, and when a message matches a record. The text names the current task with its next step and its last log entry, the rules of this repository, or the records bound to the file in hand, each by its name and title. `anb show <name>` prints any of them whole. Where no hook runs, `anb context` prints the same texts.
+By default, a hook that `anb setup` installs adds a text that begins with `agent-notebook:` when a session starts and when a file is first read or changed. Where `delivery.prompt` is on, a message that matches a record adds one too. The text names the current task with its next step and its last log entry, the rules of this repository, or the records bound to the file in hand, each by its name and title. `anb show <name>` prints any of them whole. Where no hook runs, `anb context` prints the same texts.
 "#;

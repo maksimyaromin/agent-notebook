@@ -17,16 +17,16 @@ use std::fmt::Write as _;
 
 const NOTEBOOK: &str = ".agent-notebook";
 const SETTINGS: &str = ".agent-notebook/config.toml";
-const DECISION: &str = "decision.git-never-asks-for-a-password";
-const DECISION_FILE: &str = ".agent-notebook/decisions/decision.git-never-asks-for-a-password.md";
-const RULE: &str = "decision.ship-only-paid-orders";
-const RULE_FILE: &str = ".agent-notebook/rules/decision.ship-only-paid-orders.md";
-const NOTE: &str = "note.git-version-floor";
-const NOTE_FILE: &str = ".agent-notebook/notes/note.git-version-floor.md";
-const TASK: &str = "task.check-asks-git-for-renames";
-const TASK_FILE: &str = ".agent-notebook/tasks/task.check-asks-git-for-renames.md";
-const BOUND_FILE: &str = "crates/anb/src/git.rs";
-const BINDING: &str = "crates/anb/src/git.rs#L216-L222";
+const DECISION: &str = "decision.a-charge-is-never-retried";
+const DECISION_FILE: &str = ".agent-notebook/decisions/decision.a-charge-is-never-retried.md";
+const RULE: &str = "decision.parcel-weights-include-the-packaging";
+const RULE_FILE: &str = ".agent-notebook/rules/decision.parcel-weights-include-the-packaging.md";
+const NOTE: &str = "note.provider-status-codes";
+const NOTE_FILE: &str = ".agent-notebook/notes/note.provider-status-codes.md";
+const TASK: &str = "task.handle-timeouts-of-the-payment-provider";
+const TASK_FILE: &str = ".agent-notebook/tasks/task.handle-timeouts-of-the-payment-provider.md";
+const BOUND_FILE: &str = "src/gateway.js";
+const BINDING: &str = "src/gateway.js#L3-L9";
 
 /// The text of `references/messages.md`.
 pub fn render() -> String {
@@ -115,11 +115,11 @@ fn commit(id: &str, date: &str, subject: &str) -> Commit {
 
 fn renamed() -> Renamed {
     Renamed {
-        to: "crates/anb/src/process.rs".to_owned(),
+        to: "src/provider.js".to_owned(),
         commit: commit(
             "12e9722",
             "2026-12-08",
-            "move the subprocess runner out of git.rs",
+            "refactor: move the provider client to src/provider.js",
         ),
         similarity: 70,
     }
@@ -144,17 +144,17 @@ fn diagnostics() -> Vec<Message> {
         },
         Message::BadFrontmatter {
             record: name(NOTE),
-            at: at(NOTE_FILE, 2, 8, 30),
+            at: at(NOTE_FILE, 2, 8, 22),
             form: Form::Quoted,
         },
         Message::BadName {
-            file: ".agent-notebook/notes/Git version floor.md".to_owned(),
+            file: ".agent-notebook/notes/Provider status codes.md".to_owned(),
         },
         Message::DuplicateName {
             name: name(NOTE),
             files: vec![
                 NOTE_FILE.to_owned(),
-                ".agent-notebook/archive/notes/note.git-version-floor.md".to_owned(),
+                ".agent-notebook/archive/notes/note.provider-status-codes.md".to_owned(),
             ],
         },
         Message::MissingField {
@@ -187,77 +187,77 @@ fn diagnostics() -> Vec<Message> {
         },
         Message::MissingRecord {
             record: name(DECISION),
-            at: at(DECISION_FILE, 5, 7, 30),
+            at: at(DECISION_FILE, 6, 7, 43),
             reference: Reference::Task,
-            target: name("task.check-asks-git-for-moves"),
+            target: name("task.handle-timeout-of-the-payment-provider"),
         },
         Message::MissingMention {
             record: name(DECISION),
-            at: at(DECISION_FILE, 11, 40, 22),
-            target: name("note.git-version-flor"),
+            at: at(DECISION_FILE, 12, 5, 25),
+            target: name("note.provider-status-cods"),
         },
         Message::MissingLink {
             record: name(NOTE),
-            at: at(NOTE_FILE, 6, 5, 11),
-            target: "docs/git.md".to_owned(),
+            at: at(NOTE_FILE, 6, 5, 16),
+            target: "docs/provider.md".to_owned(),
         },
         Message::LocalReference {
             record: name(DECISION),
-            at: at(DECISION_FILE, 8, 5, 17),
-            target: "note.my-git-setup".to_owned(),
+            at: at(DECISION_FILE, 8, 5, 27),
+            target: "note.my-provider-test-setup".to_owned(),
         },
         Message::Cycle {
             record: name(DECISION),
-            at: at(DECISION_FILE, 6, 13, 39),
+            at: at(DECISION_FILE, 6, 13, 47),
             reference: Reference::Supersedes,
             names: vec![
                 name(DECISION),
-                name("decision.git-asks-at-a-terminal"),
+                name("decision.a-charge-is-retried-with-a-request-key"),
                 name(DECISION),
             ],
         },
         Message::Superseded {
             record: name(DECISION),
             file: DECISION_FILE.to_owned(),
-            by: name("decision.git-asks-at-a-terminal"),
+            by: name("decision.a-charge-is-retried-with-a-request-key"),
         },
         Message::SupersededTwice {
-            record: name("decision.git-asks-at-a-terminal"),
+            record: name("decision.a-charge-is-retried-with-a-request-key"),
             at: at(
-                ".agent-notebook/decisions/decision.git-asks-at-a-terminal.md",
+                ".agent-notebook/decisions/decision.a-charge-is-retried-with-a-request-key.md",
                 5,
                 13,
-                35,
+                34,
             ),
             target: name(DECISION),
             also: vec![at(
-                ".agent-notebook/decisions/decision.git-asks-once.md",
+                ".agent-notebook/decisions/decision.a-charge-is-retried-after-confirmed-failure.md",
                 5,
                 13,
-                35,
+                34,
             )],
         },
         Message::BadBinding {
             record: name(DECISION),
-            at: at(DECISION_FILE, 7, 5, 26),
+            at: at(DECISION_FILE, 8, 5, 20),
             problem: BadBinding::NotABinding,
         },
         Message::BadBinding {
             record: name(RULE),
-            at: at(RULE_FILE, 5, 5, 15),
+            at: at(RULE_FILE, 6, 5, 13),
             problem: BadBinding::TrailingSlash {
-                pattern: "crates/anb/**".to_owned(),
+                pattern: "src/shipping/**".to_owned(),
             },
         },
         Message::RuleWithLines {
             record: name(RULE),
-            at: at(RULE_FILE, 5, 5, BINDING.len()),
+            at: at(RULE_FILE, 6, 5, 29),
         },
         Message::NoChecksum {
             record: name(DECISION),
-            at: at(DECISION_FILE, 7, 5, BINDING.len()),
+            at: at(DECISION_FILE, 8, 5, BINDING.len()),
             path: BOUND_FILE.to_owned(),
-            lines: lines(216, 222),
+            lines: lines(3, 9),
         },
         Message::Moved {
             record: name(DECISION),
@@ -265,7 +265,7 @@ fn diagnostics() -> Vec<Message> {
             at: binding_span(),
             from: BINDING.to_owned(),
             places: vec![Location {
-                path: "crates/anb/src/process.rs".to_owned(),
+                path: "src/provider.js".to_owned(),
                 lines: None,
             }],
             more: 0,
@@ -277,7 +277,7 @@ fn diagnostics() -> Vec<Message> {
             at: binding_span(),
             from: BINDING.to_owned(),
             places: vec![Location {
-                path: "crates/anb/src/process.rs".to_owned(),
+                path: "src/provider.js".to_owned(),
                 lines: Some(lines(12, 18)),
             }],
             more: 0,
@@ -290,16 +290,16 @@ fn diagnostics() -> Vec<Message> {
             from: BINDING.to_owned(),
             places: vec![
                 Location {
-                    path: "crates/anb/src/hook.rs".to_owned(),
-                    lines: Some(lines(40, 46)),
+                    path: "src/backup-gateway.js".to_owned(),
+                    lines: Some(lines(3, 9)),
                 },
                 Location {
-                    path: "crates/anb/src/process.rs".to_owned(),
+                    path: "src/provider.js".to_owned(),
                     lines: Some(lines(12, 18)),
                 },
                 Location {
-                    path: "crates/anb/src/state.rs".to_owned(),
-                    lines: Some(lines(88, 94)),
+                    path: "src/test-gateway.js".to_owned(),
+                    lines: Some(lines(5, 11)),
                 },
             ],
             more: 1,
@@ -316,7 +316,7 @@ fn diagnostics() -> Vec<Message> {
                 commits: vec![commit(
                     "4be1a07",
                     "2026-12-09",
-                    "let git ask for a password at a terminal",
+                    "feat: retry a charge with a request key",
                 )],
                 count: 1,
             }),
@@ -325,7 +325,7 @@ fn diagnostics() -> Vec<Message> {
             record: name(DECISION),
             record_type: Type::Decision,
             at: binding_span(),
-            path: "crates/anb/src/process.rs".to_owned(),
+            path: "src/provider.js".to_owned(),
             renamed: Some(renamed()),
             changes: None,
         },
@@ -335,13 +335,17 @@ fn diagnostics() -> Vec<Message> {
             at: binding_span(),
             path: BOUND_FILE.to_owned(),
             pattern: false,
-            removed_in: Some(commit("9d0e2f1", "2026-12-10", "remove the git subprocess")),
+            removed_in: Some(commit(
+                "9d0e2f1",
+                "2026-12-10",
+                "refactor: remove the provider client",
+            )),
         },
         Message::Deleted {
             record: name(RULE),
             record_type: Type::Rule,
-            at: at(RULE_FILE, 5, 5, 16),
-            path: "crates/anb/src/hook/**".to_owned(),
+            at: at(RULE_FILE, 6, 5, 15),
+            path: "src/shipping/**".to_owned(),
             pattern: true,
             removed_in: None,
         },
@@ -354,9 +358,9 @@ fn diagnostics() -> Vec<Message> {
         },
         Message::SharedBranch {
             record: name(TASK),
-            at: at(TASK_FILE, 5, 9, 18),
-            other: name("task.check-asks-git-for-copies"),
-            branch: "feat/check-renames".to_owned(),
+            at: at(TASK_FILE, 5, 9, 22),
+            other: name("task.handle-errors-of-the-payment-provider"),
+            branch: "feat/provider-timeouts".to_owned(),
         },
         Message::BadConfig {
             file: SettingsFile::Team,
@@ -380,6 +384,16 @@ fn diagnostics() -> Vec<Message> {
             line: 2,
             required: version("0.12.0"),
             version: version("0.11.4"),
+            command: Some(
+                [
+                    "npm",
+                    "install",
+                    "--global",
+                    "@supolka/agent-notebook@0.12.0",
+                ]
+                .map(str::to_owned)
+                .to_vec(),
+            ),
         },
         Message::SkillDiffers {
             file: ".claude/skills/anb/SKILL.md".to_owned(),
@@ -400,10 +414,10 @@ fn refusals() -> Vec<Message> {
     };
     vec![
         Message::NoNotebook {
-            directory: "/home/ada/anb".to_owned(),
+            directory: "/home/ada/shop".to_owned(),
         },
         Message::NoNotebookAt {
-            path: "/home/ada/anb/notes".to_owned(),
+            path: "/home/ada/shop/notes".to_owned(),
         },
         Message::OlderFormat,
         Message::GlobalOlderFormat,
@@ -421,7 +435,7 @@ fn refusals() -> Vec<Message> {
         },
         Message::NoConsent,
         Message::UnknownInstall {
-            path: "/home/ada/src/agent-notebook/target/release/anb".to_owned(),
+            path: "/home/ada/tools/anb".to_owned(),
             version: version("0.12.0"),
         },
         Message::UnsupportedUpdate {
@@ -506,14 +520,14 @@ fn refusals() -> Vec<Message> {
         Message::NoClaudeCode,
         Message::NotClaudeConfigDir {
             given: "~/tools/claud".to_owned(),
-            path: "/home/alice/tools/claud".to_owned(),
+            path: "/home/ada/tools/claud".to_owned(),
             failure: ConfigDirFailure::Missing,
             source: ConfigDirSource::Flag,
         },
         Message::NoLinks,
         Message::NoAuthor,
         Message::NoRecord {
-            name: "decision.git-never-asks-for-a-pasword".to_owned(),
+            name: "decision.a-charge-is-never-retrid".to_owned(),
             nearest: vec![name(DECISION)],
         },
         Message::NameTaken {
@@ -522,33 +536,33 @@ fn refusals() -> Vec<Message> {
         },
         Message::NameInDestination {
             name: name(NOTE),
-            file: "~/.agent-notebook/notes/note.git-version-floor.md".to_owned(),
+            file: "~/.agent-notebook/notes/note.provider-status-codes.md".to_owned(),
         },
         Message::NoTask,
         Message::AmbiguousTask {
-            text: "check git".to_owned(),
+            text: "handle provider".to_owned(),
             tasks: vec![
                 Titled {
                     name: name(TASK),
-                    title: "check names the commit that renamed a bound file".to_owned(),
+                    title: "Handle timeouts of the payment provider".to_owned(),
                 },
                 Titled {
-                    name: name("task.check-asks-git-for-copies"),
-                    title: "check names the commit that copied a bound file".to_owned(),
+                    name: name("task.handle-errors-of-the-payment-provider"),
+                    title: "Handle errors of the payment provider".to_owned(),
                 },
             ],
         },
         Message::TasksOnBranch {
-            branch: "feat/check-renames".to_owned(),
-            tasks: vec![name(TASK), name("task.check-asks-git-for-copies")],
+            branch: "feat/provider-timeouts".to_owned(),
+            tasks: vec![name(TASK), name("task.handle-errors-of-the-payment-provider")],
         },
         Message::ClosedTask {
             name: name(TASK),
-            file: ".agent-notebook/archive/tasks/task.check-asks-git-for-renames.md".to_owned(),
+            file: ".agent-notebook/archive/tasks/task.handle-timeouts-of-the-payment-provider.md".to_owned(),
         },
         Message::Archived {
             name: name(NOTE),
-            file: ".agent-notebook/archive/notes/note.git-version-floor.md".to_owned(),
+            file: ".agent-notebook/archive/notes/note.provider-status-codes.md".to_owned(),
         },
         Message::NotArchived {
             name: name(NOTE),
@@ -560,11 +574,11 @@ fn refusals() -> Vec<Message> {
         },
         Message::LocalTargets {
             name: name(DECISION),
-            targets: vec![name("note.my-git-setup")],
+            targets: vec![name("note.my-provider-test-setup")],
         },
         Message::LocalPath {
             name: name(DECISION),
-            path: ".agent-notebook/local/files/task.check-asks-git-for-renames/timings.md".to_owned(),
+            path: ".agent-notebook/local/files/task.handle-timeouts-of-the-payment-provider/timings.md".to_owned(),
         },
         Message::BoundToPaths {
             name: name(DECISION),
@@ -593,19 +607,19 @@ fn refusals() -> Vec<Message> {
             settings: SETTINGS.to_owned(),
         },
         Message::BadTag {
-            tag: "Git Speed".to_owned(),
+            tag: "Provider Status".to_owned(),
         },
         Message::NoSlug {
             text: "???".to_owned(),
         },
         Message::NoPath {
-            path: "crates/anb/src/gti.rs".to_owned(),
+            path: "src/gatway.js".to_owned(),
         },
         Message::NoMatch {
-            pattern: "crates/anb/src/hook/**".to_owned(),
+            pattern: "src/shipping/**".to_owned(),
         },
         Message::Outside {
-            path: "../notes.md".to_owned(),
+            path: "../provider-notes.md".to_owned(),
             notebook: None,
         },
         Message::Outside {
@@ -614,37 +628,37 @@ fn refusals() -> Vec<Message> {
         },
         Message::BadRange {
             path: BOUND_FILE.to_owned(),
-            lines_in_file: 282,
-            lines: lines(280, 290),
+            lines_in_file: 17,
+            lines: lines(16, 20),
         },
         Message::BlankRange {
             path: BOUND_FILE.to_owned(),
-            lines: lines(36, 37),
+            lines: lines(10, 10),
         },
         Message::AmbiguousLines {
             path: BOUND_FILE.to_owned(),
-            lines: lines(40, 41),
-            count: 3,
+            lines: lines(8, 9),
+            count: 2,
         },
         Message::NotText {
-            path: "docs/diagram.png".to_owned(),
+            path: "docs/provider-flow.png".to_owned(),
         },
         Message::LinesOnRule {
-            binding: BINDING.to_owned(),
+            binding: "src/shipping/weights.js#L3-L9".to_owned(),
         },
         Message::NotABinding {
-            binding: "https://github.com/rust-lang/git2-rs".to_owned(),
+            binding: "https://payments.example.com/v1".to_owned(),
             problem: BadBinding::Url,
         },
         Message::AmbiguousBinding {
             record: name(DECISION),
             path: BOUND_FILE.to_owned(),
-            bindings: vec![BINDING.to_owned(), "crates/anb/src/git.rs#L60-L72".to_owned()],
+            bindings: vec![BINDING.to_owned(), "src/gateway.js#L11-L17".to_owned()],
             failing: true,
         },
         Message::NoBinding {
             record: name(DECISION),
-            binding: "crates/anb/src/git.rs#L60-L72".to_owned(),
+            binding: "src/gateway.js#L11-L17".to_owned(),
             bindings: vec![BINDING.to_owned()],
         },
     ]

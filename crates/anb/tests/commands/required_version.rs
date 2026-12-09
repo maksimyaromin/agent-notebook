@@ -194,7 +194,7 @@ mod an_older_anb {
     }
 
     #[test]
-    fn is_told_by_the_check_that_results_may_differ_and_how_to_update() {
+    fn is_told_by_the_check_built_outside_a_package_manager_to_install_with_one() {
         let output = requiring("999.0.0", 2).anb(&["check"]);
         let lines: Vec<String> = stdout(&output)
             .lines()
@@ -210,9 +210,10 @@ mod an_older_anb {
                 ),
                 "--> .agent-notebook/config.toml:2".to_owned(),
                 "= note: check results may differ with a newer anb".to_owned(),
-                "= help: run `anb update 999.0.0`, then repeat the check".to_owned(),
+                "= help: install `@supolka/agent-notebook@999.0.0` with your package manager, then repeat the check".to_owned(),
             ]
         );
+        assert!(!stdout(&output).contains("anb update"), "{output:?}");
     }
 
     #[test]

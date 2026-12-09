@@ -139,6 +139,9 @@ impl FsStorage {
             return Err(self.failed(path, &symlink_refused()));
         }
         let directory = target.parent().expect("a joined path has a parent");
+        if path.starts_with("local/") {
+            create_local_directory(&self.root).map_err(|error| self.failed(path, &error))?;
+        }
         create_directory_tree(directory).map_err(|error| self.failed(path, &error))?;
         let permissions = match fs::metadata(&target) {
             Ok(metadata) => Some(metadata.permissions()),
@@ -315,6 +318,34 @@ impl Pending {
                 Err(error) => return Err(error),
             }
         }
+    }
+}
+
+/// The notebook's directory for one machine, which git never tracks.
+const LOCAL: &str = "local";
+
+/// Creates `local/` in the notebook at `notebook` when it is missing,
+/// with a `.gitignore` of `*`, so that git leaves everything under it
+/// untracked even where the notebook's own `.gitignore` is missing. A
+/// `.gitignore` already there is left as it is.
+///
+/// # Errors
+/// The error of creating the directory or writing its `.gitignore`.
+pub(crate) fn create_local_directory(notebook: &Path) -> std::io::Result<()> {
+    let local = notebook.join(LOCAL);
+    create_directory_tree(&local)?;
+    match fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(local.join(".gitignore"))
+    {
+        Ok(mut ignore) => {
+            ignore.write_all(b"*\n")?;
+            ignore.sync_all()?;
+            sync_directory(&local)
+        }
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => Ok(()),
+        Err(error) => Err(error),
     }
 }
 

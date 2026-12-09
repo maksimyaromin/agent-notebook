@@ -2,7 +2,7 @@
 //! lock every writing command takes, the current task of the working tree,
 //! and one file for each session.
 
-use crate::fs_storage::create_directory_tree;
+use crate::fs_storage::{create_directory_tree, create_local_directory};
 use anb_core::context::CurrentTask;
 use anb_core::notebook::Notebook;
 use anb_core::record::{Name, Type};
@@ -13,6 +13,13 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 const STATE: &str = "local/state";
+
+/// Creates `state`, a directory under `local/state/` of the notebook at
+/// `notebook`, with `local/` and its `.gitignore` when they are missing.
+fn create_state_directory(notebook: &Path, state: &Path) -> io::Result<()> {
+    create_local_directory(notebook)?;
+    create_directory_tree(state)
+}
 
 /// The operating system's lock on the notebook, released when this value
 /// drops or the process exits, so no wait outlives a writer that crashed.
@@ -27,7 +34,7 @@ pub struct Lock {
 /// The error of creating, opening or locking the lock's file.
 pub fn lock(notebook: &Path, waiting: impl FnOnce()) -> io::Result<Lock> {
     let directory = notebook.join(STATE);
-    create_directory_tree(&directory)?;
+    create_state_directory(notebook, &directory)?;
     let file = OpenOptions::new()
         .read(true)
         .write(true)
@@ -113,7 +120,7 @@ pub fn set_current_task(
     branch: Option<&str>,
 ) -> io::Result<()> {
     let state = directory.join(STATE);
-    create_directory_tree(&state)?;
+    create_state_directory(directory, &state)?;
     fs::write(
         state.join("task"),
         format!("{task}\n{}\n", branch.unwrap_or_default()),
@@ -121,7 +128,7 @@ pub fn set_current_task(
     let Some(file) = session.and_then(|session| session_file(directory, session)) else {
         return Ok(());
     };
-    create_directory_tree(&state.join("sessions"))?;
+    create_state_directory(directory, &state.join("sessions"))?;
     let rest = fs::read_to_string(&file)
         .ok()
         .and_then(|text| text.split_once('\n').map(|(_, rest)| rest.to_owned()))
@@ -186,7 +193,7 @@ pub fn remember_delivered(directory: &Path, session: &str, names: &[Name]) -> io
     if names.is_empty() {
         return Ok(());
     }
-    create_directory_tree(&directory.join(STATE).join("sessions"))?;
+    create_state_directory(directory, &directory.join(STATE).join("sessions"))?;
     match OpenOptions::new().write(true).create_new(true).open(&file) {
         Ok(mut created) => created.write_all(b"\n")?,
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}

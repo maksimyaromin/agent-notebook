@@ -124,8 +124,17 @@ warning[version-too-old]: this notebook requires anb 0.12.0 or newer; running an
  = help: run `anb update 0.12.0`, then repeat the check
 
 warning[version-too-old]: this notebook requires anb 0.12.0 or newer; running anb 0.11.4
+--> .agent-notebook/config.toml:2
+ = note: check results may differ with a newer anb
+ = help: install `@supolka/agent-notebook@0.12.0` with your package manager, then repeat the check
+
+warning[version-too-old]: this notebook requires anb 0.12.0 or newer; running anb 0.11.4
  |
  = help: run `anb update 0.12.0`
+
+warning[version-too-old]: this notebook requires anb 0.12.0 or newer; running anb 0.11.4
+ |
+ = help: install `@supolka/agent-notebook@0.12.0` with your package manager
 
 error[no-consent]: anb update requires `--yes` without a terminal or with `--json`
  |
@@ -729,7 +738,7 @@ error[duplicate-name]: a record named decision.emails-are-in-english exists
  = note: ~/.agent-notebook/archive/decisions/decision.emails-are-in-english.md
  = help: keep the record where it is
 
-     Summary 19,526 records, 1 binding: 107 errors, 21 warnings
+     Summary 19,526 records, 1 binding: 107 errors, 23 warnings
              6 errors can be fixed with `anb check --fix`
 
        Fixed decision.order-delete-keeps-invoices
@@ -762,6 +771,8 @@ error[newer-format] this notebook is format 3; this anb writes format 2
 .agent-notebook/config.toml:2: error[version-too-old] this notebook requires anb 0.12.0 or newer; running anb 0.11.4
 .agent-notebook/config.toml:2: error[version-too-old] this notebook requires anb 0.12.0 or newer; running anb 0.11.4
 .agent-notebook/config.toml:2: warning[version-too-old] this notebook requires anb 0.12.0 or newer; running anb 0.11.4
+.agent-notebook/config.toml:2: warning[version-too-old] this notebook requires anb 0.12.0 or newer; running anb 0.11.4
+warning[version-too-old] this notebook requires anb 0.12.0 or newer; running anb 0.11.4
 warning[version-too-old] this notebook requires anb 0.12.0 or newer; running anb 0.11.4
 error[no-consent] anb update requires `--yes` without a terminal or with `--json`
 error[unknown-install] anb update does not recognize this install
@@ -866,7 +877,7 @@ error[project-reference] decision.emails-are-in-english refers to 2 records of t
 error[project-reference] 1 record of this project refers to decision.emails-are-in-english
 error[project-reference] 2 records of the global notebook refer to decision.emails-are-in-english
 error[duplicate-name] a record named decision.emails-are-in-english exists
-     Summary 19,526 records, 1 binding: 107 errors, 21 warnings
+     Summary 19,526 records, 1 binding: 107 errors, 23 warnings
              6 errors can be fixed with `anb check --fix`
 
 warning[bad-config]: delivery.rules cannot be "lists"
@@ -949,14 +960,23 @@ warning: 2 steps are unchecked
              to: .agent-notebook/local/decisions/decision.search-vendor-shortlist.md
              git: a deleted file; earlier commits still contain the record
        Wrote ~/.agent-notebook/config.toml
-             claude-config-dir = "~/.claude-team"
+             claude-config-dir = "~/.claude-shop"
      Removed ~/.claude/rules/agent-notebook
-      Linked ~/.claude-team/rules/agent-notebook -> ~/.agent-notebook/rules
+      Linked ~/.claude-shop/rules/agent-notebook -> ~/.agent-notebook/rules
              no rules yet
              CLAUDE_CONFIG_DIR names /home/alice/.claude-work; `anb setup --global --claude-config-dir` sets the directory anb links into
        Found .claude/
      Skipped ~/.claude/rules/agent-notebook
              ~/.claude is not Claude Code's configuration directory: it does not exist
+     Removed .claude/settings.json
+             it held only anb's 2 hook entries: SessionStart, PreToolUse
+     Removed .codex/hooks.json
+             it held only anb's 1 hook entry: SessionStart
+     Removed 1 line from .git/info/exclude
+             /.claude/rules/agent-notebook-local
+     Linking .claude/rules/agent-notebook -> ../../.agent-notebook/rules
+             1 rule without paths, 119 characters in its file: Claude Code loads it in every session
+warning: --check: nothing was written
        Moved decision.emails-are-in-english
              from: .agent-notebook/local/decisions/decision.emails-are-in-english.md
              to: ~/.agent-notebook/decisions/decision.emails-are-in-english.md
@@ -964,9 +984,17 @@ warning: 2 steps are unchecked
     Migrated 93 records to format 2
              working set: 12 tasks, 6 rules, 9 decisions, 7 notes
              archive: 40 tasks, 2 rules, 14 decisions, 3 notes
+     Removed 1 file of 0.10
+             .agent-notebook/.lock
        Wrote .agent-notebook/config.toml
              min-version = "0.12.0"
              6 fields declared: priority, blocked-by, to, reason, hold, closed
+       Wrote .claude/settings.json
+             2 hook entries: SessionStart, PreToolUse
+             in place of `anb hook` on SessionStart
+       Wrote CLAUDE.md
+             the agent-notebook block
+             the line of 0.10 removed
         Next anb check
       Copied ~/.agent-notebook to ~/.agent-notebook.format-1
              undo: replace ~/.agent-notebook with the copy
@@ -1004,6 +1032,12 @@ warning: --dry-run: nothing was written
      Writing .agent-notebook/config.toml
              min-version = "0.12.0"
              1 field declared: priority
+     Writing .codex/hooks.json
+             2 hook entries: SessionStart, PreToolUse
+             in place of `anb hook` on SessionStart
+     Writing AGENTS.md
+             the agent-notebook block
+             the line of 0.10 removed
      Summary 2 records to migrate to format 2
              working set: 0 tasks, 1 rule, 0 decisions, 1 note
 warning: --dry-run: nothing was written
@@ -1375,7 +1409,26 @@ agent-notebook: 4 records are bound to crates/anb/src/git.rs
 2 notes are bound here: `anb list notes --path crates/anb/src/git.rs`
 4 more records are bound here: `anb list --path crates/anb/src/git.rs`
 
+agent-notebook: no current task
+
+Rules of this repository (1). Each is a file in .agent-notebook/rules/ that gives its reason.
+  Do not ship an order until its payment is confirmed
+
+The global notebook, ~/.agent-notebook/, is format 1, so its rules are not listed. `anb migrate --global --dry-run` shows what migration changes.
+
+Run `anb setup`: 1 link for rules is missing.
+
+Check: 1 error. Run `anb check`.
+
 agent-notebook: the notebook could not be read. Run `anb check`.
+
+agent-notebook: this anb's setup writes `anb hook --agent <agent>`, not this hook command. Remove an entry written by hand from the agent's settings file. This failure does not block the session.
+
+agent-notebook: this notebook is format 1; this anb reads format 2, so no record reaches this session
+  Leave the files under .agent-notebook/ unchanged and tell the user that the notebook is format 1: migrating it is one commit for the whole team, and every teammate needs anb 0.11.0 or newer after it.
+  `anb migrate --dry-run` shows what migration changes.
+
+agent-notebook: this notebook is format 1, so no record reaches this session. `anb migrate` rewrites it in format 2.
 
 This repository keeps what the team knows in `.agent-notebook/`, one Markdown file per record: `rules/`, `decisions/`, `notes/` and `tasks/`. `archive/` holds records that have ended.
 Before you decide how something should work, look for a record: `anb list <text>` searches names and titles, and the files are plain Markdown.
@@ -1403,8 +1456,8 @@ metadata:
 |---|---|---|---|
 | task | `tasks/` | a piece of work with its steps and its log | at session start, while it is the current task |
 | rule | `rules/` | a standing instruction for whoever works here | at session start when it names no path, otherwise on the first touch of a file its paths match |
-| decision | `decisions/` | a choice that was made, and why | on the first touch of a file it is bound to, or when a message matches its title |
-| note | `notes/` | a fact, a term or an idea | when a search finds it, or when a message matches its title |
+| decision | `decisions/` | a choice that was made, and why | on the first touch of a file it is bound to, or when a search finds it; where `delivery.prompt` is on, also when a message matches its title |
+| note | `notes/` | a fact, a term or an idea | when a search finds it; where `delivery.prompt` is on, also when a message matches its title |
 
 A record's name is its file name without `.md`. A name never changes, so a rule can have a name that begins with `decision.`. `archive/` holds the records that have ended, `local/` holds records that stay on this machine, and `~/.agent-notebook/` is the global notebook, with the same layout.
 
@@ -1412,16 +1465,16 @@ A decision bound to seven lines of code:
 
 ```markdown
 ---
-title: git never asks for a password
+title: A charge is never retried
 author: Ada
 agent: claude-code
 created: 2026-12-03
-task: task.check-asks-git-for-renames
+task: task.handle-timeouts-of-the-payment-provider
 paths:
-  - path: crates/anb/src/git.rs#L216-L222
-    checksum: 0435a486e20de888
+  - path: src/gateway.js#L3-L9
+    checksum: 087cabf57a444494
 ---
-anb runs every git command with `GIT_TERMINAL_PROMPT=0`, so a command that would ask for a password fails at once instead of waiting for an answer.
+`charge` sends each charge to the payment provider once and returns its answer, declined or not. A charge sent again after a timeout can take the customer's money twice, so `chargeStatus` asks the provider what became of it instead.
 ```
 
 ## Finding a record
@@ -1446,9 +1499,9 @@ A binding is one item of a record's `paths`, and it has one of two shapes:
 
 ```yaml
 paths:
-  - crates/anb/src/hook/**
-  - path: crates/anb/src/git.rs#L29-L35
-    checksum: 0e574e0c0e6a14d3
+  - src/shipping/**
+  - path: src/gateway.js#L11-L17
+    checksum: 1b6e83c2240f8885
 ```
 
 A bare string is a file, a directory or a pattern, written from the repository root in the syntax Claude Code reads in the `paths` of a rule. A directory is written as `dir/**`. A mapping binds lines of one file, named with GitHub's fragment `#L<first>-L<last>`, and holds the checksum of those lines. `anb add --path` and `anb bind` compute the checksum. A rule takes patterns only, and lines belong to a decision.
@@ -1465,7 +1518,7 @@ A failing binding is `moved`, `modified` or `deleted`. `anb check --fix` rewrite
 
 ## Lines that begin with `agent-notebook:`
 
-A hook that `anb setup` installs adds a text that begins with `agent-notebook:` when a session starts, when a file is first read or changed, and when a message matches a record. The text names the current task with its next step and its last log entry, the rules of this repository, or the records bound to the file in hand, each by its name and title. `anb show <name>` prints any of them whole. Where no hook runs, `anb context` prints the same texts.
+By default, a hook that `anb setup` installs adds a text that begins with `agent-notebook:` when a session starts and when a file is first read or changed. Where `delivery.prompt` is on, a message that matches a record adds one too. The text names the current task with its next step and its last log entry, the rules of this repository, or the records bound to the file in hand, each by its name and title. `anb show <name>` prints any of them whole. Where no hook runs, `anb context` prints the same texts.
 
 
 a symlink is not a record

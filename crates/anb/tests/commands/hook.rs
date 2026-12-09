@@ -601,6 +601,110 @@ mod every_event {
     }
 }
 
+mod a_notebook_of_format_1 {
+    use super::*;
+
+    /// A repository whose notebook 0.10 wrote: its settings file
+    /// `config`, and no `config.toml`.
+    fn of_format_1() -> Repository {
+        let repository = Repository::new();
+        fs::remove_file(repository.root().join(".agent-notebook/config.toml")).unwrap();
+        repository.write(".agent-notebook/config", "budget: 2000\n");
+        repository
+    }
+
+    #[test]
+    fn at_session_start_tells_the_agent_to_leave_it_and_the_person_to_migrate() {
+        let repository = of_format_1();
+        let output = repository.hook(&event(&repository, "session-start-startup"));
+        assert_eq!(output.status.code(), Some(0), "{output:?}");
+        let reply: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(
+            reply["hookSpecificOutput"]["additionalContext"],
+            format!(
+                "agent-notebook: this notebook is format 1; this anb reads format 2, so no record reaches this session
+  Leave the files under .agent-notebook/ unchanged and tell the user that the notebook is format 1: migrating it is one commit for the whole team, and every teammate needs anb {} or newer after it.
+  `anb migrate --dry-run` shows what migration changes.",
+                env!("CARGO_PKG_VERSION")
+            )
+        );
+        assert_eq!(
+            reply["systemMessage"],
+            "agent-notebook: this notebook is format 1, so no record reaches this session. `anb migrate` rewrites it in format 2."
+        );
+    }
+
+    #[test]
+    fn at_a_first_touch_prints_nothing() {
+        let repository = of_format_1();
+        let output = repository.hook(&touching(&repository, "read", "src/index.ts"));
+        assert_eq!(output.status.code(), Some(0), "{output:?}");
+        assert_eq!(stdout(&output), "");
+    }
+}
+
+mod a_global_notebook_of_format_1 {
+    use super::*;
+
+    #[test]
+    fn is_named_at_session_start_after_the_rules() {
+        let repository = with_rules();
+        let home = TempDir::new().unwrap();
+        fs::create_dir_all(home.path().join(".agent-notebook")).unwrap();
+        fs::write(home.path().join(".agent-notebook/config"), "budget: 2000\n").unwrap();
+        let output =
+            repository.hook_at_home(&event(&repository, "session-start-startup"), home.path());
+        assert_eq!(output.status.code(), Some(0), "{output:?}");
+        let reply: Value = serde_json::from_slice(&output.stdout).unwrap();
+        let text = reply["hookSpecificOutput"]["additionalContext"]
+            .as_str()
+            .unwrap();
+        let rules = text.find("Rules of this repository").expect("the rules");
+        let line = text
+            .find("\n\nThe global notebook, ~/.agent-notebook/, is format 1, so its rules are not listed. `anb migrate --global --dry-run` shows what migration changes.")
+            .expect("the line of the global notebook");
+        assert!(rules < line, "{text}");
+    }
+}
+
+mod a_command_line_this_anb_cannot_parse {
+    use super::*;
+
+    /// The hook run with `args` on a session-start event.
+    fn hooked(args: &[&str]) -> Output {
+        let repository = with_rules();
+        let event = event(&repository, "session-start-startup");
+        Repository::fed(repository.command(args), &event)
+    }
+
+    #[test]
+    fn fails_without_blocking_and_says_which_command_setup_writes() {
+        let output = hooked(&["hook", "--global"]);
+        assert_eq!(output.status.code(), Some(1), "{output:?}");
+        assert_eq!(stdout(&output), "");
+        assert_eq!(
+            stderr(&output).lines().last(),
+            Some(
+                "agent-notebook: this anb's setup writes `anb hook --agent <agent>`, not this hook command. Remove an entry written by hand from the agent's settings file. This failure does not block the session."
+            ),
+            "{output:?}"
+        );
+    }
+
+    #[test]
+    fn fails_without_blocking_when_it_names_no_agent() {
+        let output = hooked(&["hook"]);
+        assert_eq!(output.status.code(), Some(1), "{output:?}");
+        assert_eq!(stdout(&output), "");
+    }
+
+    #[test]
+    fn of_another_command_exits_with_2() {
+        let output = Repository::new().anb(&["list", "--bogus"]);
+        assert_eq!(output.status.code(), Some(2), "{output:?}");
+    }
+}
+
 mod a_prompt {
     use super::*;
 

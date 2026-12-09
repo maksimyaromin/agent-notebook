@@ -106,7 +106,7 @@ By default the session-start text lists the title of each rule, the same in ever
 <!-- output -->
 ```text
 $ anb setup --rules native
-       Found .claude/, .github/workflows/
+       Found .claude/, .github/workflows/agent-notebook.yml
        Wrote .agent-notebook/config.toml
              delivery.rules = "native"
    Unchanged .agent-notebook/.gitignore
@@ -114,7 +114,7 @@ $ anb setup --rules native
    Unchanged .claude/skills/anb/
    Unchanged CLAUDE.md
       Linked .claude/rules/agent-notebook -> ../../.agent-notebook/rules
-             1 rule without paths, 95 characters: Claude Code loads them in every session
+             1 rule without paths, 179 characters in its file: Claude Code loads it in every session
       Linked .claude/rules/agent-notebook-local -> ../../.agent-notebook/local/rules
              no personal rules yet
        Wrote .git/info/exclude
@@ -184,7 +184,7 @@ On a synthetic notebook of 4,330 records, `anb hook --agent claude-code` took 25
 <!-- output -->
 ```text
 $ anb setup --rules list
-       Found .claude/, .github/workflows/
+       Found .claude/, .github/workflows/agent-notebook.yml
        Wrote .agent-notebook/config.toml
              delivery.rules = "list"
    Unchanged .agent-notebook/.gitignore
@@ -193,10 +193,12 @@ $ anb setup --rules list
    Unchanged CLAUDE.md
      Removed .claude/rules/agent-notebook
      Removed .claude/rules/agent-notebook-local
-     Removed .git/info/exclude
+     Removed 1 line from .git/info/exclude
+             /.claude/rules/agent-notebook-local
    Unchanged .github/workflows/agent-notebook.yml
 $ anb setup --remove --agent claude-code
-     Removed 2 hook entries from .claude/settings.json
+     Removed .claude/settings.json
+             it held only anb's 2 hook entries: SessionStart, PreToolUse
      Removed the agent-notebook block from CLAUDE.md
      Removed .claude/skills/anb/
         Kept .agent-notebook/

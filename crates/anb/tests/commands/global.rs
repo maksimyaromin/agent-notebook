@@ -173,13 +173,13 @@ fn check_accepts_claude_s_configuration_directory_in_the_global_notebook_alone()
     let home = Home::new();
     home.home.write(
         ".agent-notebook/config.toml",
-        "format = 2\nclaude-config-dir = \"~/.claude-team\"\n",
+        "format = 2\nclaude-config-dir = \"~/.claude-shop\"\n",
     );
     let global = home.anb(&["check", "--global"]);
     assert!(!stdout(&global).contains("bad-config"), "{global:?}");
     fs::write(
         home.project.join(".agent-notebook/config.toml"),
-        "format = 2\nclaude-config-dir = \"~/.claude-team\"\n",
+        "format = 2\nclaude-config-dir = \"~/.claude-shop\"\n",
     )
     .unwrap();
     let project = home.anb(&["check"]);

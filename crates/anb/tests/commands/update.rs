@@ -452,6 +452,21 @@ mod a_write_refused_for_the_required_version {
     }
 }
 
+mod a_check_by_an_older_anb {
+    use super::*;
+
+    #[test]
+    fn names_the_update_where_anb_can_install_the_version() {
+        let machine = Machine::npm(0);
+        let output = machine.update(&requiring("999.0.0"), &[], &["check"]);
+        assert!(
+            trimmed(&stdout(&output))
+                .contains(&"= help: run `anb update 999.0.0`, then repeat the check".to_owned()),
+            "{output:?}"
+        );
+    }
+}
+
 mod a_session_in_a_notebook_this_anb_does_not_meet {
     use super::*;
 
@@ -688,7 +703,8 @@ mod on_a_terminal {
     }
 
     /// The warning a command that only reads opens with, with the version
-    /// of this run.
+    /// of this run, when the binary is the one cargo built: no package
+    /// manager installed it, so `anb update` cannot.
     fn read_by_an_older_anb() -> [String; 3] {
         [
             format!(
@@ -696,7 +712,8 @@ mod on_a_terminal {
                 env!("CARGO_PKG_VERSION")
             ),
             "|".to_owned(),
-            "= help: run `anb update 999.0.0`".to_owned(),
+            "= help: install `@supolka/agent-notebook@999.0.0` with your package manager"
+                .to_owned(),
         ]
     }
 

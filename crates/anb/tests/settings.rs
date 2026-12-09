@@ -903,7 +903,7 @@ mod claude_s_configuration_directory {
 
     #[test]
     fn is_read_from_the_global_notebook_s_file() {
-        for written in ["~/.claude-team", "/opt/claude"] {
+        for written in ["~/.claude-shop", "/opt/claude"] {
             let config = load_global(&[(
                 "config.toml",
                 &format!("format = 2\nclaude-config-dir = \"{written}\"\n"),
@@ -923,7 +923,7 @@ mod claude_s_configuration_directory {
 
     #[test]
     fn in_any_form_but_an_absolute_path_or_one_from_the_home_directory_is_reported() {
-        for written in ["claude-team", "./claude-team", "~claude", ""] {
+        for written in ["claude-shop", "./claude-shop", "~claude", ""] {
             let config = load_global(&[(
                 "config.toml",
                 &format!("claude-config-dir = \"{written}\"\n"),
@@ -947,7 +947,7 @@ mod claude_s_configuration_directory {
 
     #[test]
     fn set_in_a_project_s_file_is_ignored() {
-        let config = load("format = 2\nclaude-config-dir = \"~/.claude-team\"\n");
+        let config = load("format = 2\nclaude-config-dir = \"~/.claude-shop\"\n");
         assert_eq!(config.claude_config_dir, None);
         assert_eq!(
             problems(&config),
@@ -966,7 +966,7 @@ mod claude_s_configuration_directory {
             ("config.toml", ONE_LINE),
             (
                 "local/config.toml",
-                "claude-config-dir = \"~/.claude-team\"\n",
+                "claude-config-dir = \"~/.claude-shop\"\n",
             ),
         ]);
         assert_eq!(config.claude_config_dir, None);
@@ -985,7 +985,7 @@ mod claude_s_configuration_directory {
     fn set_in_an_extended_file_is_ignored() {
         let config = load_with(
             &[("config.toml", "extends = [\"a.toml\"]\n")],
-            &[("a.toml", "claude-config-dir = \"~/.claude-team\"\n")],
+            &[("a.toml", "claude-config-dir = \"~/.claude-shop\"\n")],
         );
         assert_eq!(config.claude_config_dir, None);
         assert_eq!(

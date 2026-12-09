@@ -65,19 +65,23 @@ pub enum Message {
     },
     /// The check of an anb older than the notebook's `min-version`, which
     /// can differ from the check of the version the team requires.
+    /// `command` is filled as for [`Message::VersionTooOld`].
     #[serde(rename = "version-too-old")]
     CheckedByOlderVersion {
         file: String,
         line: usize,
         required: Version,
         version: Version,
+        command: Option<Vec<String>>,
     },
     /// A command that only reads runs on an anb older than the notebook's
-    /// `min-version`.
+    /// `min-version`. `command` is filled as for
+    /// [`Message::VersionTooOld`].
     #[serde(rename = "version-too-old")]
     ReadByOlderVersion {
         required: Version,
         version: Version,
+        command: Option<Vec<String>>,
     },
     /// `anb update` was run without `--yes` where it cannot ask a person.
     NoConsent,

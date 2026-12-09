@@ -45,6 +45,45 @@ fn prints_the_session_start_text() {
     assert_eq!(stdout(&printed), SESSION_START);
 }
 
+mod a_global_notebook_of_format_1 {
+    use super::*;
+
+    /// The context run in `repository` for a person whose global notebook
+    /// 0.10 wrote.
+    fn context_beside_global_of_format_1(repository: &Repository, args: &[&str]) -> Output {
+        let home = TempDir::new().unwrap();
+        fs::create_dir_all(home.path().join(".agent-notebook")).unwrap();
+        fs::write(home.path().join(".agent-notebook/config"), "budget: 2000\n").unwrap();
+        repository
+            .command(args)
+            .env("HOME", home.path())
+            .output()
+            .unwrap()
+    }
+
+    #[test]
+    fn is_named_after_the_rules_with_the_command_that_shows_its_migration() {
+        let printed = context_beside_global_of_format_1(&with_rules(), &["context"]);
+        assert_eq!(
+            stdout(&printed),
+            format!(
+                "{SESSION_START}\nThe global notebook, ~/.agent-notebook/, is format 1, so its rules are not listed. `anb migrate --global --dry-run` shows what migration changes.\n"
+            ),
+            "{printed:?}"
+        );
+    }
+
+    #[test]
+    fn is_listed_by_its_place_in_the_json() {
+        let printed = context_beside_global_of_format_1(&with_rules(), &["context", "--json"]);
+        let session: serde_json::Value = serde_json::from_slice(&printed.stdout).unwrap();
+        assert_eq!(
+            session["older_format"],
+            serde_json::json!(["~/.agent-notebook"])
+        );
+    }
+}
+
 #[test]
 fn prints_the_same_text_with_every_delivery_setting_off() {
     let repository = with_rules();

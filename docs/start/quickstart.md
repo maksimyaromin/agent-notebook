@@ -180,8 +180,8 @@ error[modified]: the bound lines have changed
 7 |     checksum: 08899d16d90d992e
   |               ^^^^^^^^^^^^^^^^ no lines in the repository have this checksum
   |
-  = note: src/cart.js changed in 1 commit since the decision was written: bdbc9b7 (Bob Carter, 2026-12-01) Call the subtotal a sum
-  = help: `git diff 2edd92f HEAD -- src/cart.js` shows the change
+  = note: src/cart.js changed in 1 commit since the decision was written: 5756a37 (Bob Carter, 2026-12-01) Call the subtotal a sum
+  = help: `git diff 31778ac HEAD -- src/cart.js` shows the change
   = help: if the decision still holds, run `anb bind decision.discounts-apply-to-the-cart-total 'src/cart.js#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
 
      Summary 2 records, 1 binding: 1 error, 0 warnings
@@ -218,7 +218,8 @@ $ anb check
 <!-- output -->
 ```text
 $ anb setup --remove
-     Removed 2 hook entries from .claude/settings.json
+     Removed .claude/settings.json
+             it held only anb's 2 hook entries: SessionStart, PreToolUse
      Removed the agent-notebook block from CLAUDE.md
      Removed .claude/skills/anb/
      Removed .github/workflows/agent-notebook.yml

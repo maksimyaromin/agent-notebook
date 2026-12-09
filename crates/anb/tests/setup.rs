@@ -172,7 +172,13 @@ mod what_it_finds {
         for file in files {
             repository.write(file, "");
         }
-        let found = setup::found(repository.root());
+        let found = setup::found(&setup::Site {
+            repository: repository.root().to_path_buf(),
+            notebook: repository.root().join(".agent-notebook"),
+            name: ".agent-notebook".to_owned(),
+            home: None,
+            claude_config_dir: None,
+        });
         (found.agents, found.forges)
     }
 
@@ -377,6 +383,14 @@ jobs:
     }
 
     #[test]
+    fn run_again_leaves_out_a_ci_job_the_team_declined() {
+        let repository = with_claude_codex_and_github();
+        repository.setup(&["setup", "--ci", "none"]);
+        repository.setup(&["setup", "--agent", "codex"]);
+        assert!(!repository.exists(".github/workflows/agent-notebook.yml"));
+    }
+
+    #[test]
     fn writes_the_gitlab_job_and_names_the_line_the_pipeline_needs() {
         let repository = Repository::new();
         repository.write(".gitlab-ci.yml", "stages: [test]\n");
@@ -463,14 +477,15 @@ mod min_version {
     }
 
     #[test]
-    fn newer_than_this_anb_leaves_the_check_of_the_setup_running() {
+    fn newer_than_this_anb_refuses_the_check_of_the_setup_and_writes_nothing() {
         let repository = Repository::new();
         repository.write(
             ".agent-notebook/config.toml",
             "format = 2\nmin-version = \"999.0.0\"\n",
         );
-        let checked = repository.anb(&["setup", "--check"]);
-        assert_ne!(checked.status.code(), Some(2), "{checked:?}");
+        let refused = repository.anb(&["setup", "--check"]);
+        assert_eq!(refusal(&refused), "version-too-old");
+        assert_eq!(repository.files(), [".agent-notebook/config.toml"]);
     }
 
     #[test]
@@ -522,6 +537,13 @@ mod an_option {
         assert!(repository.exists(".claude/settings.json"));
         assert!(repository.exists(".codex/hooks.json"));
         assert!(!repository.exists(".github/workflows/agent-notebook.yml"));
+    }
+
+    #[test]
+    fn agent_none_in_an_empty_repository_prints_no_line_about_what_was_found() {
+        let repository = Repository::new();
+        let printed = repository.setup(&["setup", "--agent", "none"]);
+        assert!(!printed.contains("Found"), "{printed}");
     }
 
     #[test]
@@ -900,7 +922,7 @@ mod rules_native {
              delivery.rules = \"native\"
        Wrote .claude/settings.json
       Linked .claude/rules/agent-notebook -> ../../.agent-notebook/rules
-             1 rule without paths, 30 characters: Claude Code loads them in every session
+             1 rule without paths, 132 characters in its file: Claude Code loads it in every session
              1 rule with paths: Claude Code loads each with the files it names
       Linked .claude/rules/agent-notebook-local -> ../../.agent-notebook/local/rules
              no personal rules yet
@@ -998,6 +1020,34 @@ mod global {
         repository.setup(&["setup", "--global", "--rules", "list"]);
         assert!(!home.join(".claude/rules/agent-notebook").exists());
         assert!(!repository.exists(".agent-notebook"));
+    }
+
+    #[test]
+    fn counts_the_characters_of_each_rule_file_whole() {
+        let repository = Repository::new();
+        repository.claude_started();
+        let notebook = repository.home.path().join(".agent-notebook");
+        fs::create_dir_all(notebook.join("rules")).unwrap();
+        fs::write(notebook.join("config.toml"), "format = 2\n").unwrap();
+        fs::write(
+            notebook.join("rules/decision.refund-at-most-the-payment.md"),
+            RULE,
+        )
+        .unwrap();
+        fs::write(
+            notebook.join("rules/decision.prices-are-integers-in-cents.md"),
+            "---\ntitle: Prices are integers in cents\nauthor: Alice Baker\ncreated: 2026-12-01\n---\n",
+        )
+        .unwrap();
+        let printed = repository.setup(&["setup", "--global", "--rules", "native"]);
+        // 132 characters in RULE and 84 in the rule that holds only its
+        // frontmatter.
+        assert!(
+            printed.contains(
+                "             2 rules without paths, 216 characters in their files: Claude Code loads them in every project on this machine\n"
+            ),
+            "{printed}"
+        );
     }
 
     #[test]
@@ -1417,7 +1467,7 @@ mod remove {
         let repository = Repository::new();
         repository.setup(&["setup", "--agent", "codex", "--agent", "pi"]);
         repository.setup(&["setup", "--remove", "--agent", "codex"]);
-        assert!(!repository.read(".codex/hooks.json").contains("anb hook"));
+        assert!(!repository.exists(".codex/hooks.json"));
         assert!(
             repository
                 .read("AGENTS.md")
@@ -1458,6 +1508,44 @@ mod remove {
     }
 
     #[test]
+    fn of_every_part_leaves_no_directory_it_emptied() {
+        let repository = Repository::new();
+        repository.claude_started();
+        repository.setup(&[
+            "setup",
+            "--agent",
+            "claude-code",
+            "--agent",
+            "codex",
+            "--rules",
+            "native",
+            "--ci",
+            "github",
+        ]);
+        repository.setup(&["setup", "--remove"]);
+        let mut left: Vec<String> = fs::read_dir(repository.root())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        left.sort();
+        assert_eq!(left, [".agent-notebook", ".git"]);
+    }
+
+    #[test]
+    fn names_the_line_it_took_from_the_exclude_file_which_stays() {
+        let repository = with_claude_and_rules();
+        repository.setup(&["setup", "--rules", "native"]);
+        let printed = repository.setup(&["setup", "--remove"]);
+        assert!(
+            printed.contains(
+                "     Removed 1 line from .git/info/exclude\n             /.claude/rules/agent-notebook-local\n"
+            ),
+            "{printed}"
+        );
+        assert!(repository.exists(".git/info/exclude"));
+    }
+
+    #[test]
     fn names_the_part_it_took_from_a_file_that_stays_and_keeps_the_notebook() {
         let repository = Repository::new();
         repository.write("CLAUDE.md", "# The shop\n");
@@ -1465,11 +1553,34 @@ mod remove {
         let printed = repository.setup(&["setup", "--remove"]);
         assert_eq!(
             printed,
-            "     Removed 2 hook entries from .claude/settings.json\n     \
+            "     Removed .claude/settings.json\n             \
+             it held only anb's 2 hook entries: SessionStart, PreToolUse\n     \
              Removed the agent-notebook block from CLAUDE.md\n     \
              Removed .claude/skills/anb/\n        \
              Kept .agent-notebook/\n"
         );
+        assert!(!repository.exists(".claude/settings.json"));
+    }
+
+    #[test]
+    fn keeps_the_other_keys_of_a_hook_file_it_took_its_entries_from() {
+        let repository = Repository::new();
+        repository.write(".claude/settings.json", "{\"model\":\"x\"}\n");
+        repository.setup(&["setup", "--agent", "claude-code", "--ci", "none"]);
+        repository.setup(&["setup", "--remove"]);
+        assert_eq!(
+            json(&repository.read(".claude/settings.json")),
+            json("{\"model\":\"x\"}")
+        );
+    }
+
+    #[test]
+    fn leaves_an_empty_hook_file_that_held_no_entry_of_anb() {
+        let repository = Repository::new();
+        repository.write(".claude/settings.json", "{}\n");
+        repository.setup(&["setup", "--agent", "none", "--ci", "none"]);
+        repository.setup(&["setup", "--remove"]);
+        assert_eq!(repository.read(".claude/settings.json"), "{}\n");
     }
 }
 
@@ -1535,8 +1646,83 @@ mod after_migrate {
             "---\nname: anb-atlas\nmetadata:\n  managed-by: anb\n---\nDraw.\n",
         );
         repository.write(".anb-setup.json", "{\"instructions\":[\"AGENTS.md\"]}\n");
+        repository.write(".agent-notebook/.lock", "");
         repository.commit();
         repository
+    }
+
+    /// Every file of the repository with its text.
+    fn snapshot(repository: &Repository) -> Vec<(String, String)> {
+        repository
+            .files()
+            .into_iter()
+            .map(|file| {
+                let text = repository.read(&file);
+                (file, text)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn dry_run_lists_the_installed_parts_it_rewrites_and_writes_nothing() {
+        let repository = installed_by_0_10();
+        let before = snapshot(&repository);
+        let printed = repository.setup(&["migrate", "--dry-run"]);
+        assert!(
+            printed.contains(
+                "     Writing .claude/settings.json\n             2 hook entries: SessionStart, PreToolUse\n             in place of `anb hook` on SessionStart\n"
+            ),
+            "{printed}"
+        );
+        assert!(
+            printed.contains(
+                "     Writing AGENTS.md\n             the agent-notebook block\n             the line of 0.10 removed\n"
+            ),
+            "{printed}"
+        );
+        assert!(
+            printed.contains("    Removing .agents/skills/anb-atlas/\n"),
+            "{printed}"
+        );
+        assert_eq!(snapshot(&repository), before);
+    }
+
+    #[test]
+    fn names_the_entries_and_the_line_of_0_10_it_replaced() {
+        let repository = installed_by_0_10();
+        let printed = repository.setup(&["migrate"]);
+        assert!(
+            printed.contains(
+                "       Wrote .claude/settings.json\n             2 hook entries: SessionStart, PreToolUse\n             in place of `anb hook` on SessionStart\n"
+            ),
+            "{printed}"
+        );
+        assert!(
+            printed.contains(
+                "       Wrote AGENTS.md\n             the agent-notebook block\n             the line of 0.10 removed\n"
+            ),
+            "{printed}"
+        );
+    }
+
+    #[test]
+    fn names_each_file_once_reports_the_files_of_0_10_it_removed_and_ends_with_the_check() {
+        let repository = installed_by_0_10();
+        let printed = repository.setup(&["migrate"]);
+        let settings_lines = printed
+            .lines()
+            .filter(|line| line.contains(".agent-notebook/config.toml"))
+            .count();
+        assert_eq!(settings_lines, 1, "{printed}");
+        assert!(
+            printed.contains("     Removed 1 file of 0.10\n             .agent-notebook/.lock\n"),
+            "{printed}"
+        );
+        assert_eq!(
+            printed.lines().last(),
+            Some("        Next anb check"),
+            "{printed}"
+        );
     }
 
     #[test]

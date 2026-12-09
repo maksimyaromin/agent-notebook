@@ -186,6 +186,7 @@ Rules of this repository (11). Each is a file in .agent-notebook/rules/ that giv
             rules: RULES.iter().map(|(_, title)| (*title).to_owned()).collect(),
             local: Vec::new(),
             global: Vec::new(),
+            older_format: Vec::new(),
             errors: None,
         };
         let lines = catalog::session_start(&session, DIRECTORY, None);
@@ -219,6 +220,7 @@ Rules of this repository (11). Each is a file in .agent-notebook/rules/ that giv
             rules: Vec::new(),
             local: Vec::new(),
             global: vec!["Never push without a green test run".to_owned()],
+            older_format: Vec::new(),
             errors: None,
         };
         assert_eq!(

@@ -39,6 +39,10 @@ pub struct Session {
     pub local: Vec<String>,
     /// The titles of the global notebook's rules that name no path.
     pub global: Vec<String>,
+    /// The global notebook, by its place, when it is still format 1, so
+    /// that none of its rules is read. The Core reads no directory of its
+    /// own, so the host fills it in.
+    pub older_format: Vec<String>,
     /// The errors the check finds; `None` when `session-start.run-check`
     /// is off.
     pub errors: Option<usize>,
@@ -95,6 +99,7 @@ pub fn session(
         global: titles(
             global.map_or_else(Vec::new, |global| rules_without_paths(global).collect()),
         ),
+        older_format: Vec::new(),
         errors: errors(notebook, tree, config)?,
     })
 }

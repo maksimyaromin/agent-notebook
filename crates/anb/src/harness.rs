@@ -164,8 +164,12 @@ pub struct Change {
 /// anb's part in a file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Part {
-    /// The hook entries of these events.
-    HookEntries(Vec<String>),
+    /// The hook entries of `events`, written in place of the entries of
+    /// an earlier release in `replaced`.
+    HookEntries {
+        events: Vec<String>,
+        replaced: Vec<EarlierEntry>,
+    },
     /// The instruction block.
     Block,
     /// A file anb leaves as it is because it imports the file the block
@@ -175,6 +179,14 @@ pub enum Part {
     File,
     /// A link to the directory `target`.
     Link { target: PathBuf },
+}
+
+/// A hook entry an earlier release of anb wrote, whose command this
+/// release does not have: the command and the events it ran on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EarlierEntry {
+    pub command: String,
+    pub events: Vec<String>,
 }
 
 /// What the file is after a change.

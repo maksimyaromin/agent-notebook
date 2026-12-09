@@ -2,7 +2,7 @@
 //! `hooks`, then an event name, then a list of matcher groups, each with
 //! its `hooks` handlers.
 
-use super::{After, Change, Edit, Part, read};
+use super::{After, Change, EarlierEntry, Edit, Part, read};
 use anb_core::config::Delivery;
 use anb_core::message::Message;
 use jsonc_parser::ParseOptions;
@@ -41,26 +41,28 @@ impl HookFile {
         delivery: &Delivery,
     ) -> Result<Change, Box<Message>> {
         let wanted = self.wanted(delivery);
-        let change = |edit, present, after| Change {
+        let change = |edit, present, after, replaced| Change {
             file: self.file.into(),
             edit,
             present,
-            part: Part::HookEntries(
-                wanted
+            part: Part::HookEntries {
+                events: wanted
                     .iter()
                     .map(|(event, _)| (*event).to_owned())
                     .collect(),
-            ),
+                replaced,
+            },
             after,
         };
         let Some(text) = read(&repository.join(self.file), self.file)? else {
             if wanted.is_empty() {
-                return Ok(change(Edit::Unchanged, false, After::Same));
+                return Ok(change(Edit::Unchanged, false, After::Same, Vec::new()));
             }
             return Ok(change(
                 Edit::Wrote,
                 false,
                 After::Text(self.created(&wanted)),
+                Vec::new(),
             ));
         };
         let refused = |not_json: bool| {
@@ -74,6 +76,7 @@ impl HookFile {
         };
         let value: Value = serde_json::from_str(&text).map_err(|_| refused(true))?;
         let mut present = own_entries(&value).ok_or_else(|| refused(false))?;
+        let replaced = earlier_entries(&present);
         let mut expected: Vec<(String, Option<String>, String)> = wanted
             .iter()
             .map(|(event, matcher)| {
@@ -88,7 +91,7 @@ impl HookFile {
         expected.sort();
         let installed = !present.is_empty();
         if present == expected {
-            return Ok(change(Edit::Unchanged, installed, After::Same));
+            return Ok(change(Edit::Unchanged, installed, After::Same, Vec::new()));
         }
         let root =
             CstRootNode::parse(&text, &ParseOptions::default()).map_err(|_| refused(true))?;
@@ -107,11 +110,13 @@ impl HookFile {
             Edit::Wrote,
             installed,
             After::Text(root.to_string()),
+            replaced,
         ))
     }
 
     /// Taking anb's entries out, and each group, event and `hooks` setting
-    /// their removal leaves empty.
+    /// their removal leaves empty; the file too when nothing else is left in
+    /// it, since everything in it was anb's.
     pub fn removal(&self, repository: &Path) -> Result<Change, Box<Message>> {
         self.removal_of(repository, is_anb)
     }
@@ -131,7 +136,10 @@ impl HookFile {
             file: self.file.into(),
             edit: Edit::Unchanged,
             present: false,
-            part: Part::HookEntries(Vec::new()),
+            part: Part::HookEntries {
+                events: Vec::new(),
+                replaced: Vec::new(),
+            },
             after: After::Same,
         };
         let Some(text) = read(&repository.join(self.file), self.file)? else {
@@ -147,16 +155,18 @@ impl HookFile {
         let emptied = root
             .object_value()
             .is_some_and(|settings| settings.properties().is_empty());
-        let text = if emptied {
-            "{}\n".to_owned()
-        } else {
-            root.to_string()
-        };
         Ok(Change {
             edit: Edit::Removed,
             present: true,
-            part: Part::HookEntries(events),
-            after: After::Text(text),
+            part: Part::HookEntries {
+                events,
+                replaced: Vec::new(),
+            },
+            after: if emptied {
+                After::Deleted
+            } else {
+                After::Text(root.to_string())
+            },
             ..unchanged
         })
     }
@@ -246,6 +256,22 @@ fn own_entries(settings: &Value) -> Option<Vec<(String, Option<String>, String)>
         }
     }
     Some(found)
+}
+
+/// The entries of an earlier release among `entries`, each command once
+/// with its events, in the order the file lists them.
+fn earlier_entries(entries: &[(String, Option<String>, String)]) -> Vec<EarlierEntry> {
+    let mut earlier: Vec<EarlierEntry> = Vec::new();
+    for (event, _, command) in entries.iter().filter(|(_, _, command)| is_stale(command)) {
+        match earlier.iter_mut().find(|entry| entry.command == *command) {
+            Some(entry) => entry.events.push(event.clone()),
+            None => earlier.push(EarlierEntry {
+                command: command.clone(),
+                events: vec![event.clone()],
+            }),
+        }
+    }
+    earlier
 }
 
 /// Removes the entries whose command is `chosen` from the settings in

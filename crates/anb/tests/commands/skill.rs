@@ -95,12 +95,30 @@ fn the_commands_reference_has_a_section_for_every_command() {
     }
 }
 
-/// The add example binds the lines of this repository's
-/// `crates/anb/src/git.rs` that switch git's terminal prompt off, so an edit
-/// that moves or changes those lines fails here. Bind the example again to
-/// the lines as they are: `BINDING` and `CHECKSUM` in
-/// `src/skill/commands.rs`, `BINDING` and the lines of `NoChecksum` in
-/// `src/skill/messages.rs`, and the example decision in `catalog::SKILL`.
+/// The shop's client of its payment provider, which the skill's examples
+/// bind: the decision example to lines 3 to 9, the Bindings block of
+/// SKILL.md to lines 11 to 17.
+const GATEWAY: &str = "const PROVIDER_URL = \"https://payments.example.com/v1\";
+
+export async function charge(token, amountCents) {
+  const response = await fetch(`${PROVIDER_URL}/charges`, {
+    method: \"POST\",
+    body: JSON.stringify({ token, amountCents }),
+  });
+  return response.json();
+}
+
+export async function chargeStatus(chargeId) {
+  const response = await fetch(`${PROVIDER_URL}/charges/${chargeId}`);
+  if (!response.ok) {
+    throw new Error(`The provider answered ${response.status}.`);
+  }
+  return response.json();
+}
+";
+
+/// The add example's binding and checksum are those `anb add` writes for
+/// `GATEWAY`.
 #[test]
 fn the_add_example_shows_the_name_and_the_checksum_anb_writes_for_it() {
     let repository = Repository::new();
@@ -113,10 +131,7 @@ fn the_add_example_shows_the_name_and_the_checksum_anb_writes_for_it() {
     let (title, binding) = example
         .split_once("\" --path ")
         .expect("a title and a binding");
-    repository.write(
-        "crates/anb/src/git.rs",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/git.rs")),
-    );
+    repository.write("src/gateway.js", GATEWAY);
     let added = repository.anb(&["add", "decision", title, "--path", binding]);
     assert_eq!(added.status.code(), Some(0), "{added:?}");
     let written: Vec<String> = stdout(&added)
@@ -138,6 +153,32 @@ fn the_add_example_shows_the_name_and_the_checksum_anb_writes_for_it() {
             .read("skills/anb/SKILL.md")
             .contains(&format!("  - path: {binding}\n    checksum: {checksum}\n")),
         "SKILL.md shows another binding"
+    );
+}
+
+#[test]
+fn the_bindings_block_of_skill_md_shows_the_checksum_anb_writes_for_its_lines() {
+    let repository = Repository::new();
+    repository.anb(&["skill", "skills/anb"]);
+    repository.write("src/gateway.js", GATEWAY);
+    let added = repository.anb(&[
+        "add",
+        "decision",
+        "A charge status is never cached",
+        "--path",
+        "src/gateway.js#L11-L17",
+    ]);
+    assert_eq!(added.status.code(), Some(0), "{added:?}");
+    let checksum = stdout(&added)
+        .lines()
+        .find_map(|line| line.trim_start().strip_prefix("checksum: "))
+        .expect("a checksum")
+        .to_owned();
+    assert!(
+        repository.read("skills/anb/SKILL.md").contains(&format!(
+            "  - path: src/gateway.js#L11-L17\n    checksum: {checksum}\n"
+        )),
+        "SKILL.md shows another checksum"
     );
 }
 

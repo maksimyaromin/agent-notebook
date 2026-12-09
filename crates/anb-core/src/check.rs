@@ -97,6 +97,7 @@ pub fn required_version(config: &Config, running: &Version) -> Option<Message> {
         line: required.line,
         required: required.version.clone(),
         version: running.clone(),
+        command: None,
     })
 }
 

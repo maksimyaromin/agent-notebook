@@ -14,8 +14,8 @@ What `anb check` and `anb skill --check` print. The command exits 1 when one of 
 ### no-frontmatter
 
 ```text
-error[no-frontmatter]: .agent-notebook/notes/note.git-version-floor.md does not begin with a frontmatter block
---> .agent-notebook/notes/note.git-version-floor.md
+error[no-frontmatter]: .agent-notebook/notes/note.provider-status-codes.md does not begin with a frontmatter block
+--> .agent-notebook/notes/note.provider-status-codes.md
  = help: a record begins with a line of three hyphens, its fields, and a second line of three hyphens
 ```
 
@@ -23,25 +23,26 @@ error[no-frontmatter]: .agent-notebook/notes/note.git-version-floor.md does not 
 
 ```text
 error[bad-frontmatter]: the frontmatter is not a list of fields
---> .agent-notebook/notes/note.git-version-floor.md:2:8
+--> .agent-notebook/notes/note.provider-status-codes.md:2:8
+ = note: expected a value in double quotes
  = help: write the value in double quotes
 ```
 
 ### bad-name
 
 ```text
-error[bad-name]: .agent-notebook/notes/Git version floor.md is not named <word>.<slug>.md
---> .agent-notebook/notes/Git version floor.md
+error[bad-name]: .agent-notebook/notes/Provider status codes.md is not named <word>.<slug>.md
+--> .agent-notebook/notes/Provider status codes.md
  = help: rename the file; a name is lowercase letters, digits and hyphens after one dot
 ```
 
 ### duplicate-name
 
 ```text
-error[duplicate-name]: two records are named note.git-version-floor
---> .agent-notebook/notes/note.git-version-floor.md
- = note: .agent-notebook/notes/note.git-version-floor.md
- = note: .agent-notebook/archive/notes/note.git-version-floor.md
+error[duplicate-name]: two records are named note.provider-status-codes
+--> .agent-notebook/notes/note.provider-status-codes.md
+ = note: .agent-notebook/notes/note.provider-status-codes.md
+ = note: .agent-notebook/archive/notes/note.provider-status-codes.md
  = help: rename one; a name is unique across the working set, the archive and local
 ```
 
@@ -49,7 +50,7 @@ error[duplicate-name]: two records are named note.git-version-floor
 
 ```text
 error[missing-field]: the record has no created
---> .agent-notebook/notes/note.git-version-floor.md
+--> .agent-notebook/notes/note.provider-status-codes.md
  = help: add the field; `anb add` writes it
 ```
 
@@ -57,7 +58,8 @@ error[missing-field]: the record has no created
 
 ```text
 error[bad-value]: created cannot be "yesterday"
---> .agent-notebook/notes/note.git-version-floor.md:4:10
+--> .agent-notebook/notes/note.provider-status-codes.md:4:10
+ = note: expected a date as YYYY-MM-DD
  = help: correct the value
 ```
 
@@ -65,7 +67,7 @@ error[bad-value]: created cannot be "yesterday"
 
 ```text
 error[misplaced-field]: a task has no paths field
---> .agent-notebook/tasks/task.check-asks-git-for-renames.md:6:1
+--> .agent-notebook/tasks/task.handle-timeouts-of-the-payment-provider.md:6:1
  = help: remove it
 ```
 
@@ -73,23 +75,24 @@ error[misplaced-field]: a task has no paths field
 
 ```text
 error[unknown-field]: `prority` is not a field
---> .agent-notebook/tasks/task.check-asks-git-for-renames.md:6:1
+--> .agent-notebook/tasks/task.handle-timeouts-of-the-payment-provider.md:6:1
+ = note: neither built in nor declared in config.toml
  = help: a declared field has a similar name: `priority`
 ```
 
 ### missing-record
 
 ```text
-error[missing-record]: no record is named task.check-asks-git-for-moves
---> .agent-notebook/decisions/decision.git-never-asks-for-a-password.md:5:7
+error[missing-record]: no record is named task.handle-timeout-of-the-payment-provider
+--> .agent-notebook/decisions/decision.a-charge-is-never-retried.md:6:7
  = help: correct the name, or remove the reference
 ```
 
 ### missing-mention
 
 ```text
-warning[missing-mention]: the body mentions note.git-version-flor, and no record has that name
---> .agent-notebook/decisions/decision.git-never-asks-for-a-password.md:11:40
+warning[missing-mention]: the body mentions note.provider-status-cods, and no record has that name
+--> .agent-notebook/decisions/decision.a-charge-is-never-retried.md:12:5
  = help: correct the name, or put it in backticks if it is a quotation
 ```
 
@@ -97,15 +100,15 @@ warning[missing-mention]: the body mentions note.git-version-flor, and no record
 
 ```text
 warning[missing-link]: the linked path does not exist
---> .agent-notebook/notes/note.git-version-floor.md:6:5
+--> .agent-notebook/notes/note.provider-status-codes.md:6:5
  = help: correct the path, or remove the link
 ```
 
 ### local-reference
 
 ```text
-error[local-reference]: a committed record refers to note.my-git-setup, which exists only under local/
---> .agent-notebook/decisions/decision.git-never-asks-for-a-password.md:8:5
+error[local-reference]: a committed record refers to note.my-provider-test-setup, which exists only under local/
+--> .agent-notebook/decisions/decision.a-charge-is-never-retried.md:8:5
  = help: add the target to the shared notebook, or remove the reference
 ```
 
@@ -113,25 +116,26 @@ error[local-reference]: a committed record refers to note.my-git-setup, which ex
 
 ```text
 error[cycle]: supersedes forms a cycle
---> .agent-notebook/decisions/decision.git-never-asks-for-a-password.md:6:13
- = note: decision.git-never-asks-for-a-password -> decision.git-asks-at-a-terminal -> decision.git-never-asks-for-a-password
+--> .agent-notebook/decisions/decision.a-charge-is-never-retried.md:6:13
+ = note: decision.a-charge-is-never-retried -> decision.a-charge-is-retried-with-a-request-key -> decision.a-charge-is-never-retried
  = help: remove one of these references
 ```
 
 ### superseded
 
 ```text
-error[superseded]: the record is superseded by decision.git-asks-at-a-terminal and is still in the working set
---> .agent-notebook/decisions/decision.git-never-asks-for-a-password.md
+error[superseded]: the record is superseded by decision.a-charge-is-retried-with-a-request-key and is still in the working set
+--> .agent-notebook/decisions/decision.a-charge-is-never-retried.md
  = help: `anb check --fix` archives it
 ```
 
 ### superseded-twice
 
 ```text
-error[superseded-twice]: decision.git-never-asks-for-a-password is superseded by two records
---> .agent-notebook/decisions/decision.git-asks-at-a-terminal.md:5:13
-::: .agent-notebook/decisions/decision.git-asks-once.md:5:13
+error[superseded-twice]: decision.a-charge-is-never-retried is superseded by two records
+--> .agent-notebook/decisions/decision.a-charge-is-retried-with-a-request-key.md:5:13
+::: .agent-notebook/decisions/decision.a-charge-is-retried-after-confirmed-failure.md:5:13
+ = note: superseded here as well
  = help: decide between them, then write one decision that supersedes both, or archive one
 ```
 
@@ -139,13 +143,15 @@ error[superseded-twice]: decision.git-never-asks-for-a-password is superseded by
 
 ```text
 error[bad-binding]: this is not a binding
---> .agent-notebook/decisions/decision.git-never-asks-for-a-password.md:7:5
+--> .agent-notebook/decisions/decision.a-charge-is-never-retried.md:8:5
+ = note: expected a path or a pattern, or a mapping with `path` and `checksum`
  = help: `anb bind` writes a binding
 ```
 
 ```text
 error[bad-binding]: the pattern ends in a slash
---> .agent-notebook/rules/decision.ship-only-paid-orders.md:5:5
+--> .agent-notebook/rules/decision.parcel-weights-include-the-packaging.md:6:5
+ = note: a directory is written src/shipping/**
  = help: `anb check --fix` rewrites it
 ```
 
@@ -153,7 +159,8 @@ error[bad-binding]: the pattern ends in a slash
 
 ```text
 error[rule-with-lines]: a rule is bound to lines
---> .agent-notebook/rules/decision.ship-only-paid-orders.md:5:5
+--> .agent-notebook/rules/decision.parcel-weights-include-the-packaging.md:6:5
+ = note: a rule's paths are patterns
  = help: bind the rule to the file, or write the statement as a decision
 ```
 
@@ -161,7 +168,8 @@ error[rule-with-lines]: a rule is bound to lines
 
 ```text
 error[no-checksum]: the binding has no checksum
---> .agent-notebook/decisions/decision.git-never-asks-for-a-password.md:7:5
+--> .agent-notebook/decisions/decision.a-charge-is-never-retried.md:8:5
+ = note: lines without a checksum
  = help: `anb check --fix` computes it and writes `path` and `checksum`
 ```
 
@@ -169,55 +177,60 @@ error[no-checksum]: the binding has no checksum
 
 ```text
 error[moved]: the bound file was renamed
---> .agent-notebook/decisions/decision.git-never-asks-for-a-password.md:8:11
+--> .agent-notebook/decisions/decision.a-charge-is-never-retried.md:8:11
+ = note: now src/provider.js
  = note: renamed in 12e9722 (Ada, 2026-12-08), 70% similar
  = help: `anb check --fix` rewrites the path; read the decision first if the rename changed what it covers
 ```
 
 ```text
 error[moved]: the bound lines are in another file
---> .agent-notebook/decisions/decision.git-never-asks-for-a-password.md:8:11
+--> .agent-notebook/decisions/decision.a-charge-is-never-retried.md:8:11
+ = note: now src/provider.js#L12-L18
  = help: `anb check --fix` rewrites the binding
 ```
 
 ```text
 error[moved]: the bound lines are in 4 files
---> .agent-notebook/decisions/decision.git-never-asks-for-a-password.md:8:11
- = note: crates/anb/src/hook.rs#L40-L46
- = note: crates/anb/src/process.rs#L12-L18
- = note: crates/anb/src/state.rs#L88-L94
+--> .agent-notebook/decisions/decision.a-charge-is-never-retried.md:8:11
+ = note: src/backup-gateway.js#L3-L9
+ = note: src/provider.js#L12-L18
+ = note: src/test-gateway.js#L5-L11
  = note: and 1 more place
- = help: `anb bind decision.git-never-asks-for-a-password '<file>#L<first>-L<last>' --replace crates/anb/src/git.rs#L216-L222` names the right one
+ = help: `anb bind decision.a-charge-is-never-retried '<file>#L<first>-L<last>' --replace src/gateway.js#L3-L9` names the right one
 ```
 
 ### modified
 
 ```text
 error[modified]: the bound lines have changed
---> .agent-notebook/decisions/decision.git-never-asks-for-a-password.md:8:11
- = note: crates/anb/src/git.rs changed in 1 commit since the decision was written: 4be1a07 (Ada, 2026-12-09) let git ask for a password at a terminal
- = help: `git diff 3b12d9b HEAD -- crates/anb/src/git.rs` shows the change
- = help: if the decision still holds, run `anb bind decision.git-never-asks-for-a-password 'crates/anb/src/git.rs#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
+--> .agent-notebook/decisions/decision.a-charge-is-never-retried.md:8:11
+ = note: no lines in the repository have this checksum
+ = note: src/gateway.js changed in 1 commit since the decision was written: 4be1a07 (Ada, 2026-12-09) feat: retry a charge with a request key
+ = help: `git diff 3b12d9b HEAD -- src/gateway.js` shows the change
+ = help: if the decision still holds, run `anb bind decision.a-charge-is-never-retried 'src/gateway.js#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
 ```
 
 ```text
 error[modified]: the bound lines have changed, and their file was renamed
---> .agent-notebook/decisions/decision.git-never-asks-for-a-password.md:8:11
+--> .agent-notebook/decisions/decision.a-charge-is-never-retried.md:8:11
+ = note: now in src/provider.js; no lines have this checksum
  = note: renamed in 12e9722
- = help: if the decision still holds, run `anb bind decision.git-never-asks-for-a-password 'crates/anb/src/process.rs#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
+ = help: if the decision still holds, run `anb bind decision.a-charge-is-never-retried 'src/provider.js#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
 ```
 
 ### deleted
 
 ```text
 error[deleted]: the bound file no longer exists
---> .agent-notebook/decisions/decision.git-never-asks-for-a-password.md:8:11
+--> .agent-notebook/decisions/decision.a-charge-is-never-retried.md:8:11
+ = note: deleted in 9d0e2f1 (Ada, 2026-12-10)
  = help: bind the decision to the code that replaced the file, or archive the decision
 ```
 
 ```text
 error[deleted]: the pattern matches no file
---> .agent-notebook/rules/decision.ship-only-paid-orders.md:5:5
+--> .agent-notebook/rules/decision.parcel-weights-include-the-packaging.md:6:5
  = help: correct the pattern, or archive the rule
 ```
 
@@ -233,8 +246,8 @@ error[rules-over-limit]: the titles of the rules without paths total 2,310 chara
 ### shared-branch
 
 ```text
-warning[shared-branch]: task.check-asks-git-for-copies names the branch feat/check-renames as well
---> .agent-notebook/tasks/task.check-asks-git-for-renames.md:5:9
+warning[shared-branch]: task.handle-errors-of-the-payment-provider names the branch feat/provider-timeouts as well
+--> .agent-notebook/tasks/task.handle-timeouts-of-the-payment-provider.md:5:9
  = help: a session on this branch cannot tell which task is current; remove the branch from one
 ```
 
@@ -287,14 +300,14 @@ What a command prints when it stops before it writes anything. It exits 2.
 ```text
 error[no-notebook]: no notebook here
  |
- = note: looked for .agent-notebook in /home/ada/anb and above
+ = note: looked for .agent-notebook in /home/ada/shop and above
  = help: `anb setup` creates one
 ```
 
 ```text
 error[no-notebook]: no notebook here
  |
- = note: looked for /home/ada/anb/notes
+ = note: looked for /home/ada/shop/notes
  = help: `anb setup` creates one
 ```
 
@@ -341,7 +354,7 @@ error[no-consent]: anb update requires `--yes` without a terminal or with `--jso
 ```text
 error[unknown-install]: anb update does not recognize this install
  |
- = note: this anb is /home/ada/src/agent-notebook/target/release/anb
+ = note: this anb is /home/ada/tools/anb
  = help: install `@supolka/agent-notebook@0.12.0` with your package manager
 ```
 
@@ -395,7 +408,7 @@ error[current-format]: this notebook is format 2 already
 ```text
 error[uncommitted-changes]: .agent-notebook has uncommitted changes
  |
- = note: .agent-notebook/notes/note.git-version-floor.md
+ = note: .agent-notebook/notes/note.provider-status-codes.md
  = help: commit the notebook first, so that the migration is one diff that `git restore` undoes
 ```
 
@@ -427,8 +440,8 @@ error[copy-exists]: ~/.agent-notebook.format-1 exists already
 ### unreadable
 
 ```text
-error[unreadable]: .agent-notebook/notes/note.git-version-floor.md cannot be read
---> .agent-notebook/notes/note.git-version-floor.md
+error[unreadable]: .agent-notebook/notes/note.provider-status-codes.md cannot be read
+--> .agent-notebook/notes/note.provider-status-codes.md
  = note: Permission denied (os error 13)
  = help: make the file readable, then run the command again
 ```
@@ -522,25 +535,25 @@ error[no-author]: no author
 ### no-record
 
 ```text
-error[no-record]: no record is named decision.git-never-asks-for-a-pasword
+error[no-record]: no record is named decision.a-charge-is-never-retrid
  |
- = note: decision.git-never-asks-for-a-password
+ = note: decision.a-charge-is-never-retried
  = help: `anb list <text>` finds records
 ```
 
 ### duplicate-name
 
 ```text
-error[duplicate-name]: a record named decision.git-never-asks-for-a-password exists
+error[duplicate-name]: a record named decision.a-charge-is-never-retried exists
  |
- = note: .agent-notebook/decisions/decision.git-never-asks-for-a-password.md
+ = note: .agent-notebook/decisions/decision.a-charge-is-never-retried.md
  = help: choose another title, or pass --name
 ```
 
 ```text
-error[duplicate-name]: a record named note.git-version-floor exists
+error[duplicate-name]: a record named note.provider-status-codes exists
  |
- = note: ~/.agent-notebook/notes/note.git-version-floor.md
+ = note: ~/.agent-notebook/notes/note.provider-status-codes.md
  = help: keep the record where it is
 ```
 
@@ -555,96 +568,96 @@ error[no-task]: no current task
 ### ambiguous-task
 
 ```text
-error[ambiguous-task]: 2 open tasks match "check git"
+error[ambiguous-task]: 2 open tasks match "handle provider"
  |
- = note: task.check-asks-git-for-renames: check names the commit that renamed a bound file
- = note: task.check-asks-git-for-copies: check names the commit that copied a bound file
+ = note: task.handle-timeouts-of-the-payment-provider: Handle timeouts of the payment provider
+ = note: task.handle-errors-of-the-payment-provider: Handle errors of the payment provider
  = help: run `anb start` with one of these names
 ```
 
 ```text
-error[ambiguous-task]: 2 open tasks name the branch feat/check-renames
+error[ambiguous-task]: 2 open tasks name the branch feat/provider-timeouts
  |
- = note: task.check-asks-git-for-renames
- = note: task.check-asks-git-for-copies
+ = note: task.handle-timeouts-of-the-payment-provider
+ = note: task.handle-errors-of-the-payment-provider
  = help: run `anb start` with one of these names
 ```
 
 ### closed-task
 
 ```text
-error[closed-task]: task.check-asks-git-for-renames is closed
+error[closed-task]: task.handle-timeouts-of-the-payment-provider is closed
  |
- = note: .agent-notebook/archive/tasks/task.check-asks-git-for-renames.md
- = help: `anb show task.check-asks-git-for-renames` prints it; `anb restore task.check-asks-git-for-renames` reopens it
+ = note: .agent-notebook/archive/tasks/task.handle-timeouts-of-the-payment-provider.md
+ = help: `anb show task.handle-timeouts-of-the-payment-provider` prints it; `anb restore task.handle-timeouts-of-the-payment-provider` reopens it
 ```
 
 ### archived
 
 ```text
-error[archived]: note.git-version-floor is in the archive
+error[archived]: note.provider-status-codes is in the archive
  |
- = note: .agent-notebook/archive/notes/note.git-version-floor.md
- = help: `anb restore note.git-version-floor` brings it back to the working set
+ = note: .agent-notebook/archive/notes/note.provider-status-codes.md
+ = help: `anb restore note.provider-status-codes` brings it back to the working set
 ```
 
 ### not-archived
 
 ```text
-error[not-archived]: note.git-version-floor is not in the archive
+error[not-archived]: note.provider-status-codes is not in the archive
  |
- = note: .agent-notebook/notes/note.git-version-floor.md
- = help: `anb show note.git-version-floor` prints it
+ = note: .agent-notebook/notes/note.provider-status-codes.md
+ = help: `anb show note.provider-status-codes` prints it
 ```
 
 ### local-reference
 
 ```text
-error[local-reference]: 1 committed record refers to note.git-version-floor
+error[local-reference]: 1 committed record refers to note.provider-status-codes
  |
- = note: decision.git-never-asks-for-a-password names it in links
+ = note: decision.a-charge-is-never-retried names it in links
  = help: move those records in the same command, or remove the references
 ```
 
 ```text
-error[local-reference]: decision.git-never-asks-for-a-password refers to note.my-git-setup, which exists only under local/
+error[local-reference]: decision.a-charge-is-never-retried refers to note.my-provider-test-setup, which exists only under local/
  |
- = help: move both: `anb move decision.git-never-asks-for-a-password note.my-git-setup --shared`
+ = help: move both: `anb move decision.a-charge-is-never-retried note.my-provider-test-setup --shared`
 ```
 
 ```text
-error[local-reference]: decision.git-never-asks-for-a-password refers to a file under local/
+error[local-reference]: decision.a-charge-is-never-retried refers to a file under local/
  |
- = note: .agent-notebook/local/files/task.check-asks-git-for-renames/timings.md
+ = note: .agent-notebook/local/files/task.handle-timeouts-of-the-payment-provider/timings.md
  = help: remove the reference; a committed record cannot refer to a file under local/
 ```
 
 ### project-reference
 
 ```text
-error[project-reference]: decision.git-never-asks-for-a-password is bound to paths of this repository
+error[project-reference]: decision.a-charge-is-never-retried is bound to paths of this repository
  |
- = note: crates/anb/src/git.rs#L216-L222
+ = note: src/gateway.js#L3-L9
  = help: the global notebook stands in no repository; keep the record here, or remove its paths first
 ```
 
 ```text
-error[project-reference]: note.git-version-floor refers to task.check-asks-git-for-renames, a record of this project
+error[project-reference]: note.provider-status-codes refers to task.handle-timeouts-of-the-payment-provider, a record of this project
  |
  = help: move those records in the same command, or remove the references
 ```
 
 ```text
-error[project-reference]: 1 record of this project refers to note.git-version-floor
+error[project-reference]: 1 record of this project refers to note.provider-status-codes
  |
- = note: decision.git-never-asks-for-a-password mentions it in its body
+ = note: decision.a-charge-is-never-retried mentions it in its body
  = help: move those records in the same command, or remove the references
 ```
 
 ### not-a-task
 
 ```text
-error[not-a-task]: decision.git-never-asks-for-a-password is a decision
+error[not-a-task]: decision.a-charge-is-never-retried is a decision
  |
  = help: this command takes a task
 ```
@@ -677,7 +690,7 @@ error[undeclared-field]: `priority` is not a declared field
 ### bad-value
 
 ```text
-error[bad-value]: tags cannot be "Git Speed"
+error[bad-value]: tags cannot be "Provider Status"
  |
  = note: expected one word of lowercase letters, digits and hyphens
  = help: pass each tag with its own --tag
@@ -694,7 +707,7 @@ error[bad-name]: "???" gives no name
 ### no-path
 
 ```text
-error[no-path]: crates/anb/src/gti.rs does not exist
+error[no-path]: src/gatway.js does not exist
  |
  = help: a path is written from the root of the repository
 ```
@@ -702,7 +715,7 @@ error[no-path]: crates/anb/src/gti.rs does not exist
 ### no-match
 
 ```text
-error[no-match]: the pattern crates/anb/src/hook/** matches no file
+error[no-match]: the pattern src/shipping/** matches no file
  |
  = help: correct the pattern; it is matched against the files git lists
 ```
@@ -710,13 +723,13 @@ error[no-match]: the pattern crates/anb/src/hook/** matches no file
 ### outside
 
 ```text
-error[outside]: ../notes.md is outside the repository
+error[outside]: ../provider-notes.md is outside the repository
  |
  = help: bind a file of the repository, written from its root
 ```
 
 ```text
-error[outside]: .agent-notebook/notes/note.git-version-floor.md is inside .agent-notebook
+error[outside]: .agent-notebook/notes/note.provider-status-codes.md is inside .agent-notebook
  |
  = help: a record names another record in links
 ```
@@ -724,13 +737,13 @@ error[outside]: .agent-notebook/notes/note.git-version-floor.md is inside .agent
 ### bad-range
 
 ```text
-error[bad-range]: crates/anb/src/git.rs has 282 lines; the range is L280-L290
+error[bad-range]: src/gateway.js has 17 lines; the range is L16-L20
  |
  = help: bind lines the file has
 ```
 
 ```text
-error[bad-range]: lines 36-37 of crates/anb/src/git.rs are blank
+error[bad-range]: lines 10-10 of src/gateway.js are blank
  |
  = help: bind lines that hold text
 ```
@@ -738,7 +751,7 @@ error[bad-range]: lines 36-37 of crates/anb/src/git.rs are blank
 ### ambiguous-lines
 
 ```text
-error[ambiguous-lines]: lines 40-41 of crates/anb/src/git.rs occur 3 times in the file
+error[ambiguous-lines]: lines 8-9 of src/gateway.js occur 2 times in the file
  |
  = help: bind a wider range
 ```
@@ -746,7 +759,7 @@ error[ambiguous-lines]: lines 40-41 of crates/anb/src/git.rs occur 3 times in th
 ### not-text
 
 ```text
-error[not-text]: anb cannot bind lines of docs/diagram.png
+error[not-text]: anb cannot bind lines of docs/provider-flow.png
  |
  = note: it contains a zero byte
  = help: bind the file without lines
@@ -771,18 +784,18 @@ error[bad-binding]: a URL is not a binding
 ### ambiguous-binding
 
 ```text
-error[ambiguous-binding]: decision.git-never-asks-for-a-password has 2 failing bindings to crates/anb/src/git.rs
+error[ambiguous-binding]: decision.a-charge-is-never-retried has 2 failing bindings to src/gateway.js
  |
- = note: crates/anb/src/git.rs#L216-L222
- = note: crates/anb/src/git.rs#L60-L72
+ = note: src/gateway.js#L3-L9
+ = note: src/gateway.js#L11-L17
  = help: pass --replace with the lines of the one to replace
 ```
 
 ### no-binding
 
 ```text
-error[no-binding]: decision.git-never-asks-for-a-password is not bound to crates/anb/src/git.rs#L60-L72
+error[no-binding]: decision.a-charge-is-never-retried is not bound to src/gateway.js#L11-L17
  |
- = note: crates/anb/src/git.rs#L216-L222
- = help: `anb show decision.git-never-asks-for-a-password` prints its bindings
+ = note: src/gateway.js#L3-L9
+ = help: `anb show decision.a-charge-is-never-retried` prints its bindings
 ```

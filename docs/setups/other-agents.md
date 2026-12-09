@@ -12,7 +12,6 @@ This page is for a team whose harness has no adapter in anb. There is no setup b
 <!-- output -->
 ```text
 $ anb setup --agent none
-       Found no agent and no CI; `--agent` and `--ci` name them
        Wrote .agent-notebook/config.toml
              min-version = "0.10.0"
        Wrote .agent-notebook/.gitignore
