@@ -71,7 +71,11 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: |
           $env:PNPM_HOME = Join-Path $env:RUNNER_TEMP pnpm-home
-          $env:Path = "$env:PNPM_HOME;$env:Path"
+          # pnpm 11 links global commands into the bin directory under
+          # PNPM_HOME and refuses a global install, and `pnpm bin --global`,
+          # while that directory is not on PATH.
+          $env:Path = "$(Join-Path $env:PNPM_HOME bin);$env:Path"
+          pnpm bin --global
           pnpm add --global @supolka/agent-notebook@0.10.0
           Get-ChildItem -Recurse -File -Filter 'anb*' $env:PNPM_HOME | ForEach-Object FullName
           (Get-Command anb).Source
