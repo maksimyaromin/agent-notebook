@@ -868,12 +868,14 @@ header.header {
   border-bottom: 1px solid var(--overlay-0);
 }
 
+/* A fallback face is not emboldened by the browser, which in some engines widens every character. */
 .header .title-wrapper {
   container: brand / inline-size;
   flex: 1 1 auto;
   font-family: var(--__sl-font-mono);
   font-size: 0.9rem;
   font-weight: 600;
+  font-synthesis: none;
 }
 
 .site-title.brand {
@@ -913,14 +915,20 @@ header.header {
   display: none;
 }
 
-/* The lockup's characters and the mark with its gap: 24 characters for the full lockup, 13 for the short one. */
-@container brand (min-width: calc(13ch + 36em / 13 + 0.25rem)) {
+/*
+ * The lockup's characters and the mark with its gap: 24 characters for the full lockup, 13 for the short one, each
+ * 0.6 em wide in the code face and in its fallback, and half a pixel more, since an engine can round the advance of a
+ * character to whole pixels. The width is counted in em and pixels, which the faces do not change, so the lockup
+ * chosen before a face arrives still fits once it has; `ch` would be read from whichever face was loaded when the
+ * query was answered.
+ */
+@container brand (min-width: calc(13 * (0.6em + 0.5px) + 36em / 13)) {
   .brand .brand-short {
     display: inline;
   }
 }
 
-@container brand (min-width: calc(24ch + 36em / 13 + 0.25rem)) {
+@container brand (min-width: calc(24 * (0.6em + 0.5px) + 36em / 13)) {
   .brand .brand-short {
     display: none;
   }

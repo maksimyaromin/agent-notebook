@@ -11,7 +11,8 @@
 // - a heading moves after the first text is drawn, on a load as served other than in a frame in which a face
 //   arrives (a browser can lay out text in a fallback unseen while a face loads and set it again when the face comes),
 //   or with the faces three seconds late in any frame;
-// - a link or button of the header is wider than its box or cut by an ancestor;
+// - a link or button of the header is wider than its box or cut by an ancestor, on every page with the site's faces
+//   in use and on two pages with every font file refused;
 // - an element of code joins typed characters into a ligature;
 // - a continuation of a wrapped line of code starts left of its line's first character where a row starting there
 //   holds the line's longest word of up to 32 characters, or less than two characters into the block where it does not;
@@ -21,6 +22,11 @@
 // - tables of one page whose header rows read the same do not share their column edges;
 // - a pair of colours the site uses for text, measured on the settings page and on a page with a diff, falls under a
 //   contrast of 4.5 or cannot be measured, in the dark theme or the light one.
+//
+// Every check but the one for moving headings is made with the site's faces in use: each width first loads every face
+// into the browser's cache, and a page on which a face of the site is still loading or failed is a failure and is not
+// measured. The header is measured once more with every font file refused, in the fallback faces, and a page on which
+// a face of the site is loaded then is a failure too.
 //
 // The browsers are the ones this Playwright version was built for. CI installs them on its runner with
 // `playwright install --with-deps`; the Playwright container image of the same version carries them too
@@ -44,6 +50,12 @@ const server = createServer((request, response) => {
   const path = normalize(decodeURIComponent(new URL(request.url, 'http://site').pathname)).replace(/^(\.\.[/\\])+/, '')
   let file = join(dist, path)
   if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html')
+  // A browser that sends the cookie `faces=refused` gets no font file, so a page stands in the fallback faces.
+  if (extname(file) === '.woff2' && /(^|;\s*)faces=refused/.test(request.headers.cookie ?? '')) {
+    response.writeHead(404)
+    response.end()
+    return
+  }
   if (!existsSync(file)) {
     response.writeHead(404, { 'content-type': 'text/html' })
     response.end(readFileSync(join(dist, '404.html')))
@@ -62,6 +74,8 @@ const wordChecked = [390, 1440, 2505]
 const engines = { chromium, firefox, webkit }
 const chosen = (process.env.DOCS_BROWSERS ?? 'chromium,firefox,webkit').split(',')
 const failures = []
+let measuredInUse = 0
+let measuredRefused = 0
 const fail = (where, message) => failures.push(where + ': ' + message)
 
 const contextFor = (browser, name, [width, height, touch], extra = {}) =>
@@ -243,13 +257,37 @@ function measure(words) {
   return out
 }
 
+// The state of the site's faces on a page, once the browser has settled them: `in use` when the text face is loaded
+// and no face of the site that the page asked for is still loading or failed, `refused` when no face of the site
+// is loaded, and otherwise a list of the faces and their status. A fallback face carries "fallback" in its family.
+async function faces() {
+  await document.fonts.ready
+  const own = [...document.fonts].filter((face) => !/fallback/.test(face.family))
+  const status = own.map((face) => face.family.replace(/-[0-9a-f]+$/, '') + ' ' + face.style + ' ' + face.status)
+  const loaded = (family, style) => own.some((face) => face.family.startsWith(family) && face.style === style && face.status === 'loaded')
+  if (loaded('Inter', 'normal') && !own.some((face) => face.status === 'loading' || face.status === 'error')) return 'in use'
+  if (!own.some((face) => face.status === 'loaded')) return 'refused'
+  return status.join(', ')
+}
+
+// Every page is measured with the site's faces in use. Each width first opens the front page and loads every face of
+// the site, so the faces are in the browser's cache and each page after it gets them inside their block period; a
+// page whose faces are not in use then is a failure and is not measured.
 async function layout(name, browser) {
   for (const size of widths) {
     const context = await contextFor(browser, name, size)
     const page = await context.newPage()
+    await page.goto(base + '/', { waitUntil: 'load' })
+    await page.evaluate(() => Promise.all([...document.fonts].filter((face) => !/fallback/.test(face.family)).map((face) => face.load().catch(() => null))))
     for (const path of pages) {
       const where = name + ' ' + size[0] + ' ' + path
       await page.goto(base + path, { waitUntil: 'load' })
+      const state = await page.evaluate(faces)
+      if (state !== 'in use') {
+        fail(where, "the site's faces are not in use, so the page was not measured: " + state)
+        continue
+      }
+      measuredInUse++
       const m = await page.evaluate(measure, wordChecked.includes(size[0]))
       if (m.sideways > 0) fail(where, 'the page scrolls sideways by ' + m.sideways + ' px')
       for (const link of m.cut) fail(where, 'a link ends outside the window: ' + link)
@@ -302,6 +340,30 @@ const moved = (late) => {
     }
   }
   return null
+}
+
+// The header with every font file refused: each width opens two pages in the fallback faces, confirms that no face of
+// the site is loaded, and fails when a control of the header is cut or a link ends outside the window.
+async function fallback(name, browser) {
+  for (const size of widths) {
+    const context = await contextFor(browser, name, size)
+    await context.addCookies([{ name: 'faces', value: 'refused', url: base }])
+    const page = await context.newPage()
+    for (const path of ['/', '/documentation/personal-and-global-notebooks/']) {
+      const where = name + ' ' + size[0] + ' ' + path + ', faces refused'
+      await page.goto(base + path, { waitUntil: 'load' })
+      const state = await page.evaluate(faces)
+      if (state !== 'refused') {
+        fail(where, 'the faces could not be refused, so the header was not measured: ' + state)
+        continue
+      }
+      measuredRefused++
+      const m = await page.evaluate(measure, false)
+      for (const link of m.cut) fail(where, 'a link ends outside the window: ' + link)
+      for (const control of m.clipped) fail(where, 'a control of the header is cut: ' + control)
+    }
+    await context.close()
+  }
 }
 
 async function loading(name, browser) {
@@ -399,6 +461,7 @@ await Promise.all(
     const browser = await engines[name].launch(process.env.DOCS_CHANNEL ? { channel: process.env.DOCS_CHANNEL } : {})
     try {
       await layout(name, browser)
+      await fallback(name, browser)
       await loading(name, browser)
       if (name === 'chromium') await colours(name, browser)
     } finally {
@@ -407,6 +470,7 @@ await Promise.all(
   }),
 )
 server.close()
+console.log('docs: ' + measuredInUse + ' of ' + pages.length * widths.length * chosen.length + " page loads measured with the site's faces in use, " + measuredRefused + ' headers measured with the faces refused')
 
 const seconds = Math.round((Date.now() - started) / 1000)
 if (failures.length > 0) {
