@@ -1,0 +1,169 @@
+/*!
+* @preserve
+* MonoLisa 2.017
+* This font is subject to a EULA. A user-licence can be acquired at:
+*   https://www.monolisa.dev/license
+* © 2026 FaceType Foundry. All Rights Reserved.
+*/
+
+@font-face {
+  src: url(/woff2/0-MonoLisa-normal.woff2) format('woff2');
+  font-family: 'code face';
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: optional;
+  unicode-range: U+0020-007F;
+}
+
+@font-face {
+  src: url(/woff2/1-MonoLisa-italic.woff2) format('woff2');
+  font-family: 'code face';
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: optional;
+  unicode-range: U+0020-007F;
+}
+
+@font-face {
+  src: url(/woff2/2-MonoLisa-normal.woff2) format('woff2');
+  font-family: 'code face';
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: optional;
+  unicode-range: U+0080-00FF;
+}
+
+@font-face {
+  src: url(/woff2/3-MonoLisa-italic.woff2) format('woff2');
+  font-family: 'code face';
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: optional;
+  unicode-range: U+0080-00FF;
+}
+
+@font-face {
+  src: url(/woff2/4-MonoLisa-normal.woff2) format('woff2');
+  font-family: 'code face';
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: optional;
+  unicode-range: U+0100-017F;
+}
+
+@font-face {
+  src: url(/woff2/5-MonoLisa-italic.woff2) format('woff2');
+  font-family: 'code face';
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: optional;
+  unicode-range: U+0100-017F;
+}
+
+@font-face {
+  src: url(/woff2/6-MonoLisa-normal.woff2) format('woff2');
+  font-family: 'code face';
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: optional;
+  unicode-range: U+1E00-1EFF;
+}
+
+@font-face {
+  src: url(/woff2/7-MonoLisa-italic.woff2) format('woff2');
+  font-family: 'code face';
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: optional;
+  unicode-range: U+1E00-1EFF;
+}
+
+@font-face {
+  src: url(/woff2/8-MonoLisa-normal.woff2) format('woff2');
+  font-family: 'code face';
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: optional;
+  unicode-range: U+0180-024F;
+}
+
+@font-face {
+  src: url(/woff2/9-MonoLisa-italic.woff2) format('woff2');
+  font-family: 'code face';
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: optional;
+  unicode-range: U+0180-024F;
+}
+
+@font-face {
+  src: url(/woff2/10-MonoLisa-normal.woff2) format('woff2');
+  font-family: 'code face';
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: optional;
+  unicode-range: U+2C60-2C7F;
+}
+
+@font-face {
+  src: url(/woff2/11-MonoLisa-italic.woff2) format('woff2');
+  font-family: 'code face';
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: optional;
+  unicode-range: U+2C60-2C7F;
+}
+
+@font-face {
+  src: url(/woff2/12-MonoLisa-normal.woff2) format('woff2');
+  font-family: 'code face';
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: optional;
+  unicode-range: U+A720-A7FF;
+}
+
+@font-face {
+  src: url(/woff2/13-MonoLisa-italic.woff2) format('woff2');
+  font-family: 'code face';
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: optional;
+  unicode-range: U+A720-A7FF;
+}
+
+@font-face {
+  src: url(/woff2/14-MonoLisa-normal.woff2) format('woff2');
+  font-family: 'code face';
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: optional;
+  unicode-range: U+0400-04FF;
+}
+
+@font-face {
+  src: url(/woff2/15-MonoLisa-italic.woff2) format('woff2');
+  font-family: 'code face';
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: optional;
+  unicode-range: U+0400-04FF;
+}
+
+@font-face {
+  src: url(/woff2/16-MonoLisa-normal.woff2) format('woff2');
+  font-family: 'code face';
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: optional;
+  unicode-range: U+0500-052F;
+}
+
+@font-face {
+  src: url(/woff2/17-MonoLisa-italic.woff2) format('woff2');
+  font-family: 'code face';
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: optional;
+  unicode-range: U+0500-052F;
+}

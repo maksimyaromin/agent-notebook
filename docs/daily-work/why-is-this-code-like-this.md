@@ -1,13 +1,13 @@
 ---
 title: Why is this code like this?
-description: 'Find the records bound to a file, live and archived, the task a decision came from and how it ended, and every earlier state of a record.'
+description: 'How to find out why code is the way it is: the records bound to a file, live and archived, the task a decision came from and how it ended, and the history of a record.'
 ---
 
-`anb list --path <file> --archive` lists every record bound to a file, the ones that have ended included. From each of them, `anb show` leads to the reason, the task that produced it and how that task ended. Here the question is why `next()` in `src/retry.ts` retries a 404 as if it were a 500.
+You're looking at code that seems wrong, and you want to know whether someone meant it. Start with `anb list --path <file> --archive`, which lists every record bound to the file, including the ones that have ended. From each record, `anb show` takes you to the reason, to the task that produced it and to how that task ended. Here the question is why `next()` in `src/retry.ts` retries a 404 as if it were a 500.
 
 <!-- fixture: webhook-delivery -->
 
-In the webhook delivery service from [Try it in one repository](../start/try-it-in-one-repository.md), Imke Thornapple made the service honour Retry-After in a task of its own. She superseded the retry decision with a wider one bound to the new lines, and closed the task with its outcome:
+In the webhook delivery service from the [Quickstart](../start/quickstart.md), Imke Thornapple made the service honour `Retry-After` as a task of its own. She superseded the retry decision with a wider one bound to the new lines, and closed the task with its outcome.
 
 <!-- run: ANB_AUTHOR="Imke Thornapple" anb add task "Honour Retry-After on 429 and 503" --body "An endpoint that answers 429 or 503 with a Retry-After header asks for a later attempt. The backoff ignores the header and tries again after one minute." && ANB_AUTHOR="Imke Thornapple" anb start honour retry after -->
 <!-- run: git apply "$STEPS/retry-after.patch" && ANB_AUTHOR="Imke Thornapple" anb add decision "Every failed attempt is retried except a 410, and a 429 or 503 waits for Retry-After" --supersedes decision.every-failed-attempt-is-retried-except-a-410 --path 'src/retry.ts#L6-L23' --body "Every status other than a 2xx and 410 is retried, 4xx included, and so is an attempt that got no answer. Customers' endpoints answer 404 and 401 for minutes while they deploy, and a delivery that took those as final lost the event. A 429 or a 503 with a Retry-After header is retried at the time the header names, at most one day ahead; without the header, or with one that does not parse, it waits on the backoff. Only 410 Gone disables the endpoint at once." -->
@@ -26,7 +26,7 @@ decision.every-failed-attempt-is-retried-except-a-410  Every failed attempt is r
 2 records
 ```
 
-Without `--archive` you get what holds now, the same decision an agent working on this file gets. Both commands list a record bound to a few lines of the file as well as one bound to the whole file.
+Without `--archive` you get what holds now: the decision an agent working on this file gets. Either way the list includes records bound to a few lines of the file as well as records bound to the whole file.
 
 ## Decision and its reason
 
@@ -53,7 +53,7 @@ paths:
 Every status other than a 2xx and 410 is retried, 4xx included, and so is an attempt that got no answer. Customers' endpoints answer 404 and 401 for minutes while they deploy, and a delivery that took those as final lost the event. A 429 or a 503 with a Retry-After header is retried at the time the header names, at most one day ahead; without the header, or with one that does not parse, it waits on the backoff. Only 410 Gone disables the endpoint at once.
 ```
 
-So the 404 retry was chosen: an endpoint in the middle of a deploy answers 404, and treating that as final dropped events. Everything above the first `---` is what `show` adds: the lines the decision is bound to, and the records it names, each marked `(archived)` once it has ended. The `task` field leads to the work that produced the decision, and `supersedes` to the decision it replaced.
+So the 404 retry is deliberate: an endpoint in the middle of a deploy answers 404, and a delivery that treated it as final lost the event. Everything above the first `---` is added by `show`: the lines the decision is bound to and the records it names, each marked `(archived)` once it has ended. The `task` field leads to the work that produced the decision, and `supersedes` to the decision it replaced.
 
 ## Task it came from
 
@@ -75,7 +75,7 @@ An endpoint that answers 429 or 503 with a Retry-After header asks for a later a
 - 2026-12-01 Imke Thornapple: Done: a 429 or 503 waits for its Retry-After, at most one day. The cap keeps a broken header from parking a delivery for weeks.
 ```
 
-A closed task keeps its body and its whole log in `archive/tasks/`. The last entry is the outcome `anb close --outcome` wrote, and here it gives the reason for the one-day cap that the decision states without one. `records:` lists the records that name the task, so you can go from a task to everything it left behind, as well as back.
+A closed task keeps its body and its whole log in `archive/tasks/`. The last entry is the outcome that `anb close --outcome` wrote, and here it explains something the decision doesn't: why the wait is capped at one day. The `records:` line lists the records that name the task, so you can go from a task to everything it left behind as well as the other way.
 
 ## Decision it replaced
 
@@ -99,7 +99,7 @@ paths:
 Every status other than a 2xx and 410 is retried on the backoff, 4xx included, and so is an attempt that got no answer. Customers' endpoints answer 404 and 401 for minutes while they deploy, and a delivery that took those as final lost the event. Only 410 Gone disables the endpoint at once.
 ```
 
-An archived record is kept as it was when it ended. Its binding is frozen: `src/retry.ts#L5-L11` names the lines of the code it was written about, and the check no longer compares them with the file as it is now. Those lines are still in git, in the commit before the change that archived the decision:
+An archived record is kept as it was when it ended. Its binding is frozen: `src/retry.ts#L5-L11` names the lines of the code the decision was written about, and the check no longer compares them with the file as it is now. Those lines are still in git, in the commit before the change that archived the decision:
 
 <!-- output -->
 ```text
@@ -113,9 +113,9 @@ export function next(status: number | null, attempt: number, now: Date): Next {
 }
 ```
 
-## Every state of a record
+## History of a record
 
-`git log --follow` gives a record's history, across its move into `archive/`:
+git has the history of a record's file, and `git log --follow` traces it across the move into `archive/`:
 
 <!-- output -->
 ```text
@@ -124,14 +124,14 @@ $ git log --follow --format="%h %an %ad %s" --date=short -- .agent-notebook/arch
 45b79c1 Alice Baker 2026-12-01 Start the webhook delivery service
 ```
 
-`git log -p --follow` adds each change to the body and the binding, so you see when the reason was reworded and when someone ran `anb bind` to confirm it after the code moved.
+Add `-p` and you get every change to the body and the binding: when the reason was reworded, and when someone ran `anb bind` to confirm it after the code moved.
 
 ## When no record is bound
 
-`anb list <text> --archive` searches the names and titles of every record, ended ones included, and each word you type must begin a word of the name or the title. It doesn't read bodies. A search that finds nothing tells you that no title uses your words: the reason may still be in a body, under other words, or in no record at all. `git log` and `git blame` on the lines are the next place to look. Once you have the answer, bind a decision to the lines, and the next reader finds it with `anb list --path`. [Bind a decision to its code](bind-a-decision-to-its-code.md#which-lines-to-bind) shows how to choose them.
+If nothing is bound to the file, search by text. `anb list <text> --archive` searches the names and titles of every record, ended ones included, and each word you type has to begin a word of the name or the title. It doesn't read bodies, so an empty result only tells you that no title uses your words. The reason may still be in a body, under other words, or in no record at all. `git log` and `git blame` on the lines are the next place to look. Once you have the answer, bind a decision to those lines so that the next reader finds it with `anb list --path`. [Bind a decision to its code](bind-a-decision-to-its-code.md#which-lines-to-bind) shows how to choose them.
 
-## Asking an agent
+## Ask an agent
 
-In a repository set up for its agent, the hook gives the agent the live decision the first time in a session it works with `src/retry.ts`. [What a session receives](../documentation/what-a-session-receives.md#at-first-touch-of-a-file) says what counts as working with a file in each agent. The hook never gives an agent an archived record. To ask an agent why the code is the way it is, ask it to run `anb list --path src/retry.ts --archive` and read what it lists.
+In a repository that's set up for it, the hook gives an agent the live decision the first time in a session it works with `src/retry.ts`. [What a session receives](../documentation/what-a-session-receives.md#at-first-touch-of-a-file) says what counts as working with a file in each agent. The hook never gives an agent an archived record, though. To have an agent explain why code is the way it is, ask it to run `anb list --path src/retry.ts --archive` and read what it lists.
 
-[Records](../documentation/records.md) covers a record's fields and links, and what happens to one that is superseded or archived. [Tasks](../documentation/tasks.md) covers the log, the outcome, and what `close` does with the records that name a task. [Bindings](../documentation/bindings.md#what-a-binding-does-not-claim) states what a binding claims, and [Commands](../documentation/commands.md) gives every option of `list` and `show`.
+[Records](../documentation/records.md) covers a record's fields and links, and what happens to one that is superseded or archived. [Tasks](../documentation/tasks.md) covers the log, the outcome, and what `close` does with the records that name a task. [Bindings](../documentation/bindings.md#what-a-binding-does-not-claim) says what a binding claims, and [Commands](../documentation/commands.md) lists every option of `list` and `show`.

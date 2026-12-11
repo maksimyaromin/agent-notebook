@@ -1,0 +1,267 @@
+/*
+ * The text column is set by the rules of the `prose` style of Tailwind's typography plugin, with inline code in the
+ * code face's italic with its script letterforms and ligatures, at the weight of the text around it. A heading
+ * stands in Starlight's wrapper with its anchor link, so its size and its margins are on the wrapper.
+ */
+.sl-markdown-content {
+  color: var(--text);
+  font-size: 1rem;
+  line-height: 1.75;
+}
+
+.sl-markdown-content :where(p):not(:where(.not-content, .not-content *)) {
+  margin-top: 1.25em;
+  margin-bottom: 1.25em;
+}
+
+.sl-markdown-content :where(a):not(:where(.not-content, .not-content *)) {
+  color: var(--blue);
+  font-weight: 500;
+  text-decoration: underline;
+}
+
+.sl-markdown-content :where(strong):not(:where(.not-content, .not-content *)) {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.sl-markdown-content :where(a strong, blockquote strong, thead th strong):not(:where(.not-content, .not-content *)) {
+  color: inherit;
+}
+
+.sl-markdown-content :where(ol, ul):not(:where(.not-content, .not-content *)) {
+  margin-top: 1.25em;
+  margin-bottom: 1.25em;
+  padding-inline-start: 1.625em;
+}
+
+.sl-markdown-content :where(ol):not(:where(.not-content, .not-content *)) {
+  list-style-type: decimal;
+}
+
+.sl-markdown-content :where(ul):not(:where(.not-content, .not-content *)) {
+  list-style-type: disc;
+}
+
+.sl-markdown-content :where(ol > li):not(:where(.not-content, .not-content *))::marker {
+  color: var(--subtext-0);
+  font-weight: 400;
+}
+
+.sl-markdown-content :where(ul > li):not(:where(.not-content, .not-content *))::marker {
+  color: var(--overlay-2);
+}
+
+.sl-markdown-content :where(li):not(:where(.not-content, .not-content *)) {
+  margin-top: 0.5em;
+  margin-bottom: 0.5em;
+}
+
+.sl-markdown-content :where(ol > li, ul > li):not(:where(.not-content, .not-content *)) {
+  padding-inline-start: 0.375em;
+}
+
+.sl-markdown-content :where(ul ul, ul ol, ol ul, ol ol):not(:where(.not-content, .not-content *)) {
+  margin-top: 0.75em;
+  margin-bottom: 0.75em;
+}
+
+.sl-markdown-content > :where(ul, ol) > li :where(p) {
+  margin-top: 0.75em;
+  margin-bottom: 0.75em;
+}
+
+.sl-markdown-content > :where(ul, ol) > li > :where(p:first-child) {
+  margin-top: 1.25em;
+}
+
+.sl-markdown-content > :where(ul, ol) > li > :where(p:last-child) {
+  margin-bottom: 1.25em;
+}
+
+.sl-markdown-content :where(dl):not(:where(.not-content, .not-content *)) {
+  margin-top: 1.25em;
+  margin-bottom: 1.25em;
+}
+
+.sl-markdown-content :where(hr):not(:where(.not-content, .not-content *)) {
+  border: 0;
+  border-top: 1px solid var(--surface-2);
+  margin-top: 3em;
+  margin-bottom: 3em;
+}
+
+.sl-markdown-content :where(blockquote):not(:where(.not-content, .not-content *)) {
+  color: var(--subtext-1);
+  border-inline-start: 0.25rem solid var(--lavender);
+  quotes: '\201C' '\201D' '\2018' '\2019';
+  margin-top: 1.6em;
+  margin-bottom: 1.6em;
+  padding-inline-start: 1em;
+  font-style: italic;
+  font-weight: 500;
+}
+
+.sl-markdown-content :where(blockquote p:first-of-type):not(:where(.not-content, .not-content *))::before {
+  content: open-quote;
+}
+
+.sl-markdown-content :where(blockquote p:last-of-type):not(:where(.not-content, .not-content *))::after {
+  content: close-quote;
+}
+
+.sl-markdown-content :where(.sl-heading-wrapper, h1, h2, h3, h4):not(:where(.not-content, .not-content *)) {
+  color: var(--text);
+}
+
+.sl-markdown-content :where(.sl-heading-wrapper) > :where(h1, h2, h3, h4) {
+  margin: 0;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.sl-markdown-content :where(.sl-heading-wrapper.level-h2) {
+  margin-top: 2em;
+  margin-bottom: 1em;
+  font-size: 1.5em;
+  font-weight: 700;
+  line-height: 1.33333;
+}
+
+.sl-markdown-content :where(.sl-heading-wrapper.level-h3) {
+  margin-top: 1.6em;
+  margin-bottom: 0.6em;
+  font-size: 1.25em;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.sl-markdown-content :where(.sl-heading-wrapper.level-h4) {
+  margin-top: 1.5em;
+  margin-bottom: 0.5em;
+  font-size: 1em;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.sl-markdown-content :where(h2) {
+  font-weight: 700;
+}
+
+.sl-markdown-content :where(h3, h4) {
+  font-weight: 600;
+}
+
+.sl-markdown-content :where(h2 strong) {
+  color: inherit;
+  font-weight: 800;
+}
+
+.sl-markdown-content :where(h3 strong, h4 strong) {
+  color: inherit;
+  font-weight: 700;
+}
+
+.sl-markdown-content :where(code):not(:where(.not-content, .not-content *, pre *)) {
+  color: var(--peach);
+  font-family: var(--__sl-font-mono);
+  font-size: var(--code-size-inline);
+  font-style: italic;
+  font-weight: inherit;
+  font-feature-settings: var(--code-script);
+  margin: 0;
+  padding: 0;
+  background: none;
+}
+
+.sl-markdown-content :where(a code, blockquote code, thead th code):not(:where(.not-content, .not-content *)) {
+  color: inherit;
+}
+
+/* Code in a heading is the heading's text in the code face. */
+.sl-markdown-content :where(h1, h2, h3, h4) :where(code) {
+  color: inherit;
+  font-size: inherit;
+  font-style: normal;
+  font-feature-settings: normal;
+}
+
+.sl-markdown-content :where(table):not(:where(.not-content, .not-content *)) {
+  width: 100%;
+  margin-top: 2em;
+  margin-bottom: 2em;
+  border-collapse: collapse;
+  font-size: 0.875em;
+  line-height: 1.71429;
+  table-layout: auto;
+}
+
+.sl-markdown-content :where(thead):not(:where(.not-content, .not-content *)) {
+  border-bottom: 1px solid var(--surface-2);
+}
+
+.sl-markdown-content :where(thead th):not(:where(.not-content, .not-content *)) {
+  color: var(--text);
+  vertical-align: bottom;
+  padding: 0 0.571429em 0.571429em;
+  font-weight: 600;
+}
+
+.sl-markdown-content :where(tbody tr):not(:where(.not-content, .not-content *)) {
+  border-bottom: 1px solid var(--surface-1);
+}
+
+.sl-markdown-content :where(tbody tr:last-child):not(:where(.not-content, .not-content *)) {
+  border-bottom-width: 0;
+}
+
+.sl-markdown-content :where(tbody td):not(:where(.not-content, .not-content *)) {
+  vertical-align: baseline;
+  padding: 0.571429em;
+}
+
+.sl-markdown-content :where(th, td):not(:where(.not-content, .not-content *)) {
+  border: 0;
+  text-align: start;
+}
+
+.sl-markdown-content :where(thead th:first-child, tbody td:first-child):not(:where(.not-content, .not-content *)) {
+  padding-inline-start: 0;
+}
+
+.sl-markdown-content :where(thead th:last-child, tbody td:last-child):not(:where(.not-content, .not-content *)) {
+  padding-inline-end: 0;
+}
+
+.sl-markdown-content :where(figure):not(:where(.not-content, .not-content *)) {
+  margin-top: 2em;
+  margin-bottom: 2em;
+}
+
+/* A figure's caption is set in the code face's italic, small, half a line below what it captions. */
+.sl-markdown-content :where(figcaption):not(:where(.not-content, .not-content *)) {
+  margin-top: 0.5rem;
+  color: var(--overlay-0);
+  font-family: var(--__sl-font-mono);
+  font-size: 0.75rem;
+  font-style: italic;
+  font-feature-settings: var(--code-script);
+  line-height: 1.5;
+}
+
+.sl-markdown-content .expressive-code,
+.sl-markdown-content .starlight-aside {
+  margin-block: 1.5rem;
+}
+
+.sl-markdown-content :where(hr + *, .sl-heading-wrapper:is(.level-h2, .level-h3, .level-h4) + *) {
+  margin-top: 0;
+}
+
+.sl-markdown-content > :where(:first-child) {
+  margin-top: 0;
+}
+
+.sl-markdown-content > :where(:last-child) {
+  margin-bottom: 0;
+}

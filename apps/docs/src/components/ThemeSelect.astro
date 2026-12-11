@@ -1,0 +1,25 @@
+---
+// The theme's switch: one button that turns a dark page light and a light one dark, its icon the theme it turns to.
+// Starlight's theme provider sets the theme before the first paint from the choice kept in local storage, or from the
+// system's when there is none, so the icon and the name follow from the page's attribute with no script.
+import { Icon } from '@astrojs/starlight/components'
+---
+
+<button type="button" class="theme-switch" data-theme-switch>
+  <Icon name="sun" class="to-light" />
+  <Icon name="moon" class="to-dark" />
+  <span class="sr-only to-light">Switch to light theme</span>
+  <span class="sr-only to-dark">Switch to dark theme</span>
+</button>
+
+<script>
+  for (const button of document.querySelectorAll('[data-theme-switch]')) {
+    button.addEventListener('click', () => {
+      const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'
+      document.documentElement.dataset.theme = theme
+      try {
+        localStorage.setItem('starlight-theme', theme)
+      } catch {}
+    })
+  }
+</script>

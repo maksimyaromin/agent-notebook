@@ -5,13 +5,13 @@ description: 'If your agent waits on an outside tracker for its tickets, Matt Po
 
 Uses: Codex with [Matt Pocock's skills](https://github.com/mattpocock/skills), set up with `anb setup --agent codex --extends .agents/skills/setup-matt-pocock-skills/anb.toml`.
 
-If your agent reaches its tickets through a tracker outside the repository, such as GitHub issues through a connector, and waits on it for every query, this recipe moves the tickets into the repository as files, so the queue is read from the working tree. If you don't use Matt Pocock's skills, [Start with your own process](index.md#start-with-your-own-process) is your recipe.
+If your agent gets its tickets from a tracker outside the repository, such as GitHub issues through a connector, it waits on that tracker for every query. This recipe moves the tickets into the repository as files, so the agent reads its queue from the working tree. If you don't use these skills, go to [Start with your own process](index.md#start-with-your-own-process) instead.
 
 <!-- fixture: webhook-delivery -->
 
 ## Declare your labels
 
-Install the skills into `.agents/skills/`, where Codex reads them. They triage a ticket with labels such as `needs-triage` and `ready-for-agent`. Save those labels as the values of a field in a settings file beside the skills' setup skill, `.agents/skills/setup-matt-pocock-skills/anb.toml`:
+Install the skills into `.agents/skills/`, where Codex reads them. They triage tickets with labels such as `needs-triage` and `ready-for-agent`. Declare those labels as the values of a field, in a settings file next to the skills' own setup skill, `.agents/skills/setup-matt-pocock-skills/anb.toml`:
 
 ```toml
 [fields.status]
@@ -28,7 +28,7 @@ values = ["research", "prototype", "grilling", "task"]
 
 <!-- run: mkdir -p .agents/skills/setup-matt-pocock-skills && printf '[fields.status]\non = ["task"]\nvalues = ["needs-triage", "needs-info", "ready-for-agent", "ready-for-human", "wontfix"]\n\n[fields.blocked-by]\non = ["task"]\n\n[fields.type]\non = ["task"]\nvalues = ["research", "prototype", "grilling", "task"]\n' > .agents/skills/setup-matt-pocock-skills/anb.toml -->
 
-Then, with `anb` installed, set up the notebook for Codex with that file, and commit what it writes:
+Then, with `anb` [installed](../documentation/setup.md#install-anb), set up the notebook for Codex with that file and commit what setup writes:
 
 <!-- output -->
 ```text
@@ -46,11 +46,11 @@ $ anb setup --agent codex --extends .agents/skills/setup-matt-pocock-skills/anb.
 
 <!-- run: git add --all && git commit -qm "Set up agent-notebook as the tracker" -->
 
-`config.toml` now names your file in `extends`, so the labels change when the file does. Codex runs the hooks setup wrote once you have reviewed them in Codex.
+`config.toml` now names your file in `extends`, so the labels change whenever the file does. Codex runs the hooks that setup wrote once you've reviewed them in Codex.
 
 ## Tell your agent what to record
 
-The skills' setup skill would write a block of its own into `AGENTS.md`. Paste this there in its place, so that every skill writes a ticket as a task of the notebook, with your labels as its fields:
+The skills' setup skill would write a block of its own into `AGENTS.md`. Paste this there instead, so that every skill writes a ticket as a task in the notebook, with your labels as its fields:
 
 ```markdown
 ## Agent skills
@@ -60,7 +60,7 @@ The issue tracker, the domain glossary and the decision log of this repository a
 
 ## Write a ticket and read your queue
 
-A ticket is a task with its labels as `--field` values, which Codex writes as you would at a terminal. The tickets you already have in another tracker stay there; one you want in the queue is written again with the same `anb add task`:
+A ticket is a task whose labels are `--field` values, and Codex writes one the same way you would in a terminal. Tickets you already have in another tracker stay there. To get one into the queue, write it again with the same `anb add task`:
 
 <!-- output -->
 ```text
@@ -77,11 +77,11 @@ task.honour-retry-after-on-429-and-503  Honour Retry-After on 429 and 503
 1 task
 ```
 
-The last command is the queue an agent works from, the tickets labelled `ready-for-agent`. `blocked-by` is there for whoever reads the ticket, and the queue lists a ready ticket whether or not something blocks it. A finished ticket is a closed task: `anb close --outcome` writes how it ended and moves it to the archive.
+The last command is the queue an agent works from: the tickets labelled `ready-for-agent`. `blocked-by` is there for whoever reads the ticket, and the queue lists a ready ticket whether or not something blocks it. A finished ticket is a closed task: `anb close --outcome` records how it ended and moves it to the archive.
 
 ## A misspelled label is refused
 
-Type a label wrong and `anb add` refuses the ticket:
+Mistype a label, and `anb add` refuses the ticket:
 
 <!-- output -->
 ```text
@@ -92,11 +92,11 @@ error[bad-value]: status cannot be "ready-for-agnet"
  = help: use one of these values, or add this one to the values of [fields.status] in .agent-notebook/config.toml
 ```
 
-Nothing is written. A label typed into a ticket's file by hand gets the same `bad-value` error from `anb check`, so it fails wherever the check runs.
+Nothing is written. A bad label typed straight into a ticket's file gets the same `bad-value` error from `anb check`, so it fails wherever the check runs.
 
 ## Make it yours
 
-Change the `values` of `status` to the labels you triage with, or declare a field of your own, such as `[fields.area]` with `values = ["api", "dashboard"]`, and name it in the paragraph beside `status`. A field with no `values`, like `blocked-by`, takes any text. To keep the skills' glossary and decision records in the notebook too, add the rest of the paragraph our run had:
+Change the `values` of `status` to the labels you triage with. You can also declare a field of your own, such as `[fields.area]` with `values = ["api", "dashboard"]`, and name it in the paragraph next to `status`. A field with no `values`, like `blocked-by`, takes any text. To keep the skills' glossary and decision records in the notebook as well, add the rest of the paragraph we used in our run:
 
 ```markdown
 A glossary term is a note tagged `glossary` (`anb add note <term> --tag glossary`), an ADR is a decision bound to the code it decides about (`anb add decision --path <file>`), and a rejected idea is a decision tagged `out-of-scope`. `anb list --tag glossary` and `anb list decisions` read them; this repository has no `GLOSSARY.md`, `docs/adr/`, `.out-of-scope/`, `.scratch/` or `docs/agents/`.
@@ -104,10 +104,10 @@ A glossary term is a note tagged `glossary` (`anb add note <term> --tag glossary
 
 ## What your teammates get
 
-The settings file is committed beside the skills, so every teammate's `anb add` refuses the same misspelling and their queue lists the same tickets. A teammate on Codex reviews the project's hooks once. A teammate on Claude Code has their current ticket in each new session once one of you runs `anb setup --agent claude-code`.
+The settings file is committed next to the skills, so every teammate's `anb add` refuses the same misspelling and their queue lists the same tickets. A teammate on Codex reviews the project's hooks once. A teammate on Claude Code gets their current ticket in each new session once one of you has run `anb setup --agent claude-code`.
 
 ## When we ran it
 
-Codex took the Retry-After feature from an idea to code with the skills. It wrote the tickets as tasks labelled `ready-for-agent`, one of them blocked by another, and started, logged and closed each one as it worked. It also recorded a decision while grilling. Bind a decision to the lines it is about: one bound to a whole file comes with that file, but the check passes whatever changes inside it, as [Bind a decision to its code](../daily-work/bind-a-decision-to-its-code.md#which-lines-to-bind) shows.
+Codex took the `Retry-After` feature from an idea to code with the skills. It wrote the tickets as tasks labelled `ready-for-agent`, one of them blocked by another, and started, logged and closed each one as it worked. It also recorded a decision during a grilling session. When your agent does that, have it bind the decision to the lines it's about: a decision bound to a whole file still arrives with the file, but the check passes whatever changes inside it, as [Bind a decision to its code](../daily-work/bind-a-decision-to-its-code.md#which-lines-to-bind) shows.
 
-[Records](../documentation/records.md#fields-a-team-declares) describes declared fields, and [Recipes](index.md) lists the others.
+[Records](../documentation/records.md#declared-fields) describes declared fields, and [Recipes](index.md) lists the others.

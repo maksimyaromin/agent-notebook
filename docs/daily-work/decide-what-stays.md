@@ -1,15 +1,15 @@
 ---
 title: Decide what stays
-description: 'Most of a piece of work ends with its task. A decision, a rule or a note someone wrote stays, and your method can ask the agent to write those as it works.'
+description: 'Most of what a piece of work produces ends with its task. The decisions, rules and notes written along the way stay, and you can have your agent write them as it works.'
 ---
 
-You're finishing a piece of work, and most of what it produced ends with it. The task's log goes to the archive when the task closes, and no session gets it again. The decisions, rules and notes that you or your agent wrote along the way stay. The hooks print a rule or a decision into every later session it applies to, on every clone, and the check fails when the code under a decision changes. A note waits for whoever looks for it: the text the agent gets with a file only counts the notes bound to that file.
+When a piece of work is finished, most of what it produced is finished too. The task's log goes to the archive with the task, and no session gets it again. The decisions, rules and notes that you or your agent wrote along the way stay. A rule or a decision is printed into every later session it applies to, on every clone, and the check fails when the code under a decision changes. A note just waits for someone to look it up: the text an agent gets with a file only says how many notes are bound to it.
 
 <!-- fixture: webhook-delivery -->
 
 ## What ends with a task
 
-In the webhook delivery service from [Try it in one repository](../start/try-it-in-one-repository.md), Alice has started the replay task ([Pick up where you left off](pick-up-where-you-left-off.md#start-a-task) shows how). Progress goes into the log. The one choice a later change could undo goes into a decision:
+In the webhook delivery service from the [Quickstart](../start/quickstart.md), Alice is working on the replay task ([Pick up where you left off](pick-up-where-you-left-off.md#start-a-task) shows how it started). Progress goes into the log. The one choice that a later change could undo goes into a decision:
 
 <!-- run: git switch --quiet --create feat/replay && anb start replay -->
 
@@ -53,11 +53,11 @@ task: task.let-a-customer-replay-failed-deliveries-from-the-dashboard
 A replay gets its own webhook-id and carries the original id in webhook-replay-of. A receiver that deduplicates on webhook-id would drop a replay that kept the original id.
 ```
 
-The decision stayed in the working set and still names its task, so anyone who reads it can open the work it came from. [Tasks](../documentation/tasks.md#closing-a-task) covers how `close` can archive such records with the task instead.
+The task is archived, and the decision is still in the working set. It still names its task, so anyone who reads it later can open the work it came from. If you'd rather archive such records together with the task, [Tasks](../documentation/tasks.md#closing-a-task) shows how `close` does that.
 
 ## What deserves a record
 
-Ask what the next person to touch this code would otherwise get wrong, or ask about. That answer goes into a record, and everything else goes into the log.
+Ask what the next person to touch this code would get wrong, or have to ask about. That goes into a record, and everything else goes into the log.
 
 | Type | Write one when | In the replay task |
 |---|---|---|
@@ -66,19 +66,19 @@ Ask what the next person to touch this code would otherwise get wrong, or ask ab
 | note | a fact or a term is worth finding by search | what a delivery and an attempt are |
 | log entry | it is progress, an attempt, or where you stopped | the endpoint calls `send()` with a copy of the delivery |
 
-A preference that is yours alone, and not the team's, goes under `local/` or into your global notebook ([Personal and global notebooks](../documentation/personal-and-global-notebooks.md)).
+A preference that's yours alone and not the team's goes under `local/` or into your global notebook; see [Personal and global notebooks](../documentation/personal-and-global-notebooks.md).
 
 ## Have your agent write them
 
-Your process already has steps where something gets decided, such as a plan that picks a design or a review that rejects an idea. A paragraph in `CLAUDE.md` or `AGENTS.md` names those steps and says which record each one becomes. From then on the agent writes them with `anb add` as part of the work, and `add` fills in the current task, as it did for Alice.
+Your process already has steps where something gets decided: a plan picks a design, a review rejects an idea. Name those steps in a paragraph in `CLAUDE.md` or `AGENTS.md` and say which kind of record each one becomes. From then on the agent writes them with `anb add` as part of the work, and `add` fills in the current task, as it did for Alice.
 
-The paragraph for a method that plans from a constitution, for example, asks the agent to write each article of the constitution as a rule, and what the plan decides as a decision bound to the code, once that code exists. [Resume a plan where yesterday's session stopped](../recipes/resume-a-plan-where-yesterdays-session-stopped.md), [Turn your project's principles into rules](../recipes/turn-your-projects-principles-into-rules.md) and [Keep a ticket tracker inside your repository](../recipes/keep-a-ticket-tracker-inside-your-repository.md) each show the paragraph and what the agent wrote under it.
+For a method that plans from a constitution, for example, the paragraph asks the agent to record each article of the constitution as a rule, and each thing the plan decides as a decision bound to the code once that code exists. These recipes each show such a paragraph and what the agent wrote with it: [Resume a plan where yesterday's session stopped](../recipes/resume-a-plan-where-yesterdays-session-stopped.md), [Turn your project's principles into rules](../recipes/turn-your-projects-principles-into-rules.md) and [Keep a ticket tracker inside your repository](../recipes/keep-a-ticket-tracker-inside-your-repository.md).
 
-agent-notebook writes no record on its own. A person writes one, or the agent does because you or your paragraph asked it to.
+agent-notebook never writes a record on its own. A person writes it, or the agent does because you or your paragraph asked.
 
 ## When a record stops being true
 
-Later the team decides that an endpoint still answering 404 on the fifth attempt has been removed, and Imke changes `next()` to disable it. The retry decision says only a 410 disables an endpoint, so the check fails on it ([Check](../documentation/check.md#a-failing-binding) reads the report):
+Later the team decides that an endpoint still answering 404 on the fifth attempt has been removed, and Imke changes `next()` to disable it. The retry decision says only a 410 disables an endpoint, so the check fails on it. [Check](../documentation/check.md#a-failing-binding) explains how to read the report.
 
 <!-- run: git add --all && git commit -qm "Replay failed deliveries" -->
 <!-- run: git apply "$STEPS/disable-on-404.patch" && git -c user.name="Imke Thornapple" -c user.email=imke@example.com commit -qam "Disable an endpoint that still answers 404 on the fifth attempt" -->
@@ -123,10 +123,10 @@ paths:
 Every status other than a 2xx and 410 is retried on the backoff, 4xx included, and so is an attempt that got no answer. Customers' endpoints answer 404 and 401 for minutes while they deploy, and a delivery that took those as final lost the event. Only 410 Gone disables the endpoint at once.
 ```
 
-From now on an agent that works with `src/retry.ts` gets the new decision only.
+From now on, an agent that works with `src/retry.ts` gets only the new decision.
 
-A record also ends without a successor: `anb archive <name>` when the code or the fact it describes is gone, and `anb restore <name>` brings it back. [When a check fails](when-a-check-fails.md#bind-edit-supersede-or-archive) sets out when each answer fits.
+A record can also end without a successor. When the code or the fact it describes is gone, `anb archive <name>` retires it, and `anb restore <name>` brings it back. [When a check fails](when-a-check-fails.md#bind-edit-supersede-or-archive) lays out when each answer fits.
 
-An archived record keeps its name and its file under `.agent-notebook/archive/`, and no session gets it again. The check stops comparing its bindings with the code and checks only the file's shape and name, and `anb list --archive` and `anb show` still read it.
+An archived record keeps its name and its file, under `.agent-notebook/archive/`. Sessions no longer get it, and the check stops comparing its bindings with the code: it only checks the file's shape and name. You can still read it with `anb list --archive` and `anb show`.
 
-[Records](../documentation/records.md) describes the four types, their fields and how a record ends. [Tasks](../documentation/tasks.md#closing-a-task) covers `close` and its options, and [Check](../documentation/check.md#what-check-reads) what the check reads in the archive.
+[Records](../documentation/records.md) describes each type of record, its fields and how a record ends. [Tasks](../documentation/tasks.md#closing-a-task) covers `close` and its options, and [Check](../documentation/check.md#what-check-reads) says what the check reads in the archive.

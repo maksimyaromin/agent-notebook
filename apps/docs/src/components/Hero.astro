@@ -1,0 +1,25 @@
+---
+// The front page's opening in an article's header (src/components/PageHeader.astro): the hero's title, its tagline as
+// its lead, and its actions under them.
+import { LinkButton } from '@astrojs/starlight/components'
+import PageHeader from './PageHeader.astro'
+
+const { data } = Astro.locals.starlightRoute.entry
+const { title = data.title, tagline, actions = [] } = data.hero ?? {}
+---
+
+<div class="hero">
+  <PageHeader title={title} lead={tagline}>
+    {
+      actions.length > 0 && (
+        <div class="actions">
+          {actions.map(({ attrs: { class: className, ...attrs } = {}, icon, link: href, text, variant }) => (
+            <LinkButton {href} {variant} icon={icon?.name} class:list={[className]} {...attrs}>
+              {text}
+            </LinkButton>
+          ))}
+        </div>
+      )
+    }
+  </PageHeader>
+</div>

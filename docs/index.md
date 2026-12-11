@@ -1,13 +1,12 @@
 ---
 title: agent-notebook
-description: 'agent-notebook is one notebook for every person and coding agent that works in a repository. Your agents write the rules and decisions at the steps of your process, every session gets the ones that apply to its work, and a decision fails the check when the code it is about changes.'
+description: 'agent-notebook is a notebook in your repository that your coding agents keep. They write down the rules and decisions you make as you work, every session gets the ones that apply to it, and a check fails when code changes under a decision.'
 hero:
   title: agent-notebook
   tagline: One notebook for your team and all its coding agents.
   actions:
-    - text: Try it in one repository
-      link: start/try-it-in-one-repository/
-      icon: right-arrow
+    - text: Quickstart
+      link: start/quickstart/
     - text: Recipes
       link: recipes/
       variant: minimal
@@ -15,30 +14,32 @@ hero:
 
 <!-- fixture: webhook-delivery -->
 
-You already have a way of working: a short design before the code, a review, conventions said aloud. agent-notebook keeps what you decide in one notebook in the repository, for every person and every agent that works there. You add one paragraph to your agent's instructions that names the steps of your work it should write down, such as a design that picks an option, and from then on your agent records the rules and decisions as it works. Every session gets them when its work needs them, yours or a teammate's, in any coding agent.
+You already have a way of working with your agent: maybe a short design before the code, a review after it, a few conventions you keep repeating. agent-notebook keeps what you decide along the way in one notebook in your repository, for everyone who works there and every agent they use.
 
-A decision about a piece of code is bound to the lines that carry it out. When someone changes the code it's about, a check fails and names the decision, and it keeps failing until someone says whether the decision still holds.
+Your agent does the writing. You tell it once which steps of your work are worth recording, in a paragraph in `CLAUDE.md` or `AGENTS.md`: something like "when a design picks an option, record it as a decision". From then on it writes down the rules and decisions as you make them, and every later session gets the ones its work needs, yours or a teammate's, in any coding agent.
 
-Claude Code's auto memory and the memories Codex can keep each stay with one agent on one machine. A rule your Claude Code session recorded in the notebook comes to a Codex session, yours on another machine or a teammate's.
+A decision about a piece of code can be bound to the lines that carry it out. When someone changes those lines, `anb check` fails and names the decision, and it keeps failing until someone says whether the decision still holds.
 
-## Start
+Claude Code's auto memory and the memories Codex can keep each stay with one agent on one machine. The notebook is in the repository, so a rule your Claude Code session recorded reaches a Codex session too, yours on another machine or a teammate's.
 
-You need git and Node.js 20 or later. Install the command and set it up in a repository you already have:
+## Get started
+
+You need git and Node.js 20 or later. Install the command, then run setup in a repository you already have:
 
 ```sh
 npm install -g @supolka/agent-notebook
 anb setup
 ```
 
-Setup finds the agents the repository uses and shows every file before it writes one. For the agents it knows, setup installs a hook that prints the records into each session; for an agent that only reads `AGENTS.md`, it writes a block there that tells the agent to run `anb context` itself. It adds to what's there and leaves your code alone. The next session gets the notebook. `anb setup --remove` takes it out again and keeps the notebook.
+Setup looks at which agents the repository already uses and shows you every file before it writes one. For the agents it knows, it installs a hook that prints the records into each session. For an agent that only reads `AGENTS.md`, it adds a few lines there that tell the agent to run `anb context` itself. It adds to the files you have and leaves your code alone, and the next session you start already has the notebook. `anb setup --remove` takes the setup out again and leaves your records where they are.
 
-## What you can do with it
+## What you can do
 
-The examples run on a small webhook delivery service. It posts a product's events to its customers' URLs and retries the attempts that fail.
+The examples below come from a small webhook delivery service. It posts a product's events to its customers' URLs and retries the attempts that fail.
 
-### Let your process write records
+### Record decisions as you work
 
-The service's team writes a short design before the code and states its conventions aloud, and its `CLAUDE.md` says so:
+The team behind the service writes a short design before any code and agrees on conventions as it goes. Its `CLAUDE.md` tells the agent what to do with both:
 
 ```markdown
 ## How we work
@@ -52,7 +53,7 @@ We asked Claude Code for one change:
 Honour Retry-After on 429 and 503 responses: when the header is there, the next attempt waits the time it names, never more than one day, instead of following the backoff. Decide what you need to yourself and ask me nothing. Run the tests.
 ```
 
-A second message added a convention: no dependency for anything Node.js already ships. When the session ended, the working tree held this:
+In a second message we added a convention: no dependency for anything Node.js already ships. This is the working tree at the end of the session:
 
 <!-- run: printf '\n## How we work\n\nBefore the code we write a short design in `docs/design/` that names the options and picks one. Once the code exists, what the design picked is recorded as a decision bound to the lines that carry it out (`anb add decision "<decision>" --body "<why, and what was turned down>" --path <file>#L<first>-L<last>`). A convention someone states for the whole team is recorded as a rule (`anb add rule "<rule>" --body "<its text and its reason>"`), so it reaches every session.\n' >> CLAUDE.md && git add CLAUDE.md && git commit -qm "Say how we work" -->
 
@@ -70,11 +71,11 @@ $ git status --short
 ?? docs/
 ```
 
-The design in `docs/design/` names its pick, and the new decision records it, bound to the lines that carry it out. The modified decision is one the service already had: the change rewrote its lines, and the decision still holds, so the agent bound it to the new lines. If you follow a method someone else wrote, the same paragraph names that method's steps instead, as the [recipes](#recipes) below show.
+The design in `docs/design/` names what it picked, and the new decision records that pick, bound to the lines that carry it out. The convention became a rule. The modified decision is one the service already had: the change rewrote its lines, the decision still holds, and the agent bound it to the new lines. If you work by a published method or a skill pack, the same paragraph names its steps instead, and the [recipes](#recipes) show how.
 
-### Get a decision when you touch its code
+### Get a decision when you work on its code
 
-The agent doesn't have to know a decision exists. The first time a session works with a file, it gets the rules and decisions bound to that file, so a later session that opens `src/retry.ts` gets the design's pick and the service's older decision:
+The agent doesn't have to know a decision exists. The first time a session works with a file, it gets the rules and decisions bound to that file, so any later session that opens `src/retry.ts` gets both decisions about the retry:
 
 <!-- run: git add --all && git commit -qm "Honour Retry-After on 429 and 503 responses" -->
 
@@ -87,11 +88,11 @@ agent-notebook: 2 records are bound to src/retry.ts
 Read them before you change what they describe: .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md, .agent-notebook/decisions/decision.retry-after-on-a-429-or-503-sets-the-next-attempt-time.md
 ```
 
-A session that never works with that file gets the decision only by looking it up, so bind a decision to every place that carries it out.
+A session that never touches the file won't see the decision unless it looks it up, so bind a decision to every place that carries it out.
 
-### Stop a change that leaves a decision behind
+### Review a decision when its code changes
 
-The service retries a 404 on purpose: customers' endpoints answer 404 for minutes while they deploy. On a branch, Imke Thornapple makes the service disable an endpoint that keeps answering 404, commits, and runs the check:
+The service retries a 404 on purpose, because customers' endpoints answer 404 for minutes while they deploy. On a branch, Imke Thornapple makes the service disable an endpoint that keeps answering 404, commits, and runs the check:
 
 <!-- run: git switch -qc disable-on-404 && awk 'NR == 9 { print "  if (status === 404 && attempt >= 4) return { kind: \"disable\" };" } { print }' src/retry.ts > retry.ts.new && mv retry.ts.new src/retry.ts && git -c user.name="Imke Thornapple" -c user.email=imke@example.com commit -qam "Disable an endpoint that keeps answering 404" -->
 
@@ -112,11 +113,13 @@ error[modified]: the bound lines have changed
      Summary 6 records, 5 bindings: 1 error, 0 warnings
 ```
 
-If the decision still holds, `anb bind` moves it to the new lines; if it no longer holds, the decision is edited, superseded or archived. Either way the answer is a change to the decision's file, and the reviewer reads it in the same pull request as the code. Lines that only shift or are indented together still pass; any other edit inside them, a reformat included, takes one `anb bind` to confirm. The check calls no model, so it gives the same answer on your machine, in a pre-push hook and in CI.
+If the decision still holds, `anb bind` moves it to the new lines. If it doesn't, you edit it, supersede it or archive it. Either way the answer is a change to the decision's file, so the reviewer reads it in the same pull request as the code.
 
-### Pick up a change in another agent, on another machine
+Lines that only shift or are indented together still pass. Any other edit inside them, even a reformat, takes one `anb bind` to confirm. The check calls no model, so it gives the same answer on your machine, in a pre-push hook and in CI.
 
-Alice Baker started the replay of failed deliveries on a branch, and her agent logged where she stopped. A teammate clones the branch, and their session starts with her task:
+### Pick up work in another agent or on another machine
+
+Work in progress is a record too: a task, with a log of where it stands. Alice Baker started on the replay of failed deliveries on a branch, and her agent logged where she stopped. When a teammate clones the branch, their first session opens with her task:
 
 <!-- run: git switch -q main && git switch -qc replay-failed-deliveries && anb start replay && anb log "A replay sends the stored body as it is, so the signature still holds. Next: decide whether it keeps the webhook-id that receivers deduplicate on." && git commit -qam "Start the replay of failed deliveries" && git clone -q --branch replay-failed-deliveries . ../teammate -->
 
@@ -132,15 +135,15 @@ Rules of this repository (1). Each is a file in .agent-notebook/rules/ that give
   Add no dependency for anything Node.js already ships
 ```
 
-The task records its branch, so a session on that branch opens on it.
+A task remembers the branch it was started on, so a session on that branch opens with it, in whichever agent the teammate uses.
 
 ## Recipes
 
-The recipes make the same change to the same service in other settings: with a process of your own, with methods and skill packs that other people published, across several agents, and from a script that hands out the work. [Start with your own process](recipes/index.md#start-with-your-own-process) is the example above, step by step, and [Start in one agent, finish in another](recipes/start-in-one-agent-finish-in-another.md) moves a change from one agent to another. [Recipes](recipes/index.md) lists them all.
+The recipes take the same service and the same change through other setups: a process of your own, a method or a skill pack someone else published, several agents on one change, a script that hands out the work. [Start with your own process](recipes/index.md#start-with-your-own-process) walks through the example above step by step, and [Start in one agent, finish in another](recipes/start-in-one-agent-finish-in-another.md) hands a change from one agent to the next. [Recipes](recipes/index.md) has the full list.
 
 ## Next steps
 
-- [Try it in one repository](start/try-it-in-one-repository.md): set it up for Claude Code, write a rule and a decision, and watch the check fail and pass.
+- [Quickstart](start/quickstart.md): set it up for Claude Code, record a rule and a decision, and watch the check fail and pass.
 - [Beside CLAUDE.md, AGENTS.md and auto memory](start/beside-claude-md-agents-md-and-auto-memory.md): what each agent already keeps, and what the notebook adds.
 - [Personal and global notebooks](documentation/personal-and-global-notebooks.md): practices of your own that only your sessions get.
-- [Commands](documentation/commands.md), [Settings](documentation/settings.md) and [Messages](documentation/messages.md) to look one thing up.
+- [Commands](documentation/commands.md), [Settings](documentation/settings.md) and [Messages](documentation/messages.md), for when you need to look something up.

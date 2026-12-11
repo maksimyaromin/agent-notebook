@@ -1,60 +1,17 @@
 ---
-// The button that opens the menu on a narrow screen, named in words. It opens
-// Starlight's menu, a popover, so it works with scripts off too.
+// The button that opens the menu where the menu is not beside the column, named in words, in the header's controls.
+// It opens Starlight's menu, a popover, so it works with scripts off too.
 import { Icon } from '@astrojs/starlight/components'
 ---
 
-<button popovertarget="starlight__sidebar" class="sl-menu-button sl-flex md:sl-hidden print:hidden">
+<button popovertarget="starlight__sidebar" class="sl-menu-button print:hidden" aria-label="Menu">
   <Icon name="bars" class="open-menu" />
   <Icon name="close" class="close-menu" />
-  <span>Menu</span>
+  <span class="menu-word" aria-hidden="true">Menu</span>
 </button>
-
-<style>
-  button {
-    position: fixed;
-    top: calc((var(--sl-nav-height) - 2.75rem) / 2);
-    inset-inline-end: var(--sl-nav-pad-x);
-    z-index: var(--sl-z-index-navbar);
-    align-items: center;
-    gap: 0.375rem;
-    height: 2.75rem;
-    border: 1px solid var(--sl-color-hairline);
-    border-radius: 0.5rem;
-    padding-inline: 0.75rem 0.875rem;
-    background-color: var(--sl-color-bg);
-    color: var(--sl-color-white);
-    font: inherit;
-    font-size: var(--sl-text-sm);
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  button:has(~ :popover-open) {
-    background-color: var(--sl-color-gray-6);
-  }
-
-  button:has(~ :popover-open) .open-menu,
-  button:not(:has(~ :popover-open)) .close-menu {
-    display: none;
-  }
-</style>
 
 <style is:global>
   body:has(#starlight__sidebar:popover-open) {
     overflow: hidden;
-  }
-
-  @media (min-width: 50rem) {
-    body:has(#starlight__sidebar:popover-open) {
-      overflow: auto;
-    }
-  }
-
-  /* The header keeps room for the named button. */
-  @media (max-width: 49.99rem) {
-    :root[data-has-sidebar] header.header {
-      padding-inline-end: calc(var(--sl-nav-pad-x) + 6.5rem);
-    }
   }
 </style>

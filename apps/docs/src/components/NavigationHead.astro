@@ -1,0 +1,13 @@
+---
+// The first paint of every page waits for its title, which comes after the header, the menu and the outline, so the
+// browser keeps the old page on screen until the new one has its frame. src/navigation/head.js extends the hold for a
+// page that opens at a section or where the reader left it. A browser that has speculation rules fetches a page while
+// the pointer rests on its link and serves the click from that fetch.
+import head from '../navigation/head.js?raw'
+
+const rules = { prefetch: [{ where: { href_matches: '/*' }, eagerness: 'moderate' }] }
+---
+
+<link rel="expect" href="#_top" blocking="render" />
+<script is:inline set:html={head} />
+<script is:inline type="speculationrules" set:html={JSON.stringify(rules)} />

@@ -6,6 +6,17 @@
  * @see https://docs.astro.build/en/reference/configuration-reference/#markdownprocessor
  */
 
+import { advance, inlineSize } from '../code-face/metrics.js'
+
+/** The narrowest text column the site lays out, in rem: a 320 pixel window less the page's padding. */
+export const narrowestColumn = 18
+
+/**
+ * The narrowest column in which a table is drawn as a table, in rem; a narrower one stacks its rows. content.css holds
+ * copies in its container queries.
+ */
+export const narrowestTable = 36
+
 const isElement = (node, ...tags) => node?.type === 'element' && (tags.length === 0 || tags.includes(node.tagName))
 const elementsOf = (node) => (node.children ?? []).filter((child) => child.type === 'element')
 const textOf = (node) => (node.type === 'text' ? node.value : (node.children ?? []).map(textOf).join(''))
@@ -24,9 +35,57 @@ const textOf = (node) => (node.type === 'text' ? node.value : (node.children ?? 
  * Every body cell after the first holds its content in a `span.cell-value`, so the stylesheet can set the column's
  * heading beside it as a label; an empty cell gets no label. Tables of one page whose heading rows read the same get
  * the class `aligned` and one set of column widths, a share of the row for each column in proportion to the longest
- * cell of that column in any of them (counted to 60 characters at most), so their columns share their edges.
+ * cell of that column in any of them (counted to 60 characters at most), so their columns share their edges. Such a
+ * table has fixed columns, and a column never takes less than the longest piece of it that does not break (a name of
+ * inline code, an option with its value in the first column, or a word) with the padding of its cells, counted
+ * against the narrowest column in which a table is drawn as a table, so no name runs out of its cell at any width.
  */
 const longestCounted = 60
+/**
+ * The size of a cell's text, and the padding between two cells, 0.571 em of the cell's text on each side, in rem, as
+ * prose.css sets them.
+ */
+export const cellSize = 0.875
+export const cellPadding = 1
+// A word in the text face is counted at 0.65 em a character, above Inter's mean advance of about 0.47 em and above
+// the mean of almost every word the tables hold; a word of wide letters can exceed it, and if it then outgrows its
+// column it runs out of its cell, which tools/docs/browsers.mjs fails as a text leaving its box.
+const textAdvance = 0.65
+// The widest piece of a cell that does not break, in rem, with the padding of the cell.
+const measureUnbreakable = (cell, column) => {
+  let widest = 0
+  const walk = (node, inCode) => {
+    if (node.type === 'text') {
+      for (const word of node.value.split(/\s+/)) widest = Math.max(widest, word.length * (inCode ? advance * inlineSize : textAdvance))
+      return
+    }
+    if (isElement(node, 'code')) {
+      // From a laptop's width up, an option and the name of its value in the first column stay on one line.
+      if (column === 0) widest = Math.max(widest, textOf(node).trim().length * advance * inlineSize)
+      for (const child of node.children ?? []) walk(child, true)
+      return
+    }
+    for (const child of node.children ?? []) walk(child, inCode)
+  }
+  walk(cell, false)
+  return widest * cellSize + cellPadding
+}
+// Shares of the row in proportion to `weights`, none under its floor in `floors`, both as shares of one. A column
+// whose share falls under its floor is held at the floor and the rest share what is left, once for each column at
+// most; floors that add up to more than the row cannot be met, and the build stops.
+const divideRow = (weights, floors) => {
+  if (floors.reduce((sum, floor) => sum + floor, 0) > 1) throw new Error('the columns of a table need more than the narrowest table: ' + floors.map((floor) => floor.toFixed(2)).join(', '))
+  const fixed = new Set()
+  for (let round = 0; round <= weights.length; round++) {
+    const room = 1 - [...fixed].reduce((sum, i) => sum + floors[i], 0)
+    const free = weights.reduce((sum, weight, i) => (fixed.has(i) ? sum : sum + weight), 0)
+    const result = weights.map((weight, i) => (fixed.has(i) ? floors[i] : (room * weight) / free))
+    const under = result.findIndex((share, i) => !fixed.has(i) && share < floors[i])
+    if (under === -1) return result
+    fixed.add(under)
+  }
+  throw new Error('the columns of a table could not be shared')
+}
 const headingsOf = (table) => {
   const head = elementsOf(table).find((section) => isElement(section, 'thead'))
   return head ? elementsOf(elementsOf(head)[0] ?? {}).map((cell) => textOf(cell).trim()) : []
@@ -40,7 +99,7 @@ export function tableLabels() {
       visit(node, ctx) {
         const sections = elementsOf(node).filter((section) => isElement(section, 'thead', 'tbody'))
         const head = sections.find((section) => isElement(section, 'thead'))
-        const headings = head ? elementsOf(elementsOf(head)[0] ?? {}).map((cell) => textOf(cell).trim()) : []
+        const headings = headingsOf(node)
         const body = sections.filter((section) => section !== head).flatMap(elementsOf)
         const values = body.flatMap((row) => elementsOf(row).slice(1).map((cell) => textOf(cell).trim()))
         const figures = headings.length <= 3 && values.length > 0 && values.every((value) => value.length <= 12 && /^[\d.,]+( of [\d.,]+)?%?$/.test(value))
@@ -56,8 +115,10 @@ export function tableLabels() {
           const longest = headings.map((_, column) =>
             Math.max(1, ...group.flatMap(bodyRowsOf).map((row) => Math.min(longestCounted, textOf(elementsOf(row)[column] ?? { type: 'text', value: '' }).trim().length))),
           )
-          const total = longest.reduce((sum, length) => sum + length, 0)
-          const cols = longest.map((length) => ({ type: 'element', tagName: 'col', properties: { style: 'width:' + ((100 * length) / total).toFixed(2) + '%' }, children: [] }))
+          const floors = headings.map((_, column) =>
+            Math.max(0, ...group.flatMap(bodyRowsOf).map((row) => measureUnbreakable(elementsOf(row)[column] ?? { type: 'text', value: '' }, column))) / narrowestTable,
+          )
+          const cols = divideRow(longest, floors).map((share) => ({ type: 'element', tagName: 'col', properties: { style: 'width:' + (100 * share).toFixed(2) + '%' }, children: [] }))
           ctx.setProperty(node, 'className', ['aligned'])
           ctx.setField(node, 'children', [{ type: 'element', tagName: 'colgroup', properties: {}, children: cols }, ...(node.children ?? [])])
         }
@@ -81,23 +142,27 @@ export function tableLabels() {
 
 /**
  * Keeps a name in running text whole wherever it fits a line. Each space-separated word of a piece of inline code up
- * to 32 characters long, or 33 in a table cell, is set in a `span.name` that the stylesheet keeps on one line, so
- * `config.toml` moves to the next line whole instead of breaking after its dot. A row of a table stacked in a
- * column of 320 pixels holds 33 characters of inline code. A longer word, which a phone's line may not hold, is set
+ * to one character fewer than the narrowest column holds is set in a `span.name` that the stylesheet keeps on one line, so `config.toml` moves to
+ * the next line whole instead of breaking after its dot; in a narrower box still, such as a nested list item, a name
+ * longer than the line breaks inside rather than run out of it. A longer word, which a phone's line may not hold, is set
  * in a `span.long` with an empty `span.break` after each slash, each dot between two letters or digits, each hyphen
  * and each underscore, where the stylesheet puts a zero-width space, so it breaks only at its own separators; in a
  * table wide enough not to be stacked, the stylesheet keeps it on one line, and the table widens its column. Neither
  * adds a character to the text, so the name copies and searches as written.
  */
-const longest = 32
-const longestInCell = 33
+// One character of the line is left for a parenthesis or a quotation mark that holds to the name.
+const longest = Math.floor(narrowestColumn / (advance * inlineSize)) - 1
+const longestInCell = Math.floor(narrowestColumn / (cellSize * advance * inlineSize)) - 1
 const separator = /(?<=\/)(?!\/)|(?<=[\p{L}\p{N}]\.)(?=[\p{L}\p{N}])|(?<=[\p{L}\p{N}][-_])(?=[\p{L}\p{N}])/u
 const breakAfter = () => ({ type: 'element', tagName: 'span', properties: { className: ['break'] }, children: [] })
 
-const wordOf = (word, inCell) =>
-  word.length <= (inCell ? longestInCell : longest)
-    ? [{ type: 'element', tagName: 'span', properties: { className: ['name'] }, children: [{ type: 'text', value: word }] }]
-    : [{ type: 'element', tagName: 'span', properties: { className: ['long'] }, children: word.split(separator).flatMap((part, index) => [...(index === 0 ? [] : [breakAfter()]), { type: 'text', value: part }]) }]
+const splitAtSeparators = (word) => word.split(separator).flatMap((part, index) => [...(index === 0 ? [] : [breakAfter()]), { type: 'text', value: part }])
+
+const longName = (word) => [{ type: 'element', tagName: 'span', properties: { className: ['long'] }, children: splitAtSeparators(word) }]
+const setTextName = (word) => (word.length <= longest ? [{ type: 'element', tagName: 'span', properties: { className: ['name'] }, children: [{ type: 'text', value: word }] }] : longName(word))
+// A name in a table cell carries the breaks of its separators too, which the stylesheet uses only where a column has
+// to give way: the first column of a table of figures in a narrow column.
+const setCellName = (word) => (word.length <= longestInCell ? [{ type: 'element', tagName: 'span', properties: { className: ['name'] }, children: splitAtSeparators(word) }] : longName(word))
 
 export function nameBreaks() {
   return {
@@ -114,7 +179,7 @@ export function nameBreaks() {
         ctx.setField(
           node,
           'children',
-          pieces.flatMap((piece) => (piece.trim() === '' ? [{ type: 'text', value: piece }] : wordOf(piece, inCell))),
+          pieces.flatMap((piece) => (piece.trim() === '' ? [{ type: 'text', value: piece }] : (inCell ? setCellName : setTextName)(piece))),
         )
       },
     },

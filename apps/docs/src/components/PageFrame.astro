@@ -1,0 +1,39 @@
+---
+// The page's frame: one column in the middle of the window, which the header's bar and the text share, and the menu
+// and the outline in the margins beside it where the window holds them (frame.css). In a narrower window the menu is
+// a popover that the header's button opens, as Starlight draws it, and the outline a bar under the header.
+const { hasSidebar } = Astro.locals.starlightRoute
+---
+
+<div class="page">
+  <header class="header"><div class="header-bar"><slot name="header" /></div></header>
+  {
+    hasSidebar && (
+      <nav class="sidebar print:hidden" aria-label={Astro.locals.t('sidebarNav.accessibleLabel')}>
+        <script>
+          // The menu is a popover only where the margins cannot hold it, so a click outside it closes it there and
+          // nowhere else. The width is the one frame.css shows the menu in a margin from.
+          class SidebarPane extends HTMLElement {
+            constructor() {
+              super()
+              const margins = matchMedia('(width >= 61.375rem)')
+              const reset = () => {
+                this.popover = margins.matches ? null : 'auto'
+              }
+              reset()
+              margins.addEventListener('change', reset)
+              this.addEventListener('toggle', ({ newState }) => {
+                for (const element of document.querySelectorAll('.main-frame, .sl-skip-link')) element.toggleAttribute('inert', newState === 'open')
+              })
+            }
+          }
+          customElements.define('sl-sidebar-pane', SidebarPane)
+        </script>
+        <sl-sidebar-pane popover="" id="starlight__sidebar" class="sidebar-pane">
+          <div class="sidebar-content"><slot name="sidebar" /></div>
+        </sl-sidebar-pane>
+      </nav>
+    )
+  }
+  <div class="main-frame"><slot /></div>
+</div>

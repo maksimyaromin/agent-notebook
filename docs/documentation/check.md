@@ -5,11 +5,13 @@ description: 'What anb check reads and reports, its output formats and exit code
 
 When someone changes the code under a decision, `anb check` fails wherever it runs: in a terminal, before a push or in CI. It keeps failing until someone binds the decision to the new lines, edits it, supersedes it or archives it. Each of those answers is a change to the record's file, so it shows up in the same pull request as the code.
 
-The check reads every record and every binding of the notebook and compares each binding with the code in the working tree. It prints a report and exits with 1 when an error is left, so a CI job or a pre-push hook fails the same way a failing test does. It calls no model and no network. From git it reads which files the repository holds and whether the clone has its full history. It asks the history itself only about a binding that fails: which commit last wrote the record and which commits changed the bound file since, or which commit renamed or deleted a path that is gone.
+The check reads every record and every binding in the notebook and compares each binding with the code in the working tree. It prints a report and exits with 1 if an error is left, so a CI job or a pre-push hook fails the way it does on a failing test. It calls no model and uses no network. From git it needs to know which files the repository holds and whether the clone has its full history. It reads the history itself only for a binding that fails, to find which commit last wrote the record and which commits changed the bound file since, or which commit renamed or deleted a path that has gone.
 
 ## What check reads
 
-The check reads every file under `.agent-notebook/`, `local/` included. It checks the working set and `local/` whole: the grammar of each file, names, fields against their declarations, references between records, and every binding against the files as they are on disk, uncommitted changes included. In the archive it checks the shape and the name of each file only. An archived binding is frozen, and an archived reference may name a record that has since gone. [Records](records.md) and [Bindings](bindings.md) define what a record and a binding may hold. `anb check --global` checks the global notebook in the home directory, which isn't in any repository and binds no code.
+The check reads every file under `.agent-notebook/`, `local/` included. In the working set and in `local/` it checks everything: the grammar of each file, names, fields against their declarations, references between records, and every binding against the files as they are on disk, uncommitted changes included. In the archive it checks only the shape and the name of each file. An archived binding is frozen, and an archived reference may name a record that has since gone. [Records](records.md) and [Bindings](bindings.md) define what a record and a binding may hold.
+
+`anb check --global` checks the global notebook in your home directory, which isn't in any repository and binds no code.
 
 ## A failing binding
 
@@ -36,11 +38,11 @@ error[modified]: the bound lines have changed
 exit 1
 ```
 
-The error points at the line of the record that holds the checksum. It names the commits that touched the file since the record was written and prints the `git diff` that shows them. The check can't tell whether the decision still holds. Whoever made the change decides that, a person or their agent, and [When a check fails](../daily-work/when-a-check-fails.md#bind-edit-supersede-or-archive) walks through it.
+The error points at the line of the record that holds the checksum. It names the commits that touched the file since the record was written, and prints the `git diff` command that shows them. The check can't tell whether the decision still holds. Whoever made the change decides that, a person or their agent, and [When a check fails](../daily-work/when-a-check-fails.md#bind-edit-supersede-or-archive) walks through it.
 
 ## When a session starts
 
-While the check fails, every new session's start text says so, unless `session-start.run-check` is off. The first time in the session the agent works with the file, it also learns that the record's lines have changed:
+While the check fails, the start text of every new session says so, unless `session-start.run-check` is off. The first time in the session the agent works with the file, it also learns that the record's lines have changed:
 
 <!-- output -->
 ```text
@@ -57,13 +59,15 @@ Read it before you change what it describes: .agent-notebook/decisions/decision.
 
 ## Errors and warnings
 
-Any diagnostic that is not a warning is an error. That covers the three statuses of a binding that fails (`moved`, `modified`, `deleted`), a file that breaks the record grammar, a duplicate name, a reference to a record that does not exist, and the rule titles over `session-start.rules-max-characters`. No setting silences an error.
+Any diagnostic that isn't a warning is an error. That includes each status of a failing binding (`moved`, `modified`, `deleted`), a file that breaks the record grammar, a duplicate name, a reference to a record that doesn't exist, and rule titles over `session-start.rules-max-characters`. No setting silences an error.
 
-These diagnostics are warnings: `missing-mention`, `missing-link`, `shared-branch`, `bad-config`, `version-too-old` and `git-failed-reading`. `anb check` itself never prints the last one, since it refuses when git fails; `anb context` and `anb show` print it. A warning is printed and leaves the exit code at 0. To make a warning fail the check, list its code in `check.deny`; to stop it being reported, list it in `check.allow`. A code listed in both `check.allow` and `check.deny` is reported as an error. [Messages](messages.md#diagnostics) gives every code with its text and its repair, and [Settings](settings.md#every-setting) the two lists.
+These diagnostics are warnings: `missing-mention`, `missing-link`, `shared-branch`, `bad-config`, `version-too-old` and `git-failed-reading`. `anb check` itself never prints the last one, because it refuses when git fails; `anb context` and `anb show` print it.
+
+A warning is printed and leaves the exit code at 0. To make a warning fail the check, list its code in `check.deny`. To stop it being reported, list it in `check.allow`. A code listed in both is reported as an error. [Messages](messages.md#diagnostics) has every code with its text and its repair, and [Settings](settings.md#every-setting) describes both lists.
 
 ## Output formats
 
-`--output-format` chooses the encoding of the report:
+`--output-format` chooses how the report is encoded:
 
 | Format | What it prints |
 |---|---|
@@ -98,7 +102,7 @@ error[modified]: the bound lines have changed
      Summary 4 records, 3 bindings: 1 error, 0 warnings
 ```
 
-Each `github` annotation and each `gitlab` description holds the headline, the notes and the helps of its diagnostic. With `--output-file <path>`, the chosen format goes into that file, and standard output gets the full report for whoever reads the job's log. [JSON output](json-output.md#check-as-json-and-sarif) describes the fields of the `json` format.
+Each `github` annotation and each `gitlab` description contains the headline, the notes and the helps of its diagnostic. With `--output-file <path>`, the chosen format goes into that file and standard output gets the full report, for whoever reads the job's log. [JSON output](json-output.md#check-as-json-and-sarif) describes the fields of the `json` format.
 
 ## Exit codes
 
@@ -110,11 +114,11 @@ Each `github` annotation and each `gitlab` description holds the headline, the n
 
 ## When git fails
 
-The check asks git which files the repository holds, so it does not run without git's answer. When git fails in the repository, for example on a damaged index or with git missing from the `PATH`, `anb check` refuses with [git-failed](messages.md#git-failed), quotes git's error line, reports nothing and exits with 2. A pre-push hook then refuses the push and a CI job fails, as they do on an error, and `anb check --fix` repairs nothing. Once `git status` succeeds in the repository, the check runs again as before.
+The check asks git which files the repository holds, so it can't run without git's answer. If git fails in the repository, on a damaged index for example, or because git isn't on the `PATH`, `anb check` refuses with [git-failed](messages.md#git-failed), quotes git's error line, reports nothing and exits with 2. A pre-push hook then refuses the push and a CI job fails, as they do on an error, and `anb check --fix` repairs nothing. Once `git status` succeeds in the repository again, the check runs as before.
 
 ## Repairs that need no judgement
 
-Some failures have one right answer. When bound lines move to another file, or their line numbers shift inside the file, the check finds the same text and knows where it went. Here the Retry-After commit is taken back and `retry.ts` is renamed:
+Some failures have one right answer. When bound lines move to another file, or their line numbers shift inside the file, the check finds the same text and knows where it went. Here the Retry-After commit is undone and `retry.ts` is renamed:
 
 <!-- run: git reset --quiet --hard HEAD~1 && git mv src/retry.ts src/backoff.ts -->
 
@@ -139,7 +143,7 @@ $ anb check --fix; echo "exit $?"
 exit 0
 ```
 
-`--fix` makes these repairs and then reports what is left:
+`--fix` makes these repairs and then reports what's left:
 
 - it rewrites a binding whose lines moved to one other place;
 - it rewrites line numbers that shifted, which are no error by themselves;
@@ -148,15 +152,17 @@ exit 0
 - it writes the checksum for lines bound without one;
 - it archives a record that a newer record supersedes.
 
-The summary line says how many errors `--fix` would repair. A binding to a whole file follows a rename through git's history only once the rename is committed. Until then the check reports the old path as `deleted`. Changed lines, a deleted file and a binding whose lines now stand in several places need someone to decide.
+The summary line says how many errors `--fix` would repair. A binding to a whole file follows a rename through git's history only once the rename is committed; until then, the check reports the old path as `deleted`. Changed lines, a deleted file, and a binding whose lines now appear in several places need someone to decide.
 
 ## Commit in a report
 
-To name the commit that changed bound lines, the check asks git for the history of the file since the record was written. In a clone with full history, the report names the commit, its author and its date, and prints the `git diff` line. In a project that is in no git repository, or in a shallow clone, the check passes and fails the same way. In place of the commit it prints the note `history is not available here, so the commit is not named` and no `git diff` line. When a git command on the history fails or runs out of time, the note reads `a git command on the history failed or timed out; the commit is not named`.
+To name the commit that changed bound lines, the check asks git for the history of the file since the record was written. In a clone with full history, the report names the commit, its author and its date, and prints the `git diff` line.
+
+In a project that isn't in a git repository, or in a shallow clone, the check passes and fails the same way. In place of the commit it prints the note `history is not available here, so the commit is not named`, and no `git diff` line. If a git command on the history fails or runs out of time, the note reads `a git command on the history failed or timed out; the commit is not named`.
 
 ## In CI
 
-The job `anb setup` writes runs the check on every pull request with the version of `anb` that wrote it, and it fetches the whole history so that a report names the commit. Here it is with the pre-push hook from `--git-hook`:
+The job that `anb setup` writes runs the check on every pull request, with the version of `anb` that wrote the job, and it fetches the whole history so that a report can name the commit. Here it is, together with the pre-push hook from `--git-hook`:
 
 <!-- output -->
 ```text
@@ -182,8 +188,14 @@ $ cat .git/hooks/pre-push
 exec anb check
 ```
 
-For GitLab, `anb setup --ci gitlab` writes `.gitlab/agent-notebook.yml`. That job sets `GIT_DEPTH: "0"`, runs `check --output-format gitlab --output-file gl-code-quality-report.json` and keeps the file as a Code Quality report even when the job fails. Setup prints the `include` line that `.gitlab-ci.yml` needs. A job you write yourself with a shallow checkout gets the note in place of the commit. [Output formats](#output-formats) shows what the GitHub job prints for a branch that changes code under a decision.
+For GitLab, `anb setup --ci gitlab` writes `.gitlab/agent-notebook.yml`. That job sets `GIT_DEPTH: "0"`, runs `check --output-format gitlab --output-file gl-code-quality-report.json`, and keeps the file as a Code Quality report even when the job fails. Setup prints the `include` line that `.gitlab-ci.yml` needs.
+
+If you write a job yourself with a shallow checkout, its reports have the note in place of the commit. [Output formats](#output-formats) shows what the GitHub job prints for a branch that changes code under a decision.
 
 ## Before a push
 
-`anb setup --git-hook` writes `.git/hooks/pre-push`, which runs `anb check`. An error makes it exit with 1, and a refusal with 2, so git refuses the push. The hook belongs to one clone: git does not commit it, and each clone that wants it runs `anb setup --git-hook`. A local clone has full history, so the report names the commit. Where a pre-push hook that setup did not write already exists, setup refuses and prints the line to add to it, `anb check || exit 1`. [Hold a push until a person confirms](../recipes/hold-a-push-until-a-person-confirms.md) shows a refused push and the bind that lets it through. [Measurements](../sources/measurements.md#how-long-a-check-a-context-and-a-hook-take) gives how long a check takes on a large notebook.
+`anb setup --git-hook` writes `.git/hooks/pre-push`, which runs `anb check`. The hook exits with 1 on an error and with 2 on a refusal, and either way git refuses the push. A local clone has full history, so the report names the commit.
+
+The hook belongs to one clone: git doesn't commit it, so each clone that wants it runs `anb setup --git-hook`. If a pre-push hook that setup didn't write already exists, setup refuses and prints the line to add to it, `anb check || exit 1`.
+
+[Hold a push until a person confirms](../recipes/hold-a-push-until-a-person-confirms.md) shows a refused push and the bind that lets it through. [Measurements](../sources/measurements.md#how-long-a-check-a-context-and-a-hook-take) shows how long a check takes on a large notebook.

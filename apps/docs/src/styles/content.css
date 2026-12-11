@@ -11,119 +11,49 @@
   color: var(--sl-color-white);
 }
 
-/* A word never breaks inside itself; a name breaks only where the build put a <wbr> after a separator. */
-.sl-markdown-content :is(p, li, td, th, dd, dt, h1, h2, h3, h4) {
-  overflow-wrap: normal;
-  word-break: normal;
-  hyphens: manual;
-}
-
-.sl-markdown-content :is(h2, h3, h4) {
-  text-wrap: balance;
-}
-
-.sl-markdown-content p {
-  text-wrap: pretty;
-}
-
 /*
- * Code is drawn as typed: no character joins its neighbours into a ligature, so `!==`, `->` and `<!--` show the
- * characters a reader types. The brand's lockup in the header is set the same way.
+ * A word of the text breaks inside itself only when a line cannot hold it, in a list item and a table cell as well,
+ * where Starlight would let it break anywhere. A line breaks where it fills, except the page's title, which is
+ * balanced across its lines.
  */
-code,
-pre,
-kbd,
-samp,
-.site-title {
-  font-variant-ligatures: none;
-  font-feature-settings: normal;
+body,
+.sl-markdown-content :is(li, th, td) {
+  overflow-wrap: break-word;
 }
 
-/*
- * Inline code: the code face's cursive italic in peach, with no box around it to crowd the line. The code face is
- * lighter and smaller on its body than Inter, so it is set a step heavier and a little larger than the text's own
- * 0.875 em of a mono face, to stand in a line of text with the same colour as the words around it.
- */
+/* Inline code breaks only at a `span.break` the build put after a separator. */
 .sl-markdown-content :not(pre) > code {
-  padding: 0;
-  margin: 0;
-  background: none;
-  color: var(--peach);
-  font-size: 0.925em;
-  font-style: italic;
-  font-weight: 500;
+  overflow-wrap: normal;
 }
 
-.sl-markdown-content :is(strong, b) > code {
-  font-weight: 700;
-}
-
-.sl-markdown-content a > code {
-  color: inherit;
-}
-
-/* A heading that links elsewhere stays a heading: its colour, and a quiet underline. */
-.sl-markdown-content :is(h2, h3, h4) a {
-  color: inherit;
-  text-decoration-color: var(--surface-2);
-}
-
-/*
- * A name in a heading is set in the heading's own face, so a heading reads as one line of one face, and breaks after
- * a hyphen or a dot when the heading's larger type cannot hold it on one line.
- */
+/* A name in a heading breaks after a hyphen or a dot when the heading cannot hold it on one line. */
 :is(.sl-markdown-content, .content-panel) :is(h1, h2, h3, h4) code .name {
   white-space: normal;
 }
 
-:is(.sl-markdown-content, .content-panel) :is(h1, h2, h3, h4) code {
-  font-family: inherit;
-  font-size: inherit;
-  font-style: normal;
-  font-weight: inherit;
-  color: inherit;
-}
-
-.sl-markdown-content a {
-  font-weight: 500;
-  text-underline-offset: 0.2em;
-  text-decoration-thickness: 1px;
-}
-
-/* Headings: the page title bold and drawn in, the section headings bold, the subsection headings semibold. */
+/* The page title: 2.25rem, bold, drawn in by 0.025em. */
 .content-panel h1 {
+  font-size: 2.25rem;
   font-weight: 700;
+  line-height: 1.25;
   letter-spacing: -0.025em;
   text-wrap: balance;
 }
 
-.sl-markdown-content h2 {
-  font-weight: 700;
-}
-
-.sl-markdown-content :is(h3, h4) {
-  font-weight: 600;
-}
-
-.sl-markdown-content li::marker {
-  color: var(--overlay-2);
-}
-
-/* A quotation: a lavender rule at its left and the text in a lighter italic. */
-.sl-markdown-content blockquote {
-  padding-inline-start: 1rem;
-  border-inline-start: 4px solid var(--lavender);
-  color: var(--subtext-1);
-  font-style: italic;
-  font-weight: 500;
-}
-
-/* A note, a tip, a caution and a danger: a card tinted with its tone, its glyph in the code face. */
+/*
+ * A note, a tip, a caution and a danger are callouts: a card of 8 pixels' radius with a border of its tone at 35 % and
+ * a ground of it at 8 %, its title and mark in the tone, its text in the text colour at 0.875rem. A note is blue, a
+ * tip green, a caution peach and a danger red.
+ */
 .sl-markdown-content .starlight-aside {
-  padding: 0.875rem 1rem;
-  border: 1px solid color-mix(in srgb, var(--aside-tone) 35%, transparent);
+  padding: 0.75rem 1rem;
+  border: 1px solid color-mix(in oklab, var(--aside-tone) 35%, transparent);
   border-radius: 8px;
-  background: color-mix(in srgb, var(--aside-tone) 8%, var(--paper));
+  background: color-mix(in oklab, var(--aside-tone) 8%, transparent);
+  color: var(--text);
+  font-size: var(--sl-text-sm);
+  --sl-color-asides-text-accent: var(--aside-tone);
+  --sl-color-asides-border: color-mix(in oklab, var(--aside-tone) 35%, transparent);
 }
 
 .sl-markdown-content .starlight-aside--note {
@@ -135,7 +65,7 @@ samp,
 }
 
 .sl-markdown-content .starlight-aside--caution {
-  --aside-tone: var(--peach);
+  --aside-tone: var(--warning);
 }
 
 .sl-markdown-content .starlight-aside--danger {
@@ -143,10 +73,24 @@ samp,
 }
 
 .sl-markdown-content .starlight-aside__title {
-  color: color-mix(in oklch, var(--aside-tone) 70%, var(--text));
-  font-family: var(--__sl-font-mono);
-  font-style: italic;
+  color: var(--aside-tone);
   font-size: var(--sl-text-sm);
+  font-weight: 600;
+}
+
+/* A key: the code face at 0.75rem on mantle, in a hairline of overlay-0 at 30 % that is thicker below. */
+kbd {
+  padding: 0.125rem 0.375rem;
+  border: 1px solid color-mix(in oklab, var(--overlay-0) 30%, transparent);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--mantle);
+  color: var(--text);
+  font-family: var(--__sl-font-mono);
+  font-size: 0.75rem;
+  font-style: normal;
+  font-feature-settings: var(--code-script);
+  line-height: 1rem;
 }
 
 /*
@@ -157,52 +101,42 @@ samp,
  */
 .sl-markdown-content table {
   display: table;
-  width: 100%;
   overflow: visible;
-  border-collapse: collapse;
 }
 
 /*
  * A word of inline code that fits a line stays whole, and a longer one breaks only at the `span.break` after its
  * separators, where a generated zero-width space stays out of a selection and a copy (see src/markdown/reading.js).
- * In a table that is not stacked, a longer word stays whole too, and the table widens its column to hold it.
+ * In a table that is not stacked, a longer word stays whole too, and its column holds it: a table laid out by its
+ * content widens the column, and a table of fixed columns (`aligned`) gets one at least that wide from the build.
  */
 .sl-markdown-content code .name {
   white-space: nowrap;
+}
+
+/*
+ * In running text, a name is an inline block no wider than the box that holds it, so a name longer than a narrow line
+ * (a nested list item on a phone) breaks inside rather than run out of its box. A name in a table cell stays out of
+ * this: a percentage width there would let the table squeeze the column below the name, and its column is sized to
+ * hold the name instead.
+ */
+.sl-markdown-content :is(p, li, dd, dt) code .name:not(:is(td, th) *) {
+  display: inline-block;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: break-word;
+  text-indent: 0;
 }
 
 .sl-markdown-content code .break::before {
   content: '\200b';
 }
 
+/* 36rem is `narrowestTable` in src/markdown/reading.js. */
 @container content (min-width: 36rem) {
   .sl-markdown-content :is(td, th) code .long {
     white-space: nowrap;
   }
-}
-
-.sl-markdown-content :is(th, td) {
-  padding: 0.625rem 1rem;
-  border-bottom: 1px solid var(--surface-1);
-  font-size: var(--sl-text-body-sm);
-  vertical-align: top;
-  text-align: start;
-}
-
-.sl-markdown-content :is(th, td):first-child {
-  padding-inline-start: 0;
-}
-
-.sl-markdown-content :is(th, td):last-child {
-  padding-inline-end: 0;
-}
-
-.sl-markdown-content th {
-  border-bottom-color: var(--surface-2);
-  color: var(--text);
-  font-weight: 600;
-  line-height: 1.4;
-  vertical-align: bottom;
 }
 
 .sl-markdown-content table.aligned {
@@ -221,7 +155,7 @@ samp,
 
 /*
  * A fact with a label has one form, whether it is a cell of a table set as entries or a line of a reference entry an
- * author wrote as `- Label: value`: the label in the code face's small italic in the overlay colour, the value in
+ * author wrote as `- Label: value`: the label small and medium in the text face, in overlay-0, the value in
  * the text. In a column wider than 36rem the labels of one list or one table share a column of their own and the
  * values share the left edge beside it, a wrapped value included; in a narrower one each label stands above its
  * value.
@@ -229,11 +163,11 @@ samp,
 .sl-markdown-content dl.facts dt,
 .sl-markdown-content table.entries td + td::before {
   color: var(--overlay-0);
-  font-family: var(--__sl-font-mono);
-  font-size: 0.8125rem;
-  font-style: italic;
-  font-weight: 400;
-  line-height: var(--sl-line-height);
+  font-family: var(--__sl-font);
+  font-size: 0.875rem;
+  font-style: normal;
+  font-weight: 500;
+  line-height: 1.25rem;
 }
 
 .sl-markdown-content dl.facts {
@@ -314,6 +248,7 @@ samp,
  * In a column narrower than 36rem a table of words is set as entries too, each cell under the heading of its column,
  * so no column is squeezed to a word a line. A table of figures stays a table.
  */
+/* 35.99rem is just under `narrowestTable`. */
 @container content (max-width: 35.99rem) {
   .sl-markdown-content table.figures :is(th, td):not(:first-child) {
     padding-inline-start: 0.5rem;
@@ -367,10 +302,11 @@ samp,
     content: attr(data-label);
     display: block;
     color: var(--overlay-0);
-    font-family: var(--__sl-font-mono);
-    font-size: 0.8125rem;
-    font-style: italic;
-    font-weight: 400;
+    font-family: var(--__sl-font);
+    font-size: 0.875rem;
+    font-style: normal;
+    font-weight: 500;
+    line-height: 1.25rem;
   }
 
   .sl-markdown-content table:not(.figures) td + td:not([data-label]) {
@@ -391,60 +327,19 @@ samp,
 }
 
 /*
- * Code blocks. Every block is the column's width, in the frame of its kind: a tab with its name over code or output,
- * or a terminal's title bar over a session. The bar is as tall as the copy button and holds it, so the button covers
- * no character.
+ * Code blocks. Every block is the column's width, in Expressive Code's frame of its kind: a tab with its name over
+ * code or output, a terminal's title bar over a session, and no bar over a block without a name. The copy button is
+ * Expressive Code's own, over the top right corner of the code, and shows while the pointer is on the block or the
+ * button has focus.
  */
-.expressive-code {
-  --strip: 2.5rem;
-}
-
-@media (pointer: coarse) {
-  .expressive-code {
-    --strip: 2.75rem;
-  }
-}
-
-.expressive-code .frame .header {
-  min-height: var(--strip);
-  padding-inline-end: calc(var(--strip) + 0.5rem);
-}
-
-.expressive-code .frame:not(.is-terminal) .header {
-  display: flex;
-  align-items: stretch;
-}
-
-.expressive-code .frame:not(.is-terminal) .title {
-  display: flex;
-  align-items: center;
-}
-
-.expressive-code .frame.is-terminal .header {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
 /*
- * A long line breaks at a space, and a word only between the parts src/code-kinds.js marks. A word or part of up to
- * 32 characters is a `span.unit`, an inline block no wider than its row, which goes to the next row whole when it
- * fits there and breaks inside only when it does not; a longer word flows as text between its units, and a run of
- * letters and digits wider than a row breaks where the row ends. The zero-width space of a `span.break` between two parts is
- * generated, so a selection and a copy leave it out.
- *
- * Each continuation of a line starts at `--hang`, two characters right of the line's first character, so a
- * continuation is told from a new line by its indent alone and the layout of the output stays as printed. Where a
- * row starting there could not hold one of the line's four longest words (`--word-1` to `--word-4`), and a row two
- * characters in can hold that word, the continuation starts further left, at the rightmost whole column that holds
- * it with half a character to spare, and never less than two characters into the block. A line is a container, so
- * `cqi` is its width, and `--row` is that width less the line's padding and the border Expressive Code draws at its
- * start; `--room-1` is what a row leaves beside the longest word, and `--fit-1` is that room, or a thousand times
- * more than the room it lacks when the word does not fit two characters in, with the half pixel a unit may overhang,
- * so a word no row holds does not move the continuation. A unit may be half a pixel wider
- * than its row, and a word takes half a pixel less room on its row, so an engine that rounds a word's width up to a fraction of a
- * pixel still sets a word exactly as wide as the row on one row. A unit stands on the top of its row, so the first
- * row of a word that breaks stays level with the text before it.
+ * The wrapping of src/code-blocks/wrap.js. A line is a container, so `cqi` is its width and `--row` that width less
+ * its padding, which takes in the border Expressive Code draws at its start. A continuation starts at `--hang`, or
+ * further left where a row starting there could not hold one of the line's longest units: `--fit-n` is the room a row
+ * leaves beside unit n, or a thousand times the room it lacks when the unit does not fit two characters in, so a unit
+ * no row holds does not move the continuation. A unit may overhang its row by half a pixel, which an engine that
+ * rounds a width up to a fraction of a pixel needs to set a unit exactly as wide as the row on one row. The zero-width
+ * space of a `span.break` is generated, so a selection and a copy leave it out.
  */
 .expressive-code pre.wrap .ec-line {
   container-type: inline-size;
@@ -461,7 +356,7 @@ samp,
 }
 
 .expressive-code pre.wrap .ec-line .code {
-  --row: calc(100cqi - 2 * var(--ec-codePadInl) - var(--ecGtrBrdWd, 0px));
+  --row: calc(100cqi - 2 * var(--ec-codePadInl));
   --room-1: calc(var(--row) - (var(--word-1, 0) + 0.5) * 1ch);
   --room-2: calc(var(--row) - (var(--word-2, 0) + 0.5) * 1ch);
   --room-3: calc(var(--row) - (var(--word-3, 0) + 0.5) * 1ch);
@@ -472,15 +367,10 @@ samp,
   --fit-4: max(var(--room-4), (1.5ch - 0.5px - var(--room-4)) * 1000);
   --indent: min(var(--hang, 0) * 1ch, max(2ch, round(down, min(var(--fit-1), var(--fit-2), var(--fit-3), var(--fit-4)), 1ch)));
   min-width: 0;
-  padding-inline-start: calc(var(--ec-codePadInl) + var(--indent));
+  padding-inline-start: calc(var(--ec-codePadInl) - var(--ecGtrBrdWd, 0px) + var(--indent));
   text-indent: calc(-1 * var(--indent));
   word-break: normal;
   overflow-wrap: anywhere;
-}
-
-/* The first line of a block leaves room at its end for the copy control. */
-.expressive-code pre.wrap :nth-child(1 of .ec-line) .code {
-  --row: calc(100cqi - 2 * var(--ec-codePadInl) - var(--ecGtrBrdWd, 0px) - 2rem);
 }
 
 .expressive-code pre.wrap .unit {
@@ -514,78 +404,37 @@ samp,
   content: '\200b';
 }
 
+.expressive-code pre.wrap .tie {
+  white-space: nowrap;
+}
+
 .expressive-code :is(.kind-prose, .kind-request) pre.wrap .ec-line .code {
   overflow-wrap: break-word;
 }
 
-/* A command in a block in a shell language gets the `$ ` a session's command carries in its text. */
+/* A command that opens a line of a terminal block gets its `$ ` here, in the theme's plain text colour. */
 .expressive-code .ec-line.is-prompted .code::before {
   content: '$ ';
 }
 
-/* A session: a command in the text colour and weight, its output lighter, and space before the next command. */
-.expressive-code .ec-line.is-command .code,
-.expressive-code .ec-line.is-command .code span {
-  color: var(--sl-color-white);
-  font-style: normal;
-  font-weight: 600;
-}
-
-.expressive-code .ec-line.is-output .code,
-.expressive-code .ec-line.is-output .code span {
-  color: var(--subtext-0);
-}
-
+/*
+ * A session: a command in the theme's syntax colours, as a block in a shell language draws it, its output in the
+ * theme's plain text colour, as a program printed it (src/code-blocks/session.js), and space before the next command.
+ */
 .expressive-code .ec-line.follows-output {
   margin-top: 0.875em;
 }
 
-/*
- * A diff's added and removed lines, in the palette's green and red drawn towards the text colour, over a tint of each
- * on the block's surface, so each reaches a contrast of 4.5.
- */
+/* A diff's added and removed lines on Expressive Code's own green and red grounds for the theme, in its colours. */
 .expressive-code .ec-line.is-added {
-  background: color-mix(in oklch, var(--success) 14%, var(--ec-codeBg));
-}
-
-.expressive-code .ec-line.is-added .code,
-.expressive-code .ec-line.is-added .code span {
-  color: color-mix(in oklch, var(--success) 70%, var(--text));
+  background: var(--ec-tm-insBg);
 }
 
 .expressive-code .ec-line.is-removed {
-  background: color-mix(in oklch, var(--danger) 14%, var(--ec-codeBg));
+  background: var(--ec-tm-delBg);
 }
 
-.expressive-code .ec-line.is-removed .code,
-.expressive-code .ec-line.is-removed .code span {
-  color: color-mix(in oklch, var(--danger) 70%, var(--text));
-}
-
-.expressive-code .frame .copy {
-  inset-block-start: 1px;
-  inset-inline-end: 1px;
-  height: calc(var(--strip) - 1px);
-  align-items: center;
-}
-
-.expressive-code .frame .copy button {
-  width: calc(var(--strip) - 0.5rem);
-  height: calc(var(--strip) - 0.5rem);
-  margin-inline-end: 0.25rem;
-  align-self: center;
-}
-
-/* The button stands in the frame's bar, where it covers no code, and is always in sight. */
-.expressive-code .frame .copy button {
-  opacity: 1;
-}
-
-/* A request a person typed to an agent: the text face, wrapped like a paragraph across the whole block. */
-.expressive-code .kind-request pre {
-  background: color-mix(in oklch, var(--lavender) 7%, var(--paper));
-}
-
+/* A request a person typed to an agent: words, so the text face, wrapped like a paragraph across the whole block. */
 .expressive-code .kind-request pre code,
 .expressive-code .kind-request .ec-line .code {
   font-family: var(--__sl-font);
@@ -599,138 +448,64 @@ samp,
   min-width: 0;
 }
 
-.expressive-code .kind-request .header {
-  background: color-mix(in oklch, var(--lavender) 7%, var(--paper));
-  color: var(--lavender);
-}
-
-/*
- * A heading binds to what follows it: the space above a heading is four times the space below it, and twice the
- * space between paragraphs.
- */
-.sl-markdown-content .sl-heading-wrapper.level-h2 {
-  margin-top: 3rem;
-}
-
-.sl-markdown-content .sl-heading-wrapper:is(.level-h3, .level-h4) {
-  margin-top: 2.25rem;
-}
-
-.sl-markdown-content .sl-heading-wrapper + * {
-  margin-top: 0.75rem;
-}
-
-/*
- * The menu: each level is lighter than the one above it. A section's name, which opens a section, is semibold in the
- * text colour beside its chevron; a group inside it is medium in a lighter tone; its pages are regular and lighter
- * still on a rule, and the open page is in the link colour on a tint of it.
- */
-.sidebar-content .top-level > li + li {
-  margin-top: 0.75rem;
-}
-
-.sidebar-content summary .large {
-  color: var(--sl-color-white);
-  font-weight: 600;
-}
-
-/* A group inside a section is as large as the pages under it, and medium where they are regular. */
-.sidebar-content ul ul summary .large {
-  color: var(--subtext-1);
-  font-size: inherit;
-  font-weight: 500;
-}
-
-@media (min-width: 50rem) {
-  .sidebar-content ul ul summary .large {
-    font-size: var(--sl-text-sm);
-  }
-}
-
-.sidebar-content a {
-  color: var(--subtext-0);
-}
-
-.sidebar-content a[aria-current='page'] {
-  color: var(--blue);
-  background-color: color-mix(in srgb, var(--blue) 8%, var(--paper));
-  border-radius: 2px;
-  font-weight: 500;
-}
-
-/* The outline of the open page: the current section in the link colour, on a rule. */
-starlight-toc nav > ul {
-  border-inline-start: 1px solid var(--sl-color-hairline);
-}
-
-starlight-toc a {
-  margin-inline-start: -1px;
-  border-inline-start: 2px solid transparent;
-}
-
-starlight-toc a[aria-current='true'] {
-  border-inline-start-color: var(--blue);
-  color: var(--blue);
-}
-
-/*
- * The title of a page and its text are one column, with no rule between them running past its edges, and the title
- * sits closer to its first paragraph than a heading to the section before it.
- */
-.content-panel + .content-panel {
-  border-top: 0;
-  padding-top: 0;
-}
-
-.content-panel:has(> .sl-container > h1) {
-  padding-bottom: 1.25rem;
-}
-
 /*
  * The pager at the foot of a page: two cards of one height, the previous page at the left, the next at the right,
  * each with its direction as a label over the page's title. In a window narrower than 40rem, a phone's, the two
  * stack, each as wide as the column, so a title needs at most two lines and breaks only between words.
  */
 .pagination-links {
+  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
 }
 
 .pagination-links a {
+  display: block;
   height: 100%;
-  padding: 0.75rem 1rem;
-  border: 1px solid color-mix(in srgb, var(--overlay-0) 22%, transparent);
-  border-radius: 8px;
+  padding: 0.875rem 1rem;
+  border: 1px solid color-mix(in oklab, var(--overlay-0) 22%, transparent);
+  border-radius: 0.5rem;
   background: var(--mantle);
   box-shadow: none;
-  color: var(--overlay-0);
-  font-family: var(--__sl-font-mono);
-  font-size: 0.8125rem;
-  font-style: italic;
+  color: var(--text);
+  font-size: 1rem;
+  line-height: 1.5rem;
+  text-decoration: none;
+  transition: border-color 150ms var(--ease-out);
 }
 
 .pagination-links a:hover {
-  border-color: color-mix(in srgb, var(--overlay-0) 40%, transparent);
+  border-color: color-mix(in oklab, var(--overlay-0) 40%, transparent);
 }
 
 .pagination-links a[rel='next'] {
   grid-column: 2;
+  text-align: end;
+}
+
+.pagination-links .link-label {
+  display: block;
+  color: var(--overlay-0);
+  font-family: var(--__sl-font-mono);
+  font-size: 0.75rem;
+  font-style: italic;
+  font-feature-settings: 'ss02', 'calt', 'liga';
+  letter-spacing: 0.05em;
+  line-height: 1rem;
+  text-transform: uppercase;
 }
 
 .pagination-links .link-title {
+  display: block;
+  margin-top: 0.25rem;
   overflow-wrap: break-word;
-  color: var(--sl-color-white);
+  color: var(--text);
   font-family: var(--__sl-font);
-  font-size: var(--sl-text-sm);
-  font-style: normal;
-  font-weight: 500;
+  font-size: 0.875rem;
+  line-height: 1.375;
 }
 
-.pagination-links svg {
-  width: 1.125rem;
-  height: 1.125rem;
-}
-
-@media (max-width: 39.99rem) {
+@media (width < 40rem) {
   .pagination-links {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -752,195 +527,156 @@ mobile-starlight-toc a {
   overflow-wrap: anywhere;
 }
 
-/* The outline of a long page scrolls in its own named region (src/components/PageSidebar.astro). */
-@media (min-width: 72rem) {
-  .right-sidebar {
-    overflow: visible;
-  }
-
-  /* The rail is as wide as the menu, inside its column, so a long entry wraps instead of running past the window. */
-  .outline-rail {
-    max-width: var(--sl-sidebar-width);
-    max-height: calc(100vh - var(--sl-nav-height));
-    overflow-y: auto;
-    scrollbar-width: thin;
-  }
-
-  .outline-panel {
-    padding: 1rem var(--sl-sidebar-pad-x);
-  }
-
-  /* "On this page" is a label: the code face's italic, small, in the overlay colour. */
-  .outline-panel h2 {
-    margin-bottom: 0.5rem;
-    color: var(--overlay-0);
-    font-family: var(--__sl-font-mono);
-    font-size: 0.8125rem;
-    font-style: italic;
-    font-weight: 400;
-    line-height: var(--sl-line-height-headings);
-  }
-
-  .outline-panel a {
-    display: block;
-    color: var(--sl-color-gray-3);
-    font-size: var(--sl-text-xs);
-    text-decoration: none;
-    overflow-wrap: break-word;
-  }
-
-  .outline-panel a:hover {
-    color: var(--sl-color-white);
-  }
-}
-
-/* The front page's opening, set in the column like any page. */
-.hero {
-  grid-template-columns: minmax(0, 1fr);
-  padding-block: 1rem 0.5rem;
-}
-
-.hero .stack {
-  gap: 1.5rem;
-  text-align: start;
-}
-
-.hero .copy {
-  align-items: flex-start;
-}
-
-.hero .copy > * {
-  max-width: none;
-}
-
-.hero h1 {
-  font-size: var(--sl-text-h1);
-  line-height: var(--sl-line-height-headings);
-}
-
-.hero .tagline {
-  font-size: 1.125rem;
-  line-height: 1.6;
-  color: var(--subtext-0);
-}
-
 .hero .actions {
   justify-content: flex-start;
+  gap: 0.75rem;
 }
 
-/*
- * The two ways in from the front page are buttons with a semibold label in the text face: the first filled in the
- * text colour, the second tinted with the overlay colour.
- */
+/* The two buttons: the code face's semibold italic at 0.875rem, 1.875rem high. */
 .hero .actions .sl-link-button {
-  min-height: 2.25rem;
-  padding: 0.375rem 1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 1.875rem;
+  min-height: 0;
+  padding: 0 0.75rem;
   border: 1px solid transparent;
-  border-radius: 2px;
-  font-size: var(--sl-text-sm);
+  border-radius: 0.125rem;
+  font-family: var(--__sl-font-mono);
+  font-size: 0.875rem;
+  font-style: italic;
+  font-feature-settings: var(--code-script);
   font-weight: 600;
-  line-height: 1.5;
+  line-height: 1.25rem;
+  white-space: nowrap;
+  transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), color 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
+}
+
+.hero .actions .sl-link-button:active {
+  translate: 0 1px;
 }
 
 .hero .actions .sl-link-button.primary {
+  border-color: var(--text);
   background: var(--text);
+  color: var(--paper);
+  box-shadow: inset 0 1px 0 0 color-mix(in srgb, var(--paper) 12%, transparent);
+}
+
+.hero .actions .sl-link-button.primary:hover {
+  border-color: color-mix(in oklab, var(--text) 90%, transparent);
+  background: color-mix(in oklab, var(--text) 90%, transparent);
   color: var(--paper);
 }
 
 .hero .actions .sl-link-button.minimal {
-  border-color: color-mix(in srgb, var(--overlay-0) 25%, transparent);
-  background: color-mix(in srgb, var(--overlay-0) 12%, transparent);
+  border-color: var(--secondary-hairline);
+  background: var(--secondary-fill);
   color: var(--text);
 }
 
-.hero .actions .sl-link-button:hover {
-  border-color: var(--blue);
+.hero .actions .sl-link-button.minimal:hover {
+  border-color: var(--secondary-hairline-active);
+  background: var(--secondary-fill-active);
+  color: var(--text);
 }
 
 /*
- * The header: a rule in the overlay colour under it, and the project's brand (src/components/SiteTitle.astro): its
- * mark of three chevrons over a rule, and its lockup set as text in the code face, upright and semibold, the name in
- * the text colour and the inner word and the cursor in rosewater. The lockup reads `supolka(agent-notebook)` where
- * the space beside search and the menu holds it, `supolka(anb)` where only that fits, and the mark stands alone in
- * less. The mark is 28 units of the lockup's 13 high, and its text starts 8 units after it, as in the brand's files.
+ * The brand: the lockup `supolka(anb)` in the code face's semibold italic at 1.5rem on a line of 2rem, drawn in by
+ * 0.025em, with its script letterforms: the owner in blue, the parentheses in overlay-2, the project's word in peach
+ * and the cursor in rosewater. A fallback face is not emboldened by the browser, which in some engines widens every
+ * character.
  */
-header.header {
-  border-bottom: 1px solid var(--overlay-0);
-}
-
-/* A fallback face is not emboldened by the browser, which in some engines widens every character. */
 .header .title-wrapper {
-  container: brand / inline-size;
-  flex: 1 1 auto;
+  flex: none;
   font-family: var(--__sl-font-mono);
-  font-size: 0.9rem;
+  font-size: 1.5rem;
+  font-style: italic;
   font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 2rem;
   font-synthesis: none;
 }
 
 .site-title.brand {
   display: inline-flex;
   align-items: center;
-  gap: calc(8em / 13);
-  min-width: 0;
-  max-width: 100%;
   color: var(--text);
   font-size: inherit;
   font-weight: inherit;
+  font-feature-settings: var(--code-script);
   text-decoration: none;
   white-space: nowrap;
 }
 
-.brand .brand-mark {
-  flex: none;
-  width: calc(28em / 13);
-  height: calc(28em / 13);
+.brand .brand-owner {
+  color: var(--blue);
 }
 
-.brand .brand-chevrons {
-  stroke: var(--overlay-0);
+.brand .brand-paren {
+  color: var(--overlay-2);
 }
 
-.brand .brand-rule {
-  stroke: var(--rosewater);
+.brand .brand-word {
+  color: var(--peach);
 }
 
-.brand .brand-word,
 .brand .brand-cursor {
   color: var(--rosewater);
 }
 
-.brand .brand-full,
-.brand .brand-short {
-  display: none;
-}
-
 /*
- * The lockup's characters and the mark with its gap: 24 characters for the full lockup, 13 for the short one, each
- * 0.6 em wide in the code face and in its fallback, and half a pixel more, since an engine can round the advance of a
- * character to whole pixels. The width is counted in em and pixels, which the faces do not change, so the lockup
- * chosen before a face arrives still fits once it has; `ch` would be read from whichever face was loaded when the
- * query was answered.
+ * The link that skips to the text, shown when it has keyboard focus: the label in the text colour on overlay-0 at 12 %
+ * over paper, in a hairline of it at 30 %, with a radius of 2 pixels.
  */
-@container brand (min-width: calc(13 * (0.6em + 0.5px) + 36em / 13)) {
-  .brand .brand-short {
-    display: inline;
-  }
+.sl-skip-link {
+  border: 1px solid color-mix(in oklab, var(--overlay-0) 30%, transparent);
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--overlay-0) 12%, var(--paper));
+  color: var(--text);
+  text-decoration: none;
 }
 
-@container brand (min-width: calc(24 * (0.6em + 0.5px) + 36em / 13)) {
-  .brand .brand-short {
-    display: none;
-  }
-
-  .brand .brand-full {
-    display: inline;
-  }
+site-search dialog::backdrop {
+  backdrop-filter: none;
 }
 
-/* The search box: a quiet field with a hairline in the overlay colour. */
-site-search button[data-open-modal] {
-  border-color: color-mix(in srgb, var(--overlay-0) 40%, transparent);
-  border-radius: 0.4rem;
-  background: color-mix(in srgb, var(--overlay-0) 8%, var(--paper));
+site-search button[data-close-modal] {
+  color: var(--overlay-2);
+}
+
+site-search button[data-close-modal]:hover {
+  color: var(--text);
+}
+
+#starlight__search input:focus {
+  --pagefind-ui-border: var(--sl-color-gray-5);
+}
+
+#starlight__search .pagefind-ui__search-clear::before {
+  background-color: var(--overlay-2);
+}
+
+#starlight__search .pagefind-ui__search-clear:hover::before {
+  background-color: var(--text);
+}
+
+#starlight__search .pagefind-ui__search-clear:focus {
+  outline: 2px solid var(--blue);
+}
+
+#starlight__search .pagefind-ui__result-title:not(:where(.pagefind-ui__result-nested *)):hover,
+#starlight__search .pagefind-ui__result-nested:hover {
+  outline: 1px solid var(--secondary-hairline-active);
+}
+
+#starlight__search .pagefind-ui__result-title:not(:where(.pagefind-ui__result-nested *)):focus-within,
+#starlight__search .pagefind-ui__result-nested:focus-within {
+  outline: 2px solid var(--blue);
+  background-color: var(--sl-color-black);
+}
+
+.sl-markdown-content .sl-anchor-link,
+.sl-markdown-content .sl-anchor-link:hover {
+  color: var(--rosewater);
 }

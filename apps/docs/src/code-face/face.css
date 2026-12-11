@@ -1,0 +1,26 @@
+/*
+ * The code face, licensed for this site alone under the foundry's licence named in foundry.css; the repository's own
+ * licence does not cover its files in public/woff2/, which are served under their own names. The face is named
+ * `code face`, so a browser never takes a copy installed on the reader's machine in place of these files.
+ */
+
+/*
+ * The face and its sizes: inline code at 0.875 em of the text around it, a code block at Expressive Code's own
+ * 0.85 rem, and the italic's script letterforms (the feature `ss02`) with the face's ligatures wherever code is drawn.
+ */
+:root {
+  --font-mono: 'code face', 'code face fallback', monospace;
+  --code-size-inline: 0.875em;
+  --code-size-block: 0.85rem;
+  --code-script: 'ss02', 'calt', 'liga';
+}
+
+/*
+ * Every token of a code block is drawn with the script letterforms and the ligatures, so a token the themes set in
+ * italic is drawn in the italic's script.
+ */
+.expressive-code code,
+.expressive-code .ec-line .code,
+.expressive-code .ec-line .code span {
+  font-feature-settings: var(--code-script) !important;
+}

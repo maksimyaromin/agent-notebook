@@ -1,0 +1,22 @@
+---
+// The cards to the previous and the next page: a direction label in the code face with its arrow, and the page's
+// title under it.
+const { dir, pagination } = Astro.locals.starlightRoute
+const { prev, next } = pagination
+const [back, forward] = dir === 'rtl' ? ['→', '←'] : ['←', '→']
+---
+
+<div class="pagination-links print:hidden" dir={dir}>
+  {prev && (
+    <a href={prev.href} rel="prev">
+      <span class="link-label">{back} {Astro.locals.t('page.previousLink')}</span>
+      <span class="link-title">{prev.label}</span>
+    </a>
+  )}
+  {next && (
+    <a href={next.href} rel="next">
+      <span class="link-label">{Astro.locals.t('page.nextLink')} {forward}</span>
+      <span class="link-title">{next.label}</span>
+    </a>
+  )}
+</div>

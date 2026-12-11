@@ -1,0 +1,4 @@
+# Cloudflare Pages answers a request for the first path with a redirect to the second.
+# https://developers.cloudflare.com/pages/configuration/redirects/
+/start/try-it-in-one-repository /start/quickstart/ 301
+/start/try-it-in-one-repository/ /start/quickstart/ 301

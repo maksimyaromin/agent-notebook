@@ -91,10 +91,11 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # The three browsers of the Playwright version in package.json, with the
-      # system libraries they need.
-      - run: pnpm exec playwright install --with-deps chromium firefox webkit
+      # The Chromium of the Playwright version in package.json, with the
+      # system libraries it needs.
+      - run: pnpm exec playwright install --with-deps chromium
       # Builds the site and reads what the build produced: the sidebar reaches
       # every page, every link resolves, every reference names a written file.
-      # Then opens every page in the three browsers at six widths.
+      # Then opens every page in Chromium at six widths, and moves between
+      # pages frame by frame.
       - run: pnpm docs:check

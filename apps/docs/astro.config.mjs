@@ -1,6 +1,5 @@
 // @ts-check
 import starlight from '@astrojs/starlight'
-import mermaid from 'astro-mermaid'
 import { defineConfig, fontProviders } from 'astro/config'
 import starlightLlmsTxt from 'starlight-llms-txt'
 
@@ -61,9 +60,10 @@ const pageUrl = (slug) => new URL(`/${slug}/`, site).href
 
 export default defineConfig({
   site,
-  // The two faces are served from this site and preloaded, and Astro sets a fallback face with the metrics of each, so
-  // a line set before the face arrives keeps its length when it does. Every rule of the stylesheets names a face by its
-  // variable alone, so a face is changed here and nowhere else.
+  // The text face is served from this site and preloaded, and Astro sets a fallback face with its metrics, so a line set
+  // before the face arrives keeps its length when it does. The code face is not set here: its files are served under
+  // their own names, which this pipeline would change, so its rules and fallbacks are in src/code-face/. Every rule of
+  // the stylesheets names a face by its variable alone.
   // https://docs.astro.build/en/guides/fonts/
   fonts: [
     {
@@ -74,34 +74,20 @@ export default defineConfig({
       // A face that arrives after the first paint is not swapped in, so no line moves under the reader; a reader
       // whose face is late reads that page in the fallback, and the next page in the face from the cache.
       display: 'optional',
+      // Inter 4.1 as its authors release it, with optical sizes, so a heading is drawn in the cut for its size; the
+      // files are the release's latin subsets, which hold every character the pages set in the text face.
       options: {
         variants: [
-          { src: ['./node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2'], weight: '100 900', style: 'normal' },
-          { src: ['./node_modules/@fontsource-variable/inter/files/inter-latin-wght-italic.woff2'], weight: '100 900', style: 'italic' },
-        ],
-      },
-    },
-    {
-      // Victor Mono: an upright for code blocks and a cursive italic for inline code and labels.
-      provider: fontProviders.local(),
-      name: 'Victor Mono',
-      cssVariable: '--font-mono',
-      fallbacks: ['monospace'],
-      display: 'optional',
-      options: {
-        variants: [
-          { src: ['./node_modules/@fontsource-variable/victor-mono/files/victor-mono-latin-wght-normal.woff2'], weight: '100 700', style: 'normal' },
-          { src: ['./node_modules/@fontsource-variable/victor-mono/files/victor-mono-latin-wght-italic.woff2'], weight: '100 700', style: 'italic' },
+          { src: ['./node_modules/inter-ui/variable-latin/InterVariable-subset.woff2'], weight: '100 900', style: 'normal' },
+          { src: ['./node_modules/inter-ui/variable-latin/InterVariable-Italic-subset.woff2'], weight: '100 900', style: 'italic' },
         ],
       },
     },
   ],
-  // The largest chunk is the grammar tooling mermaid's diagram parsers share,
-  // about 660 kB minified, fetched only by a page that shows a diagram. The
-  // limit sits just above it so that growth past it still warns.
-  vite: { build: { chunkSizeWarningLimit: 700 } },
+  // Starlight turns on Astro's prefetch for every link; the speculation rules in src/components/NavigationHead.astro
+  // fetch a page ahead instead, and a browser serves the click from that fetch.
+  prefetch: false,
   integrations: [
-    mermaid({ theme: 'neutral', autoTheme: true }),
     linkRewriting,
     plainDashes,
     starlight({
@@ -109,9 +95,12 @@ export default defineConfig({
       // collection directory it expects; the documentation lives in `docs/`
       // instead.
       markdown: { processedDirs: ['../../docs'] },
-      // A line wider than the column wraps (src/code-kinds.js), so no block scrolls sideways. A block takes the
-      // surface and the syntax colours of the Catppuccin theme for the reader's colour scheme, a border in the overlay
-      // colour, and the frame of its kind: a tab with the block's name, or a terminal's title bar.
+      // A line wider than the column wraps (src/code-kinds.js), so no block scrolls sideways. A block is drawn in the
+      // Catppuccin theme for the reader's colour scheme, Frappé or Latte, with the theme's own surface and syntax
+      // colours, a border of 1.5 pixels in the overlay colour, Expressive Code's own radius, sizes, interface face and
+      // diff markers (Starlight sets others, which the overrides below restore), and the frame of its kind: a tab with
+      // the block's name, or a terminal's title bar. A token the themes set in italic is drawn in the code face's
+      // italic, with its script letterforms (face.css).
       expressiveCode: {
         themes: ['catppuccin-frappe', 'catppuccin-latte'],
         plugins: [codeKinds()],
@@ -123,38 +112,58 @@ export default defineConfig({
         styleOverrides: {
           borderColor: 'var(--overlay-0)',
           borderWidth: '1.5px',
-          borderRadius: '0.4rem',
+          borderRadius: '0.3rem',
           codeFontFamily: 'var(--__sl-font-mono)',
-          codeFontSize: 'var(--sl-text-code)',
+          codeFontSize: '0.85rem',
           codeLineHeight: '1.65',
-          codePaddingBlock: '0.875rem',
-          codePaddingInline: '1.25rem',
-          uiFontFamily: 'var(--__sl-font)',
-          uiFontSize: '0.8125rem',
+          codePaddingBlock: '1rem',
+          codePaddingInline: '1.35rem',
+          uiFontFamily: "ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'Noto Sans',sans-serif,'Apple Color Emoji','Segoe UI Emoji','Segoe UI Symbol','Noto Color Emoji'",
+          uiFontSize: '0.9rem',
+          uiFontWeight: '400',
           frames: {
             shadowColor: 'transparent',
-            frameBoxShadowCssValue: 'none',
             inlineButtonBorder: 'var(--overlay-0)',
             inlineButtonForeground: 'var(--subtext-0)',
             inlineButtonBackground: 'var(--surface-1)',
             inlineButtonBackgroundIdleOpacity: '0',
             inlineButtonBackgroundHoverOrFocusOpacity: '0.35',
             inlineButtonBackgroundActiveOpacity: '0.5',
-            tooltipSuccessBackground: 'var(--text)',
-            tooltipSuccessForeground: 'var(--paper)',
+          },
+          textMarkers: {
+            lineDiffIndicatorMarginLeft: '0.3rem',
+            defaultChroma: '40',
+            backgroundOpacity: '50%',
           },
         },
       },
-      customCss: ['./src/styles/theme.css', './src/styles/content.css'],
+      customCss: [
+        './src/code-face/face.css',
+        './src/styles/theme.css',
+        './src/styles/prose.css',
+        './src/styles/content.css',
+        './src/styles/frame.css',
+      ],
       components: {
         Head: './src/components/Head.astro',
+        PageFrame: './src/components/PageFrame.astro',
+        TwoColumnContent: './src/components/TwoColumnContent.astro',
+        Header: './src/components/Header.astro',
+        ThemeSelect: './src/components/ThemeSelect.astro',
+        PageTitle: './src/components/PageTitle.astro',
+        Hero: './src/components/Hero.astro',
+        EditLink: './src/components/EditLink.astro',
         SiteTitle: './src/components/SiteTitle.astro',
         MobileMenuToggle: './src/components/MobileMenuToggle.astro',
         PageSidebar: './src/components/PageSidebar.astro',
+        Pagination: './src/components/Pagination.astro',
+        // Moving between pages: src/navigation/.
+        Sidebar: './src/components/Sidebar.astro',
+        Footer: './src/components/Footer.astro',
       },
       title: 'agent-notebook',
       description:
-        'One notebook for a team and all its coding agents: the agents write the team\'s rules and decisions as they work, and a decision fails the check when the code it is about changes.',
+        'A notebook in your repository that your coding agents keep: they write down the rules and decisions you make as you work, every session gets the ones that apply to it, and a check fails when code changes under a decision.',
       // Starlight emits one link for the file named here. The rest are the
       // fallbacks it does not emit: a raster icon for the browsers that take
       // one over an SVG, and the icon a phone uses on its home screen.
@@ -173,9 +182,9 @@ export default defineConfig({
         starlightLlmsTxt({
           projectName: 'agent-notebook',
           description:
-            'agent-notebook is one notebook for the rules and decisions you make as you work, shared by everyone who works in a repository and every coding agent they use. Your agent writes it at the steps of your process that an instruction in CLAUDE.md or AGENTS.md names, and a decision about a piece of code fails anb check when that code changes, until someone says whether it still holds.',
+            'agent-notebook is a notebook in your repository that your coding agents keep, shared by everyone who works there and every agent they use. The agents write down the rules and decisions you make as you work, at the steps of your process that a paragraph in CLAUDE.md or AGENTS.md names. A decision bound to a piece of code fails anb check when that code changes, until someone says whether it still holds.',
           details:
-            'A rule that names no path is listed by title when a session starts, and the rules and decisions bound to a file arrive the first time in a session the agent works with that file: reads or changes it with its file tools, points a search tool at it, or names it in a shell command. In Claude Code and Codex the hooks that anb setup installs print these texts, and in Pi its extension does. Codex runs the hooks once a person has reviewed them, and Pi loads the extension once the project is trusted. An agent without hooks gets the same texts from anb context and anb context <path>. A session that starts on a task\'s branch opens on the task and its last log entry, on any clone. When the lines under a decision change, anb check fails and names the decision until someone binds it again, edits it, supersedes it or archives it; lines that only shift or are indented together still pass. The check calls no model and no network.',
+            'A rule that names no path is listed by title when a session starts. The rules and decisions bound to a file arrive the first time in a session the agent works with that file: when it reads or changes the file with its file tools, points a search tool at it, or names it in a shell command. In Claude Code and Codex, the hooks that anb setup installs print these texts, and in Pi its extension does. Codex runs the hooks once a person has reviewed them, and Pi loads the extension once the project is trusted. An agent without hooks gets the same texts from anb context and anb context <path>. A session that starts on a task\'s branch opens on the task and its last log entry, in any clone. When the lines under a decision change, anb check fails and names the decision until someone binds it again, edits it, supersedes it or archives it; lines that only shift or are indented together still pass. The check calls no model and uses no network.',
           optionalLinks: [
             {
               label: 'Commands',
@@ -185,7 +194,7 @@ export default defineConfig({
             {
               label: 'Records',
               url: pageUrl('documentation/records'),
-              description: 'The directory tree, the four record types, their fields, names, links and bindings.',
+              description: 'The directory tree, the record types, their fields, names, links and bindings.',
             },
             {
               label: 'Messages',
