@@ -3,6 +3,9 @@
 // at any of six window widths from a phone through a laptop to a large monitor:
 //
 // - a page scrolls sideways;
+// - a line of text leaves the content box of the block that holds it, an ancestor that clips sideways cuts it, it
+//   runs over a line of another block, or a control or a positioned box (a code block's copy button included, which
+//   shows when the pointer is over the block) covers a line it does not hold;
 // - a link of the header, the menu or the outline ends outside the window;
 // - a table, a code block or a list of facts does not run from the left edge of the text column to its right edge;
 // - a code block scrolls sideways instead of wrapping its long lines;
@@ -257,6 +260,89 @@ function measure(words) {
   return out
 }
 
+// Every text of a page, read line box by line box, against what holds it and what stands beside it: a line that
+// leaves the content box of the nearest block holding it, a line an ancestor that clips sideways cuts, a line over a
+// line of another block, and a control or a positioned box over a line it does not hold. Text a reader cannot see
+// (hidden, transparent, or in a box clipped to nothing, such as a link kept for keyboards) is left out; the copy
+// button of a code block is measured where it stands, since it shows when the pointer is over the block.
+function overlaps() {
+  const out = { outside: [], cut: [], text: [], covered: [] }
+  const inFlow = (element) => !['inline', 'contents'].includes(getComputedStyle(element).display)
+  const unseen = (element) => {
+    for (let node = element; node && node !== document.body; node = node.parentElement) {
+      const box = node.getBoundingClientRect()
+      const style = getComputedStyle(node)
+      if (box.width <= 1 || box.height <= 1) return true
+      if (/^rect\(0(px)?,? 0(px)?,? 0(px)?,? 0(px)?\)$/.test(style.clip) || style.clipPath === 'inset(50%)') return true
+    }
+    return false
+  }
+  const name = (element) => element.localName + (typeof element.className === 'string' && element.className.trim() ? '.' + element.className.trim().split(/\s+/).slice(0, 2).join('.') : '')
+  const quote = (node) => '"' + node.data.trim().replace(/\s+/g, ' ').slice(0, 40) + '"'
+  const lines = []
+  const range = document.createRange()
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!node.data.trim()) continue
+    const parent = node.parentElement
+    if (!parent || parent.closest('script, style, noscript, template, svg')) continue
+    if (!parent.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true }) || unseen(parent)) continue
+    let block = parent
+    while (!inFlow(block)) block = block.parentElement
+    const style = getComputedStyle(block)
+    const box = block.getBoundingClientRect()
+    const left = box.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft)
+    const right = box.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight)
+    range.selectNodeContents(node)
+    const rects = [...range.getClientRects()].filter((rect) => rect.width >= 0.5)
+    let outside = 0
+    for (const rect of rects) {
+      outside = Math.max(outside, rect.right - right, left - rect.left)
+      lines.push({ left: rect.left, right: rect.right, top: rect.top + scrollY, bottom: rect.bottom + scrollY, block, node })
+    }
+    let cut = 0
+    let clipper = null
+    for (let ancestor = block.parentElement; ancestor && ancestor !== document.documentElement; ancestor = ancestor.parentElement) {
+      if (getComputedStyle(ancestor).overflowX === 'visible') continue
+      const frame = ancestor.getBoundingClientRect()
+      for (const rect of rects) {
+        const by = Math.max(rect.right - frame.right, frame.left - rect.left)
+        if (by > cut) [cut, clipper] = [by, ancestor]
+      }
+    }
+    if (outside > 1) out.outside.push(quote(node) + ' leaves its ' + name(block) + ' by ' + Math.round(outside) + ' px')
+    else if (cut > 1) out.cut.push(quote(node) + ' is cut by ' + name(clipper) + ' by ' + Math.round(cut) + ' px')
+  }
+  // Two lines overlap when they share more than a pixel across and more than two down; lines of one block, or of a
+  // block and a block inside it, are left to the browser's own line layout.
+  const apart = (a, b) => a.block === b.block || a.block.contains(b.block) || b.block.contains(a.block)
+  lines.sort((a, b) => a.top - b.top)
+  for (let i = 0; i < lines.length; i++) {
+    for (let j = i + 1; j < lines.length && lines[j].top < lines[i].bottom; j++) {
+      const [a, b] = [lines[i], lines[j]]
+      if (apart(a, b)) continue
+      const across = Math.min(a.right, b.right) - Math.max(a.left, b.left)
+      const down = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)
+      if (across > 1 && down > 2) out.text.push(quote(a.node) + ' and ' + quote(b.node) + ' overlap by ' + Math.round(across) + ' by ' + Math.round(down) + ' px')
+    }
+  }
+  for (const element of document.querySelectorAll('body *')) {
+    const control = element.matches('button, input, select, textarea, summary, [role="button"]')
+    if (!control && !['absolute', 'fixed', 'sticky'].includes(getComputedStyle(element).position)) continue
+    if (!element.closest('.expressive-code .copy') && !element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+    if (unseen(element)) continue
+    const box = element.getBoundingClientRect()
+    const [top, bottom] = [box.top + scrollY, box.bottom + scrollY]
+    for (const line of lines) {
+      if (element.contains(line.node) || line.block.contains(element)) continue
+      const across = Math.min(box.right, line.right) - Math.max(box.left, line.left)
+      const down = Math.min(bottom, line.bottom) - Math.max(top, line.top)
+      if (across > 1 && down > 2) out.covered.push(name(element) + ' covers ' + quote(line.node) + ' by ' + Math.round(across) + ' by ' + Math.round(down) + ' px')
+    }
+  }
+  return out
+}
+
 // The state of the site's faces on a page, once the browser has settled them: `in use` when the text face is loaded
 // and no face of the site that the page asked for is still loading or failed, `refused` when no face of the site
 // is loaded, and otherwise a list of the faces and their status. A fallback face carries "fallback" in its family.
@@ -303,6 +389,11 @@ async function layout(name, browser) {
       if (m.colon.length) fail(where, m.colon.length + ' rows of code end in a colon before a digit, first "' + m.colon[0] + '"')
       if (m.leftOfStart.length) fail(where, m.leftOfStart.length + ' wrapped lines of code continue left of their first character, first "' + m.leftOfStart[0] + '"')
       for (const group of m.columns) fail(where, 'tables with one header row do not share their column edges: ' + group)
+      const o = await page.evaluate(overlaps)
+      for (const line of o.outside) fail(where, 'a text leaves the box that holds it: ' + line)
+      for (const line of o.cut) fail(where, 'a text is cut: ' + line)
+      for (const pair of o.text) fail(where, 'two texts overlap: ' + pair)
+      for (const cover of o.covered) fail(where, 'a box covers a text: ' + cover)
     }
     await context.close()
   }
@@ -478,4 +569,4 @@ if (failures.length > 0) {
   console.error('docs: ' + failures.length + ' failures in ' + chosen.join(', ') + ', ' + seconds + ' s')
   process.exit(1)
 }
-console.log('docs: ' + pages.length + ' pages at ' + widths.length + ' widths in ' + chosen.join(', ') + ': no page scrolls sideways, no link is cut by the window, every block holds the edges of the column, no code block scrolls, no line of code continues inside a short word, no heading moves while the page loads, no header control is cut, no code joins characters, no continuation starts left of its line, tables of one header row share their edges, every colour pair reaches 4.5 (' + seconds + ' s)')
+console.log('docs: ' + pages.length + ' pages at ' + widths.length + ' widths in ' + chosen.join(', ') + ': no page scrolls sideways, no text leaves its box or overlaps another, no link is cut by the window, every block holds the edges of the column, no code block scrolls, no line of code continues inside a short word, no heading moves while the page loads, no header control is cut, no code joins characters, no continuation starts left of its line, tables of one header row share their edges, every colour pair reaches 4.5 (' + seconds + ' s)')

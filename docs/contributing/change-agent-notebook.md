@@ -79,6 +79,7 @@ pnpm docs:check
 `tools/docs/browsers.mjs` then opens every page in Chromium, Firefox and WebKit at six widths from 320 to 2505 pixels, a laptop's 1280 among them, and fails when:
 
 - a page scrolls sideways;
+- a line of text leaves the content box of the block that holds it, an ancestor that clips sideways cuts it, it runs over a line of another block, or a control or a positioned box covers it, a code block's copy button included, which shows when the pointer is over the block;
 - a link of the header, the menu or the outline ends outside the window;
 - a link or button of the header is wider than its box, or an ancestor cuts it, with the site's faces in use or with every font file refused;
 - a table, a code block or a list of facts leaves an edge of the text column;
