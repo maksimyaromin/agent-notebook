@@ -68,7 +68,7 @@ pnpm docs:check
 - `./scripts/docs-reference.sh --check`, which fails when a rendered page differs from what the binary prints now.
 - The tests of the release scripts that check a tag and a Linux binary.
 
-`pnpm docs:check` runs two programs. `tools/docs/check.mjs` reads the sources, builds the site and reads what the build wrote, and fails when:
+`pnpm docs:check` runs three programs. `tools/docs/check.mjs` reads the sources, builds the site and reads what the build wrote, and fails when:
 
 - the sidebar misses a page under `docs/` or names a page that doesn't exist;
 - a relative link doesn't resolve to a file, or names a heading the file doesn't have;
@@ -95,6 +95,21 @@ pnpm docs:check
 Every check in that list is made with the site's faces in use: each width first loads every face into the browser's cache, and a page on which a face of the site is still loading or failed is a failure and is not measured. The header is measured once more on two pages at each width with every font file refused, and a page on which a face of the site is loaded then is a failure too.
 
 It also loads six pages (the front page, Setup, Settings, Commands, Measurements and Recipes) at 390 and 1440 pixels, once as served and once with the faces three seconds late, and fails when a heading moves after the first text is drawn: on the load as served other than in a frame in which a face arrives, since a browser can lay out text in a fallback unseen while a face loads and set it again when the face comes, and with the faces late in any frame. Last, in Chromium at 1440 pixels, it reads Settings and Reviewing a change in both themes and measures the contrast of each pair of colours the site sets text in: on the page, in the outline, in the menu, in the brand's lockup, in the search box and the theme select, on a pager's card, in code blocks and their titles, in the feedback a copy shows, and on the added and removed lines of a diff. A pair fails when it cannot be measured or falls under 4.5, except the pairs set under 4.5 on purpose in the light theme, which fail when their ratio changes from the one the check writes down for them. In both themes it also reads every terminal block of every page, and fails when a command row has no character in a syntax colour, when an output row has one, or when no page has a terminal block.
+
+`tools/docs/navigation.mjs` last moves between pages in Chromium, at 1440 pixels and on a 390-pixel touch screen: by a link of the menu, of the outline and of the text, by Enter, by Back and Forward, onto a page that doesn't exist, in the light theme, with reduced motion, and over a slow network. A recorder in each page reads the state of every frame before it is painted, and the check fails when:
+
+- a new page's first frames, until it settles, show the menu, the outline, the phone bar, the theme, the header's shadow or the scroll in another state than the one the page settles in, or show it before its header, menu, outline and title are parsed;
+- a click on the current link of the menu, or Enter on it, loads a page or leaves the page anywhere but at its top;
+- a click in the outline draws the scrolled page with another entry marked than the one it settles on;
+- a page reached at a section of it, by Back or by Forward, is drawn first at another scroll than its own;
+- a click in a scrolled menu leaves the new page's menu with other groups open or at another scroll;
+- a chevron of the menu is drawn part of the way turned;
+- the phone menu opens with its current link out of view;
+- a page prints an error or a warning, or throws.
+
+A rule fails as well when what it reads is missing, so it can't pass on a page whose menu or outline it no longer finds: a click after which no page loads, a page that settles without its menu, its outline, its current link or its marked entry, a menu with no chevron.
+
+Each case runs twice, so a pass that depends on timing shows.
 
 The browser is the Chromium the Playwright version in `package.json` was built for, and `pnpm exec playwright install chromium` fetches it once. `DOCS_BROWSERS=chromium,firefox,webkit` runs the same checks in Firefox and WebKit as well, which the site does not promise to pass. `pnpm docs:dev` serves the site while you write.
 

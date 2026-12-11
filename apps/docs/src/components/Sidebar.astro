@@ -1,0 +1,15 @@
+---
+// The menu, rendered from Starlight's route data in place of Starlight's Sidebar, whose script restores the menu's
+// state from a record of its own internals while the page is parsed. src/navigation/menu.js sets the groups and the
+// scroll before the first paint, so it runs inline right after the menu.
+import MobileMenuFooter from '@astrojs/starlight/components/MobileMenuFooter.astro'
+import menu from '../navigation/menu.js?raw'
+import MenuList from './MenuList.astro'
+
+const { sidebar } = Astro.locals.starlightRoute
+---
+
+<MenuList sublist={sidebar} />
+<script is:inline set:html={menu} />
+
+<div class="md:sl-hidden"><MobileMenuFooter /></div>

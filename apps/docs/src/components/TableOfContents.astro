@@ -1,0 +1,21 @@
+---
+// Starlight's outline in its own markup, without its script, which marks the section in view only after the first
+// paint. src/navigation/outline.js marks both outlines before it, inline after this one, since the phone's comes
+// first. The element keeps Starlight's name, which the site's stylesheets select it by; nothing defines it.
+import outline from '../navigation/outline.js?raw'
+import OutlineList from './OutlineList.astro'
+
+const { toc } = Astro.locals.starlightRoute
+---
+
+{
+  toc && (
+    <starlight-toc data-min-h={toc.minHeadingLevel} data-max-h={toc.maxHeadingLevel}>
+      <nav aria-labelledby="starlight__on-this-page">
+        <h2 id="starlight__on-this-page">{Astro.locals.t('tableOfContents.onThisPage')}</h2>
+        <OutlineList toc={toc.items} />
+      </nav>
+    </starlight-toc>
+  )
+}
+{toc && <script is:inline set:html={outline} />}

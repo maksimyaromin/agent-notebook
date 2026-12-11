@@ -84,6 +84,9 @@ export default defineConfig({
       },
     },
   ],
+  // Starlight turns on Astro's prefetch for every link; the speculation rules in src/components/NavigationHead.astro
+  // fetch a page ahead instead, and a browser serves the click from that fetch.
+  prefetch: false,
   integrations: [
     linkRewriting,
     plainDashes,
@@ -146,6 +149,9 @@ export default defineConfig({
         MobileMenuToggle: './src/components/MobileMenuToggle.astro',
         PageSidebar: './src/components/PageSidebar.astro',
         Pagination: './src/components/Pagination.astro',
+        // Moving between pages: src/navigation/.
+        Sidebar: './src/components/Sidebar.astro',
+        Footer: './src/components/Footer.astro',
       },
       title: 'agent-notebook',
       description:

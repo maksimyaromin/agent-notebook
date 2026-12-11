@@ -10,7 +10,7 @@
   "scripts": {
     "docs:dev": "pnpm --filter @supolka/agent-notebook-docs dev",
     "docs:build": "pnpm --filter @supolka/agent-notebook-docs build",
-    "docs:check": "node tools/docs/check.mjs && node tools/docs/browsers.mjs"
+    "docs:check": "node tools/docs/check.mjs && node tools/docs/browsers.mjs && node tools/docs/navigation.mjs"
   },
   "devDependencies": {
     "playwright": "1.66.0"
