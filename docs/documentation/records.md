@@ -1,13 +1,13 @@
 ---
 title: Records
-description: 'What a record file holds: its type, its fields, the fields a team declares, its name, what it refers to, and how it ends.'
+description: 'What a record file holds: its type, its fields, the fields you declare yourself, its name, what it refers to, and how it ends.'
 ---
 
-Everything a session gets from the notebook comes out of records. A record is one Markdown file under `.agent-notebook/`, with a short YAML frontmatter and a body in plain Markdown. A person or an agent writes it, by hand in any editor or with `anb add`, which fills in the name, the author and the date. Whoever wrote it, `anb check` reads every record and points at the line that breaks a rule.
+A notebook is made of records, and everything a session gets from it comes out of them. A record is one Markdown file under `.agent-notebook/`: a short YAML frontmatter, then a body in plain Markdown. People and agents both write records, by hand in an editor or with `anb add`, which fills in the name, the author and the date. However a record was written, `anb check` reads it and points at the line that breaks a rule.
 
 ## What a notebook directory holds
 
-This is the notebook of the webhook delivery service that every example in this documentation runs on:
+This is the notebook of the webhook delivery service that the examples in this documentation use:
 
 ```text
 .agent-notebook/
@@ -25,26 +25,26 @@ This is the notebook of the webhook delivery service that every example in this 
     └── .gitignore     one line: *
 ```
 
-The directory is the type, and the file name is the record's name followed by `.md`. Two more directories appear with use. `archive/` holds records that have ended, in the same four directories under the same names. `local/` holds what belongs to this clone only. git ignores it through the line in the outer `.gitignore`, and through `local/.gitignore`, which `anb` writes whenever one of its commands creates the directory; [Personal and global notebooks](personal-and-global-notebooks.md#local-in-one-clone) describes it.
+The directory a record sits in is its type, and the file name is the record's name plus `.md`. As you use the notebook, `archive/` and `local/` appear next to these. `archive/` holds records that have ended, in the same directories under the same names. `local/` holds what belongs to this clone only. git ignores it twice over: through the line in the outer `.gitignore`, and through `local/.gitignore`, which `anb` writes whenever one of its commands creates the directory. [Personal and global notebooks](personal-and-global-notebooks.md#local-in-one-clone) describes it.
 
-## Four types
+## Record types
 
-Each type exists because agent-notebook does something for it that it does for no other type. A first touch, in the table and below, is the first time in a session the agent works with a file: it reads or changes the file, points a search tool at it, or names it in a shell command.
+Each type exists because agent-notebook does something for it that it does for no other type. The table uses the term first touch: the first time in a session the agent works with a file, by reading or changing it, pointing a search tool at it, or naming it in a shell command.
 
 | Type | What agent-notebook does for this type only |
 |---|---|
-| `task` | It can be the current task of a session or a working tree, it keeps a log, and it ends with `anb close` and an outcome. [Tasks](tasks.md) has the whole life of one. |
-| `rule` | A session gets it without asking for it. As a list, which `delivery.rules = "list"` sets, a rule that names no path is listed by its title when a session starts, and a rule with paths when a session first touches a file it names. Its file is also a rule file Claude Code can load itself, which `"native"` sets; `"off"` lists no rule ([Settings](settings.md#every-setting)). |
-| `decision` | It is listed when a session first touches a file it is bound to, and it can be bound to lines of code with a checksum. |
-| `note` | It is never listed at first touch: the first-touch text only counts it. A session finds it with `anb list` and `anb show`, and through the match on a person's message where `delivery.prompt` is on. |
+| `task` | It can be the current task of a session or a working tree, it keeps a log, and it ends with `anb close` and an outcome. [Tasks](tasks.md) follows one from start to close. |
+| `rule` | A session gets it without asking, and `delivery.rules` decides how. With `"list"`, a rule that names no path is listed by title when a session starts, and a rule with paths when the session first touches a file it names. With `"native"`, Claude Code loads the rule's file itself, as one of its own rule files. With `"off"`, no rule is listed ([Settings](settings.md#every-setting)). |
+| `decision` | It is listed when a session first touches a file it's bound to, and it can be bound to lines of code with a checksum. |
+| `note` | It is never listed at first touch; the first-touch text only counts it. A session finds it with `anb list` and `anb show`, or through the match on a person's message where `delivery.prompt` is on. |
 
-A rule's `paths` are patterns and say where the rule applies. A decision's `paths` can be lines and say which code carries it out; lines on a rule are refused with `rule-with-lines`. A note may have `paths` too: the first-touch text of such a file counts the note and prints the command that lists it. [What a session receives](what-a-session-receives.md#at-first-touch-of-a-file) lists the tool calls that count in each agent, and when a session gets each text.
+On a rule, `paths` are patterns and say where the rule applies. On a decision they can be lines and say which code carries the decision out; lines on a rule are refused with `rule-with-lines`. A note can have `paths` too, and then the first-touch text for that file counts the note and prints the command that lists it. [What a session receives](what-a-session-receives.md#at-first-touch-of-a-file) lists the tool calls that count as a first touch in each agent, and when a session gets each text.
 
 There is no type for a question or for a log entry. A question is a line in its task, and the log is part of the task's file.
 
 ## A record file
 
-A record is UTF-8. The frontmatter sits between two lines of three hyphens and is a flat YAML mapping of one-line values. `paths` and `links` are lists written one item per line, and `tags` is one line of words separated by commas. An item of `paths` that has a checksum is a mapping of two keys, `path` and `checksum` ([Bindings](bindings.md#two-forms)). Nothing nests deeper, so any YAML library reads a record.
+A record is a UTF-8 file. Its frontmatter sits between two lines of three hyphens and is a flat YAML mapping with one-line values. `paths` and `links` are lists with one item per line, and `tags` is a single line of words separated by commas. An item of `paths` that has a checksum is a mapping with the keys `path` and `checksum` ([Bindings](bindings.md#paths-and-lines)). Nothing nests deeper than that, so any YAML library can read a record.
 
 <!-- fixture: webhook-delivery -->
 
@@ -62,15 +62,15 @@ paths:
 Every status other than a 2xx and 410 is retried on the backoff, 4xx included, and so is an attempt that got no answer. Customers' endpoints answer 404 and 401 for minutes while they deploy, and a delivery that took those as final lost the event. Only 410 Gone disables the endpoint at once.
 ```
 
-A value that YAML would read as something else goes in double quotes, such as a title that holds a colon and a space, or a pattern that begins with `*`. Written by hand without them, the value is reported as `bad-frontmatter`. `anb add` writes the quotes itself, and also around a checksum made only of digits, which `anb` reads with or without them.
+A value that YAML would read as something else needs double quotes: a title with a colon and a space in it, for example, or a pattern that begins with `*`. If you write one by hand without the quotes, the check reports `bad-frontmatter`. `anb add` writes the quotes itself. It also quotes a checksum made only of digits, which `anb` reads with or without them.
 
-Everything after the second `---` is the body. `anb` reads two things in it: in a task, the checkboxes are its steps and the dated list items at its end are its log ([Tasks](tasks.md#steps-and-log)); in any record, a bare record name is a mention ([References and links](#references-and-links)).
+Everything after the second `---` is the body. In a task, `anb` reads its checkboxes as steps and the dated list items at its end as the log ([Tasks](tasks.md#steps-and-log)). In any record, it reads a bare record name as a mention ([References and links](#references-and-links)).
 
 ## Built-in fields
 
 `title`, `author` and `created` are required on every record. A field on a type it isn't allowed on is `misplaced-field`.
 
-Any editor may change any field afterwards, and `anb check` validates the result. The environment variables `ANB_AUTHOR` and `ANB_AGENT` are defined on [Settings](settings.md#environment-variables).
+You can change any field in an editor afterwards, and `anb check` validates the result. [Settings](settings.md#environment-variables) defines the environment variables `ANB_AUTHOR` and `ANB_AGENT` that appear below.
 
 ### `title`
 
@@ -149,9 +149,9 @@ Any editor may change any field afterwards, and `anb check` validates the result
 - Who writes it: `anb start`
 - What reads it: the session that looks for its current task
 
-## Fields a team declares
+## Declared fields
 
-You add a field, or a method's skill adds one, by declaring it in `config.toml`. `on` names the types that may have it. `values`, when it is there, lists the values it may take; without it, the field takes any one-line value.
+You can add fields of your own, and so can a method's skill, by declaring them in `config.toml`. `on` names the types that may have the field. `values` is optional: with it, the field takes only the listed values, and without it, any one-line value.
 
 ```toml
 [fields.priority]
@@ -159,7 +159,7 @@ on = ["task"]
 values = ["0", "1", "2"]
 ```
 
-A field's name is lowercase letters, digits and hyphens, begins with a letter, and is not the name of a built-in field. `anb check` holds a declared field to its declaration as it holds a built-in one. A field on a type outside `on` is `misplaced-field`, a value outside `values` is `bad-value`, and a field that is neither built in nor declared is `unknown-field`, an error, so a mistyped name does not pass. Here a task written by hand has the field's name mistyped:
+A field's name consists of lowercase letters, digits and hyphens, begins with a letter, and can't be the name of a built-in field. `anb check` holds a declared field to its declaration just as it holds a built-in one. A field on a type outside `on` is `misplaced-field`, and a value outside `values` is `bad-value`. A field that is neither built in nor declared is `unknown-field`, which is an error, so a mistyped name doesn't pass. Here a task written by hand has the field's name misspelled:
 
 <!-- fixture: webhook-delivery -->
 <!-- run: printf '\n[fields.priority]\non = ["task"]\nvalues = ["0", "1", "2"]\n' >> .agent-notebook/config.toml -->
@@ -179,7 +179,7 @@ error[unknown-field]: `priorty` is not a field
      Summary 5 records, 3 bindings: 1 error, 0 warnings
 ```
 
-With the name corrected, the field is stored, printed and selected like any other. agent-notebook gives it no meaning: what a priority of 1 means is up to you.
+Once the name is corrected, the field is stored, printed and selected like any other. agent-notebook attaches no meaning to it: what a priority of 1 means is up to you.
 
 <!-- run: perl -pi -e 's/^priorty:/priority:/' .agent-notebook/tasks/task.show-when-the-next-attempt-is-due.md -->
 
@@ -190,21 +190,21 @@ task.show-when-the-next-attempt-is-due  Show when the next attempt is due
 1 task
 ```
 
-`anb add --field priority=1` writes a declared field. A skill brings its own declarations through `extends`, which names a settings file it ships ([Settings](settings.md#extended-files)).
+To write a declared field from the command line, use `anb add --field priority=1`. A skill can bring its own declarations through `extends`, which names a settings file the skill ships ([Settings](settings.md#extended-files)).
 
 ## Names
 
-A name is `<type>.<slug>`: the type the record was created as, a dot, and a slug of lowercase letters, digits and hyphens. A file under `.agent-notebook/` that is not named so is `bad-name`.
+A record's name has the form `<type>.<slug>`: the type the record was created as, a dot, and a slug of lowercase letters, digits and hyphens. A file under `.agent-notebook/` with any other kind of name is `bad-name`.
 
-`anb add` makes the slug from the title. It lowercases ASCII letters and digits, turns every other run of characters into one hyphen, and cuts at a word to stay within `add.slug-max-bytes`. The same title always gives the same name, with no counter and no random suffix. `--name <slug>` gives a record a shorter handle than its title.
+`anb add` derives the slug from the title. It lowercases ASCII letters, keeps digits, turns every other run of characters into a single hyphen, and cuts at a word to stay within `add.slug-max-bytes`. The same title always gives the same name: there's no counter and no random suffix. If you want a shorter handle than the title gives, pass `--name <slug>`.
 
-A name is unique across the working set, the archive and `local/`; two files with one name are `duplicate-name`. A name never changes. Archiving moves the file and keeps it, and so does moving the file into another type's directory: a file named `task.something.md` in `notes/` is a note, checked as a note, and every mention of it still resolves. A name may also begin with `question.`: format 1 had questions, and `anb migrate` files them as notes that keep their names.
+A name is unique across the working set, the archive and `local/`, and two files with the same name are `duplicate-name`. A name also never changes. Archiving a record moves the file and keeps the name. So does moving the file into another type's directory: a file named `task.something.md` in `notes/` is a note and is checked as a note, and every mention of it still resolves. A name may also begin with `question.`, because format 1 had questions and `anb migrate` files them as notes that keep their names.
 
-Two branches that add a record with the same name meet in git as an add/add conflict on one file.
+If two branches each add a record with the same name, they meet in git as an add/add conflict on one file.
 
 ## References and links
 
-A record refers to another in four places: the `task` field, the `supersedes` field, an item of `links` that is a record name, and a bare name in the body. A name inside backticks in the body is a quotation and refers to nothing. `anb check` resolves every reference against the working set and the archive, so a reference to an ended record still resolves.
+A record can refer to another record through the `task` field, the `supersedes` field, an item of `links` that is a record name, or a bare name in the body. A name inside backticks in the body is a quotation and refers to nothing. `anb check` resolves every reference against both the working set and the archive, so a reference to an ended record still resolves.
 
 | A reference that names no record | Is reported as |
 |---|---|
@@ -219,17 +219,17 @@ An item of `links` says by its form what it is:
 | reads `<word>.<slug>` with one of the words `task`, `rule`, `decision`, `note` or `question` | a record name | the record must exist |
 | is anything else | a path from the root of the repository | the path should exist, or it is `missing-link`, a warning |
 
-A file of the repository whose name looks like a record name, such as `note.txt` in the root, is linked as `./note.txt`.
+If a file in the repository has a name that looks like a record name, such as `note.txt` in the root, link it as `./note.txt`.
 
-A link points a reader somewhere. It never brings a record into a session, and a linked path that is gone is a warning, where a bound path that is gone is an error. That is why a task names the code it is about to change with a link and not with a binding: a checksum over code that the task exists to change would fail by design. A permalink to lines in another repository belongs in `links` too; `anb check` reads only the files of this repository, so the check gives the same answer offline, on every machine and in CI.
+A link points a reader somewhere. It never brings a record into a session, and a linked path that has gone is a warning, where a bound path that has gone is an error. That's why a task names the code it's about to change with a link and not with a binding: a checksum over code that the task exists to change would fail by design. A permalink to lines in another repository belongs in `links` as well. `anb check` reads only the files of this repository, so it gives the same answer offline, on every machine and in CI.
 
-A committed record may not refer to a record or a path under `local/`. The check reports `local-reference`, because the reference would be broken in every other clone.
+A committed record can't refer to a record or a path under `local/`. The check reports `local-reference`, because the reference would be broken in every other clone.
 
 ## How a record ends
 
-A rule, a decision or a note ends in one of two ways. It is superseded by a newer record, or it is archived because it no longer applies. A task ends with `anb close` ([Tasks](tasks.md#closing-a-task)).
+A rule, a decision or a note ends when a newer record supersedes it, or when it's archived because it no longer applies. A task ends with `anb close` ([Tasks](tasks.md#closing-a-task)).
 
-`anb add --supersedes <name>` writes the new record with a `supersedes` field and moves the old one to the archive in the same command. The field is written on the new record only, and `anb show` prints the link on both sides. In this example the team records the new decision before anyone changes the code, so `src/retry.ts` in the example still retries a 404:
+`anb add --supersedes <name>` writes the new record with a `supersedes` field and moves the old one to the archive, all in one command. Only the new record has the field, and `anb show` prints the link on both. In this example the team records the new decision before anyone has changed the code, so `src/retry.ts` still retries a 404:
 
 <!-- fixture: webhook-delivery -->
 
@@ -258,14 +258,14 @@ paths:
 Every status other than a 2xx and 410 is retried on the backoff, 4xx included, and so is an attempt that got no answer. Customers' endpoints answer 404 and 401 for minutes while they deploy, and a delivery that took those as final lost the event. Only 410 Gone disables the endpoint at once.
 ```
 
-`anb archive <name>...` moves records to the archive without a successor, and its reply names the records of the working set that still refer to each one. `anb restore <name>...` moves them back. Both move the file unchanged: same name, same fields, same body. A record under `local/` goes to `local/archive/`.
+`anb archive <name>...` moves records to the archive without a successor, and tells you which records in the working set still refer to each one. `anb restore <name>...` moves them back. Both commands move the file unchanged: same name, same fields, same body. A record under `local/` goes to `local/archive/`.
 
 What changes for a record in the archive:
 
-- No text a session receives lists it again.
+- No text a session receives lists it any more.
 - Its bindings are frozen: the check no longer compares them with the code.
 - Its file is still checked for its frontmatter and its name, so the archive stays readable.
-- Its own references may name records that are gone since; references to it from the working set still resolve, and `anb show` marks it as archived.
-- `anb list --archive` lists it beside the working set.
+- Its own references may name records that have since gone. References to it from the working set still resolve, and `anb show` marks it as archived.
+- `anb list --archive` lists it alongside the working set.
 
-A record that another record supersedes and that is still in the working set is `superseded`; [Check](check.md#repairs-that-need-no-judgement) says what `anb check --fix` does with it. Two records that supersede the same one are `superseded-twice`, and a chain of `supersedes` that comes back to its start is `cycle`. [Messages](messages.md#diagnostics) gives the text and the repair of every diagnostic on this page.
+A record that's still in the working set although another record supersedes it is `superseded`; [Check](check.md#repairs-that-need-no-judgement) says what `anb check --fix` does with it. Two records that supersede the same one are `superseded-twice`, and a chain of `supersedes` that leads back to its start is `cycle`. [Messages](messages.md#diagnostics) has the text and the repair for every diagnostic on this page.

@@ -17,7 +17,7 @@ export const sidebar = [
     items: [
       { slug: 'index' },
       { slug: 'start/beside-claude-md-agents-md-and-auto-memory' },
-      { slug: 'start/try-it-in-one-repository' },
+      { slug: 'start/quickstart' },
     ],
   },
   {

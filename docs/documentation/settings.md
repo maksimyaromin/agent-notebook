@@ -3,9 +3,9 @@ title: Settings
 description: 'Every setting of a notebook with its default and where the default comes from, which file may set it, what no setting changes, and the environment variables anb reads.'
 ---
 
-Settings decide how agent-notebook behaves in your repository: whether a session gets rules as titles or as files, what the check reports, which fields a record may have. Every setting has a default, and a settings file states only what your team, or one person, changes. `anb setup` writes `format`, `min-version` and the keys its options name. A method brings its own settings, such as the fields its records use, in a file that `extends` names, so every clone reads the same settings.
+Settings control how agent-notebook behaves in your repository: whether a session gets rules as titles or as files, what the check reports, which fields a record may have. Every setting has a default, so a settings file states only what your team, or you on your own machine, want to change. `anb setup` writes `format`, `min-version` and the keys its options name. A method brings its own settings, such as the fields its records use, in a file that `extends` names, so every clone reads the same settings.
 
-## Three files
+## Settings files
 
 | File | Committed | Holds |
 |---|---|---|
@@ -13,11 +13,11 @@ Settings decide how agent-notebook behaves in your repository: whether a session
 | a file named in `extends` | yes | the settings a method or a skill brings |
 | `.agent-notebook/local/config.toml` | no | one machine's settings |
 
-A setting takes its value from the last file that sets it, in this order: the defaults, the extended files in the order `extends` lists them, `config.toml`, `local/config.toml`. `anb check` reports a key or a value a file may not hold as the warning `bad-config`, and the value before it stays in force.
+A setting takes its value from the last file that sets it, in this order: the defaults, the extended files in the order `extends` lists them, `config.toml`, `local/config.toml`. If a file holds a key or a value it may not hold, `anb check` reports the warning `bad-config`, and the previous value stays in force.
 
-## What a person may set locally
+## What you can set locally
 
-`local/config.toml` may set only what changes one person's sessions and replies. Those keys are `delivery.session-start`, `delivery.first-touch`, `delivery.prompt`, `delivery.deadline-ms`, `session-start.log-entries`, `session-start.run-check`, `prompt.max-records`, `session.forget-after-days`, `messages.max-items` and `messages.max-nearest-names`. Everything else belongs to the team. That includes what `check` reports, what a record may contain and how a session gets rules, so every machine and every CI run judge the team's records alike:
+`local/config.toml` can set only what changes one person's sessions and replies: `delivery.session-start`, `delivery.first-touch`, `delivery.prompt`, `delivery.deadline-ms`, `session-start.log-entries`, `session-start.run-check`, `prompt.max-records`, `session.forget-after-days`, `messages.max-items` and `messages.max-nearest-names`. Everything else belongs to the team, including what `check` reports, what a record may contain and how a session gets rules. That way every machine and every CI run judge the team's records alike:
 
 <!-- fixture: webhook-delivery -->
 
@@ -37,7 +37,9 @@ warning[bad-config]: delivery.rules is set by the team and is ignored in local/c
 
 ## Extended files
 
-An extended file is a path in the repository, relative to its root, that `anb setup --extends <file>` adds to `extends`. It may set any key except `format`, `extends` and `min-version`, so one extended file cannot pull in another. A missing file is `bad-config` and is skipped. Two extended files that declare the same field differently are `bad-config` too, and the later one applies. The team's settings are `config.toml` together with its extended files, and those are the settings `anb setup` reads when it decides which hook entries to write.
+An extended file is a file in the repository, named by a path relative to the root, that `anb setup --extends <file>` adds to `extends`. It can set any key except `format`, `extends` and `min-version`, so one extended file can't pull in another. A missing file is `bad-config` and is skipped. Two extended files that declare the same field differently are `bad-config` too, and the later one applies.
+
+Together, `config.toml` and its extended files are the team's settings, and `anb setup` reads them when it decides which hook entries to write.
 
 ## Every setting
 
@@ -84,7 +86,11 @@ allow = []
 deny = []
 ```
 
-`check.allow` and `check.deny` take the codes of the warnings: `missing-mention`, `missing-link`, `shared-branch`, `bad-config`, `version-too-old` and `git-failed-reading`. `min-version` is one full version as `anb --version` prints it, such as `"0.12.0"` or `"0.12.0-rc.1"`, compared by SemVer precedence. Any other form is `bad-config`, and the notebook then requires no version. `format`, `delivery.deadline-ms`, `session.forget-after-days`, `messages.max-items` and `add.slug-max-bytes` take 1 or more. Every other number takes 0 or more, and a number below its least value is `bad-config`.
+`check.allow` and `check.deny` take the codes of the warnings: `missing-mention`, `missing-link`, `shared-branch`, `bad-config`, `version-too-old` and `git-failed-reading`.
+
+`min-version` is one full version as `anb --version` prints it, such as `"0.12.0"` or `"0.12.0-rc.1"`, and versions are compared by SemVer precedence. Any other form is `bad-config`, and the notebook then requires no version.
+
+`format`, `delivery.deadline-ms`, `session.forget-after-days`, `messages.max-items` and `add.slug-max-bytes` take 1 or more. Every other number takes 0 or more, and a number below its minimum is `bad-config`.
 
 ### `format`
 
@@ -237,7 +243,7 @@ deny = []
 
 - Default: none
 - Set in: team or extended file
-- What it changes: the record types that may have the declared field ([Records](records.md#fields-a-team-declares))
+- What it changes: the record types that may have the declared field ([Records](records.md#declared-fields))
 - Where the default comes from: none
 
 ### `fields.<name>.values`
@@ -249,11 +255,13 @@ deny = []
 
 ## How a key is named
 
-A key names the part of agent-notebook where its effect shows, then what it sets. A number ends in its unit, such as `-ms`, `-days`, `-characters` or `-bytes`, or in the plural noun it counts, and its value is a bare integer. A ceiling starts with `max-`. A switch is a statement that holds when its value is `true`. `delivery.session-start` says whether a hook prints the session-start text, and the `session-start` keys say what that text holds. The `delivery` keys do nothing until `anb setup` has installed a hook. An old name from an earlier release is not a setting: `check` reports it as `bad-config`, and nothing renames it.
+A key names the part of agent-notebook where its effect shows, then what it sets. A number ends in its unit, such as `-ms`, `-days`, `-characters` or `-bytes`, or in the plural noun it counts, and its value is a bare integer. A ceiling starts with `max-`. A switch reads as a statement that holds when its value is `true`.
+
+For example, `delivery.session-start` says whether a hook prints the session-start text, and the `session-start` keys say what that text holds. The `delivery` keys do nothing until `anb setup` has installed a hook. A name from an earlier release isn't a setting: `check` reports it as `bad-config`, and nothing renames it.
 
 ## Claude Code's configuration directory
 
-The global notebook's `config.toml` holds one setting of the machine, `claude-config-dir`. It names Claude Code's configuration directory, where setup links the global notebook's rules, and its default is `~/.claude`. `anb setup --global --claude-config-dir <DIR>` writes it, as a path from `~/` inside the home directory and as an absolute path elsewhere, and removes it for `~/.claude`. In a project's file, a local file or an extended file it is `bad-config` and ignored. [Personal and global notebooks](personal-and-global-notebooks.md#claude-code-rules-link) describes the link.
+The global notebook's `config.toml` holds one setting that belongs to the machine, `claude-config-dir`. It names Claude Code's configuration directory, where setup links the global notebook's rules, and its default is `~/.claude`. `anb setup --global --claude-config-dir <DIR>` writes it, as a path from `~/` when the directory is inside your home directory and as an absolute path otherwise, and removes it again for `~/.claude`. In a project's file, a local file or an extended file, the key is `bad-config` and ignored. [Personal and global notebooks](personal-and-global-notebooks.md#claude-code-rules-link) describes the link.
 
 ## What no setting changes
 
@@ -262,7 +270,9 @@ The global notebook's `config.toml` holds one setting of the machine, `claude-co
 - which records `check` reads: every record of the working set and of `local/`;
 - the wording of the texts `anb` prints.
 
-No setting of a notebook names an agent. Which agents receive the texts is recorded only by what `anb setup` installed in their own files, and `anb setup --check` reads it from there. A record written under one notebook's settings reads the same in any `anb`. The committed records and settings give `check` the same answer on every machine and in CI, since no git call of `check` has a deadline that a slow machine could miss. `check` also reads `local/`, which each clone holds for itself, so a personal record can fail the check in one clone and pass in every other.
+No setting names an agent. Which agents receive the texts is recorded only by what `anb setup` installed in their own files, and `anb setup --check` reads it from there. A record written under one notebook's settings reads the same in any `anb`.
+
+The committed records and settings give `check` the same answer on every machine and in CI: no git call of `check` has a deadline that a slow machine could miss. `check` also reads `local/`, though, and each clone has its own, so a personal record can fail the check in one clone and pass in every other.
 
 ## Environment variables
 

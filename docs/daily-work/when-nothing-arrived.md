@@ -1,19 +1,19 @@
 ---
 title: When nothing arrived
-description: 'The agent changed a file and never mentioned the record bound to it. Find where the text stopped, checked in order from the repository to the session.'
+description: 'The agent changed a file and never mentioned the record bound to it. How to find where the text stopped, working from the repository towards the session.'
 ---
 
-The agent edited `src/retry.ts` and said nothing about the decision bound to it. Either agent-notebook had nothing to give at that moment, or something between the notebook and the model stopped the text. Look in this order: whether setup is in place for that agent, what the hook would have printed, whether the agent ran the hook, whether the session already had the record, whether a setting switched the moment off, and whether the hook ran out of time.
+The agent edited `src/retry.ts` and never mentioned the decision bound to it. Either agent-notebook had nothing to give at that moment, or something between the notebook and the model stopped the text. Find where it stopped by checking in order, from the repository to the session: is setup in place, what would the hook have printed, did the agent run it, had the session already received the record, is a setting holding it back, did the hook run out of time.
 
 <!-- fixture: webhook-delivery -->
 
-The repository here is the webhook delivery service from [Try it in one repository](../start/try-it-in-one-repository.md), set up for Claude Code the default way, with two hook entries:
+The repository is the webhook delivery service from the [Quickstart](../start/quickstart.md), set up for Claude Code with the defaults.
 
 <!-- run: anb setup --agent claude-code --ci none && git add -A && git commit -qm "Set up agent-notebook" -->
 
 ## Is setup in place for this agent?
 
-`anb setup --check` compares every part setup installs with what is in the repository and writes nothing. A clean run says `Unchanged` for each part and exits 0:
+`anb setup --check` compares everything setup installs with what's in the repository, and writes nothing. When all is well, every part says `Unchanged` and the command exits 0:
 
 <!-- output -->
 ```text
@@ -28,7 +28,7 @@ warning: --check: nothing was written
 exit 0
 ```
 
-Here a merge has dropped the entry that runs before the agent's tools, so the agent's first work with a file never calls the hook:
+Here a merge has dropped the hook entry that runs before the agent's tools, so the agent's first work with a file never calls the hook:
 
 <!-- run: jq 'del(.hooks.PreToolUse)' .claude/settings.json > settings.json && mv settings.json .claude/settings.json -->
 <!-- output -->
@@ -48,15 +48,15 @@ error[setup-differs]: .claude/settings.json differs from what anb setup writes
 exit 1
 ```
 
-`anb setup` writes the entry back. A part that is missing altogether shows as `Writing` and the command still exits 0, so read the lines as well as the exit status. An agent that is missing from the list was never set up: setup installs for the agents it finds in the repository, or for the ones `--agent` names in their place, and [Setup](../documentation/setup.md#what-setup-looks-for) says what it looks for.
+Running `anb setup` puts the entry back. Read the lines as well as the exit status: a part that's missing altogether also shows as `Writing`, and then the command still exits 0. An agent that isn't in the list at all was never set up. Setup installs for the agents it finds in the repository, or for the ones you name with `--agent`, and [Setup](../documentation/setup.md#what-setup-looks-for) says what it looks for.
 
-Every entry runs `anb hook` by name, so it needs an `anb` on the `PATH` of the process the agent starts. On a machine where `anb --version` fails in that environment, the entry fails before the hook runs.
+Every hook entry runs `anb hook` by name, so `anb` has to be on the `PATH` of the process the agent starts. If `anb --version` fails in that environment, the entry fails before the hook gets to run.
 
 <!-- run: git restore .claude/settings.json -->
 
 ## What would `anb hook` have printed?
 
-A hook gets one event on standard input and prints the reply the agent reads. You can give it the same event yourself. These are the fields Claude Code sends at a session start and before a read, cut to the ones the hook reads:
+A hook receives one event on standard input and prints the reply the agent reads, so you can give it the same event yourself. These are the fields Claude Code sends at session start and before a read, cut to the ones the hook reads:
 
 <!-- output -->
 ```text
@@ -66,24 +66,26 @@ $ printf '%s\n' '{"hook_event_name":"PreToolUse","tool_name":"Read","tool_input"
 {"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"agent-notebook: 1 decision is bound to src/retry.ts\n  decision  decision.every-failed-attempt-is-retried-except-a-410: Every failed attempt is retried except a 410\nRead it before you change what it describes: .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md"}}
 ```
 
-If your replay prints the decision and the session never saw it, the text stopped in the agent or in the session, so go on to the next step. If it prints nothing, the hook had nothing to give at that moment. `anb hook` prints nothing and exits 0 when no notebook is found from the event's directory, when the moment is switched off, when the session already received every record that applies, and when its deadline passes. It never blocks the agent's tool or message. A hook entry with `--agent` that `anb hook` can't parse, such as one with an option this version doesn't know, prints the error and exits 1. `anb context src/retry.ts` prints what the file brings whatever the settings say, so it tells "nothing is bound" apart from "something held the text back".
+If your replay prints the decision and the session never saw it, the text was lost in the agent or in the session, and the next section applies. If it prints nothing, the hook had nothing to give at that moment. `anb hook` prints nothing and exits 0 when it finds no notebook from the event's directory, when that moment is switched off, when the session has already received every record that applies, and when its deadline passes. It never blocks the agent's tool call or message. A hook entry with `--agent` that `anb hook` can't parse, such as one with an option this version doesn't know, prints the error and exits 1.
 
-A notebook still in format 1 gets one text at session start, which says that `anb migrate` rewrites it in format 2, and nothing at a read or an edit. [Versions](../documentation/versions.md#notebooks-written-by-010) covers that text and the hook commands of earlier releases.
+To tell "nothing is bound" from "something held the text back", run `anb context src/retry.ts`. It prints what the file brings whatever the settings say.
 
-## Did your agent run a hook?
+A notebook that's still in format 1 gives its sessions one text at session start, which says that `anb migrate` rewrites the notebook in format 2, and nothing at a read or an edit. [Versions](../documentation/versions.md#notebooks-written-by-010) covers that text and the hook commands of earlier releases.
 
-Each agent decides on its own whether a project's hook runs, and a hook it skips leaves your replay working and the session empty. Ask the questions that fit the agent:
+## Did your agent run its hook?
 
-- In Codex: has a person reviewed this project's hooks in Codex?
-- In Pi: is the project trusted?
-- In Claude Code: did the session start at the root of the repository, or in a subdirectory?
-- In any of them: did the agent work with the file in a way that counts? Reading, editing or writing it with the agent's file tools counts, and so does naming it in a shell command or giving it to a search tool as its path. A file the agent opens any other way, such as a file inside a directory the command names, or a path relative to a `cd` earlier in the same command, brings nothing until the agent runs `anb context <path>`. Neither does an edit through Claude Code's `NotebookEdit`.
+Each agent decides for itself whether to run a project's hooks. When it skips one, your replay works and the session still gets nothing:
+
+- Codex: has someone reviewed this project's hooks in Codex?
+- Pi: is the project trusted?
+- Claude Code: did the session start at the root of the repository, or in a subdirectory?
+- Any agent: did it work with the file in a way that counts? Reading, editing or writing the file with the agent's file tools counts, and so does naming it in a shell command or giving it to a search tool as the path. Other routes don't: a file inside a directory the command names, a path relative to a `cd` earlier in the same command, or an edit through Claude Code's `NotebookEdit`. Those bring nothing until the agent runs `anb context <path>`.
 
 [What a session receives](../documentation/what-a-session-receives.md#how-each-agent-differs) gives each agent's conditions and its tools.
 
 ## Did this session get that record already?
 
-The hook gives a session each record once. Here the read brought the decision, so the edit that follows brings nothing:
+The hook gives a session each record once. In the replay above the read brought the decision, so the edit that follows brings nothing:
 
 <!-- output -->
 ```text
@@ -91,7 +93,7 @@ $ printf '%s\n' '{"hook_event_name":"PreToolUse","tool_name":"Edit","tool_input"
 exit 0
 ```
 
-It gives it again only after the session starts over. [What a session receives](../documentation/what-a-session-receives.md#once-per-session) lists the events that count in each agent, and a resumed session isn't one of them:
+The record comes again only after the session starts over. [What a session receives](../documentation/what-a-session-receives.md#once-per-session) lists the events that count as starting over in each agent, and resuming a session isn't one of them:
 
 <!-- output -->
 ```text
@@ -101,11 +103,11 @@ $ printf '%s\n' '{"hook_event_name":"PreToolUse","tool_name":"Read","tool_input"
 exit 0
 ```
 
-Search the transcript for `agent-notebook:` before you look further: the text may have arrived earlier in the session.
+Search the transcript for `agent-notebook:` before you look further. The text may have arrived earlier in the session.
 
 ## Is a moment switched off?
 
-`delivery.session-start`, `delivery.first-touch` and `delivery.prompt` decide what a hook may print. The text beside a message is off unless a team or a person turns it on. Any of them can be set in `config.toml`, and also in one person's `.agent-notebook/local/config.toml`, which git never sees. With the first touch switched off in your own `local/config.toml`, a read brings nothing:
+The settings `delivery.session-start`, `delivery.first-touch` and `delivery.prompt` decide what a hook may print. The last one, the text beside a message, is off unless someone turns it on. Each can be set in the shared `config.toml` and also in your own `.agent-notebook/local/config.toml`, which git never sees, so look in both. With the first touch switched off in `local/config.toml`, a read brings nothing:
 
 <!-- output -->
 ```text
@@ -118,10 +120,10 @@ agent-notebook: 1 decision is bound to src/retry.ts
 Read it before you change what it describes: .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md
 ```
 
-A rule follows `delivery.rules` as well. With `"off"` no rule is in any text a hook prints. With `"native"` Claude Code loads the rule files itself, and the hook leaves them out of its texts in Claude Code. [Settings](../documentation/settings.md#every-setting) lists every key with its default.
+Rules also depend on `delivery.rules`. With `"off"`, no text a hook prints includes a rule. With `"native"`, Claude Code loads the rule files itself, and the hook leaves them out of its own texts there. [Settings](../documentation/settings.md#every-setting) lists every key with its default.
 
 ## Did a hook run out of time?
 
-`anb hook` gives up at `delivery.deadline-ms`, prints nothing and exits 0, so the session goes on without the text. When the replay above prints the text but only after a long wait, raise that setting for your machine in `.agent-notebook/local/config.toml`. A git that takes longer than the default deadline to answer while the hook opens the notebook has the same effect, whatever the setting says. Where git answers with an error instead, the texts still arrive, and the session-start text ends with git's error and asks the agent to tell you. [Settings](../documentation/settings.md#every-setting) gives the default, and [Measurements](../sources/measurements.md#how-long-a-check-a-context-and-a-hook-take) how long the hook took on a large notebook.
+`anb hook` gives up after `delivery.deadline-ms`: it prints nothing, exits 0, and the session goes on without the text. If your replay prints the text but only after a long wait, raise the setting for your machine in `.agent-notebook/local/config.toml`. A slow git has the same effect. When git takes longer than the default deadline to answer while the hook is opening the notebook, the hook gives up whatever the setting says. When git answers with an error instead, the texts still arrive, and the session-start text ends with git's error and asks the agent to tell you. [Settings](../documentation/settings.md#every-setting) gives the default, and [Measurements](../sources/measurements.md#how-long-a-check-a-context-and-a-hook-take) shows how long the hook took on a large notebook.
 
-[What a session receives](../documentation/what-a-session-receives.md) covers the texts, their moments and how each agent differs. [Setup](../documentation/setup.md) lists what setup installs for each agent and what `--check` compares. [Settings](../documentation/settings.md) gives the `delivery` keys and the deadline, and [Messages](../documentation/messages.md#setup-differs) the repair for `setup-differs`.
+[What a session receives](../documentation/what-a-session-receives.md) covers the texts, their moments and how each agent differs. [Setup](../documentation/setup.md) lists what setup installs for each agent and what `--check` compares. [Settings](../documentation/settings.md) has the `delivery` keys and the deadline, and [Messages](../documentation/messages.md#setup-differs) the repair for `setup-differs`.

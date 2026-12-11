@@ -163,7 +163,7 @@ export default defineConfig({
       },
       title: 'agent-notebook',
       description:
-        'One notebook for a team and all its coding agents: the agents write the team\'s rules and decisions as they work, and a decision fails the check when the code it is about changes.',
+        'A notebook in your repository that your coding agents keep: they write down the rules and decisions you make as you work, every session gets the ones that apply to it, and a check fails when code changes under a decision.',
       // Starlight emits one link for the file named here. The rest are the
       // fallbacks it does not emit: a raster icon for the browsers that take
       // one over an SVG, and the icon a phone uses on its home screen.
@@ -182,9 +182,9 @@ export default defineConfig({
         starlightLlmsTxt({
           projectName: 'agent-notebook',
           description:
-            'agent-notebook is one notebook for the rules and decisions you make as you work, shared by everyone who works in a repository and every coding agent they use. Your agent writes it at the steps of your process that an instruction in CLAUDE.md or AGENTS.md names, and a decision about a piece of code fails anb check when that code changes, until someone says whether it still holds.',
+            'agent-notebook is a notebook in your repository that your coding agents keep, shared by everyone who works there and every agent they use. The agents write down the rules and decisions you make as you work, at the steps of your process that a paragraph in CLAUDE.md or AGENTS.md names. A decision bound to a piece of code fails anb check when that code changes, until someone says whether it still holds.',
           details:
-            'A rule that names no path is listed by title when a session starts, and the rules and decisions bound to a file arrive the first time in a session the agent works with that file: reads or changes it with its file tools, points a search tool at it, or names it in a shell command. In Claude Code and Codex the hooks that anb setup installs print these texts, and in Pi its extension does. Codex runs the hooks once a person has reviewed them, and Pi loads the extension once the project is trusted. An agent without hooks gets the same texts from anb context and anb context <path>. A session that starts on a task\'s branch opens on the task and its last log entry, on any clone. When the lines under a decision change, anb check fails and names the decision until someone binds it again, edits it, supersedes it or archives it; lines that only shift or are indented together still pass. The check calls no model and no network.',
+            'A rule that names no path is listed by title when a session starts. The rules and decisions bound to a file arrive the first time in a session the agent works with that file: when it reads or changes the file with its file tools, points a search tool at it, or names it in a shell command. In Claude Code and Codex, the hooks that anb setup installs print these texts, and in Pi its extension does. Codex runs the hooks once a person has reviewed them, and Pi loads the extension once the project is trusted. An agent without hooks gets the same texts from anb context and anb context <path>. A session that starts on a task\'s branch opens on the task and its last log entry, in any clone. When the lines under a decision change, anb check fails and names the decision until someone binds it again, edits it, supersedes it or archives it; lines that only shift or are indented together still pass. The check calls no model and uses no network.',
           optionalLinks: [
             {
               label: 'Commands',
@@ -194,7 +194,7 @@ export default defineConfig({
             {
               label: 'Records',
               url: pageUrl('documentation/records'),
-              description: 'The directory tree, the four record types, their fields, names, links and bindings.',
+              description: 'The directory tree, the record types, their fields, names, links and bindings.',
             },
             {
               label: 'Messages',
