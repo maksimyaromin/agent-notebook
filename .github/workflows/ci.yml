@@ -96,6 +96,6 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       # Builds the site and reads what the build produced: the sidebar reaches
       # every page, every link resolves, every reference names a written file.
-      # Then opens every page in the browser at six widths, and moves between
+      # Then opens every page in Chromium at six widths, and moves between
       # pages frame by frame.
       - run: pnpm docs:check

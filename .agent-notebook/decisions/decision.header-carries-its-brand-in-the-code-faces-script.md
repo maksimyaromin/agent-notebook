@@ -5,8 +5,8 @@ created: 2026-12-11
 supersedes: decision.header-carries-its-project-brand-as-an-inline-mark-and-live-text
 paths:
   - apps/docs/src/components/SiteTitle.astro
-  - path: apps/docs/src/styles/content.css#L759-L857
-    checksum: 13a0427904f887df
+  - path: apps/docs/src/styles/content.css#L763-L863
+    checksum: 081ae6814552bded
   - path: apps/docs/src/code-face/face.css#L18-L39
     checksum: 0844119afcfd76bd
 ---

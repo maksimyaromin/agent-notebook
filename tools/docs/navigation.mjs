@@ -1,14 +1,17 @@
 // Moving between pages of the documentation site, in Chromium through Playwright: builds nothing, reads the site
-// pnpm docs:build wrote to apps/docs/dist and serves it on a local port, with the cache headers the published site
-// sends. A recorder in every page reads the state of the page's frame in every rendering update, after the animation
-// frame callbacks and before paint: the theme, the header's shadow, the menu's current link, open groups and scroll,
-// whether the phone menu is open, the outline's marked entry and the phone bar's text, the page's scroll, and which of
-// the header, the menu, the outline and the title are parsed. It fails when, at 1440 by 900 pixels or on a 390 by 844
-// touch screen:
+// pnpm docs:build wrote to apps/docs/dist and serves it on a local port. Pages are sent with Cache-Control: public,
+// max-age=0, must-revalidate and every other file with public, max-age=14400, must-revalidate, so a move fetches its
+// page again while the styles, scripts and faces come from the browser's cache. A recorder in every page reads the
+// state of the page's frame in every rendering update, after the animation frame callbacks and before paint: the
+// theme, the header's shadow, the menu's current link, open groups and scroll, whether the phone menu is open, the
+// outline's marked entry and the phone bar's text, the colour, background and rule of the menu's current link, of the
+// outline's marked entry and of the phone bar's text, the transitions and animations running, the page's scroll, and
+// which of the header, the menu, the outline and the title are parsed. Every case waits for a page to settle before it
+// acts again: loaded, its faces in, nothing running, and two rendering updates past. It fails when, at 1440 by 900
+// pixels or on a 390 by 844 touch screen:
 //
-// - R1: a new page shows, in any frame of its first 900 milliseconds before the next click, a state of that frame
-//   other than the one it settles in, or a frame in which the header, the menu, the outline or the title is not
-//   parsed yet;
+// - R1: a new page shows, in any frame before the one it settles in, another state than that frame's, or a frame in
+//   which the header, the menu, the outline or the title is not parsed yet;
 // - R2: a click on the current link of the menu, or Enter on it, loads a page or leaves the page anywhere but at its
 //   top;
 // - R3: a click in the outline draws the scrolled page with another entry marked than the one it settles on;
@@ -16,11 +19,13 @@
 // - R5: after a click in a scrolled menu, the new page's menu has other groups open or another scroll than the old one;
 // - R6: a chevron of the menu is drawn turned part of the way;
 // - R7: a page prints an error or a warning, or throws;
-// - R8: the phone menu opens with its current link out of view.
+// - R8: the phone menu opens with its current link out of view;
+// - R9: a transition or an animation runs in a new page's first frame.
 //
 // A rule fails as well when what it reads is missing: a click after which no page is recorded, a page that settles
 // without its header, menu, outline or title, with another current link than its own, with no outline entry marked or
-// an empty phone bar, a menu with no chevron, an outline click that scrolls nothing, a menu that was not scrolled.
+// an empty phone bar, a menu with no chevron, an outline click that scrolls nothing, a menu that was not scrolled, a
+// phone menu on a deep page that opens without scrolling to its current link.
 //
 // The pages move on clicks, on Enter, by Back and Forward, at a section of the same page and of another, on a page
 // that does not exist, in the light theme and with reduced motion, and over a slow network (the first byte after 300
@@ -91,6 +96,7 @@ function recorder() {
     const [a, b] = matrix[1].split(',').map(Number)
     return Math.round((Math.atan2(b, a) * 180) / Math.PI)
   }
+  const describe = (element) => element.localName + (element.id ? '#' + element.id : '') + [...element.classList].map((name) => '.' + name).join('')
   const state = () => {
     const pane = document.getElementById('starlight__sidebar')
     const current = pane && pane.querySelector('a[aria-current="page"]')
@@ -109,6 +115,12 @@ function recorder() {
       outline: outline ? outline.getAttribute('href') : null,
       phoneBar: bar ? bar.textContent : null,
       scrollY: Math.round(scrollY),
+      marked: [current, outline, bar].map((element) => {
+        if (!element) return null
+        const style = getComputedStyle(element)
+        return [style.color, style.backgroundColor, style.borderInlineStartColor].join(' ')
+      }),
+      running: document.getAnimations().filter((animation) => animation.playState === 'running').map((animation) => (animation.transitionProperty ?? animation.animationName) + ' of ' + describe(animation.effect.target)),
     }
   }
   let last = ''
@@ -134,6 +146,7 @@ const START = '/documentation/settings/'
 const OTHER = '/documentation/records/'
 const DEEP = '/contributing/release-a-version/'
 const SECTION = '/documentation/settings/#every-setting'
+const MISSING = '/no-such-page/'
 const desktop = { viewport: { width: 1440, height: 900 } }
 
 // Where to click a link: a point inside it that the link itself is under, in the window and below the header.
@@ -149,248 +162,260 @@ const point = (page, selector) =>
     }
     return null
   }, selector)
-const pause = (page, ms = 600) => page.waitForTimeout(ms)
+// Waits until the page has loaded with its faces, runs no transition or animation, and has passed two rendering
+// updates, the second after every callback the first scheduled: the state the page settles in.
+const quiet = async (page) => {
+  await page.waitForFunction(() => document.readyState === 'complete' && document.fonts.status === 'loaded' && !document.getAnimations().some((animation) => animation.playState === 'running'))
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+}
+const arrive = async (page, href) => {
+  await page.waitForURL(base + href, { waitUntil: 'load' })
+  await quiet(page)
+}
+// That a click loads nothing shows only as no page arriving after it: 600 milliseconds is several times the 50 to 130
+// a move to another page takes from this server.
+const absence = (page) => page.waitForTimeout(600)
 const click = async (page, selector) => {
   const at = await point(page, selector)
   if (!at) throw new Error('nothing to click for ' + selector)
   await page.mouse.click(at.x, at.y)
   return at
 }
+const scroll = async (page, y) => {
+  await page.evaluate((y) => scrollTo(0, y), y)
+  await quiet(page)
+}
 const menuLink = '#starlight__sidebar a:not([aria-current])'
 const currentLink = '#starlight__sidebar a[aria-current="page"]'
+const menuOpen = (page, open) => page.waitForFunction((open) => document.getElementById('starlight__sidebar').matches(':popover-open') === open, open)
+
+const openEveryGroup = async (page) => {
+  for (let i = 0; i < 20; i++) {
+    let group = await point(page, '#starlight__sidebar details:not([open]) > summary')
+    if (!group) {
+      await page.evaluate(() => (document.getElementById('starlight__sidebar').scrollTop += 300))
+      group = await point(page, '#starlight__sidebar details:not([open]) > summary')
+    }
+    if (!group) break
+    await page.mouse.click(group.x, group.y)
+    await quiet(page)
+  }
+}
 
 const cases = {
   async 'another page'({ page, mark }) {
     await page.goto(base + OTHER)
-    await pause(page, 500)
+    await quiet(page)
     await page.goto(base + START)
-    await pause(page)
-    mark('click')
+    await quiet(page)
+    mark()
     await click(page, '#starlight__sidebar a[href="' + OTHER + '"]')
-    await page.waitForLoadState('load')
-    await pause(page)
-    mark('group')
+    await arrive(page, OTHER)
+    mark()
     const group = await click(page, '#starlight__sidebar details > summary')
-    await pause(page, 500)
+    await quiet(page)
     await page.mouse.click(group.x, group.y)
-    await pause(page, 500)
+    await quiet(page)
   },
   async 'first visit'({ page, mark }) {
     await page.goto(base + START)
-    await pause(page)
-    mark('click')
-    await click(page, menuLink)
-    await page.waitForLoadState('load')
-    await pause(page)
+    await quiet(page)
+    mark()
+    const link = await click(page, menuLink)
+    await arrive(page, link.href)
   },
   async 'current link'({ page, mark, same }) {
     await page.goto(base + START)
-    await pause(page)
-    await page.evaluate(() => scrollTo(0, 900))
-    await pause(page, 300)
+    await quiet(page)
+    await scroll(page, 900)
     for (let i = 0; i < 4; i++) {
-      mark('click')
+      mark()
       await click(page, currentLink)
-      await pause(page, 150)
+      await quiet(page)
     }
-    await pause(page)
+    await absence(page)
     same()
   },
   async 'current link from a section'({ page, mark, same }) {
     await page.goto(base + SECTION)
-    await pause(page)
-    mark('click')
+    await quiet(page)
+    mark()
     await click(page, currentLink)
-    await pause(page)
+    await absence(page)
     if (new URL(page.url()).hash) throw new Error('the address keeps its section: ' + page.url())
     same()
   },
   async 'keyboard'({ page, mark, same }) {
     await page.goto(base + START)
-    await pause(page)
-    await page.evaluate(() => scrollTo(0, 900))
-    await pause(page, 300)
+    await quiet(page)
+    await scroll(page, 900)
     await page.focus(currentLink)
-    mark('enter')
+    mark()
     await page.keyboard.press('Enter')
-    await pause(page)
+    await absence(page)
     same()
     const other = await point(page, menuLink)
     await page.focus('#starlight__sidebar a[href="' + other.href + '"]')
-    mark('enter')
+    mark()
     await page.keyboard.press('Enter')
-    await page.waitForURL(base + other.href, { waitUntil: 'load' })
-    await pause(page)
+    await arrive(page, other.href)
   },
   async 'section of this page'({ page, mark, outline }) {
     await page.goto(base + START)
-    await pause(page)
-    mark('click')
+    await quiet(page)
+    mark()
     const entry = await click(page, 'starlight-toc a:not([href="#_top"])')
-    await pause(page)
+    await page.waitForURL(base + START + entry.href)
+    await quiet(page)
     outline(entry.href)
   },
   async 'section of another page'({ page, mark, place }) {
     await page.goto(base + '/daily-work/when-nothing-arrived/')
-    await pause(page)
+    await quiet(page)
     const selector = 'main a[href="' + SECTION + '"]'
     await page.evaluate((selector) => document.querySelector(selector).scrollIntoView({ block: 'center' }), selector)
-    await pause(page, 300)
-    mark('click')
+    await quiet(page)
+    mark()
     await click(page, selector)
-    await page.waitForLoadState('load')
-    await pause(page, 1000)
+    await arrive(page, SECTION)
     place()
   },
   async 'back and forward'({ page, mark, place }) {
     await page.goto(base + START)
-    await pause(page)
-    await page.evaluate(() => scrollTo(0, 1200))
-    await pause(page, 300)
-    await click(page, menuLink)
-    await page.waitForLoadState('load')
-    await pause(page)
-    await page.evaluate(() => scrollTo(0, 700))
-    await pause(page, 300)
-    mark('back')
+    await quiet(page)
+    await scroll(page, 1200)
+    const link = await click(page, menuLink)
+    await arrive(page, link.href)
+    await scroll(page, 700)
+    mark()
     await page.goBack({ waitUntil: 'load' })
-    await pause(page, 1000)
-    mark('forward')
+    await quiet(page)
+    mark()
     await page.goForward({ waitUntil: 'load' })
-    await pause(page, 1000)
+    await quiet(page)
     place()
   },
   async 'groups'({ page, mark }) {
     await page.goto(base + START)
-    await pause(page)
+    await quiet(page)
     const group = await point(page, '#starlight__sidebar details > summary')
     for (let i = 0; i < 3; i++) {
-      mark('group')
+      mark()
       await page.mouse.click(group.x, group.y)
-      await pause(page, 500)
+      await quiet(page)
     }
-    mark('click')
-    await click(page, menuLink)
-    await page.waitForLoadState('load')
-    await pause(page)
+    mark()
+    const link = await click(page, menuLink)
+    await arrive(page, link.href)
   },
   async 'scrolled menu'({ page, mark, kept }) {
     await page.goto(base + START)
-    await pause(page)
-    for (let i = 0; i < 20; i++) {
-      let group = await point(page, '#starlight__sidebar details:not([open]) > summary')
-      if (!group) {
-        await page.evaluate(() => (document.getElementById('starlight__sidebar').scrollTop += 300))
-        group = await point(page, '#starlight__sidebar details:not([open]) > summary')
-      }
-      if (!group) break
-      await page.mouse.click(group.x, group.y)
-      await pause(page, 200)
-    }
+    await quiet(page)
+    await openEveryGroup(page)
     await page.evaluate(() => {
       const pane = document.getElementById('starlight__sidebar')
       pane.scrollTop = pane.scrollHeight
     })
-    await pause(page, 500)
+    await quiet(page)
     const links = await page.evaluate(() => [...document.querySelectorAll('#starlight__sidebar a:not([aria-current])')].map((link) => link.getAttribute('href')))
     let target = null
     for (const href of links.reverse()) if ((target = await point(page, '#starlight__sidebar a[href="' + href + '"]'))) break
-    mark('click')
+    mark()
     await page.mouse.click(target.x, target.y)
-    await page.waitForLoadState('load')
-    await pause(page)
+    await arrive(page, target.href)
     kept()
   },
   async 'scrolled page'({ page, mark }) {
     await page.goto(base + START)
-    await pause(page)
-    await page.evaluate(() => scrollTo(0, 2000))
-    await pause(page, 300)
-    mark('click')
-    await click(page, menuLink)
-    await page.waitForLoadState('load')
-    await pause(page)
+    await quiet(page)
+    await scroll(page, 2000)
+    mark()
+    const link = await click(page, menuLink)
+    await arrive(page, link.href)
   },
   async 'page that does not exist'({ page, mark }) {
     await page.goto(base + START)
-    await pause(page)
-    mark('missing')
+    await quiet(page)
+    mark()
     await page.evaluate(() => (location.href = '/no-such-page/'))
-    await page.waitForURL(base + '/no-such-page/', { waitUntil: 'load' })
-    await pause(page)
-    mark('click')
-    await click(page, '#starlight__sidebar a, main a[href^="/"]')
-    await page.waitForLoadState('load')
-    await pause(page)
+    await arrive(page, MISSING)
+    mark()
+    const link = await click(page, '#starlight__sidebar a, main a[href^="/"]')
+    await arrive(page, link.href)
   },
   async 'slow network'({ page, mark }) {
     await page.goto(base + START)
-    await pause(page)
+    await quiet(page)
     network.slow = true
-    mark('click')
-    await click(page, menuLink)
-    await page.waitForLoadState('load')
-    await pause(page, 1000)
-    network.slow = false
+    mark()
+    const link = await click(page, menuLink)
+    await arrive(page, link.href)
   },
   async 'click while a page loads'({ page, mark }) {
     await page.goto(base + START)
-    await pause(page)
+    await quiet(page)
     network.slow = true
-    mark('click')
+    mark()
     const first = await click(page, menuLink)
-    await pause(page, 900)
+    // The second click goes to the page the first one brings, while the rest of it is still arriving.
+    await page.waitForURL(base + first.href, { waitUntil: 'commit' })
+    await page.waitForFunction(() => document.readyState === 'loading' && document.querySelector('main h1'))
     const second = await point(page, menuLink + ':not([href="' + first.href + '"])')
-    if (second) {
-      mark('click')
-      await page.mouse.click(second.x, second.y)
-    }
-    await page.waitForURL(base + (second ?? first).href, { waitUntil: 'load' })
-    await pause(page, 1000)
-    network.slow = false
+    if (!second) throw new Error('nothing to click while ' + first.href + ' loads')
+    mark()
+    await page.mouse.click(second.x, second.y)
+    await arrive(page, second.href)
   },
   async 'phone menu'({ page, mark }) {
     await page.goto(base + START)
-    await pause(page)
+    await quiet(page)
     await page.click('button.sl-menu-button')
-    await pause(page, 400)
-    mark('click')
-    await click(page, menuLink)
-    await page.waitForLoadState('load')
-    await pause(page)
+    await menuOpen(page, true)
+    await quiet(page)
+    mark()
+    const link = await click(page, menuLink)
+    await arrive(page, link.href)
   },
   async 'phone menu, current link'({ page, mark, same }) {
     await page.goto(base + START)
-    await pause(page)
-    await page.evaluate(() => scrollTo(0, 900))
-    await pause(page, 300)
+    await quiet(page)
+    await scroll(page, 900)
     for (let i = 0; i < 3; i++) {
       await page.click('button.sl-menu-button')
-      await pause(page, 300)
-      mark('click')
+      await menuOpen(page, true)
+      await quiet(page)
+      mark()
       await click(page, currentLink)
-      await pause(page, 300)
+      await menuOpen(page, false)
+      await quiet(page)
     }
+    await absence(page)
     same()
-    if (await page.evaluate(() => document.getElementById('starlight__sidebar').matches(':popover-open'))) throw new Error('the phone menu stays open')
   },
   async 'phone menu on a deep page'({ page, fail }) {
-    await page.goto(base + DEEP)
-    await pause(page)
+    // With every group open, the menu is longer than the screen and the deep page's link is below its first view.
+    await page.goto(base + START)
+    await quiet(page)
     await page.click('button.sl-menu-button')
-    await pause(page, 500)
+    await menuOpen(page, true)
+    await openEveryGroup(page)
+    await page.goto(base + DEEP)
+    await quiet(page)
+    await page.click('button.sl-menu-button')
+    await menuOpen(page, true)
+    await quiet(page)
     const seen = await page.evaluate(() => {
       const pane = document.getElementById('starlight__sidebar')
       const link = pane.querySelector('a[aria-current="page"]').getBoundingClientRect()
       const view = pane.getBoundingClientRect()
-      return link.top >= view.top && link.bottom <= view.bottom
+      return { scroll: pane.scrollTop, inside: link.top >= view.top && link.bottom <= view.bottom }
     })
-    if (!seen) fail('R8 phone menu', 'the current link is out of view when the menu opens on ' + DEEP)
+    if (!(seen.scroll > 0)) fail('R8 phone menu', 'the menu of ' + DEEP + ' did not scroll to show its current link')
+    else if (!seen.inside) fail('R8 phone menu', 'the current link is out of view when the menu opens on ' + DEEP)
   },
 }
 const phone = new Set(['phone menu', 'phone menu, current link', 'phone menu on a deep page'])
 const staying = new Set(['current link', 'current link from a section', 'section of this page', 'phone menu, current link', 'phone menu on a deep page'])
-const MISSING = '/no-such-page/'
 const variants = { 'another page': [{}, { colorScheme: 'light', label: 'light theme' }, { reducedMotion: 'reduce', label: 'reduced motion' }] }
 
 // Splits a case's events into the documents it loaded, each with its frames.
@@ -402,7 +427,7 @@ const documentsOf = (events) => {
   }
   return documents
 }
-const STATE = ['theme', 'scrolled', 'menuCurrent', 'menuOpen', 'menuScroll', 'popover', 'outline', 'phoneBar']
+const STATE = ['theme', 'scrolled', 'marked', 'menuCurrent', 'menuOpen', 'menuScroll', 'popover', 'outline', 'phoneBar']
 
 async function run(browser, name, options, round) {
   const where = name + (options.label ? ' (' + options.label + ')' : '') + ', run ' + round
@@ -425,7 +450,7 @@ async function run(browser, name, options, round) {
   const checks = {
     page,
     fail,
-    mark: (label) => marks.push(Date.now()),
+    mark: () => marks.push(Date.now()),
     same: () => {
       const loaded = loadedAfter()
       if (loaded) fail('R2 current link', loaded + ' page loads')
@@ -464,29 +489,33 @@ async function run(browser, name, options, round) {
     await cases[name](checks)
   } catch (error) {
     fail('case', error.message.split('\n')[0])
+  } finally {
+    network.slow = false
   }
   await context.close()
   const documents = documentsOf(events)
   const arrived = documents.filter((d) => d.start > (marks[0] ?? Infinity))
   if (!staying.has(name) && !arrived.length) fail('R1 first frame', 'no page was recorded after the first click')
   for (const document of arrived) {
-    const settled = document.frames.at(-1)?.s
+    // A page's frames until the case acts again; the case acts only once the page is quiet, so the last of them is the
+    // frame the page settles in.
+    const end = marks.find((at) => at > document.start) ?? Infinity
+    const frames = document.frames.filter((f) => f.at < end)
+    const settled = frames.at(-1)?.s
     const path = new URL(document.doc, base).pathname
-    if (!settled) fail('R1 first frame', document.doc + ' recorded no frame')
-    else if (path !== MISSING && settled.parsed !== 'HMmOT') fail('R1 first frame', document.doc + ' settles without its ' + ['header', 'menu', 'menu footer', 'outline', 'title'].filter((_, i) => !settled.parsed.includes('HMmOT'[i])).join(', '))
+    if (!settled) {
+      fail('R1 first frame', document.doc + ' recorded no frame')
+      continue
+    }
+    if (path !== MISSING && settled.parsed !== 'HMmOT') fail('R1 first frame', document.doc + ' settles without its ' + ['header', 'menu', 'menu footer', 'outline', 'title'].filter((_, i) => !settled.parsed.includes('HMmOT'[i])).join(', '))
     else if (path !== MISSING && settled.menuCurrent !== path) fail('R1 first frame', document.doc + ' settles with ' + settled.menuCurrent + ' as the current link of the menu')
     else if (settled.parsed.includes('O') && !settled.outline) fail('R1 first frame', document.doc + ' settles with no entry of the outline marked')
     else if (settled.parsed.includes('O') && phone.has(name) && !settled.phoneBar) fail('R1 first frame', document.doc + ' settles with an empty phone bar')
     else if (settled.parsed.includes('M') && !settled.chevrons) fail('R6 chevron', document.doc + ' has no chevron to measure')
-  }
-  for (const document of arrived) {
-    // The frames until 900 milliseconds have passed or the case acts again, whichever comes first.
-    const end = Math.min(document.start + 900, marks.find((at) => at > document.start) ?? Infinity)
-    const window = document.frames.filter((f) => f.at < end)
-    const last = window.at(-1)
-    for (const frame of window) {
-      const differs = STATE.filter((key) => JSON.stringify(frame.s[key]) !== JSON.stringify(last.s[key])).map((key) => key + ' ' + JSON.stringify(frame.s[key]) + ' for ' + JSON.stringify(last.s[key]))
-      const missing = [...last.s.parsed].filter((part) => !frame.s.parsed.includes(part))
+    if (frames[0].s.running.length) fail('R9 motion', document.doc + ' runs in its first frame: ' + [...new Set(frames[0].s.running)].join(', '))
+    for (const frame of frames) {
+      const differs = STATE.filter((key) => JSON.stringify(frame.s[key]) !== JSON.stringify(settled[key])).map((key) => key + ' ' + JSON.stringify(frame.s[key]) + ' for ' + JSON.stringify(settled[key]))
+      const missing = [...settled.parsed].filter((part) => !frame.s.parsed.includes(part))
       if (missing.length) differs.push('not parsed yet: ' + missing.join(''))
       if (differs.length) {
         fail('R1 first frame', document.doc + ' at ' + Math.round(frame.at - document.start) + ' ms: ' + differs.join(', '))

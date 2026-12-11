@@ -1,7 +1,8 @@
 ---
 // One level of the menu in the markup and styles of Starlight's sublist, so the site's stylesheets apply to it. A
-// group is named in data-group by its labels from the top of the menu, the key its open state is kept under. The
-// chevron has no transition, so no frame shows it part of the way turned.
+// group is named in data-group by its labels from the top of the menu, the key its open state is kept under, so two
+// groups of one label side by side fail the build. The chevron has no transition, so no frame shows it part of the way
+// turned.
 import type { StarlightRouteData } from '@astrojs/starlight/route-data'
 import { Badge, Icon } from '@astrojs/starlight/components'
 
@@ -14,6 +15,9 @@ interface Props {
 }
 
 const { sublist, nested = false, path = '' } = Astro.props
+const labels = sublist.flatMap((entry) => (entry.type === 'group' ? [entry.label] : []))
+const twice = labels.find((label, index) => labels.indexOf(label) !== index)
+if (twice) throw new Error(`the menu has two groups named "${twice}" in ${path || 'its top level'}, and their open state would be kept under one key`)
 const holdsCurrent = (entry: Entry): boolean =>
   entry.type === 'link' ? entry.isCurrent : entry.entries.some(holdsCurrent)
 ---

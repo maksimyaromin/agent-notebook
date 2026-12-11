@@ -508,7 +508,8 @@ kbd {
 
 /*
  * The outline of the open page: entries in subtext-0 that turn to the text colour under the pointer, and the current
- * section in the text colour on a rule of it.
+ * section in the text colour on a rule of it. The colour eases only under the pointer or focus: the mark is set by a
+ * script as the page arrives and as it scrolls, and a transition would draw it in the colour of an unmarked entry first.
  */
 starlight-toc nav > ul {
   border-inline-start: 1px solid var(--sl-color-hairline);
@@ -517,6 +518,9 @@ starlight-toc nav > ul {
 starlight-toc a {
   margin-inline-start: -1px;
   border-inline-start: 2px solid transparent;
+}
+
+starlight-toc a:is(:hover, :focus-visible) {
   transition: color 150ms var(--ease-out);
 }
 
@@ -758,10 +762,12 @@ mobile-starlight-toc a {
  */
 header.header {
   border-bottom: 1px solid var(--overlay-0);
-  transition: box-shadow 300ms;
 }
 
-/* Once the page has scrolled (src/components/Head.astro), the header casts its shadow on it. */
+/*
+ * Once the page has scrolled (src/components/Head.astro), the header casts its shadow on it, with no transition: a page
+ * that arrives scrolled has the shadow in its first frame.
+ */
 :root.scrolled header.header {
   box-shadow: var(--shadow-header);
 }
