@@ -5,7 +5,7 @@ import { defineConfig, fontProviders } from 'astro/config'
 import starlightLlmsTxt from 'starlight-llms-txt'
 
 import { codeKinds } from './src/code-kinds.js'
-import { codeThemes } from './src/code-theme.js'
+import { letterforms } from './src/code-face/letterforms.js'
 import { factLists, nameBreaks, nameIds, tableLabels } from './src/markdown/reading.js'
 import { relativeMarkdownLinks } from './src/relative-links.js'
 import { sidebar } from './src/sidebar.js'
@@ -99,11 +99,21 @@ export default defineConfig({
       // collection directory it expects; the documentation lives in `docs/`
       // instead.
       markdown: { processedDirs: ['../../docs'] },
-      // A line wider than the column wraps (src/code-kinds.js), so no block scrolls sideways. A block takes the
-      // surface and the syntax colours of src/code-theme.js for the reader's colour scheme, a border in the overlay
-      // colour, and the frame of its kind: a tab with the block's name, or a terminal's title bar.
+      // A line wider than the column wraps (src/code-kinds.js), so no block scrolls sideways. A block is drawn in the
+      // Catppuccin theme for the reader's colour scheme, Frappé or Latte, with the theme's own surface and syntax
+      // colours, a border of 1.5 pixels in the overlay colour, Expressive Code's own radius and diff markers (Starlight
+      // sets others, which the last overrides below restore), and the frame of its kind: a tab with the block's name,
+      // or a terminal's title bar. Italic leaves the themes when src/code-face/letterforms.js says `upright`.
       expressiveCode: {
-        themes: codeThemes,
+        themes: ['catppuccin-frappe', 'catppuccin-latte'],
+        customizeTheme: (theme) => {
+          if (letterforms === 'upright') {
+            for (const rule of theme.settings) {
+              if (rule.settings?.fontStyle) rule.settings.fontStyle = rule.settings.fontStyle.replace(/\bitalic\b/g, '').trim()
+            }
+          }
+          return theme
+        },
         plugins: [codeKinds()],
         // The styles of the code blocks go inline, ahead of the first block of a page, instead of into a stylesheet
         // linked from there: Firefox draws a page before a stylesheet linked from its body arrives, and every block,
@@ -113,7 +123,7 @@ export default defineConfig({
         styleOverrides: {
           borderColor: 'var(--overlay-0)',
           borderWidth: '1.5px',
-          borderRadius: '0.4rem',
+          borderRadius: '0.3rem',
           codeFontFamily: 'var(--__sl-font-mono)',
           codeFontSize: 'var(--code-size-block)',
           codeLineHeight: '1.65',
@@ -121,22 +131,29 @@ export default defineConfig({
           codePaddingInline: '1.25rem',
           uiFontFamily: 'var(--__sl-font)',
           uiFontSize: '0.8125rem',
-          uiFontWeight: '500',
+          uiFontWeight: '400',
           frames: {
             shadowColor: 'transparent',
-            frameBoxShadowCssValue: 'none',
             inlineButtonBorder: 'var(--overlay-0)',
             inlineButtonForeground: 'var(--subtext-0)',
             inlineButtonBackground: 'var(--surface-1)',
             inlineButtonBackgroundIdleOpacity: '0',
             inlineButtonBackgroundHoverOrFocusOpacity: '0.35',
             inlineButtonBackgroundActiveOpacity: '0.5',
-            tooltipSuccessBackground: 'var(--text)',
-            tooltipSuccessForeground: 'var(--paper)',
+          },
+          textMarkers: {
+            lineDiffIndicatorMarginLeft: '0.3rem',
+            defaultChroma: '40',
+            backgroundOpacity: '50%',
           },
         },
       },
-      customCss: ['./src/code-face/face.css', './src/styles/theme.css', './src/styles/content.css'],
+      customCss: [
+        './src/code-face/face.css',
+        './src/styles/theme.css',
+        './src/styles/content.css',
+        ...(letterforms === 'script' ? ['./src/code-face/script.css'] : []),
+      ],
       components: {
         Head: './src/components/Head.astro',
         SiteTitle: './src/components/SiteTitle.astro',

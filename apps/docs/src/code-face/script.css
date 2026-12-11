@@ -1,0 +1,14 @@
+/*
+ * The script letterforms of the code face, added to the stylesheets when src/code-face/letterforms.js chooses
+ * `script`: inline code in the face's italic with the feature `ss02`, and the italic tokens of a code block with the
+ * same feature. Ligatures stay off either way (content.css).
+ */
+.sl-markdown-content :not(pre) > code {
+  font-style: italic;
+  font-feature-settings: 'ss02';
+}
+
+.expressive-code .ec-line .code,
+.expressive-code .ec-line .code span {
+  font-feature-settings: 'ss02';
+}

@@ -40,14 +40,14 @@ samp,
 }
 
 /*
- * Inline code: the code face, upright, in the colour of the words around it, with no box around it to crowd the line.
- * The face alone says the text is literal; colour in running text is kept for links.
+ * Inline code: the code face in peach, on no ground, so a name, a path or a command stands out of the words around it.
+ * Its letterforms are upright unless src/code-face/letterforms.js chooses the script.
  */
 .sl-markdown-content :not(pre) > code {
   padding: 0;
   margin: 0;
   background: none;
-  color: inherit;
+  color: var(--peach);
   font-size: var(--code-size-inline);
   font-style: normal;
   font-weight: 400;
@@ -83,10 +83,13 @@ samp,
   color: inherit;
 }
 
-.sl-markdown-content a {
+/* A link in the text: blue, medium, underlined at the face's own offset and thickness, and the same under the pointer. */
+.sl-markdown-content a,
+.sl-markdown-content a:hover {
+  color: var(--blue);
   font-weight: 500;
-  text-underline-offset: 0.2em;
-  text-decoration-thickness: 1px;
+  text-underline-offset: auto;
+  text-decoration-thickness: auto;
 }
 
 /* Headings: the page title bold and drawn in, the section headings bold, the subsection headings semibold. */
@@ -104,36 +107,47 @@ samp,
   font-weight: 600;
 }
 
-.sl-markdown-content li::marker {
+/* Bullets in overlay-2, the numbers of an ordered list in subtext-0. */
+.sl-markdown-content ul > li::marker {
   color: var(--overlay-2);
 }
 
-/* A quotation: someone else's words, in italic, a lighter tone, on a grey rule at its left. */
+.sl-markdown-content ol > li::marker {
+  color: var(--subtext-0);
+}
+
+.sl-markdown-content hr {
+  border: 0;
+  border-top: 1px solid var(--surface-2);
+}
+
+/* A quotation: someone else's words, in italic, medium, in subtext-1, on a lavender rule at its left. */
 .sl-markdown-content blockquote {
   padding-inline-start: 1rem;
-  border-inline-start: 3px solid var(--surface-2);
+  border-inline-start: 4px solid var(--lavender);
   color: var(--subtext-1);
   font-style: italic;
+  font-weight: 500;
 }
 
 /*
- * A tip, a caution and a danger: a card tinted with its tone and a title in it, since the tone is what the note says
- * about its text. A plain note has no tone: a card in the surface colour with a grey hairline.
+ * A note, a tip, a caution and a danger are callouts: a card of 8 pixels' radius with a border of its tone at 35 % and
+ * a ground of it at 8 %, its title and mark in the tone, its text in the text colour at 0.875rem. A note is blue, a
+ * tip green, a caution peach and a danger red.
  */
 .sl-markdown-content .starlight-aside {
-  padding: 0.875rem 1rem;
-  border: 1px solid color-mix(in srgb, var(--aside-tone) 35%, transparent);
+  padding: 0.75rem 1rem;
+  border: 1px solid color-mix(in oklab, var(--aside-tone) 35%, transparent);
   border-radius: 8px;
-  background: color-mix(in srgb, var(--aside-tone) 8%, var(--paper));
+  background: color-mix(in oklab, var(--aside-tone) 8%, transparent);
+  color: var(--text);
+  font-size: var(--sl-text-sm);
+  --sl-color-asides-text-accent: var(--aside-tone);
+  --sl-color-asides-border: color-mix(in oklab, var(--aside-tone) 35%, transparent);
 }
 
 .sl-markdown-content .starlight-aside--note {
-  border-color: var(--surface-2);
-  background: var(--mantle);
-}
-
-.sl-markdown-content .starlight-aside--note .starlight-aside__title {
-  color: var(--text);
+  --aside-tone: var(--blue);
 }
 
 .sl-markdown-content .starlight-aside--tip {
@@ -141,7 +155,7 @@ samp,
 }
 
 .sl-markdown-content .starlight-aside--caution {
-  --aside-tone: var(--peach);
+  --aside-tone: var(--warning);
 }
 
 .sl-markdown-content .starlight-aside--danger {
@@ -149,9 +163,22 @@ samp,
 }
 
 .sl-markdown-content .starlight-aside__title {
-  color: color-mix(in oklch, var(--aside-tone) 70%, var(--text));
+  color: var(--aside-tone);
   font-size: var(--sl-text-sm);
   font-weight: 600;
+}
+
+/* A key: the code face at 0.75rem in the text colour, on mantle, in a hairline of overlay-0 at 30 % that is thicker below. */
+kbd {
+  padding: 0.125rem 0.375rem;
+  border: 1px solid color-mix(in oklab, var(--overlay-0) 30%, transparent);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--mantle);
+  color: var(--text);
+  font-family: var(--__sl-font-mono);
+  font-size: 0.75rem;
+  font-style: normal;
 }
 
 /*
@@ -241,14 +268,14 @@ samp,
 
 /*
  * A fact with a label has one form, whether it is a cell of a table set as entries or a line of a reference entry an
- * author wrote as `- Label: value`: the label small and medium in the text face, in the muted colour, the value in
+ * author wrote as `- Label: value`: the label small and medium in the text face, in overlay-0, the value in
  * the text. In a column wider than 36rem the labels of one list or one table share a column of their own and the
  * values share the left edge beside it, a wrapped value included; in a narrower one each label stands above its
  * value.
  */
 .sl-markdown-content dl.facts dt,
 .sl-markdown-content table.entries td + td::before {
-  color: var(--muted);
+  color: var(--overlay-0);
   font-family: var(--__sl-font);
   font-size: 0.8125rem;
   font-style: normal;
@@ -386,7 +413,7 @@ samp,
   .sl-markdown-content table:not(.figures) td + td::before {
     content: attr(data-label);
     display: block;
-    color: var(--muted);
+    color: var(--overlay-0);
     font-family: var(--__sl-font);
     font-size: 0.8125rem;
     font-style: normal;
@@ -543,43 +570,30 @@ samp,
   content: '$ ';
 }
 
-/* A session: a command in the text colour and weight, its output lighter, and space before the next command. */
-.expressive-code .ec-line.is-command .code,
-.expressive-code .ec-line.is-command .code span {
-  color: var(--sl-color-white);
-  font-style: normal;
+/*
+ * A session: a command semibold, in the theme's syntax colours after its `$ `, its output regular in the theme's plain
+ * text colour, as a program printed it, and space before the next command.
+ */
+.expressive-code .ec-line.is-command .code {
   font-weight: 600;
 }
 
 .expressive-code .ec-line.is-output .code,
 .expressive-code .ec-line.is-output .code span {
-  color: var(--subtext-0);
+  color: var(--ec-codeFg);
 }
 
 .expressive-code .ec-line.follows-output {
   margin-top: 0.875em;
 }
 
-/*
- * A diff's added and removed lines, in the palette's green and red drawn towards the text colour, over a tint of each
- * on the block's surface, so each reaches a contrast of 4.5.
- */
+/* A diff's added and removed lines on Expressive Code's own green and red grounds for the theme, in its colours. */
 .expressive-code .ec-line.is-added {
-  background: color-mix(in oklch, var(--success) 14%, var(--ec-codeBg));
-}
-
-.expressive-code .ec-line.is-added .code,
-.expressive-code .ec-line.is-added .code span {
-  color: color-mix(in oklch, var(--success) 70%, var(--text));
+  background: var(--ec-tm-insBg);
 }
 
 .expressive-code .ec-line.is-removed {
-  background: color-mix(in oklch, var(--danger) 14%, var(--ec-codeBg));
-}
-
-.expressive-code .ec-line.is-removed .code,
-.expressive-code .ec-line.is-removed .code span {
-  color: color-mix(in oklch, var(--danger) 70%, var(--text));
+  background: var(--ec-tm-delBg);
 }
 
 .expressive-code .frame .copy {
@@ -601,10 +615,19 @@ samp,
   opacity: 1;
 }
 
-/* A block's name on its tab, and a terminal's title, in the text face's medium weight, quieter than code. */
-.expressive-code .frame:not(.is-terminal) .title,
-.expressive-code .frame.is-terminal .header {
-  color: var(--subtext-0);
+/*
+ * The feedback after a copy: lavender on a ground of it at 8 % over the page, in a hairline of it at 35 %. Doubled
+ * `.feedback` outranks Expressive Code's own rule, which comes later.
+ */
+.expressive-code .copy .feedback.feedback {
+  border: 1px solid color-mix(in srgb, var(--lavender) 35%, transparent);
+  background-color: color-mix(in srgb, var(--lavender) 8%, var(--paper));
+  color: var(--lavender);
+  margin-inline-end: 0;
+}
+
+.expressive-code .copy .feedback::after {
+  display: none;
 }
 
 /* A request a person typed to an agent: words, so the text face, wrapped like a paragraph across the whole block. */
@@ -639,8 +662,9 @@ samp,
 
 /*
  * The menu: each level is lighter than the one above it. A section's name, which opens a section, is semibold in the
- * text colour beside its chevron; a group inside it is medium in a lighter tone; its pages are regular and lighter
- * still on a rule, and the open page is in the link colour on a tint of it.
+ * text colour beside its chevron; a group inside it is medium in subtext-1; its pages are regular in subtext-0, and
+ * turn to the text colour under the pointer. The open page is the current item of a list of pages: the paper colour
+ * on a fill of the text colour, with a radius of 6 pixels.
  */
 .sidebar-content .top-level > li + li {
   margin-top: 0.75rem;
@@ -666,16 +690,29 @@ samp,
 
 .sidebar-content a {
   color: var(--subtext-0);
+  border-radius: 6px;
+  transition: color 150ms var(--ease-out), background-color 150ms var(--ease-out);
 }
 
-.sidebar-content a[aria-current='page'] {
-  color: var(--blue);
-  background-color: color-mix(in srgb, var(--blue) 8%, var(--paper));
-  border-radius: 2px;
-  font-weight: 500;
+.sidebar-content a:hover {
+  color: var(--text);
 }
 
-/* The outline of the open page: the current section in the link colour, on a rule. */
+.sidebar-content a[aria-current='page'],
+.sidebar-content a[aria-current='page']:hover {
+  color: var(--paper);
+  background-color: var(--text);
+  font-weight: 400;
+}
+
+.sidebar-content summary:hover .large {
+  color: var(--text);
+}
+
+/*
+ * The outline of the open page: entries in subtext-0 that turn to the text colour under the pointer, and the current
+ * section in the text colour on a rule of it.
+ */
 starlight-toc nav > ul {
   border-inline-start: 1px solid var(--sl-color-hairline);
 }
@@ -683,11 +720,12 @@ starlight-toc nav > ul {
 starlight-toc a {
   margin-inline-start: -1px;
   border-inline-start: 2px solid transparent;
+  transition: color 150ms var(--ease-out);
 }
 
 starlight-toc a[aria-current='true'] {
-  border-inline-start-color: var(--blue);
-  color: var(--blue);
+  border-inline-start-color: var(--text);
+  color: var(--text);
 }
 
 /*
@@ -715,17 +753,19 @@ starlight-toc a[aria-current='true'] {
 .pagination-links a {
   height: 100%;
   padding: 0.75rem 1rem;
-  border: 1px solid color-mix(in srgb, var(--overlay-0) 22%, transparent);
+  border: 1px solid color-mix(in oklab, var(--overlay-0) 22%, transparent);
   border-radius: 8px;
   background: var(--mantle);
   box-shadow: none;
-  color: var(--muted);
-  font-size: 0.8125rem;
-  font-weight: 500;
+  color: var(--overlay-0);
+  font-size: 0.75rem;
+  font-weight: 400;
+  transition: border-color 150ms var(--ease-out);
 }
 
 .pagination-links a:hover {
-  border-color: color-mix(in srgb, var(--overlay-0) 40%, transparent);
+  border-color: color-mix(in oklab, var(--overlay-0) 40%, transparent);
+  color: var(--overlay-0);
 }
 
 .pagination-links a[rel='next'] {
@@ -738,7 +778,7 @@ starlight-toc a[aria-current='true'] {
   font-family: var(--__sl-font);
   font-size: var(--sl-text-sm);
   font-style: normal;
-  font-weight: 500;
+  font-weight: 400;
 }
 
 .pagination-links svg {
@@ -786,10 +826,10 @@ mobile-starlight-toc a {
     padding: 1rem var(--sl-sidebar-pad-x);
   }
 
-  /* "On this page" names a region: the label of the text face, small, semibold, in the muted colour. */
+  /* "On this page" names a region: the label of the text face, small, semibold, in overlay-0. */
   .outline-panel h2 {
     margin-bottom: 0.5rem;
-    color: var(--muted);
+    color: var(--overlay-0);
     font-size: 0.8125rem;
     font-weight: 600;
     line-height: var(--sl-line-height-headings);
@@ -797,14 +837,14 @@ mobile-starlight-toc a {
 
   .outline-panel a {
     display: block;
-    color: var(--sl-color-gray-3);
+    color: var(--subtext-0);
     font-size: var(--sl-text-xs);
     text-decoration: none;
     overflow-wrap: break-word;
   }
 
   .outline-panel a:hover {
-    color: var(--sl-color-white);
+    color: var(--text);
   }
 }
 
@@ -843,8 +883,11 @@ mobile-starlight-toc a {
 }
 
 /*
- * The two ways in from the front page are buttons with a semibold label in the text face: the first filled in the
- * text colour, the second tinted with the overlay colour.
+ * The two ways in from the front page are the palette's two buttons, with a semibold label in the text face and a
+ * radius of 2 pixels. The first is filled and bordered in the text colour with the label in paper, and under the
+ * pointer its fill and border take the text colour at 90 %. The second is overlay-0 at 12 % in a border of it at 25 %
+ * with the label in the text colour, and under the pointer the two go to 22 % and 40 %. Focus draws the ring of every
+ * control; a press moves a button down a pixel. No state brings in a colour the button does not have.
  */
 .hero .actions .sl-link-button {
   min-height: 2.25rem;
@@ -854,34 +897,55 @@ mobile-starlight-toc a {
   font-size: var(--sl-text-sm);
   font-weight: 600;
   line-height: 1.5;
+  transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), color 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
+}
+
+.hero .actions .sl-link-button:active {
+  translate: 0 1px;
 }
 
 .hero .actions .sl-link-button.primary {
+  border-color: var(--text);
   background: var(--text);
+  color: var(--paper);
+  box-shadow: inset 0 1px 0 0 color-mix(in srgb, var(--paper) 12%, transparent);
+}
+
+.hero .actions .sl-link-button.primary:hover {
+  border-color: color-mix(in oklab, var(--text) 90%, transparent);
+  background: color-mix(in oklab, var(--text) 90%, transparent);
   color: var(--paper);
 }
 
 .hero .actions .sl-link-button.minimal {
-  border-color: color-mix(in srgb, var(--overlay-0) 25%, transparent);
-  background: color-mix(in srgb, var(--overlay-0) 12%, transparent);
+  border-color: color-mix(in oklab, var(--overlay-0) 25%, transparent);
+  background: color-mix(in oklab, var(--overlay-0) 12%, transparent);
   color: var(--text);
 }
 
-.hero .actions .sl-link-button:hover {
-  border-color: var(--blue);
+.hero .actions .sl-link-button.minimal:hover {
+  border-color: color-mix(in oklab, var(--overlay-0) 40%, transparent);
+  background: color-mix(in oklab, var(--overlay-0) 22%, transparent);
+  color: var(--text);
 }
 
 /*
  * The header: a rule in the overlay colour under it, and the project's brand (src/components/SiteTitle.astro): its
  * mark of three chevrons over a rule, and its lockup set as text in the code face's semibold italic with its script
- * letterforms, the one place of the site they appear: the owner in blue, the parentheses muted, the project's word in
- * peach and the cursor in rosewater, the brand's colours, which appear nowhere else in the text. The lockup
- * reads `supolka(agent-notebook)` where the space beside search and the menu holds it, `supolka(anb)` where only that
- * fits, and the mark stands alone in less (src/code-face/face.css). The mark is 28 units of the lockup's 13 high, and
- * its text starts 8 units after it, as in the brand's files.
+ * letterforms, the one place of the site they appear: the owner in blue, the parentheses in overlay-2, the project's
+ * word in peach and the cursor in rosewater. The lockup reads `supolka(agent-notebook)` where the space beside search
+ * and the menu holds it, `supolka(anb)` where only that fits, and the mark stands alone in less
+ * (src/code-face/face.css). The mark is 28 units of the lockup's 13 high, and its text starts 8 units after it, as in
+ * the brand's files.
  */
 header.header {
   border-bottom: 1px solid var(--overlay-0);
+  transition: box-shadow 300ms;
+}
+
+/* Once the page has scrolled (src/components/Head.astro), the header casts the palette's shadow on it. */
+:root.scrolled header.header {
+  box-shadow: var(--shadow-header);
 }
 
 /* A fallback face is not emboldened by the browser, which in some engines widens every character. */
@@ -943,7 +1007,7 @@ header.header {
 }
 
 .brand .brand-paren {
-  color: var(--muted);
+  color: var(--overlay-2);
 }
 
 .brand .brand-word {
@@ -951,7 +1015,7 @@ header.header {
 }
 
 .brand .brand-cursor {
-  color: var(--cursor);
+  color: var(--rosewater);
 }
 
 .brand .brand-full,
@@ -959,9 +1023,85 @@ header.header {
   display: none;
 }
 
-/* The search box: a quiet field with a hairline in the overlay colour. */
+/*
+ * The link that skips to the text, shown when it has keyboard focus: the label in the text colour on overlay-0 at 12 %
+ * over paper, in a hairline of it at 30 %, with a radius of 2 pixels.
+ */
+.sl-skip-link {
+  border: 1px solid color-mix(in oklab, var(--overlay-0) 30%, transparent);
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--overlay-0) 12%, var(--paper));
+  color: var(--text);
+  text-decoration: none;
+}
+
+/* The link to the source repository, beside the theme select, is drawn as that select is: overlay-2, the text colour under the pointer. */
+.social-icons a {
+  color: var(--overlay-2);
+  transition: color 150ms var(--ease-out);
+}
+
+.social-icons a:hover {
+  color: var(--text);
+  opacity: 1;
+}
+
+/*
+ * The search box, as the palette's search control: a pill on paper in a hairline of overlay-0 at 35 %, its icon and
+ * placeholder in overlay-1. Under the pointer the hairline turns to blue at 50 % and the words to the text colour.
+ */
 site-search button[data-open-modal] {
-  border-color: color-mix(in srgb, var(--overlay-0) 40%, transparent);
-  border-radius: 0.4rem;
-  background: color-mix(in srgb, var(--overlay-0) 8%, var(--paper));
+  border: 1px solid color-mix(in oklab, var(--overlay-0) 35%, transparent);
+  border-radius: 9999px;
+  background: var(--paper);
+  color: var(--overlay-1);
+  transition: color 150ms var(--ease-out), border-color 150ms var(--ease-out);
+}
+
+site-search button[data-open-modal]:hover {
+  border-color: color-mix(in oklab, var(--blue) 50%, transparent);
+  color: var(--text);
+}
+
+site-search button[data-open-modal] > kbd {
+  border: 0;
+  padding: 0;
+  background: none;
+}
+
+/* The theme's select, as the palette's theme toggle: overlay-2, and the text colour under the pointer. */
+starlight-theme-select label {
+  color: var(--overlay-2);
+  transition: color 200ms var(--ease-out);
+}
+
+starlight-theme-select label:hover,
+starlight-theme-select label:focus-within {
+  color: var(--text);
+}
+
+/* A heading's anchor, as the palette draws it: rosewater, shown when the pointer is over its heading. */
+.sl-markdown-content .sl-anchor-link,
+.sl-markdown-content .sl-anchor-link:hover {
+  color: var(--rosewater);
+}
+
+/*
+ * The outline bar of a phone opens with the palette's secondary button, as on the front page; under the pointer and
+ * while the outline is open its tint and hairline go to 22 % and 40 %. Its tint is mixed into paper, since the bar
+ * stands over the page.
+ */
+mobile-starlight-toc .toggle {
+  border: 1px solid color-mix(in oklab, var(--overlay-0) 25%, transparent);
+  border-radius: 2px;
+  background-color: color-mix(in oklab, var(--overlay-0) 12%, var(--paper));
+  color: var(--text);
+  transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out);
+}
+
+mobile-starlight-toc details[open] .toggle,
+mobile-starlight-toc details .toggle:hover {
+  border-color: color-mix(in oklab, var(--overlay-0) 40%, transparent);
+  background-color: color-mix(in oklab, var(--overlay-0) 22%, var(--paper));
+  color: var(--text);
 }

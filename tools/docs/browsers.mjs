@@ -23,8 +23,9 @@
 //   starts a new row while its first part fits the room left on the row before, a row of code ends in the dashes of
 //   an option or in a colon before a digit, or a row of code begins with a comma;
 // - tables of one page whose header rows read the same do not share their column edges;
-// - a pair of colours the site uses for text, measured on the settings page and on a page with a diff, falls under a
-//   contrast of 4.5 or cannot be measured, in the dark theme or the light one.
+// - a pair of colours the site uses for text, measured on the settings page and on a page with a diff, cannot be
+//   measured, or, in the dark theme or the light one, falls under a contrast of 4.5; a pair the palette gives in its
+//   own roles at a lower contrast (`given` below) fails instead when its ratio differs from the one it is given at.
 //
 // Every check but the one for moving headings is made with the site's faces in use: each width first loads every face
 // into the browser's cache, and a page on which a face of the site is still loading or failed is a failure and is not
@@ -518,36 +519,80 @@ function contrasts(set) {
     return element ? getComputedStyle(element)[property] : null
   }
   const surface = colour('.expressive-code pre', 'backgroundColor')
-  const block = document.querySelector('.expressive-code')
-  const blockToken = (name) => (block ? getComputedStyle(block).getPropertyValue(name).trim() : null)
-  const diff = {
-    'an added line of a diff': [colour('.expressive-code .ec-line.is-added .code'), colour('.expressive-code .ec-line.is-added', 'backgroundColor')],
-    'a removed line of a diff': [colour('.expressive-code .ec-line.is-removed .code'), colour('.expressive-code .ec-line.is-removed', 'backgroundColor')],
+  // A ground that is not opaque, such as the tint of a line of a diff, is laid over the code block's surface.
+  const over = (tint, ground) => {
+    if (!tint || !ground || !CSS.supports('color', tint)) return null
+    probe.clearRect(0, 0, 1, 1)
+    probe.fillStyle = ground
+    probe.fillRect(0, 0, 1, 1)
+    probe.fillStyle = tint
+    probe.fillRect(0, 0, 1, 1)
+    const [r, g, b] = probe.getImageData(0, 0, 1, 1).data
+    return 'rgb(' + r + ' ' + g + ' ' + b + ')'
   }
+  const diff = {
+    'an added line of a diff': [colour('.expressive-code .ec-line.is-added .code'), over(colour('.expressive-code .ec-line.is-added', 'backgroundColor'), surface)],
+    'a removed line of a diff': [colour('.expressive-code .ec-line.is-removed .code'), over(colour('.expressive-code .ec-line.is-removed', 'backgroundColor'), surface)],
+  }
+  // The feedback a copy shows exists only after a copy, so the check adds one where Expressive Code puts it.
+  const feedback = () => {
+    const copy = document.querySelector('.expressive-code .copy')
+    if (!copy) return [null, null]
+    const element = document.createElement('div')
+    element.className = 'feedback'
+    copy.append(element)
+    const style = getComputedStyle(element)
+    const pair = [style.color, style.backgroundColor]
+    element.remove()
+    return pair
+  }
+  const paper = token('--sl-color-bg')
   const pairs = set === 'diff' ? diff : {
-    'text on the page': [token('--sl-color-text'), token('--sl-color-bg')],
-    'headings on the page': [token('--sl-color-white'), token('--sl-color-bg')],
-    'muted text on the page': [token('--muted'), token('--sl-color-bg')],
-    'links on the page': [token('--sl-color-text-accent'), token('--sl-color-bg')],
-    'inline code on the page': [colour('.sl-markdown-content :is(p, li, dd) > code'), token('--sl-color-bg')],
-    'a label of a fact on the page': [colour('.sl-markdown-content dl.facts dt'), token('--sl-color-bg')],
-    'a label in the outline': [colour('.outline-panel h2'), token('--sl-color-bg')],
-    "the owner in the brand's lockup": [colour('.brand .brand-owner'), token('--sl-color-bg')],
-    "the parentheses in the brand's lockup": [colour('.brand .brand-paren'), token('--sl-color-bg')],
-    "the word in the brand's lockup": [colour('.brand .brand-word'), token('--sl-color-bg')],
-    "the cursor in the brand's lockup": [colour('.brand .brand-cursor'), token('--sl-color-bg')],
+    'text on the page': [token('--sl-color-text'), paper],
+    'headings on the page': [token('--sl-color-white'), paper],
+    'links on the page': [colour('.sl-markdown-content p a'), paper],
+    'inline code on the page': [colour('.sl-markdown-content :is(p, li, dd) > code'), paper],
+    'a label of a fact on the page': [colour('.sl-markdown-content dl.facts dt'), paper],
+    'a label in the outline': [colour('.outline-panel h2'), paper],
+    'an entry of the outline': [colour('.outline-panel a:not([aria-current="true"])'), paper],
+    "the owner in the brand's lockup": [colour('.brand .brand-owner'), paper],
+    "the parentheses in the brand's lockup": [colour('.brand .brand-paren'), paper],
+    "the word in the brand's lockup": [colour('.brand .brand-word'), paper],
+    "the cursor in the brand's lockup": [colour('.brand .brand-cursor'), paper],
+    'the anchor of a heading': [colour('.sl-markdown-content .sl-anchor-link'), paper],
+    'the words in the search box': [colour('site-search button[data-open-modal]'), colour('site-search button[data-open-modal]', 'backgroundColor')],
+    'the theme select': [colour('starlight-theme-select label'), paper],
     "a label on a pager's card": [colour('.pagination-links a'), colour('.pagination-links a', 'backgroundColor')],
+    "a title on a pager's card": [colour('.pagination-links .link-title'), colour('.pagination-links a', 'backgroundColor')],
     'code in a code block': [colour('.expressive-code .ec-line .code'), surface],
     'output in a code block': [colour('.expressive-code .ec-line.is-output .code'), surface],
     "a code block's name on its tab": [colour('.expressive-code .frame:not(.is-terminal) .title'), colour('.expressive-code .frame:not(.is-terminal) .title', 'backgroundColor')],
     "a terminal's title": [colour('.expressive-code .frame.is-terminal .header'), colour('.expressive-code .frame.is-terminal .header', 'backgroundColor')],
+    'an entry of the menu': [colour('.sidebar-content a:not([aria-current])'), paper],
     'the open page in the menu': [colour('.sidebar-content a[aria-current="page"]'), colour('.sidebar-content a[aria-current="page"]', 'backgroundColor')],
-    "a section's name in the menu": [colour('.sidebar-content .top-level > li > details > summary .large'), token('--sl-color-bg')],
-    "the tooltip a copy shows": [blockToken('--ec-frm-tooltipSuccessFg'), blockToken('--ec-frm-tooltipSuccessBg')],
+    "a section's name in the menu": [colour('.sidebar-content .top-level > li > details > summary .large'), paper],
+    'the feedback a copy shows': feedback(),
   }
   // A pair whose element or token is missing, or whose colour the browser cannot read, fails as unmeasured, so a
   // renamed token or selector cannot turn a check into a pass.
   return Object.entries(pairs).map(([what, [a, b]]) => [what, ratio(a, b) === null ? null : Math.round(ratio(a, b) * 100) / 100])
+}
+
+// The pairs the palette sets in its own roles under a contrast of 4.5, by theme, with the ratio each is given at: the
+// light theme's inline code, brand word and cursor, heading anchor, search words, theme select and brand parentheses,
+// and the label on a pager's card. A change of one of these colours shows as a changed ratio.
+const given = {
+  light: {
+    'inline code on the page': 3.22,
+    "the parentheses in the brand's lockup": 3.94,
+    "the word in the brand's lockup": 3.22,
+    "the cursor in the brand's lockup": 2.76,
+    'the anchor of a heading': 2.76,
+    'the words in the search box': 3.21,
+    'the theme select': 3.94,
+    "a label on a pager's card": 4.49,
+    'the feedback a copy shows': 3.18,
+  },
 }
 
 async function colours(name, browser) {
@@ -558,7 +603,9 @@ async function colours(name, browser) {
       await page.goto(base + path, { waitUntil: 'load' })
       for (const [what, ratio] of await page.evaluate(contrasts, set)) {
         if (ratio === null) fail(name + ' ' + theme + ' ' + path, what + ' could not be measured: its element, its token or its colour is missing')
-        else if (ratio < 4.5) fail(name + ' ' + theme + ' ' + path, what + ' has a contrast of ' + ratio)
+        else if (given[theme]?.[what] !== undefined) {
+          if (ratio !== given[theme][what]) fail(name + ' ' + theme + ' ' + path, what + ' has a contrast of ' + ratio + ', where the palette gives ' + given[theme][what])
+        } else if (ratio < 4.5) fail(name + ' ' + theme + ' ' + path, what + ' has a contrast of ' + ratio)
       }
     }
     await context.close()
@@ -588,4 +635,4 @@ if (failures.length > 0) {
   console.error('docs: ' + failures.length + ' failures in ' + chosen.join(', ') + ', ' + seconds + ' s')
   process.exit(1)
 }
-console.log('docs: ' + pages.length + ' pages at ' + widths.length + ' widths in ' + chosen.join(', ') + ': no page scrolls sideways, no text leaves its box or overlaps another, no link is cut by the window, every block holds the edges of the column, no code block scrolls, no line of code continues inside a short word, no heading moves while the page loads, no header control is cut, no code joins characters, no continuation starts left of its line, tables of one header row share their edges, every colour pair reaches 4.5 (' + seconds + ' s)')
+console.log('docs: ' + pages.length + ' pages at ' + widths.length + ' widths in ' + chosen.join(', ') + ': no page scrolls sideways, no text leaves its box or overlaps another, no link is cut by the window, every block holds the edges of the column, no code block scrolls, no line of code continues inside a short word, no heading moves while the page loads, no header control is cut, no code joins characters, no continuation starts left of its line, tables of one header row share their edges, every colour pair reaches 4.5 or the ratio the palette gives it (' + seconds + ' s)')

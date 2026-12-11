@@ -1,13 +1,11 @@
 /*
  * Colours, faces and the frame of the site.
  *
- * The palette is a Catppuccin-derived set in OKLCH, one set of tokens for the dark theme and one for the light. Words
- * are set in its greys: `text` for what is read, code included, `subtext-0` and `subtext-1` for what supports it,
- * `muted` for labels; hairlines are `surface-1` and `surface-2`. Blue marks only what can be followed or where the
- * reader is: a link, the open page, focus. Green, peach and red mark a state the content has: the tone of a note and
- * the lines of a diff. The brand's lockup takes blue, peach and rosewater, and nothing else on the site does. In the
- * light theme `peach` and `overlay-0` sit a little darker than the rest of the set would place them, and the lockup's
- * cursor takes `cursor`, rosewater drawn darker, so that each reaches a contrast of 4.5 against the page and a card.
+ * One palette in two themes, each colour in one role: words in `text`, a lead in `subtext-0`, links and focus in
+ * `blue`, inline code in `peach`, labels in `overlay-0`, bullets in `overlay-2`, hairlines in `surface-1` and
+ * `surface-2`, a quotation's rule in `lavender`, the brand in blue, overlay-2, peach and rosewater. A few of those
+ * pairs measure under a contrast of 4.5 in the light theme; tools/docs/browsers.mjs names each with its ratio and fails
+ * when the ratio changes.
  */
 
 :root,
@@ -20,7 +18,6 @@
   --overlay-0: oklch(66% 0.042 275);
   --overlay-1: oklch(70% 0.043 273);
   --overlay-2: oklch(74% 0.047 274);
-  --muted: oklch(74% 0.047 274);
   --text: oklch(92% 0.026 273);
   --subtext-0: oklch(82% 0.042 273);
   --subtext-1: oklch(86% 0.044 273);
@@ -28,9 +25,10 @@
   --lavender: oklch(84% 0.09 283);
   --peach: oklch(82% 0.12 47);
   --rosewater: oklch(91% 0.04 31);
-  --cursor: var(--rosewater);
   --success: oklch(78% 0.13 152);
+  --warning: oklch(82% 0.12 47);
   --danger: oklch(76% 0.15 20);
+  --shadow-header: 0 10px 10px -10px rgb(0 0 0 / 0.6);
 }
 
 :root[data-theme='light'],
@@ -40,20 +38,20 @@
   --crust: oklch(91.2% 0.011 264.5);
   --surface-1: oklch(82% 0.017 271);
   --surface-2: oklch(76% 0.02 273);
-  --overlay-0: oklch(52% 0.034 279);
+  --overlay-0: oklch(53% 0.034 279);
   --overlay-1: oklch(63% 0.027 278);
   --overlay-2: oklch(58% 0.03 278);
-  --muted: oklch(52% 0.034 279);
   --text: oklch(34% 0.042 279);
   --subtext-0: oklch(48% 0.035 279);
   --subtext-1: oklch(44% 0.038 279);
   --blue: oklch(52% 0.22 262);
   --lavender: oklch(62% 0.17 273);
-  --peach: oklch(56% 0.2 42);
+  --peach: oklch(65% 0.2 42);
   --rosewater: oklch(68% 0.11 33);
-  --cursor: oklch(55% 0.11 33);
-  --success: oklch(50% 0.15 152);
+  --success: oklch(58% 0.15 152);
+  --warning: oklch(65% 0.2 42);
   --danger: oklch(55% 0.22 20);
+  --shadow-header: 0 8px 8px -8px color-mix(in srgb, var(--overlay-0) 38%, transparent);
 }
 
 /* Starlight's roles, in both themes, from the tokens above. */
@@ -64,7 +62,7 @@
   --sl-color-white: var(--text);
   --sl-color-gray-1: var(--subtext-1);
   --sl-color-gray-2: var(--subtext-0);
-  --sl-color-gray-3: var(--muted);
+  --sl-color-gray-3: var(--overlay-0);
   --sl-color-gray-4: var(--surface-2);
   --sl-color-gray-5: var(--surface-1);
   --sl-color-gray-6: var(--mantle);
@@ -104,6 +102,13 @@
   --sl-color-green-low: color-mix(in oklch, var(--success) 12%, var(--paper));
   --sl-color-green-high: var(--success);
 
+  /* A badge as the palette's chip, a banner as its blue callout. */
+  --sl-color-bg-badge: color-mix(in oklab, var(--overlay-0) 10%, transparent);
+  --sl-color-border-badge: color-mix(in oklab, var(--overlay-0) 22%, transparent);
+  --sl-color-text-badge: var(--subtext-0);
+  --sl-color-banner-bg: color-mix(in oklab, var(--blue) 8%, var(--paper));
+  --sl-color-banner-text: var(--text);
+
   --sl-shadow-sm: none;
   --sl-shadow-md: none;
   --sl-shadow-lg: 0 1rem 2rem -1rem color-mix(in oklch, var(--crust) 80%, transparent);
@@ -141,6 +146,9 @@
 
   /* The composition is never wider than this; a wider window centres it, and the type grows instead. */
   --frame-width: 90rem;
+
+  /* The palette's easing for a change of state. */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --gutter: max(0px, (100vw - var(--frame-width)) / 2);
 
   /*
