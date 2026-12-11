@@ -280,7 +280,7 @@ function measure([words, whole, advance]) {
 // Every text of a page, read line box by line box, against what holds it and what stands beside it: a line that
 // leaves the content box of the nearest block holding it or of an inline block between them, a line an ancestor that
 // clips sideways cuts, a line over a line of another block, and a control or a positioned box over a line it does not
-// hold, other than a code block's copy button. Text a reader cannot see (hidden, transparent, or in a box clipped to nothing, such as a link kept for
+// hold, other than a code block's copy button. Text a reader cannot see (hidden, transparent, scrolled out of a box that clips it, or in a box clipped to nothing, such as a link kept for
 // keyboards) is left out.
 function overlaps() {
   const out = { outside: [], cut: [], text: [], covered: [], unmeasured: [] }
@@ -300,6 +300,19 @@ function overlaps() {
     }
     return false
   }
+  // The part of a box that its ancestors show: an ancestor whose overflow is not visible clips it to the ancestor's
+  // height, so what is scrolled out of the menu, such as an entry that would sit under the header, is not drawn.
+  // Clipping sideways is measured as a cut instead. Null when nothing of the box is shown.
+  const shown = (element, rect) => {
+    let [top, bottom] = [rect.top, rect.bottom]
+    for (let ancestor = element; ancestor && ancestor !== document.documentElement; ancestor = ancestor.parentElement) {
+      if (getComputedStyle(ancestor).overflowY === 'visible') continue
+      const frame = ancestor.getBoundingClientRect()
+      top = Math.max(top, frame.top)
+      bottom = Math.min(bottom, frame.bottom)
+    }
+    return bottom > top ? DOMRect.fromRect({ x: rect.left, y: top, width: rect.width, height: bottom - top }) : null
+  }
   const name = (element) => element.localName + (typeof element.className === 'string' && element.className.trim() ? '.' + element.className.trim().split(/\s+/).slice(0, 2).join('.') : '')
   const quote = (node) => '"' + node.data.trim().replace(/\s+/g, ' ').slice(0, 40) + '"'
   const lines = []
@@ -315,7 +328,7 @@ function overlaps() {
     for (; !blockLevel(block); block = block.parentElement) if (ownBox(block)) boxes.push(block)
     boxes.push(block)
     range.selectNodeContents(node)
-    const rects = [...range.getClientRects()].filter((rect) => rect.width >= 0.5)
+    const rects = [...range.getClientRects()].map((rect) => shown(parent, rect)).filter((rect) => rect && rect.width >= 0.5)
     let outside = 0
     let holder = block
     for (const element of boxes) {
@@ -360,7 +373,7 @@ function overlaps() {
   // sits on; the order is read where the two meet, when that point is in the window. Expressive Code's copy button
   // stands over the top right corner of a block's code by design, and covers the end of a first row there.
   const drawnAbove = (line, element) => {
-    const box = element.getBoundingClientRect()
+    const box = shown(element.parentElement, element.getBoundingClientRect())
     const x = (Math.max(box.left, line.left) + Math.min(box.right, line.right)) / 2
     const y = (Math.max(box.top, line.top - scrollY) + Math.min(box.bottom, line.bottom - scrollY)) / 2
     const stack = document.elementsFromPoint(x, y)
@@ -373,7 +386,8 @@ function overlaps() {
     if (element.closest('.expressive-code .copy')) continue
     if (!element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
     if (unseen(element)) continue
-    const box = element.getBoundingClientRect()
+    const box = shown(element.parentElement, element.getBoundingClientRect())
+    if (!box) continue
     const [top, bottom] = [box.top + scrollY, box.bottom + scrollY]
     for (const line of lines) {
       if (element.contains(line.node) || line.block.contains(element)) continue
@@ -406,6 +420,15 @@ async function faces() {
   return status.join(', ')
 }
 
+// Opens a page and waits until it has settled: loaded, no face still loading, no transition or animation running, and
+// two rendering updates past, the second after every callback the first scheduled, such as the one in which the menu
+// takes its scroll. A page measured at its load event alone can be read before that callback or after it.
+async function open(page, path) {
+  await page.goto(base + path, { waitUntil: 'load' })
+  await page.waitForFunction(() => document.fonts.status === 'loaded' && !document.getAnimations().some((animation) => animation.playState === 'running'))
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+}
+
 // Every page is measured with the site's faces in use. Each width first opens the front page and loads every face of
 // the site, so the faces are in the browser's cache and each page after it gets them inside their block period; a
 // page whose faces are not in use then is a failure and is not measured.
@@ -417,7 +440,7 @@ async function layout(name, browser) {
     await page.evaluate(() => Promise.all([...document.fonts].filter((face) => !/fallback/.test(face.family)).map((face) => face.load().catch(() => null))))
     for (const path of pages) {
       const where = name + ' ' + size[0] + ' ' + path
-      await page.goto(base + path, { waitUntil: 'load' })
+      await open(page, path)
       const state = await page.evaluate(faces)
       if (state !== 'in use') {
         fail(where, "the site's faces are not in use, so the page was not measured: " + state)
@@ -497,7 +520,7 @@ async function fallback(name, browser) {
     const page = await context.newPage()
     for (const path of ['/', '/documentation/personal-and-global-notebooks/']) {
       const where = name + ' ' + size[0] + ' ' + path + ', faces refused'
-      await page.goto(base + path, { waitUntil: 'load' })
+      await open(page, path)
       const state = await page.evaluate(faces)
       if (state !== 'refused') {
         fail(where, 'the faces could not be refused, so the header was not measured: ' + state)
@@ -657,7 +680,7 @@ async function colours(name, browser) {
     const context = await contextFor(browser, name, widths[4], { colorScheme: theme })
     const page = await context.newPage()
     for (const [path, set] of [['/documentation/settings/', 'page'], ['/daily-work/reviewing-a-change/', 'diff']]) {
-      await page.goto(base + path, { waitUntil: 'load' })
+      await open(page, path)
       for (const [what, ratio] of await page.evaluate(contrasts, set)) {
         if (ratio === null) fail(name + ' ' + theme + ' ' + path, what + ' could not be measured: its element, its token or its colour is missing')
         else if (given[theme]?.[what] !== undefined) {
@@ -667,7 +690,7 @@ async function colours(name, browser) {
     }
     let blocks = 0
     for (const path of pages) {
-      await page.goto(base + path, { waitUntil: 'load' })
+      await open(page, path)
       const found = await page.evaluate(terminals)
       blocks += found.blocks
       for (const row of found.wrong) fail(name + ' ' + theme + ' ' + path, 'a terminal block has ' + row)
