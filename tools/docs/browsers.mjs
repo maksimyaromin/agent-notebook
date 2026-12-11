@@ -138,7 +138,7 @@ function measure([words, whole, advance]) {
   }
   // Code is drawn with the script letterforms and the face's ligatures, except in a heading, where it is the heading's
   // text.
-  for (const element of document.querySelectorAll('code:not(:is(h1, h2, h3, h4) code), kbd, .ec-line .code, .brand-full, .brand-short')) {
+  for (const element of document.querySelectorAll('code:not(:is(h1, h2, h3, h4) code), kbd, .ec-line .code, .brand-lockup')) {
     const style = getComputedStyle(element)
     if (style.fontFeatureSettings !== '"calt", "liga", "ss02"' || style.fontVariantLigatures === 'none') out.joined.push(element.tagName.toLowerCase() + ' "' + element.textContent.trim().slice(0, 30) + '"')
   }
@@ -622,8 +622,7 @@ function contrasts(set) {
     "the word in the brand's lockup": [colour('.brand .brand-word'), paper],
     "the cursor in the brand's lockup": [colour('.brand .brand-cursor'), paper],
     'the anchor of a heading': [colour('.sl-markdown-content .sl-anchor-link'), paper],
-    'the words in the search box': [colour('site-search button[data-open-modal]'), colour('site-search button[data-open-modal]', 'backgroundColor')],
-    'the theme select': [colour('starlight-theme-select label'), paper],
+    'a control of the header': [colour('header .theme-switch'), paper],
     "a label on a pager's card": [colour('.pagination-links .link-label'), colour('.pagination-links a', 'backgroundColor')],
     "a title on a pager's card": [colour('.pagination-links .link-title'), colour('.pagination-links a', 'backgroundColor')],
     'code in a code block': [colour('.expressive-code .ec-line .code'), surface],
@@ -631,7 +630,7 @@ function contrasts(set) {
     "a code block's name on its tab": [colour('.expressive-code .frame:not(.is-terminal) .title'), colour('.expressive-code .frame:not(.is-terminal) .title', 'backgroundColor')],
     "a terminal's title": [colour('.expressive-code .frame.is-terminal .header'), colour('.expressive-code .frame.is-terminal .header', 'backgroundColor')],
     'an entry of the menu': [colour('.sidebar-content a:not([aria-current])'), paper],
-    'the open page in the menu': [colour('.sidebar-content a[aria-current="page"]'), colour('.sidebar-content a[aria-current="page"]', 'backgroundColor')],
+    'the open page in the menu': [colour('.sidebar-content a[aria-current="page"]'), paper],
     "a section's name in the menu": [colour('.sidebar-content .top-level > li > details > summary .large'), paper],
     'the feedback a copy shows': feedback(),
   }
@@ -641,8 +640,8 @@ function contrasts(set) {
 }
 
 // The pairs whose two colours the palette's tokens set under a contrast of 4.5, by theme, with the ratio each has: the
-// light theme's inline code, brand word and cursor, heading anchor, search words, theme select and brand parentheses,
-// and the label on a pager's card. A change of one of these colours shows as a changed ratio.
+// light theme's inline code, brand word and cursor, heading anchor, the header's controls and brand parentheses, and
+// the label on a pager's card. A change of one of these colours shows as a changed ratio.
 const given = {
   light: {
     'inline code on the page': 3.22,
@@ -650,8 +649,7 @@ const given = {
     "the word in the brand's lockup": 3.22,
     "the cursor in the brand's lockup": 2.76,
     'the anchor of a heading': 2.76,
-    'the words in the search box': 3.21,
-    'the theme select': 3.94,
+    'a control of the header': 3.94,
     "a label on a pager's card": 4.49,
   },
 }
