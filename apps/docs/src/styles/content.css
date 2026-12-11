@@ -170,10 +170,25 @@ samp,
 /*
  * A word of inline code that fits a line stays whole, and a longer one breaks only at the `span.break` after its
  * separators, where a generated zero-width space stays out of a selection and a copy (see src/markdown/reading.js).
- * In a table that is not stacked, a longer word stays whole too, and the table widens its column to hold it.
+ * In a table that is not stacked, a longer word stays whole too, and its column holds it: a table laid out by its
+ * content widens the column, and a table of fixed columns (`aligned`) gets one at least that wide from the build.
  */
 .sl-markdown-content code .name {
   white-space: nowrap;
+}
+
+/*
+ * In running text, a name is an inline block no wider than the box that holds it, so a name longer than a narrow line
+ * (a nested list item on a phone) breaks inside rather than run out of its box. A name in a table cell stays out of
+ * this: a percentage width there would let the table squeeze the column below the name, and its column is sized to
+ * hold the name instead.
+ */
+.sl-markdown-content :is(p, li, dd, dt) code .name:not(:is(td, th) *) {
+  display: inline-block;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: break-word;
+  text-indent: 0;
 }
 
 .sl-markdown-content code .break::before {
@@ -433,7 +448,7 @@ samp,
 
 /*
  * A long line breaks at a space, and a word only between the parts src/code-kinds.js marks. A word or part of up to
- * 32 characters is a `span.unit`, an inline block no wider than its row, which goes to the next row whole when it
+ * 31 characters is a `span.unit`, an inline block no wider than its row, which goes to the next row whole when it
  * fits there and breaks inside only when it does not; a longer word flows as text between its units, and a run of
  * letters and digits wider than a row breaks where the row ends. The zero-width space of a `span.break` between two parts is
  * generated, so a selection and a copy leave it out.
@@ -878,6 +893,18 @@ header.header {
   font-style: italic;
   font-weight: 600;
   font-synthesis: none;
+}
+
+/*
+ * From 50rem the header is a grid whose first column is as wide as the sidebar, so the search box starts at the left
+ * edge of the text column, and the brand's box reaches across the gap to it. The box keeps its padding of 0.25rem,
+ * which holds the focus ring, and the lockup's query counts half a pixel a character more than the face sets, so a
+ * full lockup ends at least 0.25rem and 12 pixels before the search box, which keeps its edge.
+ */
+@media (min-width: 50rem) {
+  .header .title-wrapper {
+    margin-inline-end: calc(0.25rem - var(--sl-nav-gap));
+  }
 }
 
 .site-title.brand :is(.brand-full, .brand-short) {

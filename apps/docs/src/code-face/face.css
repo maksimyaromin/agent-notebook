@@ -1,13 +1,19 @@
 /*
  * The code face: every rule that names it, its fallbacks and every length counted in its characters, so that another
- * face takes its place by a change to this directory alone (with preload.js beside it).
+ * face takes its place by a change to this directory alone (with metrics.js beside it, which holds the same numbers for
+ * the build and the head).
  *
  * The face's webfont files are in public/woff2/, under the names the foundry's webfont tool gave them, and are served
  * from there as they are: nothing renames, hashes or bundles them. They are licensed for this site alone, under the
  * foundry's licence named in foundry.css, and the repository's own licence does not cover them. foundry.css holds the
- * foundry's rules and licence comment unchanged, and the head of every page carries it as written
+ * foundry's rules with its licence comment word for word, and the head of every page carries it as written
  * (src/components/Head.astro), since a stylesheet's minifier would drop the comment. The rules split the face by
- * Unicode range, so a page fetches only the ranges its text uses.
+ * Unicode range, so a page fetches only the ranges its text uses. They name the family `code face` rather than the
+ * face's own name, which would let a browser take a copy of the face installed on the reader's machine, another
+ * version, in place of these files once their load ends. They set `font-display: optional`, as the text face
+ * does: the files a page's first window uses are preloaded, a face that has not arrived within the browser's short
+ * block period is not swapped in, so no text stays hidden and no line moves, and that page reads in the fallback
+ * below while the next page has the face from the cache.
  *
  * Measured from the files: each character is 0.64 em wide, upright and italic; the ascent is 1.06 em, the descent
  * 0.32 em, and there is no line gap.
@@ -103,14 +109,16 @@
 }
 
 /*
- * The face and its sizes. Inline code is 0.875 em, 0.56 em a character, so a column of 320 pixels at a root of 16
- * pixels holds 35 characters of it in a paragraph and 40 in a table cell. A code block is 0.8125 rem, 0.52 rem a
- * character, so the text column's row holds about 70 characters. The script letterforms of the italic are the
- * feature `ss02`, which only the brand's lockup turns on.
+ * The face and its sizes. Inline code is the size of the text around it: there its x-height is 0.55 em against
+ * Inter's 0.5425 em, and its stem at weight 400 is Inter's 0.0875 em, so a name sits level with the words beside it. A
+ * character is then 0.64 em, so the narrowest column, 18 rem in a 320 pixel window, holds 28 characters of it in a
+ * paragraph and 32 in a table cell, and a name one character shorter is kept whole (metrics.js). A code block is 0.8125 rem, 0.52 rem a character: a row holds 34
+ * characters in a 320 pixel window, 42 in a 390 one and 74 in the full column, one more than at 0.875 rem in a face of
+ * 0.6 em. The script letterforms of the italic are the feature `ss02`, which only the brand's lockup turns on.
  */
 :root {
-  --font-mono: MonoLisa, 'code face fallback: Menlo', 'code face fallback: DejaVu Sans Mono', 'code face fallback: Liberation Mono', 'code face fallback: Courier New', monospace;
-  --code-size-inline: 0.875em;
+  --font-mono: 'code face', 'code face fallback: Menlo', 'code face fallback: DejaVu Sans Mono', 'code face fallback: Liberation Mono', 'code face fallback: Courier New', monospace;
+  --code-size-inline: 1em;
   --code-size-block: 0.8125rem;
   --code-script: 'ss02';
 }

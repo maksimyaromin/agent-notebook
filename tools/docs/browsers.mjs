@@ -169,7 +169,7 @@ function measure(words) {
         one.setStart(node, i)
         one.setEnd(node, i + 1)
         const box = one.getClientRects()[0]
-        if (box && box.width) chars.push({ c: node.data[i], top: box.top + box.height / 2, left: box.left, width: box.width })
+        if (box && box.width) chars.push({ c: node.data[i], top: box.top + box.height / 2, left: box.left, width: box.width, node })
         // A space at the end of a row can have no box; it still ends a word.
         else if (node.data[i].trim() === '' && chars.length) chars.push({ ...chars.at(-1), c: node.data[i], width: 0 })
       }
@@ -182,13 +182,16 @@ function measure(words) {
       chars[i].row = rows.length - 1
       rows.at(-1).push(chars[i])
     }
-    // The advance of one character of the code face, from the span of the line's longest row, since an engine can
-    // round the box of each character to whole pixels.
-    const spans = rows
-      .map((row) => row.filter((x) => x.width))
-      .map((row) => row.slice(0, row.findLastIndex((x) => x.c.trim() !== '') + 1))
-      .filter((row) => row.length > 1)
-    const span = spans.sort((a, b) => b.length - a.length)[0]
+    // The advance of one character of the code face, from the span of the longest run of one text node on one row,
+    // since an engine can round the box of each character to whole pixels, and a run across two units would count
+    // the half pixel a unit overlaps the next by.
+    const runs = []
+    for (const x of chars) {
+      const run = runs.at(-1)
+      if (x.width && run && run[0].node === x.node && run[0].row === x.row) run.push(x)
+      else if (x.width) runs.push([x])
+    }
+    const span = runs.filter((run) => run.length > 1).sort((a, b) => b.length - a.length)[0]
     const cell = span ? (span.at(-1).left - span[0].left) / (span.length - 1) : chars[0].width
     const text = (row) => row.map((x) => x.c).join('')
     const wordsOf = []
@@ -199,8 +202,9 @@ function measure(words) {
       wordsOf.push(chars.slice(i, j + 1))
       i = j
     }
-    // A word of up to `whole` characters is kept whole; a longer one flows from where its line puts it.
-    const whole = 32
+    // A word of up to `whole` characters is kept whole; a longer one flows from where its line puts it. The number is
+    // the one apps/docs/src/code-kinds.js keeps.
+    const whole = 31
     // The lengths of the parts kept whole: a word, or the parts of a longer one after a slash, a comma, a colon no digit
     // follows or an equals sign, and the parts of a longer part after a hyphen, a dot or an underscore between two
     // letters or digits.
@@ -261,13 +265,17 @@ function measure(words) {
 }
 
 // Every text of a page, read line box by line box, against what holds it and what stands beside it: a line that
-// leaves the content box of the nearest block holding it, a line an ancestor that clips sideways cuts, a line over a
-// line of another block, and a control or a positioned box over a line it does not hold. Text a reader cannot see
-// (hidden, transparent, or in a box clipped to nothing, such as a link kept for keyboards) is left out; the copy
-// button of a code block is measured where it stands, since it shows when the pointer is over the block.
+// leaves the content box of the nearest block holding it or of an inline block between them, a line an ancestor that
+// clips sideways cuts, a line over a line of another block, and a control or a positioned box over a line it does not
+// hold. Text a reader cannot see (hidden, transparent, or in a box clipped to nothing, such as a link kept for
+// keyboards) is left out; the copy button of a code block is measured where it stands, since it shows when the
+// pointer is over the block.
 function overlaps() {
   const out = { outside: [], cut: [], text: [], covered: [] }
-  const inFlow = (element) => !['inline', 'contents'].includes(getComputedStyle(element).display)
+  // A box of its own: anything but an inline box. A block-level box: one that is not inline-level either, so an
+  // inline block such as a name kept whole is measured against its own box and against the block that holds it.
+  const ownBox = (element) => !['inline', 'contents'].includes(getComputedStyle(element).display)
+  const blockLevel = (element) => !/^(inline|contents)/.test(getComputedStyle(element).display)
   const unseen = (element) => {
     for (let node = element; node && node !== document.body; node = node.parentElement) {
       const box = node.getBoundingClientRect()
@@ -287,19 +295,26 @@ function overlaps() {
     const parent = node.parentElement
     if (!parent || parent.closest('script, style, noscript, template, svg')) continue
     if (!parent.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true }) || unseen(parent)) continue
+    const boxes = []
     let block = parent
-    while (!inFlow(block)) block = block.parentElement
-    const style = getComputedStyle(block)
-    const box = block.getBoundingClientRect()
-    const left = box.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft)
-    const right = box.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight)
+    for (; !blockLevel(block); block = block.parentElement) if (ownBox(block)) boxes.push(block)
+    boxes.push(block)
     range.selectNodeContents(node)
     const rects = [...range.getClientRects()].filter((rect) => rect.width >= 0.5)
     let outside = 0
-    for (const rect of rects) {
-      outside = Math.max(outside, rect.right - right, left - rect.left)
-      lines.push({ left: rect.left, right: rect.right, top: rect.top + scrollY, bottom: rect.bottom + scrollY, block, node })
+    let holder = block
+    for (const element of boxes) {
+      const style = getComputedStyle(element)
+      const box = element.getBoundingClientRect()
+      // A negative text-indent hangs the first line left of the content box, as the rows of a code block do.
+      const left = box.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft) + Math.min(0, parseFloat(style.textIndent) || 0)
+      const right = box.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight)
+      for (const rect of rects) {
+        const by = Math.max(rect.right - right, left - rect.left)
+        if (by > outside) [outside, holder] = [by, element]
+      }
     }
+    for (const rect of rects) lines.push({ left: rect.left, right: rect.right, top: rect.top + scrollY, bottom: rect.bottom + scrollY, block, node })
     let cut = 0
     let clipper = null
     for (let ancestor = block.parentElement; ancestor && ancestor !== document.documentElement; ancestor = ancestor.parentElement) {
@@ -310,7 +325,7 @@ function overlaps() {
         if (by > cut) [cut, clipper] = [by, ancestor]
       }
     }
-    if (outside > 1) out.outside.push(quote(node) + ' leaves its ' + name(block) + ' by ' + Math.round(outside) + ' px')
+    if (outside > 1) out.outside.push(quote(node) + ' leaves its ' + name(holder) + ' by ' + Math.round(outside) + ' px')
     else if (cut > 1) out.cut.push(quote(node) + ' is cut by ' + name(clipper) + ' by ' + Math.round(cut) + ' px')
   }
   // Two lines overlap when they share more than a pixel across and more than two down; lines of one block, or of a
