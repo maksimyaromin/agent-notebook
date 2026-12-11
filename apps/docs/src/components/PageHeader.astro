@@ -10,7 +10,7 @@ const { title, lead } = Astro.props
 ---
 
 <header class="page-header">
-  <h1 id="_top" data-page-title set:html={title} />
-  {lead && <p class="page-lead" set:html={lead} />}
+  <h1 id="_top" data-page-title>{title}</h1>
+  {lead && <p class="page-lead">{lead}</p>}
   <slot />
 </header>
