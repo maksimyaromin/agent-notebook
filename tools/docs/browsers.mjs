@@ -99,7 +99,7 @@ function measure([words, whole, advance]) {
   const column = document.querySelector('.sl-markdown-content')
   const out = { row: null, sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth, offEdge: [], scrolling: 0, cut: [], midWord: [], clipped: [], joined: [], leftOfStart: [], columns: [], split: [], dashes: [], comma: [], early: [], colon: [] }
   const right = document.documentElement.clientWidth
-  for (const link of document.querySelectorAll('header a, header button, nav a, nav summary, aside a, .sidebar a, .right-sidebar a')) {
+  for (const link of document.querySelectorAll('.header-bar a, .header-bar button, nav a, nav summary, aside a, .sidebar a, .right-sidebar a')) {
     if (link.closest('main .sl-markdown-content') || !link.getClientRects().length || !link.checkVisibility({ visibilityProperty: true })) continue
     const range = document.createRange()
     range.selectNodeContents(link)
@@ -108,7 +108,7 @@ function measure([words, whole, advance]) {
     if (box.right > right + 1 || box.left < -1) out.cut.push(link.textContent.trim().replace(/\s+/g, ' ').slice(0, 60))
   }
   // A link or button of the header whose content is wider than its box, or whose box an ancestor clips.
-  for (const control of document.querySelectorAll('header a, header button')) {
+  for (const control of document.querySelectorAll('.header-bar a, .header-bar button')) {
     if (!control.getClientRects().length || !control.checkVisibility({ visibilityProperty: true })) continue
     // The content a reader sees: text and drawings, without a name kept for screen readers alone.
     let left = Infinity
@@ -592,6 +592,18 @@ function contrasts(set) {
     const [r, g, b] = probe.getImageData(0, 0, 1, 1).data
     return 'rgb(' + r + ' ' + g + ' ' + b + ')'
   }
+  // The colour behind an element: the first opaque background of the element or an ancestor, with every tint between
+  // them laid over it, so a fill of the element's own is measured too.
+  const behind = (selector) => {
+    const element = document.querySelector(selector)
+    const tints = []
+    for (let node = element; node; node = node.parentElement) {
+      const fill = getComputedStyle(node).backgroundColor
+      if (rgb(fill)) return tints.reduceRight((ground, tint) => over(tint, ground), fill)
+      if (CSS.supports('color', fill) && !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(fill)) tints.push(fill)
+    }
+    return null
+  }
   const diff = {
     'an added line of a diff': [colour('.expressive-code .ec-line.is-added .code'), over(colour('.expressive-code .ec-line.is-added', 'backgroundColor'), surface)],
     'a removed line of a diff': [colour('.expressive-code .ec-line.is-removed .code'), over(colour('.expressive-code .ec-line.is-removed', 'backgroundColor'), surface)],
@@ -622,7 +634,10 @@ function contrasts(set) {
     "the word in the brand's lockup": [colour('.brand .brand-word'), paper],
     "the cursor in the brand's lockup": [colour('.brand .brand-cursor'), paper],
     'the anchor of a heading': [colour('.sl-markdown-content .sl-anchor-link'), paper],
-    'a control of the header': [colour('header .theme-switch'), paper],
+    "the header's search button": [colour('.header-bar site-search button[data-open-modal]'), behind('.header-bar site-search button[data-open-modal]')],
+    "the header's link to the repository": [colour('.header-bar .header-preferences a'), behind('.header-bar .header-preferences a')],
+    "the header's theme switch": [colour('.header-bar .theme-switch'), behind('.header-bar .theme-switch')],
+    "the header's menu button": [colour('.header-bar .sl-menu-button'), behind('.header-bar .sl-menu-button')],
     "a label on a pager's card": [colour('.pagination-links .link-label'), colour('.pagination-links a', 'backgroundColor')],
     "a title on a pager's card": [colour('.pagination-links .link-title'), colour('.pagination-links a', 'backgroundColor')],
     'code in a code block': [colour('.expressive-code .ec-line .code'), surface],
@@ -630,7 +645,7 @@ function contrasts(set) {
     "a code block's name on its tab": [colour('.expressive-code .frame:not(.is-terminal) .title'), colour('.expressive-code .frame:not(.is-terminal) .title', 'backgroundColor')],
     "a terminal's title": [colour('.expressive-code .frame.is-terminal .header'), colour('.expressive-code .frame.is-terminal .header', 'backgroundColor')],
     'an entry of the menu': [colour('.sidebar-content a:not([aria-current])'), paper],
-    'the open page in the menu': [colour('.sidebar-content a[aria-current="page"]'), paper],
+    'the open page in the menu': [colour('.sidebar-content a[aria-current="page"]'), behind('.sidebar-content a[aria-current="page"]')],
     "a section's name in the menu": [colour('.sidebar-content .top-level > li > details > summary .large'), paper],
     'the feedback a copy shows': feedback(),
   }
@@ -649,7 +664,10 @@ const given = {
     "the word in the brand's lockup": 3.22,
     "the cursor in the brand's lockup": 2.76,
     'the anchor of a heading': 2.76,
-    'a control of the header': 3.94,
+    "the header's search button": 3.94,
+    "the header's link to the repository": 3.94,
+    "the header's theme switch": 3.94,
+    "the header's menu button": 3.94,
     "a label on a pager's card": 4.49,
   },
 }

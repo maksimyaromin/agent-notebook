@@ -8,7 +8,8 @@
 // outline's marked entry and of the phone bar's text, the transitions and animations running, the page's scroll, and
 // which of the header, the menu, the outline and the title are parsed. Every case waits for a page to settle before it
 // acts again: loaded, its faces in, nothing running, and two rendering updates past. It fails when, at 1440 by 900
-// pixels or on a 390 by 844 touch screen:
+// pixels, at 1212 by 900 (a move to another page, to a section of another page, Back and Forward, and a scrolled
+// menu) or on a 390 by 844 touch screen:
 //
 // - R1: a new page shows, in any frame before the one it settles in, another state than that frame's, or a frame in
 //   which the header, the menu, the outline or the title is not parsed yet;
@@ -416,7 +417,15 @@ const cases = {
 }
 const phone = new Set(['phone menu', 'phone menu, current link', 'phone menu on a deep page'])
 const staying = new Set(['current link', 'current link from a section', 'section of this page', 'phone menu, current link', 'phone menu on a deep page'])
-const variants = { 'another page': [{}, { colorScheme: 'light', label: 'light theme' }, { reducedMotion: 'reduce', label: 'reduced motion' }] }
+// 1212 pixels is a window in which the menu stands in its margin, the outline opens from its bar and the column stands
+// right of the window's centre.
+const middle = { viewport: { width: 1212, height: 900 }, label: '1212 pixels' }
+const variants = {
+  'another page': [{}, { colorScheme: 'light', label: 'light theme' }, { reducedMotion: 'reduce', label: 'reduced motion' }, middle],
+  'section of another page': [{}, middle],
+  'back and forward': [{}, middle],
+  'scrolled menu': [{}, middle],
+}
 
 // Splits a case's events into the documents it loaded, each with its frames.
 const documentsOf = (events) => {
@@ -432,7 +441,7 @@ const STATE = ['theme', 'scrolled', 'marked', 'menuCurrent', 'menuOpen', 'menuSc
 async function run(browser, name, options, round) {
   const where = name + (options.label ? ' (' + options.label + ')' : '') + ', run ' + round
   const fail = (rule, message) => failures.push(where + ': ' + rule + ': ' + message)
-  const context = await browser.newContext({ colorScheme: options.colorScheme ?? 'dark', reducedMotion: options.reducedMotion ?? 'no-preference', ...(phone.has(name) ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : desktop) })
+  const context = await browser.newContext({ colorScheme: options.colorScheme ?? 'dark', reducedMotion: options.reducedMotion ?? 'no-preference', ...(phone.has(name) ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : options.viewport ? { viewport: options.viewport } : desktop) })
   const events = []
   await context.exposeBinding('__navigation', (_source, event) => events.push(event))
   await context.addInitScript(recorder)
