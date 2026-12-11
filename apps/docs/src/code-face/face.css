@@ -16,29 +16,6 @@
 }
 
 /*
- * The brand's lockup (src/components/SiteTitle.astro): 24 characters for the full lockup and 13 for the short one, at
- * the face's advance less the lockup's tracking of 0.025 em, and half a pixel more, since an engine can round an
- * advance to whole pixels, beside the mark of 2rem and its gap of 0.5rem. Counted in em, not `ch`, so the answer does
- * not depend on which face has loaded. The selectors name the link's two classes to outrank content.css, which hides
- * both lockups. The 0.615 em here is `advance` in metrics.js less the tracking.
- */
-@container brand (min-width: calc(13 * (0.615em + 0.5px) + 2.5rem)) {
-  .site-title.brand .brand-short {
-    display: inline;
-  }
-}
-
-@container brand (min-width: calc(24 * (0.615em + 0.5px) + 2.5rem)) {
-  .site-title.brand .brand-short {
-    display: none;
-  }
-
-  .site-title.brand .brand-full {
-    display: inline;
-  }
-}
-
-/*
  * Every token of a code block is drawn with the script letterforms and the ligatures, so a token the themes set in
  * italic is drawn in the italic's script.
  */

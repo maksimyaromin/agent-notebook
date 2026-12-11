@@ -1,0 +1,17 @@
+---
+// The page's text, and the outline beside it: in the right margin where the window holds it, and otherwise in a bar
+// under the header (src/components/PageSidebar.astro, frame.css).
+---
+
+<div class="columns">
+  {
+    Astro.locals.starlightRoute.toc && (
+      <aside class="right-sidebar-container print:hidden">
+        <div class="right-sidebar">
+          <slot name="right-sidebar" />
+        </div>
+      </aside>
+    )
+  }
+  <div class="main-pane"><slot /></div>
+</div>

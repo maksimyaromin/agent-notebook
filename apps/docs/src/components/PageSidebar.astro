@@ -1,7 +1,7 @@
 ---
 // Starlight's page sidebar, with the outline of a long page in a region of its own that scrolls, takes focus and is
 // named, so a reader without a pointer reaches its last entries. The region is hidden below the width that shows
-// the outline as a rail, so it adds no stop for the keyboard on a phone.
+// the outline in the margin, so it adds no stop for the keyboard where the outline is a bar (frame.css).
 import MobileTableOfContents from './MobileTableOfContents.astro'
 import TableOfContents from './TableOfContents.astro'
 ---
@@ -9,10 +9,10 @@ import TableOfContents from './TableOfContents.astro'
 {
   Astro.locals.starlightRoute.toc && (
     <>
-      <div class="lg:sl-hidden">
+      <div class="outline-bar">
         <MobileTableOfContents />
       </div>
-      <div class="outline-rail sl-hidden lg:sl-block" tabindex="0" role="region" aria-label={Astro.locals.t('tableOfContents.onThisPage')}>
+      <div class="outline-rail" tabindex="0" role="region" aria-label={Astro.locals.t('tableOfContents.onThisPage')}>
         <div class="outline-panel">
           <TableOfContents />
         </div>

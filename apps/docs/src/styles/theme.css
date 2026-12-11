@@ -134,21 +134,11 @@
   --sl-line-height: 1.5;
   --sl-line-height-headings: 1.25;
 
-  /*
-   * The frame. The text column holds about 80 characters of prose; a longer line of code wraps inside it. Every block
-   * of a page takes the column's full width.
-   */
-  --sl-content-width: 39rem;
-  --sl-sidebar-width: 17.5rem;
-  /* The header's bar, 5rem at every width; the sticky offsets, the outline's rail and the phone's bars read it. */
+  /* The header's bar, 5rem at every width; the frame's offsets and the phone's bars read it (frame.css). */
   --sl-nav-height: 5rem;
   --sl-content-gap-y: 1.25rem;
 
-  /* The composition is never wider than this; a wider window centres it. */
-  --frame-width: 90rem;
-
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --gutter: max(0px, (100vw - var(--frame-width)) / 2);
 
   color-scheme: dark;
 }
@@ -178,30 +168,4 @@
 :focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 3px;
-}
-
-/*
- * The frame: the header's bar runs across the window and its contents stand on the composition's edges. Starlight
- * places the sidebar, the main column and the header's search box from --sl-content-inline-start; outside the
- * header it adds the gutter, and the header, already inset by the gutter, keeps the sidebar's width alone.
- */
-header.header {
-  --sl-content-inline-start: var(--sl-sidebar-width);
-  padding-inline: calc(var(--gutter) + var(--sl-nav-pad-x));
-}
-
-@media (min-width: 50rem) {
-  /* Starlight sets this on [data-has-sidebar] in a scoped style of two attributes; the element name outranks it. */
-  html:root[data-has-sidebar] {
-    --sl-content-inline-start: calc(var(--gutter) + var(--sl-sidebar-width));
-  }
-
-  .sidebar-pane {
-    inset-inline-start: var(--gutter);
-    border-inline-end: 1px solid var(--sl-color-hairline);
-  }
-
-  .main-frame {
-    padding-inline-end: var(--gutter);
-  }
 }

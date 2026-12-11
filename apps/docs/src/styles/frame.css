@@ -1,0 +1,658 @@
+/*
+ * The frame of a page, as a single column of prose draws it: one column of 40.879rem in the middle of the window, which the
+ * header's bar and the text share, with 1rem of padding inside it below 48rem, the bar's 2rem from 48rem and the
+ * text's none. The header's rule and its shadow are as wide as the bar. The menu and the outline stand in the margins
+ * beside the column, 15rem wide and 2.5rem from it, in a window that holds both with 1.5rem to spare at its edges:
+ * the column and twice 19rem make 78.879rem, which the queries take as 78.875rem, 1262 pixels. Below that the outline
+ * opens from a bar under the header, as wide as the header's bar, and the menu keeps its margin while the window holds
+ * the menu, its gap and the column with 1.5rem at each edge: 61.379rem, taken as 61.375rem, 982 pixels. Below that the
+ * menu opens from the header's button. The widths are
+ * written out in each query and in src/components/PageFrame.astro, since a media query cannot read a custom property.
+ */
+
+:root {
+  /* 68ch of the text face, as a column of prose measures it. */
+  --column: 40.879rem;
+  --sl-main-pad: 0;
+  /* How far the column and the header's bar stand right of the window's centre: none but where the menu shares the window with them. */
+  --shift: 0rem;
+  /* The outline's bar is 3rem high wherever it shows; a page without an outline has none (Starlight's page). */
+  --sl-mobile-toc-height: 3rem;
+  scroll-padding-top: calc(1.5rem + var(--sl-nav-height) + var(--sl-mobile-toc-height));
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+/* The header: fixed at the top of the window, transparent beside its bar, so the page shows there as it scrolls. */
+header.header {
+  position: fixed;
+  z-index: var(--sl-z-index-navbar);
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: var(--sl-nav-height);
+  pointer-events: none;
+}
+
+.header-bar {
+  position: relative;
+  left: var(--shift);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: var(--column);
+  height: 100%;
+  margin-inline: auto;
+  padding-inline: 1rem;
+  border-bottom: 1px solid var(--overlay-0);
+  background-color: var(--paper);
+  pointer-events: auto;
+}
+
+/*
+ * Once the page has scrolled (src/components/Head.astro), the bar casts its shadow on it, with no transition: a page
+ * that arrives scrolled has the shadow in its first frame.
+ */
+:root.scrolled .header-bar {
+  box-shadow: var(--shadow-header);
+}
+
+.header-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+}
+
+.header .title-wrapper {
+  min-width: 0;
+}
+
+.header-controls,
+.header-preferences {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 1rem;
+}
+
+.header-preferences {
+  display: none;
+}
+
+/*
+ * A control of the header is a button of 2rem with one icon of 1.25rem, in overlay-2, which turns to the text colour
+ * under the pointer or with focus. The search's label and shortcut are not shown; the button names itself, and
+ * Starlight opens the search with the shortcut as well.
+ */
+:is(.header-controls site-search button[data-open-modal], .header-preferences a, .mobile-preferences a, .theme-switch) {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  min-width: 0;
+  max-width: none;
+  height: 2rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0.375rem;
+  background: none;
+  box-shadow: none;
+  color: var(--overlay-2);
+  cursor: pointer;
+  transition: color 200ms var(--ease-out);
+}
+
+:is(.header-controls site-search button[data-open-modal], .header-preferences a, .mobile-preferences a, .theme-switch):is(:hover, :focus-visible) {
+  color: var(--text);
+}
+
+:is(.header-controls site-search button[data-open-modal], .header-preferences a, .mobile-preferences a, .theme-switch) svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  font-size: 1.25rem;
+}
+
+.header-controls site-search button[data-open-modal] > :is(span, kbd) {
+  display: none !important;
+}
+
+/* The theme's switch shows the theme it turns to and is named by it. */
+:root[data-theme='dark'] .theme-switch .to-dark,
+:root[data-theme='light'] .theme-switch .to-light {
+  display: none;
+}
+
+/* The menu's button: its icon and its name in the code face's script at 0.875rem, in overlay-2 as the others. */
+.sl-menu-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.375rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--overlay-2);
+  font-family: var(--__sl-font-mono);
+  font-size: 0.875rem;
+  font-style: italic;
+  font-feature-settings: var(--code-script);
+  line-height: 1.25rem;
+  cursor: pointer;
+  transition: color 200ms var(--ease-out);
+}
+
+.sl-menu-button:is(:hover, :focus-visible),
+:root:has(#starlight__sidebar:popover-open) .sl-menu-button {
+  color: var(--text);
+}
+
+:root:has(#starlight__sidebar:popover-open) .sl-menu-button .open-menu,
+:root:not(:has(#starlight__sidebar:popover-open)) .sl-menu-button .close-menu {
+  display: none;
+}
+
+/* The page's text: the column, with 2.5rem above the page's header and below the page, 3rem from 48rem. */
+.main-frame {
+  padding-top: calc(var(--sl-nav-height) + var(--sl-mobile-toc-height));
+}
+
+.main-pane .content-panel {
+  padding: 0;
+  border: 0;
+}
+
+.main-pane .sl-container {
+  position: relative;
+  left: var(--shift);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--column);
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+
+.main-pane main > .content-panel:first-of-type {
+  padding-top: 2.5rem;
+}
+
+.main-pane main > .content-panel:last-of-type {
+  padding-bottom: 2.5rem;
+}
+
+/*
+ * A page's header (src/components/PageHeader.astro), 1rem between its parts and 2.5rem above the text: the title at
+ * 2.25rem, bold, drawn in by 0.025em and balanced across its lines, its top level with the first line of the menu and
+ * of the outline, and on the front page the lead at 1.125rem on a line of 1.625 in subtext-0.
+ */
+.page-header {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-bottom: 2.5rem;
+}
+
+.page-header > * {
+  margin: 0;
+}
+
+.page-header h1 {
+  color: var(--text);
+  font-size: 2.25rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.page-lead {
+  color: var(--subtext-0);
+  font-size: 1.125rem;
+  line-height: 1.625;
+  text-wrap: pretty;
+}
+
+.page-header .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+/*
+ * The menu: no ground and no rules. A section's name is a label in the code face's script, 0.75rem in capitals in
+ * overlay-0; a group inside it is 0.875rem, medium, in subtext-1; a page 0.875rem on a line of 1.25rem in subtext-0,
+ * the text colour under the pointer, and the open page in blue. Pages are 0.5rem apart, as a list's items in the
+ * text; a name is 0.75rem above its pages, and sections 1.5rem apart.
+ */
+.sidebar-pane {
+  box-sizing: border-box;
+  position: fixed;
+  z-index: var(--sl-z-index-menu);
+  inset-block: var(--sl-nav-height) 0;
+  inset-inline: 0;
+  width: 100%;
+  max-width: none;
+  height: auto;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background-color: var(--paper);
+  color: inherit;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.sidebar-content {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  max-width: var(--column);
+  margin-inline: auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+.sidebar-content ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sidebar-content .top-level {
+  gap: 1.5rem;
+}
+
+.sidebar-content li,
+.sidebar-content .top-level > li + li {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.sidebar-content details > ul {
+  margin-top: 0.75rem;
+}
+
+.sidebar-content ul ul ul {
+  padding-inline-start: 0.75rem;
+}
+
+/* A name and its chevron run as one line of text, so the chevron follows the name's last word when the name wraps. */
+.sidebar-content summary {
+  display: block;
+  padding: 0;
+  line-height: 1rem;
+  text-wrap: balance;
+}
+
+.sidebar-content summary .group-label {
+  display: inline;
+}
+
+.sidebar-content summary .large {
+  color: var(--overlay-0);
+  font-family: var(--__sl-font-mono);
+  font-size: 0.75rem;
+  font-style: italic;
+  font-feature-settings: var(--code-script);
+  font-weight: 400;
+  letter-spacing: 0.05em;
+  line-height: 1rem;
+  text-transform: uppercase;
+}
+
+.sidebar-content ul ul summary {
+  line-height: 1.25rem;
+}
+
+.sidebar-content ul ul summary .large {
+  color: var(--subtext-1);
+  font-family: var(--__sl-font);
+  font-size: 0.875rem;
+  font-style: normal;
+  font-feature-settings: normal;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.25rem;
+  text-transform: none;
+}
+
+.sidebar-content summary:hover .large {
+  color: var(--text);
+}
+
+.sidebar-content summary .caret {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  margin-inline-start: 0.25rem;
+  color: var(--overlay-0);
+  vertical-align: -0.1875rem;
+}
+
+.sidebar-content a {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--subtext-0);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.25rem;
+  text-decoration: none;
+  overflow-wrap: break-word;
+}
+
+.sidebar-content a:is(:hover, :focus-visible) {
+  color: var(--text);
+  transition: color 150ms var(--ease-out);
+}
+
+.sidebar-content a[aria-current='page'],
+.sidebar-content a[aria-current='page']:is(:hover, :focus) {
+  background: none;
+  color: var(--blue);
+  font-weight: 500;
+}
+
+/*
+ * The outline: "On this page" as the menu's labels, its entries as the menu's pages, and the section in view in the
+ * text colour. The colour eases only under the pointer or focus: the mark is set by a script as the page arrives and
+ * as it scrolls, and a transition would draw it in the colour of an unmarked entry first.
+ */
+starlight-toc h2 {
+  margin: 0 0 0.75rem;
+  color: var(--overlay-0);
+  font-family: var(--__sl-font-mono);
+  font-size: 0.75rem;
+  font-style: italic;
+  font-feature-settings: var(--code-script);
+  font-weight: 400;
+  letter-spacing: 0.05em;
+  line-height: 1rem;
+  text-transform: uppercase;
+}
+
+starlight-toc ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+starlight-toc ul ul {
+  margin-top: 0.5rem;
+  padding-inline-start: 0.75rem;
+}
+
+starlight-toc a {
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--subtext-0);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  text-decoration: none;
+  overflow-wrap: break-word;
+}
+
+starlight-toc a:is(:hover, :focus-visible) {
+  color: var(--text);
+  transition: color 150ms var(--ease-out);
+}
+
+starlight-toc a[aria-current='true'] {
+  color: var(--text);
+}
+
+/*
+ * The outline's bar under the header: as wide as the header's bar and under it, its toggle "On this page" as the
+ * outline's label beside the section in view, and a rule in the overlay colour under it as under the header. Its list
+ * opens under it in the outline's type, with the header's shadow.
+ */
+mobile-starlight-toc nav {
+  box-sizing: border-box;
+  inset-inline: max(0px, 50% - var(--column) / 2 + var(--shift)) max(0px, 50% - var(--column) / 2 - var(--shift));
+  border: 0;
+  background-color: var(--paper);
+}
+
+mobile-starlight-toc summary {
+  gap: 0.75rem;
+  padding: 0 1rem;
+  border-bottom: 1px solid var(--overlay-0);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+mobile-starlight-toc .toggle,
+mobile-starlight-toc details[open] .toggle,
+mobile-starlight-toc details .toggle:hover {
+  gap: 0.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--overlay-0);
+  font-family: var(--__sl-font-mono);
+  font-size: 0.75rem;
+  font-style: italic;
+  font-feature-settings: var(--code-script);
+  letter-spacing: 0.05em;
+  line-height: 1rem;
+  text-transform: uppercase;
+}
+
+mobile-starlight-toc details[open] .toggle,
+mobile-starlight-toc details .toggle:hover {
+  color: var(--text);
+}
+
+mobile-starlight-toc .display-current {
+  color: var(--subtext-0);
+}
+
+mobile-starlight-toc .dropdown {
+  margin: 0;
+  padding: 1rem 1rem 1.5rem;
+  border: 0;
+  border-bottom: 1px solid var(--overlay-0);
+  background-color: var(--paper);
+  box-shadow: var(--shadow-header);
+}
+
+mobile-starlight-toc ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+}
+
+mobile-starlight-toc ul ul {
+  margin-top: 0.5rem;
+  padding-inline-start: 0.75rem;
+}
+
+mobile-starlight-toc .isMobile a,
+mobile-starlight-toc .isMobile a[aria-current='true'] {
+  display: block;
+  padding: 0;
+  border: 0;
+  color: var(--subtext-0);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+mobile-starlight-toc .isMobile a[aria-current='true'],
+mobile-starlight-toc .isMobile a:hover {
+  color: var(--text);
+}
+
+mobile-starlight-toc .isMobile a[aria-current='true']::after {
+  content: none;
+}
+
+/* The menu's own controls on a phone: the repository and the theme, 1.5rem apart, after the menu. */
+.mobile-preferences,
+.mobile-preferences .social-icons {
+  justify-content: flex-start;
+  gap: 1.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* The search's window stands on the column's edges. */
+@media (min-width: 50rem) {
+  site-search dialog {
+    width: var(--column);
+    max-width: calc(100% - 2rem);
+    translate: var(--shift) 0;
+  }
+}
+
+/* The link to the page's source (src/components/EditLink.astro). */
+.edit-link {
+  color: var(--overlay-0);
+  font-family: var(--__sl-font-mono);
+  font-size: 0.75rem;
+  font-style: italic;
+  font-feature-settings: var(--code-script);
+  line-height: 1rem;
+  text-decoration: none;
+}
+
+.edit-link:is(:hover, :focus-visible) {
+  color: var(--text);
+  transition: color 150ms var(--ease-out);
+}
+
+.outline-rail {
+  display: none;
+}
+
+/*
+ * In a window narrower than 22.5rem the menu's button shows its icon alone, so the lockup and the controls fit the bar;
+ * its label still names it.
+ */
+@media (max-width: 22.49rem) {
+  .sl-menu-button .menu-word {
+    display: none;
+  }
+}
+
+@media (min-width: 40rem) {
+  .header-controls,
+  .header-preferences {
+    gap: 1.5rem;
+  }
+}
+
+@media (min-width: 48rem) {
+  .header-bar {
+    padding-inline: 2rem;
+  }
+
+  .main-pane .sl-container {
+    padding-inline: 0;
+  }
+
+  .main-pane main > .content-panel:first-of-type {
+    padding-top: 3rem;
+  }
+
+  .main-pane main > .content-panel:last-of-type {
+    padding-bottom: 3rem;
+  }
+
+  .sidebar-content {
+    padding-inline: 2rem;
+  }
+
+  mobile-starlight-toc summary {
+    padding-inline: 2rem;
+  }
+
+  mobile-starlight-toc .dropdown {
+    padding-inline: 2rem;
+  }
+}
+
+@media (min-width: 50rem) {
+  .header-preferences {
+    display: flex;
+  }
+}
+
+/*
+ * From 61.375rem, 982 pixels, the menu stands beside the column: the menu, its gap and the column are centred together,
+ * so the column and the header's bar stand half the menu and its gap right of the window's centre, and the outline
+ * stays in its bar. From 78.875rem the outline has the right margin and the column is centred.
+ */
+@media (min-width: 61.375rem) {
+  .sl-menu-button {
+    display: none;
+  }
+
+  /* The menu starts under the outline's bar where there is one, so its first label stands on the title's top line. */
+  .sidebar-pane {
+    display: block;
+    inset-block: calc(var(--sl-nav-height) + var(--sl-mobile-toc-height)) 0;
+    inset-inline: calc(50% - var(--column) / 2 + var(--shift) - 2.5rem - 15rem) auto;
+    width: 15rem;
+    background: none;
+    scrollbar-width: none;
+    scrollbar-gutter: auto;
+  }
+
+  .sidebar-content {
+    max-width: none;
+    padding: 3rem 0;
+  }
+}
+
+@media (min-width: 61.375rem) and (max-width: 78.874rem) {
+  :root {
+    --shift: 8.75rem;
+  }
+}
+
+@media (min-width: 78.875rem) {
+  :root {
+    --sl-mobile-toc-height: 0rem;
+  }
+
+  .outline-bar {
+    display: none;
+  }
+
+  .right-sidebar {
+    position: fixed;
+    inset-block: var(--sl-nav-height) 0;
+    inset-inline-start: calc(50% + var(--column) / 2 + 2.5rem);
+    width: 15rem;
+  }
+
+  .outline-rail {
+    display: block;
+    max-height: 100%;
+    padding: 3rem 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+}

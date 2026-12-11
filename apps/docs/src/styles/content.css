@@ -449,100 +449,6 @@ kbd {
 }
 
 /*
- * The menu: each level is lighter than the one above it. A section's name, which opens a section, is semibold in the
- * text colour beside its chevron; a group inside it is medium in subtext-1; its pages are regular in subtext-0, and
- * turn to the text colour under the pointer. The open page is the current item of a list of pages: the paper colour
- * on a fill of the text colour, with a radius of 6 pixels.
- */
-.sidebar-content .top-level > li + li {
-  margin-top: 0.75rem;
-}
-
-/* A section's name is set at 1rem on a line of 1.5rem, and a group and a page at 0.875rem on a line of 1.25rem. */
-.sidebar-content summary {
-  line-height: 1.5rem;
-}
-
-.sidebar-content :is(a, ul ul summary) {
-  line-height: 1.25rem;
-}
-
-.sidebar-content summary .large {
-  color: var(--sl-color-white);
-  font-weight: 600;
-}
-
-/* A group inside a section is as large as the pages under it, and medium where they are regular. */
-.sidebar-content ul ul summary .large {
-  color: var(--subtext-1);
-  font-size: inherit;
-  font-weight: 500;
-}
-
-@media (min-width: 50rem) {
-  .sidebar-content ul ul summary .large {
-    font-size: var(--sl-text-sm);
-  }
-}
-
-.sidebar-content a {
-  color: var(--subtext-0);
-  border-radius: 6px;
-  transition: color 150ms var(--ease-out), background-color 150ms var(--ease-out);
-}
-
-.sidebar-content a:hover {
-  color: var(--text);
-}
-
-.sidebar-content a[aria-current='page'],
-.sidebar-content a[aria-current='page']:hover {
-  color: var(--paper);
-  background-color: var(--text);
-  font-weight: 400;
-}
-
-.sidebar-content summary:hover .large {
-  color: var(--text);
-}
-
-/*
- * The outline of the open page: entries in subtext-0 that turn to the text colour under the pointer, and the current
- * section in the text colour on a rule of it. The colour eases only under the pointer or focus: the mark is set by a
- * script as the page arrives and as it scrolls, and a transition would draw it in the colour of an unmarked entry first.
- */
-starlight-toc nav > ul {
-  border-inline-start: 1px solid var(--sl-color-hairline);
-}
-
-starlight-toc a {
-  margin-inline-start: -1px;
-  border-inline-start: 2px solid transparent;
-}
-
-starlight-toc a:is(:hover, :focus-visible) {
-  transition: color 150ms var(--ease-out);
-}
-
-starlight-toc a[aria-current='true'] {
-  border-inline-start-color: var(--text);
-  color: var(--text);
-}
-
-/*
- * The title of a page and its text are one column, with no rule between them running past its edges, and the title
- * sits closer to its first paragraph than a heading to the section before it.
- */
-.content-panel + .content-panel {
-  border-top: 0;
-  padding-top: 0;
-}
-
-.content-panel:has(> .sl-container > h1) {
-  padding-bottom: 1.25rem;
-}
-
-/*
  * The pager at the foot of a page: two cards of one height, the previous page at the left, the next at the right,
  * each with its direction as a label over the page's title. In a window narrower than 40rem, a phone's, the two
  * stack, each as wide as the column, so a title needs at most two lines and breaks only between words.
@@ -616,87 +522,9 @@ starlight-toc a[aria-current='true'] {
   }
 }
 
-/* The outline's toggle on a phone is set at 0.75rem on a line of 1rem. */
-mobile-starlight-toc summary {
-  line-height: 1rem;
-}
-
 /* An entry of the outline on a phone breaks inside a long name rather than widen the page. */
 mobile-starlight-toc a {
   overflow-wrap: anywhere;
-}
-
-/* The outline of a long page scrolls in its own named region (src/components/PageSidebar.astro). */
-@media (min-width: 72rem) {
-  .right-sidebar {
-    overflow: visible;
-  }
-
-  /* The rail is as wide as the menu, inside its column, so a long entry wraps instead of running past the window. */
-  .outline-rail {
-    max-width: var(--sl-sidebar-width);
-    max-height: calc(100vh - var(--sl-nav-height));
-    overflow-y: auto;
-    scrollbar-width: thin;
-  }
-
-  .outline-panel {
-    padding: 1rem var(--sl-sidebar-pad-x);
-  }
-
-  /* "On this page" names a region: the label of the text face, small, semibold, in overlay-0. */
-  .outline-panel h2 {
-    margin-bottom: 0.5rem;
-    color: var(--overlay-0);
-    font-size: 0.875rem;
-    font-weight: 600;
-    line-height: 1.25rem;
-  }
-
-  .outline-panel a {
-    display: block;
-    color: var(--subtext-0);
-    font-size: 0.875rem;
-    line-height: 1.25rem;
-    text-decoration: none;
-    overflow-wrap: break-word;
-  }
-
-  .outline-panel a:hover {
-    color: var(--text);
-  }
-}
-
-/* The front page's opening, set in the column like any page. */
-.hero {
-  grid-template-columns: minmax(0, 1fr);
-  padding-block: 1rem 0.5rem;
-}
-
-.hero .stack {
-  gap: 1.5rem;
-  text-align: start;
-}
-
-.hero .copy {
-  align-items: flex-start;
-}
-
-.hero .copy > * {
-  max-width: none;
-}
-
-.hero h1 {
-  font-size: 2.25rem;
-  font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: -0.025em;
-}
-
-.hero .tagline {
-  font-size: 1.125rem;
-  line-height: 1.625;
-  color: var(--subtext-0);
 }
 
 .hero .actions {
@@ -754,31 +582,13 @@ mobile-starlight-toc a {
 }
 
 /*
- * The header: a rule in the overlay colour under it, and the project's brand (src/components/SiteTitle.astro): its
- * mark of three chevrons over a rule, and its lockup set as text in the code face's semibold italic with its script
- * letterforms: the owner in blue, the parentheses in overlay-2, the project's word in peach and the cursor in
- * rosewater. The lockup reads `supolka(agent-notebook)` where the space beside search and the menu holds it,
- * `supolka(anb)` where only that fits, and the mark stands alone in less (src/code-face/face.css).
- */
-header.header {
-  border-bottom: 1px solid var(--overlay-0);
-}
-
-/*
- * Once the page has scrolled (src/components/Head.astro), the header casts its shadow on it, with no transition: a page
- * that arrives scrolled has the shadow in its first frame.
- */
-:root.scrolled header.header {
-  box-shadow: var(--shadow-header);
-}
-
-/*
- * The lockup is the code face's semibold italic at 1.5rem on a line of 2rem, drawn in by 0.025em. A fallback face is
- * not emboldened by the browser, which in some engines widens every character.
+ * The brand: the lockup `supolka(anb)` in the code face's semibold italic at 1.5rem on a line of 2rem, drawn in by
+ * 0.025em, with its script letterforms: the owner in blue, the parentheses in overlay-2, the project's word in peach
+ * and the cursor in rosewater. A fallback face is not emboldened by the browser, which in some engines widens every
+ * character.
  */
 .header .title-wrapper {
-  container: brand / inline-size;
-  flex: 1 1 auto;
+  flex: none;
   font-family: var(--__sl-font-mono);
   font-size: 1.5rem;
   font-style: italic;
@@ -788,48 +598,15 @@ header.header {
   font-synthesis: none;
 }
 
-/*
- * From 50rem the header is a grid whose first column is as wide as the sidebar, so the search box starts at the left
- * edge of the text column, and the brand's box reaches across the gap to it. The box keeps its padding of 0.25rem,
- * which holds the focus ring, and the lockup's query counts half a pixel a character more than the face sets, so a
- * full lockup ends at least 0.25rem and 12 pixels before the search box, which keeps its edge.
- */
-@media (min-width: 50rem) {
-  .header .title-wrapper {
-    margin-inline-end: calc(0.25rem - var(--sl-nav-gap));
-  }
-}
-
-.site-title.brand :is(.brand-full, .brand-short) {
-  font-feature-settings: var(--code-script);
-}
-
 .site-title.brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  min-width: 0;
-  max-width: 100%;
   color: var(--text);
   font-size: inherit;
   font-weight: inherit;
+  font-feature-settings: var(--code-script);
   text-decoration: none;
   white-space: nowrap;
-}
-
-/* The mark is as tall as the lockup's line. */
-.brand .brand-mark {
-  flex: none;
-  width: 2rem;
-  height: 2rem;
-}
-
-.brand .brand-chevrons {
-  stroke: var(--overlay-0);
-}
-
-.brand .brand-rule {
-  stroke: var(--rosewater);
 }
 
 .brand .brand-owner {
@@ -848,11 +625,6 @@ header.header {
   color: var(--rosewater);
 }
 
-.brand .brand-full,
-.brand .brand-short {
-  display: none;
-}
-
 /*
  * The link that skips to the text, shown when it has keyboard focus: the label in the text colour on overlay-0 at 12 %
  * over paper, in a hairline of it at 30 %, with a radius of 2 pixels.
@@ -863,31 +635,6 @@ header.header {
   background: color-mix(in oklab, var(--overlay-0) 12%, var(--paper));
   color: var(--text);
   text-decoration: none;
-}
-
-/* The link to the source repository, beside the theme select, is drawn as that select is: overlay-2, the text colour under the pointer. */
-.social-icons a {
-  color: var(--overlay-2);
-  transition: color 150ms var(--ease-out);
-}
-
-.social-icons a:hover {
-  color: var(--text);
-  opacity: 1;
-}
-
-site-search button[data-open-modal] {
-  border: 1px solid color-mix(in oklab, var(--overlay-0) 35%, transparent);
-  line-height: 1.25rem;
-  border-radius: 9999px;
-  background: var(--paper);
-  color: var(--overlay-1);
-  transition: color 150ms var(--ease-out), border-color 150ms var(--ease-out);
-}
-
-site-search button[data-open-modal]:hover {
-  border-color: color-mix(in oklab, var(--overlay-0) 60%, transparent);
-  color: var(--text);
 }
 
 site-search dialog::backdrop {
@@ -929,38 +676,7 @@ site-search button[data-close-modal]:hover {
   background-color: var(--sl-color-black);
 }
 
-site-search button[data-open-modal] > kbd {
-  border: 0;
-  padding: 0;
-  background: none;
-}
-
-starlight-theme-select label {
-  color: var(--overlay-2);
-  transition: color 200ms var(--ease-out);
-}
-
-starlight-theme-select label:hover,
-starlight-theme-select label:focus-within {
-  color: var(--text);
-}
-
 .sl-markdown-content .sl-anchor-link,
 .sl-markdown-content .sl-anchor-link:hover {
   color: var(--rosewater);
-}
-
-mobile-starlight-toc .toggle {
-  border: 1px solid var(--secondary-hairline);
-  border-radius: 2px;
-  background-color: var(--secondary-fill);
-  color: var(--text);
-  transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out);
-}
-
-mobile-starlight-toc details[open] .toggle,
-mobile-starlight-toc details .toggle:hover {
-  border-color: var(--secondary-hairline-active);
-  background-color: var(--secondary-fill-active);
-  color: var(--text);
 }

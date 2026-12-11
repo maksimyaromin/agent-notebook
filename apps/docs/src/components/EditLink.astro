@@ -1,0 +1,13 @@
+---
+// The link to the page's source, as small as the pager's labels: the code face's script at 0.75rem in overlay-0,
+// the text colour under the pointer.
+const { editUrl } = Astro.locals.starlightRoute
+---
+
+{
+  editUrl && (
+    <a href={editUrl} class="edit-link print:hidden">
+      {Astro.locals.t('page.editLink')}
+    </a>
+  )
+}

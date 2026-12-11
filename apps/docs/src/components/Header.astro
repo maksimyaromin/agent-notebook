@@ -1,0 +1,25 @@
+---
+// The header's bar: the brand at its left edge and the controls at its right, search, the repository and the theme,
+// each a 32 pixel button of one icon, and the menu's button where the menu is not in the margin. Below 50rem the
+// repository and the theme are in the menu instead (src/components/Sidebar.astro).
+import config from 'virtual:starlight/user-config'
+import Search from 'virtual:starlight/components/Search'
+import SiteTitle from 'virtual:starlight/components/SiteTitle'
+import SocialIcons from 'virtual:starlight/components/SocialIcons'
+import ThemeSelect from 'virtual:starlight/components/ThemeSelect'
+import MobileMenuToggle from './MobileMenuToggle.astro'
+
+const { hasSidebar } = Astro.locals.starlightRoute
+---
+
+<div class="header-content">
+  <div class="title-wrapper"><SiteTitle /></div>
+  <div class="header-controls print:hidden">
+    {config.pagefind && <Search />}
+    <div class="header-preferences">
+      <SocialIcons />
+      <ThemeSelect />
+    </div>
+    {hasSidebar && <MobileMenuToggle />}
+  </div>
+</div>
