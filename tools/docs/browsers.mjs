@@ -8,10 +8,9 @@
 // - a code block scrolls sideways instead of wrapping its long lines;
 // - at 390, 1440 or 2505 pixels, a long line of code continues inside a word shorter than half a line, instead of at
 //   a space or after a separator;
-// - a heading moves later than 100 ms after the first text is drawn, on a fast load or with the faces three seconds
-//   late, other than once in the frame in which a face arrives that every face fetched so far reached within 100 ms
-//   of its request (a browser gives a face 100 ms before it shows text in a fallback; Firefox can lay out the text
-//   in the fallback unseen and set it again when the face arrives inside that time);
+// - a heading moves after the first text is drawn, on a load as served other than in a frame in which a face
+//   arrives (a browser can lay out text in a fallback unseen while a face loads and set it again when the face comes),
+//   or with the faces three seconds late in any frame;
 // - a link or button of the header is wider than its box or cut by an ancestor;
 // - an element of code joins typed characters into a ligature;
 // - a continuation of a wrapped line of code starts left of its line's first character where a row starting there
@@ -285,24 +284,18 @@ function watch() {
   window.__frames = frames
 }
 
-// A move counts from 100 ms after the first text is drawn, except in a frame in which a face finished loading while
-// every face fetched so far arrived within 100 ms of its request. A browser lays out text in a face that is still in
-// its block period unseen, in a fallback, and sets it again once when the face arrives inside that period; on a slow
-// machine the frame that shows it can come later than 100 ms after the first text. A face that arrives later than
-// that is not used under `font-display: optional`, so a move when it arrives is still a fault.
-const moved = () => {
+// A move counts from the first text drawn. On the load as served, a frame in which a face goes from loading to
+// loaded may move headings: a browser lays out text in a face that is still loading unseen, in a fallback, and sets
+// it again once the face arrives, and how late that frame comes depends on the speed of the machine. With the faces
+// held back no frame is excused, since a face that comes after its block period must not be swapped in.
+const moved = (late) => {
   const frames = window.__frames
   const painted = performance.getEntriesByName('first-contentful-paint')[0]
-  const from = (painted ? painted.startTime : frames[0] ? frames[0].time : 0) + 100
-  const inPeriod = (frame) =>
-    performance
-      .getEntriesByType('resource')
-      .filter((entry) => entry.name.endsWith('.woff2') && entry.responseEnd <= frame.time)
-      .every((entry) => entry.responseEnd - entry.startTime <= 100)
+  const from = painted ? painted.startTime : frames[0] ? frames[0].time : 0
   for (let i = 1; i < frames.length; i++) {
     if (frames[i].time < from) continue
     const arrived = frames[i].faces.some((status, face) => status === 'loaded' && frames[i - 1].faces[face] === 'loading')
-    if (arrived && inPeriod(frames[i])) continue
+    if (arrived && !late) continue
     for (const id in frames[i].places) {
       const before = frames[i - 1].places[id]
       if (before !== undefined && Math.abs(frames[i].places[id] - before) > 1) return '"' + id + '" moved ' + (frames[i].places[id] - before) + ' px at ' + frames[i].time + ' ms'
@@ -322,7 +315,7 @@ async function loading(name, browser) {
         // The page is watched until a second after its load event, so a script that moves a heading after the load is seen.
         await page.goto(base + path, { waitUntil: 'load' })
         await page.waitForTimeout(1000)
-        const result = await page.evaluate(moved)
+        const result = await page.evaluate(moved, late)
         if (result) fail(name + ' ' + size[0] + ' ' + path + (late ? ', faces 3 s late' : ''), result)
         await context.close()
       }
