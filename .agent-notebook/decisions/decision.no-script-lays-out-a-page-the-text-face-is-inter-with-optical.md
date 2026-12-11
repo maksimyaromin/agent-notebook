@@ -4,11 +4,11 @@ author: Maksim Yaromin
 created: 2026-12-11
 supersedes: decision.no-script-lays-out-hides-or-reveals-a-page-and-the-faces-arrive
 paths:
-  - path: apps/docs/astro.config.mjs#L64-L88
+  - path: apps/docs/astro.config.mjs#L63-L87
     checksum: 1a11f2128c98509c
   - apps/docs/src/components/Head.astro
-  - path: apps/docs/src/code-face/face.css#L1-L58
-    checksum: 1f62c91a0b6b619b
+  - path: apps/docs/src/code-face/face.css#L1-L55
+    checksum: 03e59a1b73f3f9e1
   - apps/docs/src/code-face/foundry.css
   - apps/docs/src/code-face/metrics.js
   - apps/docs/src/code-face/fallback.css

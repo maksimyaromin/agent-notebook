@@ -45,7 +45,7 @@
  * with half a character to spare, in a window 390 pixels wide. tools/docs/browsers.mjs measures that row and fails when
  * the two disagree.
  */
-export const whole = 35
+export const whole = 33
 
 export function codeKinds() {
   const names = { json: 'JSON', toml: 'TOML', yaml: 'YAML', yml: 'YAML', markdown: 'Markdown', md: 'Markdown', diff: 'Diff', js: 'JavaScript', ts: 'TypeScript' }
@@ -112,6 +112,10 @@ export function codeKinds() {
     return out
   }
   const breakSpan = () => ({ type: 'element', tagName: 'span', properties: { className: ['break'] }, children: [] })
+  // A run that breaks where its row ends keeps a comma at its end with the character before it, in a `span.tie`
+  // the stylesheet does not break, so no row begins with a comma.
+  const leaf = (runs, text, from, to) =>
+    to - from > 2 && text[to - 1] === ',' ? [...rebuild(runs, from, to - 2), { type: 'element', tagName: 'span', properties: { className: ['tie'] }, children: rebuild(runs, to - 2, to) }] : rebuild(runs, from, to)
   // A unit in a `span.unit`, which the stylesheet sets as an inline block no wider than its row: a unit that fits a
   // row moves to the next row whole, and a wider one breaks only inside, between its parts. Its parts follow, each
   // in a span of its own, a break opportunity between each two.
@@ -119,9 +123,9 @@ export function codeKinds() {
     const starts = level < splitters.length ? splitters[level](text.slice(from, to)).map((offset) => from + offset) : []
     if (starts.length === 0 && level < splitters.length) return unit(runs, text, from, to, level + 1)
     const edges = [from, ...starts, to]
-    return edges.slice(1).flatMap((end, i) => [...(i ? [breakSpan()] : []), ...(level < splitters.length ? [part(runs, text, edges[i], end, level + 1)] : rebuild(runs, edges[i], end))])
+    return edges.slice(1).flatMap((end, i) => [...(i ? [breakSpan()] : []), ...(level < splitters.length ? [part(runs, text, edges[i], end, level + 1)] : leaf(runs, text, edges[i], end))])
   }
-  const part = (runs, text, from, to, level) => ({ type: 'element', tagName: 'span', properties: { className: ['unit'] }, children: level < splitters.length ? unit(runs, text, from, to, level) : rebuild(runs, from, to) })
+  const part = (runs, text, from, to, level) => ({ type: 'element', tagName: 'span', properties: { className: ['unit'] }, children: level < splitters.length ? unit(runs, text, from, to, level) : leaf(runs, text, from, to) })
   // A word or part longer than `whole` flows as text, so its first part goes on in the row the text before it
   // leaves and a row is filled before the next begins. Its parts follow each other with a break opportunity between
   // each two; a part up to `whole` long is a unit, and a longer one flows the same way at the next level, or breaks
@@ -129,7 +133,7 @@ export function codeKinds() {
   const flow = (runs, text, from, to, level, kept) => {
     const starts = level < splitters.length ? splitters[level](text.slice(from, to)).map((offset) => from + offset) : []
     if (starts.length === 0 && level < splitters.length) return flow(runs, text, from, to, level + 1, kept)
-    if (level >= splitters.length) return rebuild(runs, from, to)
+    if (level >= splitters.length) return leaf(runs, text, from, to)
     const edges = [from, ...starts, to]
     return edges.slice(1).flatMap((end, i) => {
       const piece = end - edges[i] <= whole ? (kept.add(end - edges[i]), [part(runs, text, edges[i], end, level + 1)]) : flow(runs, text, edges[i], end, level + 1, kept)
@@ -150,13 +154,14 @@ export function codeKinds() {
       else {
         // The word that starts the line after its indentation is a `span.lead`, and `--lead` the column it starts at,
         // counting the `$ ` the stylesheet puts before a command, so the stylesheet can let it take the rest of the
-        // first row. A break opportunity after the indentation lets it move to the next row whole when it fits there
-        // and not on the first.
+        // first row. A break opportunity after the indentation lets it, or the first part of a longer word, move to the
+        // next row when it fits there and not on the first.
+        const leads = text.slice(0, from).trim() === ''
         if (to - from > whole) {
+          if (leads && from > 0) children.push(breakSpan())
           children.push(...flow(runs, text, from, to, 0, lengths))
           continue
         }
-        const leads = text.slice(0, from).trim() === ''
         lengths.add(to - from)
         if (leads && from > 0) children.push(breakSpan())
         const lead = leads ? { className: ['unit', 'lead'], style: '--lead:' + (prompt + columnOf(text.slice(0, from))) + 'ch' } : { className: ['unit'] }

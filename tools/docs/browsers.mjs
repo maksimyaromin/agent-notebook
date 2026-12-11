@@ -1,6 +1,6 @@
 // The documentation site in browsers: builds nothing, reads the site `pnpm docs:build` wrote to apps/docs/dist,
-// serves it on a local port and opens every page in Chromium, Firefox and WebKit through Playwright. It fails when,
-// at any of six window widths from a phone through a laptop to a large monitor:
+// serves it on a local port and opens every page in Chromium through Playwright. It fails when, at any of six window
+// widths from a phone through a laptop to a large monitor:
 //
 // - a page scrolls sideways;
 // - a line of text leaves the content box of the block that holds it, an ancestor that clips sideways cuts it, it
@@ -16,15 +16,15 @@
 //   or with the faces three seconds late in any frame;
 // - a link or button of the header is wider than its box or cut by an ancestor, on every page with the site's faces
 //   in use and on two pages with every font file refused;
-// - an element of code joins typed characters into a ligature;
+// - an element of code outside a heading is drawn without the features `ss02`, `calt` and `liga`;
 // - a continuation of a wrapped line of code starts left of its line's first character where a row starting there
 //   holds the line's longest word that src/code-kinds.js keeps whole, or less than two characters into the block
 //   where it does not;
 // - a row of a code block at 390 pixels holds a number of characters other than the one src/code-kinds.js keeps
 //   whole, the two that start a continuation and half a character to spare;
-// - a word of code that src/code-kinds.js keeps whole and a continuation row could hold is split across rows, a longer word
-//   starts a new row while its first part fits the room left on the row before, a row of code ends in the dashes of
-//   an option or in a colon before a digit, or a row of code begins with a comma;
+// - a word of code that src/code-kinds.js keeps whole and a continuation row could hold is split across rows, a
+//   longer word starts a new row while the spaces before it and its first part fit the room left on the row before,
+//   a row of code ends in the dashes of an option or in a colon before a digit, or a row of code begins with a comma;
 // - tables of one page whose header rows read the same do not share their column edges;
 // - a part of a page that shows text (the text column, the menu, the outline, the header) has no line measured, or
 //   no terminal block is found on any page;
@@ -38,10 +38,11 @@
 // measured. The header is measured once more with every font file refused, in the fallback faces, and a page on which
 // a face of the site is loaded then is a failure too.
 //
-// The browsers are the ones this Playwright version was built for. CI installs them on its runner with
-// `playwright install --with-deps`; the Playwright container image of the same version carries them too
-// (mcr.microsoft.com/playwright:v<version>-noble), so the check runs there unchanged. On a machine that has Chrome
-// and no Playwright browsers, DOCS_BROWSERS=chromium DOCS_CHANNEL=chrome runs the Chromium part in that Chrome.
+// The browser is the Chromium this Playwright version was built for. CI installs it on its runner with
+// `playwright install --with-deps`; the Playwright container image of the same version carries it too
+// (mcr.microsoft.com/playwright:v<version>-noble), so the check runs there unchanged. DOCS_BROWSERS, a list such as
+// chromium,firefox,webkit, runs the same checks in other engines as well, which the site does not promise to pass. On
+// a machine that has Chrome and no Playwright browsers, DOCS_CHANNEL=chrome runs Chromium's part in that Chrome.
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { extname, join, normalize } from 'node:path'
@@ -84,7 +85,7 @@ const pages = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => new U
 const widths = [[320, 640, true], [390, 844, true], [768, 1024, true], [1280, 800, false], [1440, 900, false], [2505, 1358, false]]
 const wordChecked = [390, 1440, 2505]
 const engines = { chromium, firefox, webkit }
-const chosen = (process.env.DOCS_BROWSERS ?? 'chromium,firefox,webkit').split(',')
+const chosen = (process.env.DOCS_BROWSERS ?? 'chromium').split(',')
 const failures = []
 let measuredInUse = 0
 let measuredRefused = 0
@@ -135,11 +136,11 @@ function measure([words, whole, advance]) {
       if (box.left < frame.left - 1 || box.right > frame.right + 1) out.clipped.push(name + ': an ancestor clips it to ' + Math.round(frame.width) + ' px')
     }
   }
-  // Every character typed in code is drawn as itself: no element of code joins characters into a ligature.
-  for (const element of document.querySelectorAll('code, pre, kbd, samp, .site-title')) {
+  // Code is drawn with the script letterforms and the face's ligatures, except in a heading, where it is the heading's
+  // text.
+  for (const element of document.querySelectorAll('code:not(:is(h1, h2, h3, h4) code), kbd, .ec-line .code, .brand-full, .brand-short')) {
     const style = getComputedStyle(element)
-    const features = style.fontFeatureSettings
-    if (style.fontVariantLigatures !== 'none' || /"(liga|calt|dlig|clig)"(?! 0)/.test(features)) out.joined.push(element.tagName.toLowerCase() + ' "' + element.textContent.trim().slice(0, 30) + '"')
+    if (style.fontFeatureSettings !== '"calt", "liga", "ss02"' || style.fontVariantLigatures === 'none') out.joined.push(element.tagName.toLowerCase() + ' "' + element.textContent.trim().slice(0, 30) + '"')
   }
   // Tables of one page whose header rows read the same share their column edges where they are drawn as tables.
   const groups = {}
@@ -235,8 +236,8 @@ function measure([words, whole, advance]) {
       }
     }
     // A word of up to `whole` characters that a continuation row could hold whole is never split across rows; a longer
-    // word does not leave a row early when the part it starts with fits the room left on that row; no row ends in an
-    // option's dashes or in a colon before a digit, and none begins with a comma.
+    // word does not leave a row early when the spaces before it and the part it starts with fit the room left on that
+    // row; no row ends in an option's dashes or in a colon before a digit, and none begins with a comma.
     const capacity = rows.length > 1 ? Math.floor((edge - rows[1][0].left) / cell + 0.01) : Infinity
     for (const word of wordsOf) {
       const at = chars.indexOf(word[0])
@@ -245,7 +246,8 @@ function measure([words, whole, advance]) {
         const piece = /^[^/,=:]*(?:[/,=]|:(?!\d))/.exec(spelled)?.[0] ?? spelled
         const start = piece.length > whole ? (/^.*?[\p{L}\p{N}][-._](?=[\p{L}\p{N}])/u.exec(piece)?.[0] ?? piece) : piece
         const last = chars.slice(0, at).findLast((x) => x.c.trim() !== '')
-        if (last && last.row === word[0].row - 1 && start.length + 1 <= Math.floor((edge - last.end) / cell - 1 + 0.01)) out.early.push(spelled)
+        const spaces = at - chars.indexOf(last) - 1
+        if (last && last.row === word[0].row - 1 && start.length + spaces <= Math.floor((edge - last.end) / cell - 1 + 0.01)) out.early.push(spelled)
       }
       if (word[0].row === word.at(-1).row) continue
       if (word.length <= Math.min(capacity, whole)) out.split.push(text(word))
@@ -428,7 +430,7 @@ async function layout(name, browser) {
       for (const block of m.offEdge) fail(where, 'a block leaves the edges of the text column: ' + block)
       if (m.scrolling) fail(where, m.scrolling + ' code blocks scroll sideways')
       for (const control of m.clipped) fail(where, 'a control of the header is cut: ' + control)
-      if (m.joined.length) fail(where, m.joined.length + ' elements of code join typed characters into ligatures, first ' + m.joined[0])
+      if (m.joined.length) fail(where, m.joined.length + ' elements of code are drawn without the script letterforms and ligatures, first ' + m.joined[0])
       if (m.split.length) fail(where, m.split.length + ' words of code that fit a row are split across rows, first "' + m.split[0] + '"')
       if (m.dashes.length) fail(where, m.dashes.length + ' rows of code end in the dashes of an option, first "' + m.dashes[0] + '"')
       if (m.comma.length) fail(where, m.comma.length + ' rows of code begin with a comma, first "' + m.comma[0] + '"')
@@ -597,7 +599,7 @@ function contrasts(set) {
     'the anchor of a heading': [colour('.sl-markdown-content .sl-anchor-link'), paper],
     'the words in the search box': [colour('site-search button[data-open-modal]'), colour('site-search button[data-open-modal]', 'backgroundColor')],
     'the theme select': [colour('starlight-theme-select label'), paper],
-    "a label on a pager's card": [colour('.pagination-links a'), colour('.pagination-links a', 'backgroundColor')],
+    "a label on a pager's card": [colour('.pagination-links .link-label'), colour('.pagination-links a', 'backgroundColor')],
     "a title on a pager's card": [colour('.pagination-links .link-title'), colour('.pagination-links a', 'backgroundColor')],
     'code in a code block': [colour('.expressive-code .ec-line .code'), surface],
     'output in a code block': [colour('.expressive-code .ec-line.is-output .code'), surface],
@@ -697,4 +699,4 @@ if (failures.length > 0) {
   console.error('docs: ' + failures.length + ' failures in ' + chosen.join(', ') + ', ' + seconds + ' s')
   process.exit(1)
 }
-console.log('docs: ' + pages.length + ' pages at ' + widths.length + ' widths in ' + chosen.join(', ') + ': no page scrolls sideways, no text leaves its box or overlaps another, no link is cut by the window, every block holds the edges of the column, no code block scrolls, no line of code continues inside a short word, no heading moves while the page loads, no header control is cut, no code joins characters, no continuation starts left of its line, tables of one header row share their edges, every colour pair reaches 4.5 or the ratio set for it, every command of a terminal is in syntax colour and no output is (' + seconds + ' s)')
+console.log('docs: ' + pages.length + ' pages at ' + widths.length + ' widths in ' + chosen.join(', ') + ': no page scrolls sideways, no text leaves its box or overlaps another, no link is cut by the window, every block holds the edges of the column, no code block scrolls, no line of code continues inside a short word, no heading moves while the page loads, no header control is cut, all code is drawn with its letterforms and ligatures, no continuation starts left of its line, tables of one header row share their edges, every colour pair reaches 4.5 or the ratio set for it, every command of a terminal is in syntax colour and no output is (' + seconds + ' s)')

@@ -108,9 +108,9 @@
   --sl-color-banner-bg: color-mix(in oklab, var(--blue) 8%, var(--paper));
   --sl-color-banner-text: var(--text);
 
-  --secondary-fill: color-mix(in oklab, var(--overlay-0) 12%, var(--paper));
+  --secondary-fill: color-mix(in oklab, var(--overlay-0) 12%, transparent);
   --secondary-hairline: color-mix(in oklab, var(--overlay-0) 25%, transparent);
-  --secondary-fill-active: color-mix(in oklab, var(--overlay-0) 22%, var(--paper));
+  --secondary-fill-active: color-mix(in oklab, var(--overlay-0) 22%, transparent);
   --secondary-hairline-active: color-mix(in oklab, var(--overlay-0) 40%, transparent);
 
   --sl-shadow-sm: none;
@@ -119,9 +119,9 @@
 }
 
 /*
- * Faces and the type scale. One scale of ratio 1.25 from a body of 1rem: 0.875 for the interface, 1, 1.25, 1.5625 and
- * 1.953; the sizes of code are the code face's own (src/code-face/face.css). The text face is named in
- * astro.config.mjs and the code face in src/code-face/; the stylesheets reach them only through these variables.
+ * Faces and the type steps: text at 1rem on a root that is the reader's own size, and the small steps of the interface
+ * at 0.75rem and 0.875rem. The sizes of code are the code face's own (src/code-face/face.css). The text face is named
+ * in astro.config.mjs and the code face in src/code-face/.
  */
 :root {
   --sl-font: var(--font-inter);
@@ -131,8 +131,11 @@
   --sl-text-body-sm: 0.875rem;
   --sl-text-code: var(--code-size-block);
   --sl-text-code-sm: var(--code-size-inline);
-  --sl-text-h1: 1.953rem;
-  --sl-text-h2: 1.5625rem;
+  --sl-text-2xs: 0.75rem;
+  --sl-text-xs: 0.75rem;
+  --sl-text-sm: 0.875rem;
+  --sl-text-h1: 2.25rem;
+  --sl-text-h2: 1.5rem;
   --sl-text-h3: 1.25rem;
   --sl-text-h4: 1rem;
   --sl-text-h5: 1rem;
@@ -148,17 +151,12 @@
   --sl-nav-height: 3.25rem;
   --sl-content-gap-y: 1.25rem;
 
-  /* The composition is never wider than this; a wider window centres it, and the type grows instead. */
+  /* The composition is never wider than this; a wider window centres it. */
   --frame-width: 90rem;
 
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --gutter: max(0px, (100vw - var(--frame-width)) / 2);
 
-  /*
-   * Type grows from 100 % in a 390 pixel window to 112.5 % in a 1500 pixel one and holds there, so a wider window
-   * adds margin and never longer lines. A percentage keeps the reader's own font size setting as the base.
-   */
-  font-size: clamp(100%, 95.6% + 0.18vw, 112.5%);
   color-scheme: dark;
 }
 
@@ -169,8 +167,8 @@
 @media (min-width: 50em) {
   :root {
     --sl-nav-height: 4rem;
-    --sl-text-h1: 1.953rem;
-    --sl-text-h2: 1.5625rem;
+    --sl-text-h1: 2.25rem;
+    --sl-text-h2: 1.5rem;
     --sl-text-h3: 1.25rem;
     --sl-text-h4: 1rem;
   }

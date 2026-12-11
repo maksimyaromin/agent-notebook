@@ -5,7 +5,6 @@ import { defineConfig, fontProviders } from 'astro/config'
 import starlightLlmsTxt from 'starlight-llms-txt'
 
 import { codeKinds } from './src/code-kinds.js'
-import { letterforms } from './src/code-face/letterforms.js'
 import { factLists, nameBreaks, nameIds, tableLabels } from './src/markdown/reading.js'
 import { relativeMarkdownLinks } from './src/relative-links.js'
 import { sidebar } from './src/sidebar.js'
@@ -101,19 +100,12 @@ export default defineConfig({
       markdown: { processedDirs: ['../../docs'] },
       // A line wider than the column wraps (src/code-kinds.js), so no block scrolls sideways. A block is drawn in the
       // Catppuccin theme for the reader's colour scheme, Frappé or Latte, with the theme's own surface and syntax
-      // colours, a border of 1.5 pixels in the overlay colour, Expressive Code's own radius and diff markers (Starlight
-      // sets others, which the last overrides below restore), and the frame of its kind: a tab with the block's name,
-      // or a terminal's title bar. Italic leaves the themes when src/code-face/letterforms.js says `upright`.
+      // colours, a border of 1.5 pixels in the overlay colour, Expressive Code's own radius, sizes, interface face and
+      // diff markers (Starlight sets others, which the overrides below restore), and the frame of its kind: a tab with
+      // the block's name, or a terminal's title bar. A token the themes set in italic is drawn in the code face's
+      // italic, with its script letterforms (face.css).
       expressiveCode: {
         themes: ['catppuccin-frappe', 'catppuccin-latte'],
-        customizeTheme: (theme) => {
-          if (letterforms === 'upright') {
-            for (const rule of theme.settings) {
-              if (rule.settings?.fontStyle) rule.settings.fontStyle = rule.settings.fontStyle.replace(/\bitalic\b/g, '').trim()
-            }
-          }
-          return theme
-        },
         plugins: [codeKinds()],
         // The styles of the code blocks go inline, ahead of the first block of a page, instead of into a stylesheet
         // linked from there: Firefox draws a page before a stylesheet linked from its body arrives, and every block,
@@ -125,12 +117,12 @@ export default defineConfig({
           borderWidth: '1.5px',
           borderRadius: '0.3rem',
           codeFontFamily: 'var(--__sl-font-mono)',
-          codeFontSize: 'var(--code-size-block)',
+          codeFontSize: '0.85rem',
           codeLineHeight: '1.65',
-          codePaddingBlock: '0.875rem',
-          codePaddingInline: '1.25rem',
-          uiFontFamily: 'var(--__sl-font)',
-          uiFontSize: '0.8125rem',
+          codePaddingBlock: '1rem',
+          codePaddingInline: '1.35rem',
+          uiFontFamily: "ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'Noto Sans',sans-serif,'Apple Color Emoji','Segoe UI Emoji','Segoe UI Symbol','Noto Color Emoji'",
+          uiFontSize: '0.9rem',
           uiFontWeight: '400',
           frames: {
             shadowColor: 'transparent',
@@ -151,14 +143,15 @@ export default defineConfig({
       customCss: [
         './src/code-face/face.css',
         './src/styles/theme.css',
+        './src/styles/prose.css',
         './src/styles/content.css',
-        ...(letterforms === 'script' ? ['./src/code-face/script.css'] : []),
       ],
       components: {
         Head: './src/components/Head.astro',
         SiteTitle: './src/components/SiteTitle.astro',
         MobileMenuToggle: './src/components/MobileMenuToggle.astro',
         PageSidebar: './src/components/PageSidebar.astro',
+        Pagination: './src/components/Pagination.astro',
       },
       title: 'agent-notebook',
       description:

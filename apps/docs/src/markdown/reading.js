@@ -36,10 +36,10 @@ const longestCounted = 60
 // counted at 0.65 em a character, which is above Inter's mean advance of about 0.47 em and above the mean of
 // almost every word the tables hold; a word of wide letters, such as one of capitals, m and w, can exceed it, and
 // if such a word then outgrows its column it runs out of its cell, which tools/docs/browsers.mjs fails as a text
-// leaving its box. A cell has 1 rem of padding on each side between columns.
+// leaving its box. Two cells have 1 rem of padding between them, 0.571 em of the cell's text on each side.
 const cellSize = 0.875
 const textAdvance = 0.65
-const cellPadding = 2
+const cellPadding = 1
 const unbreakable = (cell, column) => {
   let widest = 0
   const walk = (node, inCode) => {

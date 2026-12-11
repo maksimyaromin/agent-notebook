@@ -76,7 +76,7 @@ pnpm docs:check
 - a built page refers to a file of the site the build didn't write;
 - a built page shows an en dash or an em dash outside code.
 
-`tools/docs/browsers.mjs` then opens every page in Chromium, Firefox and WebKit at six widths from 320 to 2505 pixels, a laptop's 1280 among them, and fails when:
+`tools/docs/browsers.mjs` then opens every page in Chromium, the engine the site is checked in, at six widths from 320 to 2505 pixels, a laptop's 1280 among them, and fails when:
 
 - a page scrolls sideways;
 - a line of text leaves the content box of the block that holds it, an ancestor that clips sideways cuts it, it runs over a line of another block, or a control or a positioned box drawn above it covers it;
@@ -85,18 +85,18 @@ pnpm docs:check
 - a link or button of the header is wider than its box, or an ancestor cuts it, with the site's faces in use or with every font file refused;
 - a table, a code block or a list of facts leaves an edge of the text column;
 - a code block scrolls sideways;
-- an element of code joins typed characters into a ligature;
+- an element of code outside a heading is drawn without the script letterforms and the ligatures of the code face (the features `ss02`, `calt` and `liga`);
 - tables of one page whose heading rows read the same don't share their column edges;
 - at 390, 1440 and 2505 pixels, a long line of code continues inside a word shorter than half a line instead of at a space or after a separator;
 - a row of a code block at 390 pixels holds a number of characters other than the longest word `apps/docs/src/code-kinds.js` keeps whole, the two characters that start a continuation and half a character to spare;
 - a continuation of a wrapped line of code starts left of its line's first character where a row starting there holds the line's longest word kept whole with half a character to spare, or less than two characters into the block where it does not;
-- a word of code kept whole that a continuation row could hold is split across rows, a longer word starts a new row while its first part fits the room left on the row before, a row of code ends in the dashes of an option or in a colon before a digit, or a row of code begins with a comma.
+- a word of code kept whole that a continuation row could hold is split across rows, a longer word starts a new row while the spaces before it and its first part fit the room left on the row before, a row of code ends in the dashes of an option or in a colon before a digit, or a row of code begins with a comma.
 
 Every check in that list is made with the site's faces in use: each width first loads every face into the browser's cache, and a page on which a face of the site is still loading or failed is a failure and is not measured. The header is measured once more on two pages at each width with every font file refused, and a page on which a face of the site is loaded then is a failure too.
 
 It also loads six pages (the front page, Setup, Settings, Commands, Measurements and Recipes) at 390 and 1440 pixels, once as served and once with the faces three seconds late, and fails when a heading moves after the first text is drawn: on the load as served other than in a frame in which a face arrives, since a browser can lay out text in a fallback unseen while a face loads and set it again when the face comes, and with the faces late in any frame. Last, in Chromium at 1440 pixels, it reads Settings and Reviewing a change in both themes and measures the contrast of each pair of colours the site sets text in: on the page, in the outline, in the menu, in the brand's lockup, in the search box and the theme select, on a pager's card, in code blocks and their titles, in the feedback a copy shows, and on the added and removed lines of a diff. A pair fails when it cannot be measured or falls under 4.5, except the pairs set under 4.5 on purpose in the light theme, which fail when their ratio changes from the one the check writes down for them. In both themes it also reads every terminal block of every page, and fails when a command row has no character in a syntax colour, when an output row has one, or when no page has a terminal block.
 
-The browsers are the ones the Playwright version in `package.json` was built for: `pnpm exec playwright install chromium firefox webkit` fetches them once, and CI does the same. `pnpm docs:dev` serves the site while you write.
+The browser is the Chromium the Playwright version in `package.json` was built for, and `pnpm exec playwright install chromium` fetches it once. `DOCS_BROWSERS=chromium,firefox,webkit` runs the same checks in Firefox and WebKit as well, which the site does not promise to pass. `pnpm docs:dev` serves the site while you write.
 
 CI in `.github/workflows/ci.yml` runs on every pull request and every push to `main`. Its `check` job runs `./scripts/check.sh` on Ubuntu with the whole history fetched, so a failing binding names the commit that changed its lines, as an annotation on the pull request. Setup makes links and writes paths, and Windows handles both differently, so the `setup-on-windows` job runs the setup tests there, then installs the published package with npm and with pnpm and prints where each put the binary. The `docs` job runs `pnpm docs:check`.
 

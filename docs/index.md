@@ -7,7 +7,6 @@ hero:
   actions:
     - text: Try it in one repository
       link: start/try-it-in-one-repository/
-      icon: right-arrow
     - text: Recipes
       link: recipes/
       variant: minimal

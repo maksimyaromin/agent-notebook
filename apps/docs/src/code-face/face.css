@@ -20,17 +20,14 @@
  */
 
 /*
- * The face and its sizes. Inline code is the size of the text around it: there its x-height is 0.55 em against
- * Inter's 0.5425 em, and its stem at weight 400 is Inter's 0.0875 em, so a name sits level with the words beside it. A
- * character is then 0.64 em, so the narrowest column, 18 rem in a 320 pixel window, holds 28 characters of it in a
- * paragraph and 32 in a table cell, and a name one character shorter is kept whole (metrics.js). A code block is
- * 0.8125 rem; what a row of it holds sets the longest word kept whole (src/code-kinds.js). The script letterforms of the italic are the feature `ss02`, which only the brand's lockup turns on.
+ * The face and its sizes: inline code at 0.875 em of the text around it, a code block at Expressive Code's own
+ * 0.85 rem, and the italic's script letterforms (the feature `ss02`) with the face's ligatures wherever code is drawn.
  */
 :root {
   --font-mono: 'code face', 'code face fallback', monospace;
-  --code-size-inline: 1em;
-  --code-size-block: 0.8125rem;
-  --code-script: 'ss02';
+  --code-size-inline: 0.875em;
+  --code-size-block: 0.85rem;
+  --code-script: 'ss02', 'calt', 'liga';
 }
 
 /*
@@ -55,4 +52,14 @@
   .site-title.brand .brand-full {
     display: inline;
   }
+}
+
+/*
+ * Every token of a code block is drawn with the script letterforms and the ligatures, so a token the themes set in
+ * italic is drawn in the italic's script.
+ */
+.expressive-code code,
+.expressive-code .ec-line .code,
+.expressive-code .ec-line .code span {
+  font-feature-settings: var(--code-script) !important;
 }

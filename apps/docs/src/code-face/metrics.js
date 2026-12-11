@@ -6,16 +6,12 @@
 /** The width of one character of the code face, upright or italic, in em. */
 export const advance = 0.64
 
-/**
- * Inline code is set at the size of the text around it: at 1 em its x-height is 0.55 em against Inter's 0.5425 em at
- * the optical size of a 14 to 16 pixel line, and its stem at weight 400 is 0.0875 em, as Inter's at 400, so a name
- * sits level with the words beside it.
- */
-export const inlineSize = 1
+/** Inline code, in em of the text around it (face.css). */
+export const inlineSize = 0.875
 
 /**
  * The narrowest text column the site lays out, in rem: a 320 pixel window less the page's padding, at a root of 16
- * pixels. A paragraph there holds 28 characters of inline code, and a table cell, at 0.875 rem, 32; a name one
+ * pixels. A paragraph there holds 32 characters of inline code, and a table cell, at 0.875 rem, 36; a name one
  * character shorter is kept whole on a line, with room for a parenthesis beside it.
  */
 export const narrowestColumn = 18
