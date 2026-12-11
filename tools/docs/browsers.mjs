@@ -9,7 +9,9 @@
 // - at 390, 1440 or 2505 pixels, a long line of code continues inside a word shorter than half a line, instead of at
 //   a space or after a separator;
 // - a heading moves later than 100 ms after the first text is drawn, on a fast load or with the faces three seconds
-//   late (a browser gives a face 100 ms before it shows text in a fallback, so until then there is no text to read);
+//   late, other than once in the frame in which a face arrives that every face fetched so far reached within 100 ms
+//   of its request (a browser gives a face 100 ms before it shows text in a fallback; Firefox can lay out the text
+//   in the fallback unseen and set it again when the face arrives inside that time);
 // - a link or button of the header is wider than its box or cut by an ancestor;
 // - an element of code joins typed characters into a ligature;
 // - a continuation of a wrapped line of code starts left of its line's first character where a row starting there
@@ -269,27 +271,38 @@ async function layout(name, browser) {
   }
 }
 
-// Records, on every frame from the first, where each heading of the page stands.
+// Records, on every frame from the first, where each heading of the page stands and the status of each face.
 function watch() {
   const frames = []
   const take = () => {
-    if (performance.now() < 6000) requestAnimationFrame(take)
+    if (performance.now() < 10000) requestAnimationFrame(take)
     if (!document.body) return
     const places = {}
     for (const heading of document.querySelectorAll('main h2[id], main h3[id]')) places[heading.id] = Math.round(heading.getBoundingClientRect().top + window.scrollY)
-    frames.push({ time: Math.round(performance.now()), places })
+    frames.push({ time: Math.round(performance.now()), places, faces: [...document.fonts].map((face) => face.status) })
   }
   requestAnimationFrame(take)
   window.__frames = frames
 }
 
-// A move counts from 100 ms after the first text is drawn.
+// A move counts from 100 ms after the first text is drawn, except in a frame in which a face finished loading while
+// every face fetched so far arrived within 100 ms of its request. A browser lays out text in a face that is still in
+// its block period unseen, in a fallback, and sets it again once when the face arrives inside that period; on a slow
+// machine the frame that shows it can come later than 100 ms after the first text. A face that arrives later than
+// that is not used under `font-display: optional`, so a move when it arrives is still a fault.
 const moved = () => {
   const frames = window.__frames
   const painted = performance.getEntriesByName('first-contentful-paint')[0]
   const from = (painted ? painted.startTime : frames[0] ? frames[0].time : 0) + 100
+  const inPeriod = (frame) =>
+    performance
+      .getEntriesByType('resource')
+      .filter((entry) => entry.name.endsWith('.woff2') && entry.responseEnd <= frame.time)
+      .every((entry) => entry.responseEnd - entry.startTime <= 100)
   for (let i = 1; i < frames.length; i++) {
     if (frames[i].time < from) continue
+    const arrived = frames[i].faces.some((status, face) => status === 'loaded' && frames[i - 1].faces[face] === 'loading')
+    if (arrived && inPeriod(frames[i])) continue
     for (const id in frames[i].places) {
       const before = frames[i - 1].places[id]
       if (before !== undefined && Math.abs(frames[i].places[id] - before) > 1) return '"' + id + '" moved ' + (frames[i].places[id] - before) + ' px at ' + frames[i].time + ' ms'
@@ -306,8 +319,9 @@ async function loading(name, browser) {
         await context.addInitScript(watch)
         if (late) await context.route('**/*.woff2', async (route) => { await new Promise((done) => setTimeout(done, 3000)); await route.continue() })
         const page = await context.newPage()
-        await page.goto(base + path, { waitUntil: 'domcontentloaded' })
-        await page.waitForTimeout(late ? 4500 : 1500)
+        // The page is watched until a second after its load event, so a script that moves a heading after the load is seen.
+        await page.goto(base + path, { waitUntil: 'load' })
+        await page.waitForTimeout(1000)
         const result = await page.evaluate(moved)
         if (result) fail(name + ' ' + size[0] + ' ' + path + (late ? ', faces 3 s late' : ''), result)
         await context.close()
