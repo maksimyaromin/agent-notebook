@@ -1,12 +1,4 @@
-/*
- * Colours, faces and the frame of the site.
- *
- * One palette in two themes, each colour in one role: words in `text`, a lead in `subtext-0`, links and focus in
- * `blue`, inline code in `peach`, labels in `overlay-0`, bullets in `overlay-2`, hairlines in `surface-1` and
- * `surface-2`, a quotation's rule in `lavender`, the brand in blue, overlay-2, peach and rosewater. A few of those
- * pairs measure under a contrast of 4.5 in the light theme; tools/docs/browsers.mjs names each with its ratio and fails
- * when the ratio changes.
- */
+/* Colours, faces and the frame of the site. */
 
 :root,
 ::backdrop {

@@ -7,8 +7,8 @@ paths:
   - path: apps/docs/astro.config.mjs#L63-L87
     checksum: 1a11f2128c98509c
   - apps/docs/src/components/Head.astro
-  - path: apps/docs/src/code-face/face.css#L1-L56
-    checksum: 15fd92a6f1a0a98f
+  - path: apps/docs/src/code-face/face.css#L1-L39
+    checksum: 12186d62cca734a7
   - apps/docs/src/code-face/foundry.css
   - apps/docs/src/code-face/metrics.js
   - apps/docs/src/code-face/fallback.css

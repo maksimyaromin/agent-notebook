@@ -1,9 +1,12 @@
 ---
 // The code face's own rules, inline: the foundry's with its licence comment as it wrote it, which a stylesheet's
-// minifier would drop, and the fallback's, with a script that asks for the fallback before the body is laid out.
+// minifier would drop, and the fallback's, with a script that asks for the fallback before the body is laid out. The
+// files of the range of ASCII, upright for code and italic for the brand's lockup, are what the first window of
+// nearly every page draws, so they are preloaded.
 import fallback from '../code-face/fallback.css?raw'
 import foundry from '../code-face/foundry.css?raw'
-import { preload } from '../code-face/metrics.js'
+
+const preload = [...foundry.matchAll(/@font-face\s*\{[^}]*\}/g)].map(([rule]) => rule).filter((rule) => rule.includes('unicode-range: U+0020-007F;')).map((rule) => /url\(([^)]+)\)/.exec(rule)[1])
 ---
 
 {preload.map((href) => <link rel="preload" href={href} as="font" type="font/woff2" crossorigin />)}

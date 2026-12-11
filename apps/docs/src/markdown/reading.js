@@ -6,7 +6,16 @@
  * @see https://docs.astro.build/en/reference/configuration-reference/#markdownprocessor
  */
 
-import { advance, inlineSize, narrowestColumn, narrowestTable } from '../code-face/metrics.js'
+import { advance, inlineSize } from '../code-face/metrics.js'
+
+/** The narrowest text column the site lays out, in rem: a 320 pixel window less the page's padding. */
+export const narrowestColumn = 18
+
+/**
+ * The narrowest column in which a table is drawn as a table, in rem; a narrower one stacks its rows. content.css holds
+ * copies in its container queries.
+ */
+export const narrowestTable = 36
 
 const isElement = (node, ...tags) => node?.type === 'element' && (tags.length === 0 || tags.includes(node.tagName))
 const elementsOf = (node) => (node.children ?? []).filter((child) => child.type === 'element')
@@ -32,15 +41,18 @@ const textOf = (node) => (node.type === 'text' ? node.value : (node.children ?? 
  * against the narrowest column in which a table is drawn as a table, so no name runs out of its cell at any width.
  */
 const longestCounted = 60
-// A cell's text is 0.875 rem; a character of inline code there is `advance` em of it. A word in the text face is
-// counted at 0.65 em a character, which is above Inter's mean advance of about 0.47 em and above the mean of
-// almost every word the tables hold; a word of wide letters, such as one of capitals, m and w, can exceed it, and
-// if such a word then outgrows its column it runs out of its cell, which tools/docs/browsers.mjs fails as a text
-// leaving its box. Two cells have 1 rem of padding between them, 0.571 em of the cell's text on each side.
-const cellSize = 0.875
+/**
+ * The size of a cell's text, and the padding between two cells, 0.571 em of the cell's text on each side, in rem, as
+ * prose.css sets them.
+ */
+export const cellSize = 0.875
+export const cellPadding = 1
+// A word in the text face is counted at 0.65 em a character, above Inter's mean advance of about 0.47 em and above
+// the mean of almost every word the tables hold; a word of wide letters can exceed it, and if it then outgrows its
+// column it runs out of its cell, which tools/docs/browsers.mjs fails as a text leaving its box.
 const textAdvance = 0.65
-const cellPadding = 1
-const unbreakable = (cell, column) => {
+// The widest piece of a cell that does not break, in rem, with the padding of the cell.
+const measureUnbreakable = (cell, column) => {
   let widest = 0
   const walk = (node, inCode) => {
     if (node.type === 'text') {
@@ -58,10 +70,13 @@ const unbreakable = (cell, column) => {
   walk(cell, false)
   return widest * cellSize + cellPadding
 }
-// Shares of the row in proportion to `weights`, none under its floor in `floors`, both as shares of one.
-const shares = (weights, floors) => {
+// Shares of the row in proportion to `weights`, none under its floor in `floors`, both as shares of one. A column
+// whose share falls under its floor is held at the floor and the rest share what is left, once for each column at
+// most; floors that add up to more than the row cannot be met, and the build stops.
+const divideRow = (weights, floors) => {
+  if (floors.reduce((sum, floor) => sum + floor, 0) > 1) throw new Error('the columns of a table need more than the narrowest table: ' + floors.map((floor) => floor.toFixed(2)).join(', '))
   const fixed = new Set()
-  for (;;) {
+  for (let round = 0; round <= weights.length; round++) {
     const room = 1 - [...fixed].reduce((sum, i) => sum + floors[i], 0)
     const free = weights.reduce((sum, weight, i) => (fixed.has(i) ? sum : sum + weight), 0)
     const result = weights.map((weight, i) => (fixed.has(i) ? floors[i] : (room * weight) / free))
@@ -69,6 +84,7 @@ const shares = (weights, floors) => {
     if (under === -1) return result
     fixed.add(under)
   }
+  throw new Error('the columns of a table could not be shared')
 }
 const headingsOf = (table) => {
   const head = elementsOf(table).find((section) => isElement(section, 'thead'))
@@ -83,7 +99,7 @@ export function tableLabels() {
       visit(node, ctx) {
         const sections = elementsOf(node).filter((section) => isElement(section, 'thead', 'tbody'))
         const head = sections.find((section) => isElement(section, 'thead'))
-        const headings = head ? elementsOf(elementsOf(head)[0] ?? {}).map((cell) => textOf(cell).trim()) : []
+        const headings = headingsOf(node)
         const body = sections.filter((section) => section !== head).flatMap(elementsOf)
         const values = body.flatMap((row) => elementsOf(row).slice(1).map((cell) => textOf(cell).trim()))
         const figures = headings.length <= 3 && values.length > 0 && values.every((value) => value.length <= 12 && /^[\d.,]+( of [\d.,]+)?%?$/.test(value))
@@ -100,9 +116,9 @@ export function tableLabels() {
             Math.max(1, ...group.flatMap(bodyRowsOf).map((row) => Math.min(longestCounted, textOf(elementsOf(row)[column] ?? { type: 'text', value: '' }).trim().length))),
           )
           const floors = headings.map((_, column) =>
-            Math.max(0, ...group.flatMap(bodyRowsOf).map((row) => unbreakable(elementsOf(row)[column] ?? { type: 'text', value: '' }, column))) / narrowestTable,
+            Math.max(0, ...group.flatMap(bodyRowsOf).map((row) => measureUnbreakable(elementsOf(row)[column] ?? { type: 'text', value: '' }, column))) / narrowestTable,
           )
-          const cols = shares(longest, floors).map((share) => ({ type: 'element', tagName: 'col', properties: { style: 'width:' + (100 * share).toFixed(2) + '%' }, children: [] }))
+          const cols = divideRow(longest, floors).map((share) => ({ type: 'element', tagName: 'col', properties: { style: 'width:' + (100 * share).toFixed(2) + '%' }, children: [] }))
           ctx.setProperty(node, 'className', ['aligned'])
           ctx.setField(node, 'children', [{ type: 'element', tagName: 'colgroup', properties: {}, children: cols }, ...(node.children ?? [])])
         }
@@ -126,8 +142,7 @@ export function tableLabels() {
 
 /**
  * Keeps a name in running text whole wherever it fits a line. Each space-separated word of a piece of inline code up
- * to one character fewer than the narrowest column holds (27 in a paragraph, 31 in a table cell, from
- * src/code-face/metrics.js) is set in a `span.name` that the stylesheet keeps on one line, so `config.toml` moves to
+ * to one character fewer than the narrowest column holds is set in a `span.name` that the stylesheet keeps on one line, so `config.toml` moves to
  * the next line whole instead of breaking after its dot; in a narrower box still, such as a nested list item, a name
  * longer than the line breaks inside rather than run out of it. A longer word, which a phone's line may not hold, is set
  * in a `span.long` with an empty `span.break` after each slash, each dot between two letters or digits, each hyphen
@@ -141,14 +156,13 @@ const longestInCell = Math.floor(narrowestColumn / (cellSize * advance * inlineS
 const separator = /(?<=\/)(?!\/)|(?<=[\p{L}\p{N}]\.)(?=[\p{L}\p{N}])|(?<=[\p{L}\p{N}][-_])(?=[\p{L}\p{N}])/u
 const breakAfter = () => ({ type: 'element', tagName: 'span', properties: { className: ['break'] }, children: [] })
 
-const parts = (word) => word.split(separator).flatMap((part, index) => [...(index === 0 ? [] : [breakAfter()]), { type: 'text', value: part }])
+const splitAtSeparators = (word) => word.split(separator).flatMap((part, index) => [...(index === 0 ? [] : [breakAfter()]), { type: 'text', value: part }])
 
+const longName = (word) => [{ type: 'element', tagName: 'span', properties: { className: ['long'] }, children: splitAtSeparators(word) }]
+const setTextName = (word) => (word.length <= longest ? [{ type: 'element', tagName: 'span', properties: { className: ['name'] }, children: [{ type: 'text', value: word }] }] : longName(word))
 // A name in a table cell carries the breaks of its separators too, which the stylesheet uses only where a column has
 // to give way: the first column of a table of figures in a narrow column.
-const wordOf = (word, inCell) =>
-  word.length <= (inCell ? longestInCell : longest)
-    ? [{ type: 'element', tagName: 'span', properties: { className: ['name'] }, children: inCell ? parts(word) : [{ type: 'text', value: word }] }]
-    : [{ type: 'element', tagName: 'span', properties: { className: ['long'] }, children: parts(word) }]
+const setCellName = (word) => (word.length <= longestInCell ? [{ type: 'element', tagName: 'span', properties: { className: ['name'] }, children: splitAtSeparators(word) }] : longName(word))
 
 export function nameBreaks() {
   return {
@@ -165,7 +179,7 @@ export function nameBreaks() {
         ctx.setField(
           node,
           'children',
-          pieces.flatMap((piece) => (piece.trim() === '' ? [{ type: 'text', value: piece }] : wordOf(piece, inCell))),
+          pieces.flatMap((piece) => (piece.trim() === '' ? [{ type: 'text', value: piece }] : (inCell ? setCellName : setTextName)(piece))),
         )
       },
     },

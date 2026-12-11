@@ -132,6 +132,7 @@ kbd {
   content: '\200b';
 }
 
+/* 36rem is `narrowestTable` in src/markdown/reading.js. */
 @container content (min-width: 36rem) {
   .sl-markdown-content :is(td, th) code .long {
     white-space: nowrap;
@@ -247,6 +248,7 @@ kbd {
  * In a column narrower than 36rem a table of words is set as entries too, each cell under the heading of its column,
  * so no column is squeezed to a word a line. A table of figures stays a table.
  */
+/* 35.99rem is just under `narrowestTable`. */
 @container content (max-width: 35.99rem) {
   .sl-markdown-content table.figures :is(th, td):not(:first-child) {
     padding-inline-start: 0.5rem;
@@ -331,24 +333,13 @@ kbd {
  * button has focus.
  */
 /*
- * A long line breaks at a space, and a word only between the parts src/code-kinds.js marks. A word or part of up to
- * `whole` characters is a `span.unit`, an inline block no wider than its row, which goes to the next row whole when it
- * fits there and breaks inside only when it does not; a longer word flows as text between its units, and a run of
- * letters and digits wider than a row breaks where the row ends. The zero-width space of a `span.break` between two parts is
- * generated, so a selection and a copy leave it out.
- *
- * Each continuation of a line starts at `--hang`, two characters right of the line's first character, so a
- * continuation is told from a new line by its indent alone and the layout of the output stays as printed. Where a
- * row starting there could not hold one of the line's four longest words (`--word-1` to `--word-4`), and a row two
- * characters in can hold that word, the continuation starts further left, at the rightmost whole column that holds
- * it with half a character to spare, and never less than two characters into the block. A line is a container, so
- * `cqi` is its width, and `--row` is that width less the line's padding, which takes in the border Expressive Code
- * draws at its start; `--room-1` is what a row leaves beside the longest word, and `--fit-1` is that room, or a thousand times
- * more than the room it lacks when the word does not fit two characters in, with the half pixel a unit may overhang,
- * so a word no row holds does not move the continuation. A unit may be half a pixel wider
- * than its row, and a word takes half a pixel less room on its row, so an engine that rounds a word's width up to a fraction of a
- * pixel still sets a word exactly as wide as the row on one row. A unit stands on the top of its row, so the first
- * row of a word that breaks stays level with the text before it.
+ * The wrapping of src/code-blocks/wrap.js. A line is a container, so `cqi` is its width and `--row` that width less
+ * its padding, which takes in the border Expressive Code draws at its start. A continuation starts at `--hang`, or
+ * further left where a row starting there could not hold one of the line's longest units: `--fit-n` is the room a row
+ * leaves beside unit n, or a thousand times the room it lacks when the unit does not fit two characters in, so a unit
+ * no row holds does not move the continuation. A unit may overhang its row by half a pixel, which an engine that
+ * rounds a width up to a fraction of a pixel needs to set a unit exactly as wide as the row on one row. The zero-width
+ * space of a `span.break` is generated, so a selection and a copy leave it out.
  */
 .expressive-code pre.wrap .ec-line {
   container-type: inline-size;
@@ -428,7 +419,7 @@ kbd {
 
 /*
  * A session: a command in the theme's syntax colours, as a block in a shell language draws it, its output in the
- * theme's plain text colour, as a program printed it (src/code-kinds.js), and space before the next command.
+ * theme's plain text colour, as a program printed it (src/code-blocks/session.js), and space before the next command.
  */
 .expressive-code .ec-line.follows-output {
   margin-top: 0.875em;
@@ -893,10 +884,6 @@ site-search button[data-open-modal]:hover {
   color: var(--text);
 }
 
-/*
- * The search dialog takes no colour of its own: its quiet controls are drawn as the header's, a result under the
- * pointer gains the hairline of a secondary control, and focus draws the ring every control has.
- */
 site-search dialog::backdrop {
   backdrop-filter: none;
 }

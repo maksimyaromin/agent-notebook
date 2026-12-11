@@ -4,8 +4,8 @@ author: Maksim Yaromin
 created: 2026-12-11
 supersedes: decision.colour-is-one-palette-in-its-own-roles-and-code-stays-upright
 paths:
-  - path: apps/docs/src/styles/theme.css#L1-L55
-    checksum: 01a7ad6fc0ec58a0
+  - path: apps/docs/src/styles/theme.css#L1-L47
+    checksum: 1d45ecfdbc55630e
   - path: apps/docs/src/styles/prose.css#L165-L179
     checksum: 1d1e3b8006a989ac
   - path: apps/docs/astro.config.mjs#L101-L142

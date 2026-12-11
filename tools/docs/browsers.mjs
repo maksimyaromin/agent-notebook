@@ -18,11 +18,11 @@
 //   in use and on two pages with every font file refused;
 // - an element of code outside a heading is drawn without the features `ss02`, `calt` and `liga`;
 // - a continuation of a wrapped line of code starts left of its line's first character where a row starting there
-//   holds the line's longest word that src/code-kinds.js keeps whole, or less than two characters into the block
+//   holds the line's longest word that src/code-blocks/wrap.js keeps whole, or less than two characters into the block
 //   where it does not;
-// - a row of a code block at 390 pixels holds a number of characters other than the one src/code-kinds.js keeps
+// - a row of a code block at 390 pixels holds a number of characters other than the one src/code-blocks/wrap.js keeps
 //   whole, the two that start a continuation and half a character to spare;
-// - a word of code that src/code-kinds.js keeps whole and a continuation row could hold is split across rows, a
+// - a word of code that src/code-blocks/wrap.js keeps whole and a continuation row could hold is split across rows, a
 //   longer word starts a new row while the spaces before it and its first part fit the room left on the row before,
 //   a row of code ends in the dashes of an option or in a colon before a digit, or a row of code begins with a comma;
 // - tables of one page whose header rows read the same do not share their column edges;
@@ -49,7 +49,7 @@ import { extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, firefox, webkit } from 'playwright'
 import { advance } from '../../apps/docs/src/code-face/metrics.js'
-import { whole } from '../../apps/docs/src/code-kinds.js'
+import { whole } from '../../apps/docs/src/code-blocks/wrap.js'
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
 const dist = join(root, 'apps/docs/dist')
@@ -203,7 +203,7 @@ function measure([words, whole, advance]) {
     probe.style.cssText = 'display: inline-block; width: 1ch; text-indent: 0'
     code.append(probe)
     const cell = probe.getBoundingClientRect().width
-    // The row is counted in the face's own advance, the width src/code-kinds.js counts in; an engine that places
+    // The row is counted in the face's own advance, the width src/code-blocks/wrap.js counts in; an engine that places
     // each character on a whole pixel draws it narrower, and its row holds more.
     probe.style.width = 'var(--row)'
     out.row ??= probe.getBoundingClientRect().width / (advance * parseFloat(style.fontSize))
@@ -425,7 +425,7 @@ async function layout(name, browser) {
       }
       measuredInUse++
       const m = await page.evaluate(measure, [wordChecked.includes(size[0]), whole, advance])
-      if (size[0] === 390 && m.row !== null && Math.floor(m.row - 2.5) !== whole) fail(where, 'a row of a code block holds ' + m.row.toFixed(2) + ' characters, so the longest word kept whole would be ' + Math.floor(m.row - 2.5) + ', where src/code-kinds.js keeps ' + whole)
+      if (size[0] === 390 && m.row !== null && Math.floor(m.row - 2.5) !== whole) fail(where, 'a row of a code block holds ' + m.row.toFixed(2) + ' characters, so the longest word kept whole would be ' + Math.floor(m.row - 2.5) + ', where src/code-blocks/wrap.js keeps ' + whole)
       if (m.sideways > 0) fail(where, 'the page scrolls sideways by ' + m.sideways + ' px')
       for (const link of m.cut) fail(where, 'a link ends outside the window: ' + link)
       if (m.midWord.length) fail(where, m.midWord.length + ' lines of code continue inside a word, first "' + m.midWord[0] + '"')

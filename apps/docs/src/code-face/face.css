@@ -1,22 +1,7 @@
 /*
- * The code face: every rule that names it, its fallbacks and every length counted in its characters, so that another
- * face takes its place by a change to this directory alone (with metrics.js beside it, which holds the same numbers for
- * the build and the head).
- *
- * The face's webfont files are in public/woff2/, under the names the foundry's webfont tool gave them, and are served
- * from there as they are: nothing renames, hashes or bundles them. They are licensed for this site alone, under the
- * foundry's licence named in foundry.css, and the repository's own licence does not cover them. foundry.css holds the
- * foundry's rules with its licence comment word for word, and the head of every page carries it as written
- * (src/components/Head.astro), since a stylesheet's minifier would drop the comment. The rules split the face by
- * Unicode range, so a page fetches only the ranges its text uses. They name the family `code face` rather than the
- * face's own name, which would let a browser take a copy of the face installed on the reader's machine, another
- * version, in place of these files once their load ends. They set `font-display: optional`, as the text face
- * does: the files a page's first window uses are preloaded, a face that has not arrived within the browser's short
- * block period is not swapped in, so no text stays hidden and no line moves, and that page reads in the fallback
- * (fallback.css) while the next page has the face from the cache.
- *
- * Measured from the files: each character is 0.64 em wide, upright and italic; the ascent is 1.06 em, the descent
- * 0.32 em, and there is no line gap.
+ * The code face, licensed for this site alone under the foundry's licence named in foundry.css; the repository's own
+ * licence does not cover its files in public/woff2/, which are served under their own names. The face is named
+ * `code face`, so a browser never takes a copy installed on the reader's machine in place of these files.
  */
 
 /*
@@ -31,13 +16,11 @@
 }
 
 /*
- * The brand's lockup in the header (src/components/SiteTitle.astro and content.css): 24 characters for the full
- * lockup, 13 for the short one, each 0.64 em wide in the face and in its fallbacks less the lockup's tracking of
- * 0.025 em, and half a pixel more, since an engine can round the advance of a character to whole pixels, beside the
- * mark of 2rem and its gap of 0.5rem. The width is counted in em, rem and pixels, which the faces do not change, so
- * the lockup chosen before a face arrives still fits once it has; `ch` would be read from whichever face was loaded
- * when the query was answered. The selectors name the link's two classes, so they outrank the rule of content.css
- * that hides both lockups by default.
+ * The brand's lockup (src/components/SiteTitle.astro): 24 characters for the full lockup and 13 for the short one, at
+ * the face's advance less the lockup's tracking of 0.025 em, and half a pixel more, since an engine can round an
+ * advance to whole pixels, beside the mark of 2rem and its gap of 0.5rem. Counted in em, not `ch`, so the answer does
+ * not depend on which face has loaded. The selectors name the link's two classes to outrank content.css, which hides
+ * both lockups. The 0.615 em here is `advance` in metrics.js less the tracking.
  */
 @container brand (min-width: calc(13 * (0.615em + 0.5px) + 2.5rem)) {
   .site-title.brand .brand-short {
