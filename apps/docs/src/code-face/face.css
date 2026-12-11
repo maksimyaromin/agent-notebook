@@ -32,19 +32,20 @@
 
 /*
  * The brand's lockup in the header (src/components/SiteTitle.astro and content.css): 24 characters for the full
- * lockup, 13 for the short one, each 0.64 em wide in the face and in its fallbacks, and half a pixel more, since an
- * engine can round the advance of a character to whole pixels, beside the mark and its gap of 36/13 em. The width is
- * counted in em and pixels, which the faces do not change, so the lockup chosen before a face arrives still fits once
- * it has; `ch` would be read from whichever face was loaded when the query was answered. The selectors name the link's
- * two classes, so they outrank the rule of content.css that hides both lockups by default.
+ * lockup, 13 for the short one, each 0.64 em wide in the face and in its fallbacks less the lockup's tracking of
+ * 0.025 em, and half a pixel more, since an engine can round the advance of a character to whole pixels, beside the
+ * mark of 2rem and its gap of 0.5rem. The width is counted in em, rem and pixels, which the faces do not change, so
+ * the lockup chosen before a face arrives still fits once it has; `ch` would be read from whichever face was loaded
+ * when the query was answered. The selectors name the link's two classes, so they outrank the rule of content.css
+ * that hides both lockups by default.
  */
-@container brand (min-width: calc(13 * (0.64em + 0.5px) + 36em / 13)) {
+@container brand (min-width: calc(13 * (0.615em + 0.5px) + 2.5rem)) {
   .site-title.brand .brand-short {
     display: inline;
   }
 }
 
-@container brand (min-width: calc(24 * (0.64em + 0.5px) + 36em / 13)) {
+@container brand (min-width: calc(24 * (0.615em + 0.5px) + 2.5rem)) {
   .site-title.brand .brand-short {
     display: none;
   }

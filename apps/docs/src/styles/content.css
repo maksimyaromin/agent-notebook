@@ -11,19 +11,19 @@
   color: var(--sl-color-white);
 }
 
-/* A word never breaks inside itself; a name breaks only at a `span.break` the build put after a separator. */
-.sl-markdown-content :is(p, li, td, th, dd, dt, h1, h2, h3, h4) {
+/*
+ * A word of the text breaks inside itself only when a line cannot hold it, in a list item and a table cell as well,
+ * where Starlight would let it break anywhere. A line breaks where it fills, except the page's title, which is
+ * balanced across its lines.
+ */
+body,
+.sl-markdown-content :is(li, th, td) {
+  overflow-wrap: break-word;
+}
+
+/* Inline code breaks only at a `span.break` the build put after a separator. */
+.sl-markdown-content :not(pre) > code {
   overflow-wrap: normal;
-  word-break: normal;
-  hyphens: manual;
-}
-
-.sl-markdown-content :is(h2, h3, h4) {
-  text-wrap: balance;
-}
-
-.sl-markdown-content p {
-  text-wrap: pretty;
 }
 
 /* A name in a heading breaks after a hyphen or a dot when the heading cannot hold it on one line. */
@@ -325,41 +325,11 @@ kbd {
 }
 
 /*
- * Code blocks. Every block is the column's width, in the frame of its kind: a tab with its name over code or output,
- * or a terminal's title bar over a session. The bar is as tall as the copy button and holds it, so the button covers
- * no character.
+ * Code blocks. Every block is the column's width, in Expressive Code's frame of its kind: a tab with its name over
+ * code or output, a terminal's title bar over a session, and no bar over a block without a name. The copy button is
+ * Expressive Code's own, over the top right corner of the code, and shows while the pointer is on the block or the
+ * button has focus.
  */
-.expressive-code {
-  --strip: 2.5rem;
-}
-
-@media (pointer: coarse) {
-  .expressive-code {
-    --strip: 2.75rem;
-  }
-}
-
-.expressive-code .frame .header {
-  min-height: var(--strip);
-  padding-inline-end: calc(var(--strip) + 0.5rem);
-}
-
-.expressive-code .frame:not(.is-terminal) .header {
-  display: flex;
-  align-items: stretch;
-}
-
-.expressive-code .frame:not(.is-terminal) .title {
-  display: flex;
-  align-items: center;
-}
-
-.expressive-code .frame.is-terminal .header {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
 /*
  * A long line breaks at a space, and a word only between the parts src/code-kinds.js marks. A word or part of up to
  * `whole` characters is a `span.unit`, an inline block no wider than its row, which goes to the next row whole when it
@@ -471,40 +441,6 @@ kbd {
 
 .expressive-code .ec-line.is-removed {
   background: var(--ec-tm-delBg);
-}
-
-.expressive-code .frame .copy {
-  inset-block-start: 1px;
-  inset-inline-end: 1px;
-  height: calc(var(--strip) - 1px);
-  align-items: center;
-}
-
-.expressive-code .frame .copy button {
-  width: calc(var(--strip) - 0.5rem);
-  height: calc(var(--strip) - 0.5rem);
-  margin-inline-end: 0.25rem;
-  align-self: center;
-}
-
-/* The button stands in the frame's bar, where it covers no code, and is always in sight. */
-.expressive-code .frame .copy button {
-  opacity: 1;
-}
-
-/*
- * The feedback after a copy: lavender on a ground of it at 8 % over the page, in a hairline of it at 35 %. Doubled
- * `.feedback` outranks Expressive Code's own rule, which comes later.
- */
-.expressive-code .copy .feedback.feedback {
-  border: 1px solid color-mix(in srgb, var(--lavender) 35%, transparent);
-  background-color: color-mix(in srgb, var(--lavender) 8%, var(--paper));
-  color: var(--lavender);
-  margin-inline-end: 0;
-}
-
-.expressive-code .copy .feedback::after {
-  display: none;
 }
 
 /* A request a person typed to an agent: words, so the text face, wrapped like a paragraph across the whole block. */
@@ -839,14 +775,19 @@ header.header {
   box-shadow: var(--shadow-header);
 }
 
-/* A fallback face is not emboldened by the browser, which in some engines widens every character. */
+/*
+ * The lockup is the code face's semibold italic at 1.5rem on a line of 2rem, drawn in by 0.025em. A fallback face is
+ * not emboldened by the browser, which in some engines widens every character.
+ */
 .header .title-wrapper {
   container: brand / inline-size;
   flex: 1 1 auto;
   font-family: var(--__sl-font-mono);
-  font-size: 0.9rem;
+  font-size: 1.5rem;
   font-style: italic;
   font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 2rem;
   font-synthesis: none;
 }
 
@@ -869,7 +810,7 @@ header.header {
 .site-title.brand {
   display: inline-flex;
   align-items: center;
-  gap: calc(8em / 13);
+  gap: 0.5rem;
   min-width: 0;
   max-width: 100%;
   color: var(--text);
@@ -879,10 +820,11 @@ header.header {
   white-space: nowrap;
 }
 
+/* The mark is as tall as the lockup's line. */
 .brand .brand-mark {
   flex: none;
-  width: calc(28em / 13);
-  height: calc(28em / 13);
+  width: 2rem;
+  height: 2rem;
 }
 
 .brand .brand-chevrons {

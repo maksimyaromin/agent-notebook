@@ -148,7 +148,8 @@
    */
   --sl-content-width: 39rem;
   --sl-sidebar-width: 17.5rem;
-  --sl-nav-height: 3.25rem;
+  /* The header's bar, 5rem at every width; the sticky offsets, the outline's rail and the phone's bars read it. */
+  --sl-nav-height: 5rem;
   --sl-content-gap-y: 1.25rem;
 
   /* The composition is never wider than this; a wider window centres it. */
@@ -166,7 +167,6 @@
 
 @media (min-width: 50em) {
   :root {
-    --sl-nav-height: 4rem;
     --sl-text-h1: 2.25rem;
     --sl-text-h2: 1.5rem;
     --sl-text-h3: 1.25rem;

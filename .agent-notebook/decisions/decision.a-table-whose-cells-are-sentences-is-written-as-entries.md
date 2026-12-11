@@ -3,8 +3,8 @@ title: A table whose cells are sentences is written as entries
 author: Maksim Yaromin
 created: 2026-12-10
 paths:
-  - path: apps/docs/src/markdown/reading.js#L169-L225
-    checksum: 09604dc0a0536225
+  - path: apps/docs/src/markdown/reading.js#L15-L125
+    checksum: 175cba77b13468cb
   - path: apps/docs/src/markdown/reading.js#L15-L125
     checksum: 175cba77b13468cb
   - path: apps/docs/src/styles/content.css#L155-L325

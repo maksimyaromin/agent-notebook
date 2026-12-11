@@ -4,8 +4,8 @@ author: Maksim Yaromin
 created: 2026-12-11
 supersedes: decision.code-shows-every-typed-character-as-itself-with-no-ligature
 paths:
-  - path: apps/docs/src/code-face/face.css#L22-L31
-    checksum: 01840439f61b3616
+  - path: apps/docs/src/code-face/face.css#L58-L66
+    checksum: 0a2dfe249d0fead3
   - path: apps/docs/src/code-face/face.css#L57-L65
     checksum: 0a2dfe249d0fead3
   - path: apps/docs/src/styles/prose.css#L165-L187

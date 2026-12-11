@@ -5,7 +5,7 @@
 // - a page scrolls sideways;
 // - a line of text leaves the content box of the block that holds it, an ancestor that clips sideways cuts it, it
 //   runs over a line of another block, or a control or a positioned box drawn above a line it does not hold covers
-//   it;
+//   it, other than a code block's copy button over the end of its first row;
 // - a link of the header, the menu or the outline ends outside the window;
 // - a table, a code block or a list of facts does not run from the left edge of the text column to its right edge;
 // - a code block scrolls sideways instead of wrapping its long lines;
@@ -280,7 +280,7 @@ function measure([words, whole, advance]) {
 // Every text of a page, read line box by line box, against what holds it and what stands beside it: a line that
 // leaves the content box of the nearest block holding it or of an inline block between them, a line an ancestor that
 // clips sideways cuts, a line over a line of another block, and a control or a positioned box over a line it does not
-// hold. Text a reader cannot see (hidden, transparent, or in a box clipped to nothing, such as a link kept for
+// hold, other than a code block's copy button. Text a reader cannot see (hidden, transparent, or in a box clipped to nothing, such as a link kept for
 // keyboards) is left out.
 function overlaps() {
   const out = { outside: [], cut: [], text: [], covered: [], unmeasured: [] }
@@ -357,7 +357,8 @@ function overlaps() {
     }
   }
   // A line drawn above a box that overlaps it is not covered, as the phone's menu button is drawn above the header it
-  // sits on; the order is read where the two meet, when that point is in the window.
+  // sits on; the order is read where the two meet, when that point is in the window. Expressive Code's copy button
+  // stands over the top right corner of a block's code by design, and covers the end of a first row there.
   const drawnAbove = (line, element) => {
     const box = element.getBoundingClientRect()
     const x = (Math.max(box.left, line.left) + Math.min(box.right, line.right)) / 2
@@ -369,6 +370,7 @@ function overlaps() {
   for (const element of document.querySelectorAll('body *')) {
     const control = element.matches('button, input, select, textarea, summary, [role="button"]')
     if (!control && !['absolute', 'fixed', 'sticky'].includes(getComputedStyle(element).position)) continue
+    if (element.closest('.expressive-code .copy')) continue
     if (!element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
     if (unseen(element)) continue
     const box = element.getBoundingClientRect()
@@ -628,7 +630,6 @@ const given = {
     'the words in the search box': 3.21,
     'the theme select': 3.94,
     "a label on a pager's card": 4.49,
-    'the feedback a copy shows': 3.18,
   },
 }
 

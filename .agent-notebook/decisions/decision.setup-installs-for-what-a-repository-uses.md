@@ -6,8 +6,8 @@ created: 2026-12-09
 supersedes: decision.setup-wires-only-the-agents-named
 tags: setup
 paths:
-  - path: crates/anb/src/setup.rs#L133-L179
-    checksum: 1a95143c67a2490f
+  - path: crates/anb/src/setup.rs#L162-L173
+    checksum: 161021f598d54130
   - path: crates/anb/src/setup.rs#L162-L173
     checksum: 161021f598d54130
 ---

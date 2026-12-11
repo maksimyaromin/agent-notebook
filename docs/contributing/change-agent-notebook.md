@@ -79,7 +79,7 @@ pnpm docs:check
 `tools/docs/browsers.mjs` then opens every page in Chromium, the engine the site is checked in, at six widths from 320 to 2505 pixels, a laptop's 1280 among them, and fails when:
 
 - a page scrolls sideways;
-- a line of text leaves the content box of the block that holds it, an ancestor that clips sideways cuts it, it runs over a line of another block, or a control or a positioned box drawn above it covers it;
+- a line of text leaves the content box of the block that holds it, an ancestor that clips sideways cuts it, it runs over a line of another block, or a control or a positioned box drawn above it covers it, other than the copy button Expressive Code puts over the top right corner of a code block;
 - no line of text is measured in a part of the page that shows text: the text column, the menu, the outline or the header;
 - a link of the header, the menu or the outline ends outside the window;
 - a link or button of the header is wider than its box, or an ancestor cuts it, with the site's faces in use or with every font file refused;
