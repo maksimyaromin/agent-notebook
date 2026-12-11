@@ -1,0 +1,31 @@
+/*
+ * The fallback: the system mono faces, in one family that names each in turn, scaled to the face's advance of
+ * 0.64 em and given its ascent and descent, so a line of code has the same length and height in the fallback as in
+ * the face, and the characters the face's ranges leave out (box drawing in a tree, the brand's cursor, the minus sign,
+ * the ellipsis) keep its grid. The scale is 0.64 over the advance of Menlo and DejaVu Sans Mono, 1233/2048 em; Liberation
+ * Mono and Courier New advance 1229/2048 em, so in them a character is 0.3 % narrower than in the face. An override of
+ * the ascent or the descent is divided by the scale, which the browser multiplies back. They are one family, and it
+ * follows the face directly in every list, because an engine that sets text while the face is still loading may look
+ * only at the family that comes next, and only if that family has loaded, and use its own default face otherwise.
+ * These rules are set inline in the head of every page, ahead of the stylesheets (src/components/Head.astro), so a
+ * script there can ask for the fallback before the body is laid out.
+ */
+@font-face {
+  font-family: 'code face fallback';
+  src: local('Menlo-Regular'), local('Menlo'), local('DejaVuSansMono'), local('DejaVu Sans Mono'), local('LiberationMono'), local('Liberation Mono'), local('CourierNewPSMT'), local('Courier New');
+  font-weight: 100 500;
+  size-adjust: 106.3033%;
+  ascent-override: 99.7147%;
+  descent-override: 30.1025%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'code face fallback';
+  src: local('Menlo-Bold'), local('Menlo Bold'), local('DejaVuSansMono-Bold'), local('DejaVu Sans Mono Bold'), local('LiberationMono-Bold'), local('Liberation Mono Bold'), local('CourierNewPS-BoldMT'), local('Courier New Bold');
+  font-weight: 600 900;
+  size-adjust: 106.3033%;
+  ascent-override: 99.7147%;
+  descent-override: 30.1025%;
+  line-gap-override: 0%;
+}

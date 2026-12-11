@@ -23,6 +23,7 @@
 //   starts a new row while its first part fits the room left on the row before, a row of code ends in the dashes of
 //   an option or in a colon before a digit, or a row of code begins with a comma;
 // - tables of one page whose header rows read the same do not share their column edges;
+// - a command row of a terminal block has no character in a syntax colour, or an output row has one, in either theme;
 // - a pair of colours the site uses for text, measured on the settings page and on a page with a diff, cannot be
 //   measured, or, in the dark theme or the light one, falls under a contrast of 4.5; a pair the palette gives in its
 //   own roles at a lower contrast (`given` below) fails instead when its ratio differs from the one it is given at.
@@ -183,17 +184,14 @@ function measure(words) {
       chars[i].row = rows.length - 1
       rows.at(-1).push(chars[i])
     }
-    // The advance of one character of the code face, from the span of the longest run of one text node on one row,
-    // since an engine can round the box of each character to whole pixels, and a run across two units would count
-    // the half pixel a unit overlaps the next by.
-    const runs = []
-    for (const x of chars) {
-      const run = runs.at(-1)
-      if (x.width && run && run[0].node === x.node && run[0].row === x.row) run.push(x)
-      else if (x.width) runs.push([x])
-    }
-    const span = runs.filter((run) => run.length > 1).sort((a, b) => b.length - a.length)[0]
-    const cell = span ? (span.at(-1).left - span[0].left) / (span.length - 1) : chars[0].width
+    // The advance of one character of the code face is the engine's own `ch` of it, the unit the stylesheet counts the
+    // columns of a continuation in; the boxes of single characters are no measure of it, since an engine can place each
+    // character on a whole pixel.
+    const probe = document.createElement('span')
+    probe.style.cssText = 'display: inline-block; width: 1ch; text-indent: 0'
+    code.append(probe)
+    const cell = probe.getBoundingClientRect().width
+    probe.remove()
     const text = (row) => row.map((x) => x.c).join('')
     const wordsOf = []
     for (let i = 0; i < chars.length; i++) {
@@ -595,6 +593,24 @@ const given = {
   },
 }
 
+// The rows of terminal blocks that break the rule a terminal is drawn by: a command row with no character in a syntax
+// colour, or an output row with a character in one, where a syntax colour is any colour other than the plain text
+// colour of the row's code; a row's `$ ` is drawn by the stylesheet and is not a character of it.
+function terminals() {
+  const wrong = []
+  for (const block of document.querySelectorAll('.expressive-code:has(figure.is-terminal)')) {
+    for (const row of block.querySelectorAll('.ec-line')) {
+      const code = row.querySelector('.code')
+      const plain = getComputedStyle(code).color
+      const coloured = [...code.querySelectorAll('span')].some((span) => span.textContent.trim() !== '' && ![...span.children].length && getComputedStyle(span).color !== plain)
+      const text = code.textContent.trim()
+      if (row.classList.contains('is-command') && !coloured) wrong.push('a command without syntax colour, "' + text.slice(0, 40) + '"')
+      if (row.classList.contains('is-output') && coloured) wrong.push('output in syntax colour, "' + text.slice(0, 40) + '"')
+    }
+  }
+  return wrong
+}
+
 async function colours(name, browser) {
   for (const theme of ['dark', 'light']) {
     const context = await contextFor(browser, name, widths[4], { colorScheme: theme })
@@ -607,6 +623,10 @@ async function colours(name, browser) {
           if (ratio !== given[theme][what]) fail(name + ' ' + theme + ' ' + path, what + ' has a contrast of ' + ratio + ', where the palette gives ' + given[theme][what])
         } else if (ratio < 4.5) fail(name + ' ' + theme + ' ' + path, what + ' has a contrast of ' + ratio)
       }
+    }
+    for (const path of pages) {
+      await page.goto(base + path, { waitUntil: 'load' })
+      for (const row of await page.evaluate(terminals)) fail(name + ' ' + theme + ' ' + path, 'a terminal block has ' + row)
     }
     await context.close()
   }
@@ -635,4 +655,4 @@ if (failures.length > 0) {
   console.error('docs: ' + failures.length + ' failures in ' + chosen.join(', ') + ', ' + seconds + ' s')
   process.exit(1)
 }
-console.log('docs: ' + pages.length + ' pages at ' + widths.length + ' widths in ' + chosen.join(', ') + ': no page scrolls sideways, no text leaves its box or overlaps another, no link is cut by the window, every block holds the edges of the column, no code block scrolls, no line of code continues inside a short word, no heading moves while the page loads, no header control is cut, no code joins characters, no continuation starts left of its line, tables of one header row share their edges, every colour pair reaches 4.5 or the ratio the palette gives it (' + seconds + ' s)')
+console.log('docs: ' + pages.length + ' pages at ' + widths.length + ' widths in ' + chosen.join(', ') + ': no page scrolls sideways, no text leaves its box or overlaps another, no link is cut by the window, every block holds the edges of the column, no code block scrolls, no line of code continues inside a short word, no heading moves while the page loads, no header control is cut, no code joins characters, no continuation starts left of its line, tables of one header row share their edges, every colour pair reaches 4.5 or the ratio the palette gives it, every command of a terminal is in syntax colour and no output is (' + seconds + ' s)')

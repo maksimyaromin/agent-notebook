@@ -565,24 +565,15 @@ kbd {
   overflow-wrap: break-word;
 }
 
-/* A command in a block in a shell language gets the `$ ` a session's command carries in its text. */
+/* A command that opens a line of a terminal block gets its `$ ` here, in the theme's plain text colour. */
 .expressive-code .ec-line.is-prompted .code::before {
   content: '$ ';
 }
 
 /*
- * A session: a command semibold, in the theme's syntax colours after its `$ `, its output regular in the theme's plain
- * text colour, as a program printed it, and space before the next command.
+ * A session: a command in the theme's syntax colours, as a block in a shell language draws it, its output in the
+ * theme's plain text colour, as a program printed it (src/code-kinds.js), and space before the next command.
  */
-.expressive-code .ec-line.is-command .code {
-  font-weight: 600;
-}
-
-.expressive-code .ec-line.is-output .code,
-.expressive-code .ec-line.is-output .code span {
-  color: var(--ec-codeFg);
-}
-
 .expressive-code .ec-line.follows-output {
   margin-top: 0.875em;
 }

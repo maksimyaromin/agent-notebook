@@ -5,12 +5,12 @@ created: 2026-12-10
 paths:
   - path: apps/docs/src/styles/content.css#L450-L539
     checksum: 090adf48baac802b
-  - path: apps/docs/src/code-kinds.js#L66-L164
-    checksum: 14cbf21829af4996
+  - path: apps/docs/src/code-kinds.js#L76-L174
+    checksum: 0a4023622376ab4b
   - path: apps/docs/src/code-kinds.js#L169-L172
     checksum: 15db3a3d4d7bfd22
-  - path: apps/docs/src/code-kinds.js#L218-L221
-    checksum: 0437924caebfd59e
+  - path: apps/docs/src/code-kinds.js#L262-L265
+    checksum: 1e6769c8ce2e549b
 ---
 Every code block wraps a line wider than the column, so a reader reads every character without scrolling the block sideways, a row is filled before the next begins, and a word of up to 31 characters is never split where a row could hold it whole. The build cannot know how wide a row will be, so 31 is fixed: a row of a code block at a window 390 pixels wide holds 33.9 characters of the code face at 0.8125 rem, which leaves 31.4 after the two that start a continuation and half a character to spare. The build sets each word of up to 31 characters as an inline block no wider than a row, its parts after a slash, a comma, a colon that no digit follows, or an equals sign as blocks inside it, and their parts after a hyphen, a dot or an underscore as blocks inside those. A word that fits goes to the next row whole, so an option keeps its dashes with its name, a comma stays with the word before it and a line and column stay with their file. A longer word flows as text from where its line puts it, right after the word before it: its parts of up to 31 characters are blocks, a longer part flows the same way at its hyphens, and a run of letters and digits breaks only where its row ends. A block of several rows is a rectangle that leaves the rest of its first row empty, which is why a longer word is not one. None of it adds a character to the copied text. A rule that kept a word on one row by the width of its block would need a container query, and Firefox left a line broken after such a query had changed on a page opened from another, so each word gets a box instead.
 

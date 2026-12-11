@@ -7,9 +7,11 @@
  *
  * - A block whose first line starts with `$ `, or a block in a shell language, is a terminal session, titled
  *   Terminal. In a session that begins with `$ `, a line that starts with `$ ` is a command, and so is a line that
- *   follows a command ending in a backslash; every other line is output. The stylesheet sets the two apart, and the
- *   copy button copies the commands alone, without their `$ `, so what it copies can be run. In a block in a shell language every line is a command, and the stylesheet draws
- *   the `$ ` in front of each one that does not continue the line before it, so a command looks the same in both.
+ *   follows a command ending in a backslash; every other line is output. Its commands are highlighted by the shell
+ *   grammar and its output keeps the theme's plain text colour, and the copy button copies the commands alone,
+ *   without their `$ `, so what it copies can be run. In a block in a shell language every line is a command. In
+ *   both, the `$ ` is drawn by the stylesheet in front of each command that does not continue the line before it, so
+ *   a command looks the same in both.
  * - A block in a language with a name, such as TOML or JSON, is titled with that name unless the fence gives a title.
  * - A block whose every line is an `anb` command line with no `$ ` is a synopsis, titled Synopsis.
  * - A block that draws a tree of files is titled Files, and any other block of text is titled Output.
@@ -28,8 +30,8 @@
  * flows at the next level, and a run of letters and digits breaks only where its row ends. None of this adds a
  * character to the text a reader selects or copies. Each line also gets `--word-1` to `--word-4`, the lengths of
  * its four longest units, and `--hang`, the column its text starts at plus two: the first character after its
- * indentation and the lines of a drawn file tree, after the `$ ` of a command, or after the tab or the two or more
- * spaces that follow a line number at the start of a line, as in a listing `cat -n` printed.
+ * indentation and the lines of a drawn file tree, after the `$ ` the stylesheet draws before a command, or after the
+ * tab or the two or more spaces that follow a line number at the start of a line, as in a listing `cat -n` printed.
  * The stylesheet starts every continuation of the line at that column, so a continuation stands two characters right
  * of where its line starts and the layout of the output is kept, unless a row starting there could not hold one of
  * the line's units that a row can hold; then the continuation starts as far right as still holds it, and at least
@@ -47,12 +49,21 @@ export function codeKinds() {
   const isRequest = (codeBlock) => codeBlock.meta.split(/\s+/).includes('request')
   const isSession = (codeBlock) => codeBlock.code.startsWith('$ ') || shells.has(codeBlock.language)
 
+  // The kind of a block is read once, from the code as written, before a session's prompts leave its text.
+  const kinds = new WeakMap()
   const kindOf = (codeBlock) => {
-    if (isRequest(codeBlock)) return 'request'
-    if (isSession(codeBlock)) return 'terminal'
-    if (prose.has(codeBlock.language)) return 'prose'
-    return 'output'
+    if (!kinds.has(codeBlock)) {
+      if (isRequest(codeBlock)) kinds.set(codeBlock, 'request')
+      else if (isSession(codeBlock)) kinds.set(codeBlock, 'terminal')
+      else if (prose.has(codeBlock.language)) kinds.set(codeBlock, 'prose')
+      else kinds.set(codeBlock, 'output')
+    }
+    return kinds.get(codeBlock)
   }
+  // For each session that begins with `$ `, the role of each of its lines: a command that opens with `$ `, a command
+  // that continues the one before it, or output; and the text of each line of output, set aside while the commands
+  // are highlighted.
+  const sessions = new WeakMap()
 
   const titleOf = (codeBlock) => {
     if (names[codeBlock.language]) return names[codeBlock.language]
@@ -160,12 +171,46 @@ export function codeKinds() {
     const lead = numbered ? numbered[0] : /^[ \t│├└─|]*/.exec(text)[0]
     let column = 0
     for (const character of lead) column = character === '\t' ? (Math.floor(column / tabSize) + 1) * tabSize : column + 1
-    return column + (text.slice(lead.length).startsWith('$ ') ? 2 : 0)
+    return column
   }
 
   return {
     name: 'code-kinds',
     hooks: {
+      // A session's commands are highlighted as a block in a shell language is, so a command reads the same in both:
+      // its `$ ` leaves the text and the stylesheet draws it, and each line of output is emptied while the shell
+      // grammar reads the block, so no quote or bracket a program printed carries over into the next command, then
+      // put back without a colour of its own.
+      preprocessLanguage({ codeBlock }) {
+        if (kindOf(codeBlock) === 'terminal' && codeBlock.code.startsWith('$ ')) {
+          sessions.set(codeBlock, { roles: [], output: new Map() })
+          codeBlock.language = 'sh'
+        }
+      },
+      preprocessCode({ codeBlock }) {
+        const session = sessions.get(codeBlock)
+        if (!session) return
+        // A line after a command that ends in a backslash continues that command. A blank line ends the command and
+        // is output.
+        let continues = false
+        codeBlock.getLines().forEach((line, index) => {
+          const text = line.text
+          const role = text.startsWith('$ ') ? 'opens' : continues && text.trim() !== '' ? 'continues' : 'output'
+          session.roles.push(role)
+          continues = role !== 'output' && text.trimEnd().endsWith('\\')
+          if (role === 'opens') line.editText(0, 2, '')
+          if (role === 'output' && text !== '') {
+            session.output.set(index, text)
+            line.editText(0, text.length, '')
+          }
+        })
+      },
+      performSyntaxAnalysis({ codeBlock }) {
+        const session = sessions.get(codeBlock)
+        if (!session) return
+        const lines = codeBlock.getLines()
+        for (const [index, text] of session.output) lines[index].editText(0, 0, text)
+      },
       preprocessMetadata({ codeBlock }) {
         const props = codeBlock.props
         props.wrap = true
@@ -187,13 +232,14 @@ export function codeKinds() {
       },
       postprocessRenderedBlock({ codeBlock, renderData }) {
         const kind = kindOf(codeBlock)
-        const session = kind === 'terminal' && codeBlock.code.startsWith('$ ')
+        const session = sessions.get(codeBlock)
         const shell = kind === 'terminal' && !session
         const wraps = kind !== 'request'
         const commands = []
         let previous = null
         let continues = false
         let hunk = false
+        let index = 0
         const visit = (node) => {
           if (node.type !== 'element') return
           const classes = classesOf(node)
@@ -202,21 +248,18 @@ export function codeKinds() {
             const text = textOf(node)
             const marks = []
             if (session) {
-              // A line after a command that ends in a backslash continues that command, and is copied with it. A blank
-              // line ends the command and is output.
-              const opens = text.startsWith('$ ')
-              const command = opens || (continues && text.trim() !== '')
-              if (opens) commands.push(text.slice(2))
-              else if (command) commands.push(text)
-              marks.push(...(command ? (previous === 'output' ? ['is-command', 'follows-output'] : ['is-command']) : ['is-output']))
+              // A command is copied with the lines that continue it; output is not copied.
+              const role = session.roles[index++]
+              const command = role !== 'output'
+              if (command) commands.push(text)
+              marks.push(...(command ? ['is-command', ...(role === 'opens' ? ['is-prompted'] : []), ...(previous === 'output' ? ['follows-output'] : [])] : ['is-output']))
               previous = command ? 'command' : 'output'
-              continues = command && text.trimEnd().endsWith('\\')
             }
             if (shell && text.trim() !== '') {
               marks.push('is-command', ...(continues ? [] : ['is-prompted']))
               continues = text.trimEnd().endsWith('\\')
             }
-            const prompt = shell && text.trim() !== '' && marks.includes('is-prompted') ? 2 : 0
+            const prompt = marks.includes('is-prompted') ? 2 : 0
             let lengths = []
             for (const child of node.children ?? []) if (child.type === 'element' && classesOf(child).includes('code')) lengths = wordsIn(child, prompt)
             if (wraps) node.properties.style = [node.properties.style, '--hang:' + (startOf(text) + prompt + 2), ...lengths.map((length, i) => '--word-' + (i + 1) + ':' + length)].filter(Boolean).join(';')

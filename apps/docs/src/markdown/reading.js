@@ -138,10 +138,14 @@ const longestInCell = Math.floor(narrowestColumn / (cellSize * advance * inlineS
 const separator = /(?<=\/)(?!\/)|(?<=[\p{L}\p{N}]\.)(?=[\p{L}\p{N}])|(?<=[\p{L}\p{N}][-_])(?=[\p{L}\p{N}])/u
 const breakAfter = () => ({ type: 'element', tagName: 'span', properties: { className: ['break'] }, children: [] })
 
+const parts = (word) => word.split(separator).flatMap((part, index) => [...(index === 0 ? [] : [breakAfter()]), { type: 'text', value: part }])
+
+// A name in a table cell carries the breaks of its separators too, which the stylesheet uses only where a column has
+// to give way: the first column of a table of figures in a narrow column.
 const wordOf = (word, inCell) =>
   word.length <= (inCell ? longestInCell : longest)
-    ? [{ type: 'element', tagName: 'span', properties: { className: ['name'] }, children: [{ type: 'text', value: word }] }]
-    : [{ type: 'element', tagName: 'span', properties: { className: ['long'] }, children: word.split(separator).flatMap((part, index) => [...(index === 0 ? [] : [breakAfter()]), { type: 'text', value: part }]) }]
+    ? [{ type: 'element', tagName: 'span', properties: { className: ['name'] }, children: inCell ? parts(word) : [{ type: 'text', value: word }] }]
+    : [{ type: 'element', tagName: 'span', properties: { className: ['long'] }, children: parts(word) }]
 
 export function nameBreaks() {
   return {
