@@ -27,10 +27,10 @@ paths:
     checksum: 0d9909c566478963
   - path: apps/docs/src/components/Head.astro#L17-L19
     checksum: 02a1b855cf2d2b29
-  - path: apps/docs/src/styles/content.css#L518-L530
-    checksum: 094d4b6a8c4c89bd
-  - path: apps/docs/src/styles/content.css#L763-L773
-    checksum: 0246495914c39d34
+  - path: apps/docs/src/styles/frame.css#L401-L420
+    checksum: 04b1a4e51165f92d
+  - path: apps/docs/src/styles/frame.css#L56-L62
+    checksum: 02f6b9dd1c1f973a
 ---
 A move between pages of the documentation site loads the next page as a whole document, the way a browser loads any link, by the standards of HTML and with Chromium as the browser it is made and checked for. The site has no client router and animates nothing between pages: no view transition, no fade, no chevron that turns. What a reader should see is the old page until the new one can be shown, and then the new page complete, with nothing in between.
 
