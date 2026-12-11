@@ -7,8 +7,8 @@ paths:
     checksum: 179b79866d6a9550
   - path: apps/docs/src/navigation/head.js#L1-L22
     checksum: 05e2725d8ba5a248
-  - path: apps/docs/src/navigation/menu.js#L1-L75
-    checksum: 0c12513c19cfa263
+  - path: apps/docs/src/navigation/menu.js#L1-L76
+    checksum: 110535480c6c0fc2
   - path: apps/docs/src/navigation/outline.js#L1-L69
     checksum: 10a9134bc357d49b
   - path: apps/docs/src/components/Sidebar.astro#L14-L15
