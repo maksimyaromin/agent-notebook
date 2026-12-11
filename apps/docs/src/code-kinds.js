@@ -20,13 +20,13 @@
  *
  * In a unified diff, the lines a hunk adds and removes are marked for the stylesheet to colour.
  *
- * Every block wraps a line wider than the column, and a word of up to 31 characters is kept whole. This plugin sets
- * each word of code and output (a run of characters between spaces) of up to 31 characters in a `span.unit`, its
+ * Every block wraps a line wider than the column, and a word of up to `whole` characters is kept whole. This plugin
+ * sets each word of code and output (a run of characters between spaces) of up to `whole` characters in a `span.unit`, its
  * parts after a slash, a comma, a colon that no digit follows, or an equals sign in units inside it, and their parts
  * after a hyphen, a dot or an underscore between two letters or digits in units inside those, with an empty
  * `span.break` between two parts, where the stylesheet puts a zero-width space. The stylesheet sets a unit as an
  * inline block no wider than its row, so a word that fits goes to the next row whole and an option keeps its dashes.
- * A longer word flows as text from where its line puts it: its parts of up to 31 characters are units, a longer part
+ * A longer word flows as text from where its line puts it: its parts of up to `whole` characters are units, a longer part
  * flows at the next level, and a run of letters and digits breaks only where its row ends. None of this adds a
  * character to the text a reader selects or copies. Each line also gets `--word-1` to `--word-4`, the lengths of
  * its four longest units, and `--hang`, the column its text starts at plus two: the first character after its
@@ -40,6 +40,13 @@
  * @see https://expressive-code.com/reference/plugin-api/
  * @type {() => import('@expressive-code/core').ExpressiveCodePlugin}
  */
+/**
+ * The longest word or part of code, in characters, that is kept whole: what a continuation row of a code block holds,
+ * with half a character to spare, in a window 390 pixels wide. tools/docs/browsers.mjs measures that row and fails when
+ * the two disagree.
+ */
+export const whole = 35
+
 export function codeKinds() {
   const names = { json: 'JSON', toml: 'TOML', yaml: 'YAML', yml: 'YAML', markdown: 'Markdown', md: 'Markdown', diff: 'Diff', js: 'JavaScript', ts: 'TypeScript' }
   const shells = new Set(['sh', 'shell', 'bash', 'zsh', 'console', 'powershell'])
@@ -86,7 +93,7 @@ export function codeKinds() {
   const runsOf = (node, chain = []) =>
     (node.children ?? []).flatMap((child) => {
       if (child.type === 'text') return [{ text: child.value, chain }]
-      if (child.type !== 'element' || child.tagName === 'wbr') return []
+      if (child.type !== 'element') return []
       return runsOf(child, [...chain, child])
     })
   const rebuild = (runs, from, to) => {
@@ -115,10 +122,6 @@ export function codeKinds() {
     return edges.slice(1).flatMap((end, i) => [...(i ? [breakSpan()] : []), ...(level < splitters.length ? [part(runs, text, edges[i], end, level + 1)] : rebuild(runs, edges[i], end))])
   }
   const part = (runs, text, from, to, level) => ({ type: 'element', tagName: 'span', properties: { className: ['unit'] }, children: level < splitters.length ? unit(runs, text, from, to, level) : rebuild(runs, from, to) })
-  // The longest word or part, in characters, that is kept whole: a row of a code block at a window 390 pixels wide
-  // holds 33.9 characters of the code face at 0.8125 rem, which leaves 31.4 after the two that start a continuation
-  // and half a character to spare.
-  const whole = 31
   // A word or part longer than `whole` flows as text, so its first part goes on in the row the text before it
   // leaves and a row is filled before the next begins. Its parts follow each other with a break opportunity between
   // each two; a part up to `whole` long is a unit, and a longer one flows the same way at the next level, or breaks

@@ -32,8 +32,11 @@ const textOf = (node) => (node.type === 'text' ? node.value : (node.children ?? 
  * against the narrowest column in which a table is drawn as a table, so no name runs out of its cell at any width.
  */
 const longestCounted = 60
-// A cell's text is 0.875 rem; a character of inline code there is `advance` em of it, and a character of a word in
-// the text face is at most 0.65 em. A cell has 1 rem of padding on each side between columns.
+// A cell's text is 0.875 rem; a character of inline code there is `advance` em of it. A word in the text face is
+// counted at 0.65 em a character, which is above Inter's mean advance of about 0.47 em and above the mean of
+// almost every word the tables hold; a word of wide letters, such as one of capitals, m and w, can exceed it, and
+// if such a word then outgrows its column it runs out of its cell, which tools/docs/browsers.mjs fails as a text
+// leaving its box. A cell has 1 rem of padding on each side between columns.
 const cellSize = 0.875
 const textAdvance = 0.65
 const cellPadding = 2

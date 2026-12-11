@@ -1,7 +1,6 @@
 ---
-// The button that opens the menu on a narrow screen, named in words, drawn as the palette's secondary button. It
-// opens Starlight's menu, a popover, so it works with scripts off too. Its tint is mixed into paper, since it stands
-// over the page as the page scrolls under the header.
+// The button that opens the menu on a narrow screen, named in words. It opens Starlight's menu, a popover, so it
+// works with scripts off too.
 import { Icon } from '@astrojs/starlight/components'
 ---
 
@@ -20,10 +19,10 @@ import { Icon } from '@astrojs/starlight/components'
     align-items: center;
     gap: 0.375rem;
     height: 2.75rem;
-    border: 1px solid color-mix(in oklab, var(--overlay-0) 25%, transparent);
+    border: 1px solid var(--secondary-hairline);
     border-radius: 2px;
     padding-inline: 0.75rem 0.875rem;
-    background-color: color-mix(in oklab, var(--overlay-0) 12%, var(--paper));
+    background-color: var(--secondary-fill);
     color: var(--text);
     font: inherit;
     font-size: var(--sl-text-sm);
@@ -32,11 +31,10 @@ import { Icon } from '@astrojs/starlight/components'
     transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out);
   }
 
-  /* The palette's secondary button: its tint and hairline go from 12 % and 25 % to 22 % and 40 % under the pointer and while the menu is open. */
   button:hover,
   button:has(~ :popover-open) {
-    border-color: color-mix(in oklab, var(--overlay-0) 40%, transparent);
-    background-color: color-mix(in oklab, var(--overlay-0) 22%, var(--paper));
+    border-color: var(--secondary-hairline-active);
+    background-color: var(--secondary-fill-active);
   }
 
   button:active {

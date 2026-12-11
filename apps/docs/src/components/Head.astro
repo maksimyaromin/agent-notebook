@@ -1,24 +1,15 @@
 ---
-// Starlight's head, with the faces the first window of a page uses preloaded: the text face upright, through Astro's
-// font pipeline, and the files of the code face that src/code-face/metrics.js names. The code face's own rules follow,
-// inline, with the foundry's licence comment as it wrote it, and the rules of its fallback. A last script asks for the
-// fallback at once, before the body is laid out: an engine that sets text while the code face is still loading takes
-// the family after it only once that family has loaded, and sets the text in its own default face otherwise, then
-// again in the fallback when the face fails. It also marks the page as scrolled while it is not at its top, so the
-// header casts its shadow (content.css), which changes no layout.
+// Starlight's head, with the faces the first window of a page uses: the text face's upright preloaded through Astro's
+// font pipeline, and the code face. A script marks the page as scrolled while it is not at its top, so the header
+// casts its shadow (content.css).
 import Default from '@astrojs/starlight/components/Head.astro'
 import { Font } from 'astro:assets'
-import fallback from '../code-face/fallback.css?raw'
-import foundry from '../code-face/foundry.css?raw'
-import { preload } from '../code-face/metrics.js'
+import CodeFace from './CodeFace.astro'
 ---
 
 <Default />
 <Font cssVariable="--font-inter" preload={[{ style: 'normal' }]} />
-{preload.map((href) => <link rel="preload" href={href} as="font" type="font/woff2" crossorigin />)}
-<style is:inline set:html={foundry} />
-<style is:inline set:html={fallback} />
+<CodeFace />
 <script is:inline>
-  for (const weight of [400, 600]) document.fonts.load(weight + ' 1em "code face fallback"').catch(() => {})
   addEventListener('scroll', () => document.documentElement.classList.toggle('scrolled', scrollY > 0), { passive: true })
 </script>

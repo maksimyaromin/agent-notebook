@@ -4,8 +4,8 @@
 //
 // - a page scrolls sideways;
 // - a line of text leaves the content box of the block that holds it, an ancestor that clips sideways cuts it, it
-//   runs over a line of another block, or a control or a positioned box (a code block's copy button included, which
-//   shows when the pointer is over the block) covers a line it does not hold;
+//   runs over a line of another block, or a control or a positioned box drawn above a line it does not hold covers
+//   it;
 // - a link of the header, the menu or the outline ends outside the window;
 // - a table, a code block or a list of facts does not run from the left edge of the text column to its right edge;
 // - a code block scrolls sideways instead of wrapping its long lines;
@@ -18,15 +18,20 @@
 //   in use and on two pages with every font file refused;
 // - an element of code joins typed characters into a ligature;
 // - a continuation of a wrapped line of code starts left of its line's first character where a row starting there
-//   holds the line's longest word of up to 32 characters, or less than two characters into the block where it does not;
-// - a word of code of up to 32 characters that a continuation row could hold is split across rows, a longer word
+//   holds the line's longest word that src/code-kinds.js keeps whole, or less than two characters into the block
+//   where it does not;
+// - a row of a code block at 390 pixels holds a number of characters other than the one src/code-kinds.js keeps
+//   whole, the two that start a continuation and half a character to spare;
+// - a word of code that src/code-kinds.js keeps whole and a continuation row could hold is split across rows, a longer word
 //   starts a new row while its first part fits the room left on the row before, a row of code ends in the dashes of
 //   an option or in a colon before a digit, or a row of code begins with a comma;
 // - tables of one page whose header rows read the same do not share their column edges;
+// - a part of a page that shows text (the text column, the menu, the outline, the header) has no line measured, or
+//   no terminal block is found on any page;
 // - a command row of a terminal block has no character in a syntax colour, or an output row has one, in either theme;
 // - a pair of colours the site uses for text, measured on the settings page and on a page with a diff, cannot be
-//   measured, or, in the dark theme or the light one, falls under a contrast of 4.5; a pair the palette gives in its
-//   own roles at a lower contrast (`given` below) fails instead when its ratio differs from the one it is given at.
+//   measured, or, in the dark theme or the light one, falls under a contrast of 4.5; a pair set under 4.5 on purpose
+//   (`given` below) fails instead when its ratio differs from the one written there.
 //
 // Every check but the one for moving headings is made with the site's faces in use: each width first loads every face
 // into the browser's cache, and a page on which a face of the site is still loading or failed is a failure and is not
@@ -42,6 +47,8 @@ import { createServer } from 'node:http'
 import { extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, firefox, webkit } from 'playwright'
+import { advance } from '../../apps/docs/src/code-face/metrics.js'
+import { whole } from '../../apps/docs/src/code-kinds.js'
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
 const dist = join(root, 'apps/docs/dist')
@@ -87,9 +94,9 @@ const contextFor = (browser, name, [width, height, touch], extra = {}) =>
   browser.newContext({ viewport: { width, height }, colorScheme: 'dark', ...(touch ? { hasTouch: true, isMobile: name !== 'firefox' } : {}), ...extra })
 
 // What a page shows at one width, read in the page.
-function measure(words) {
+function measure([words, whole, advance]) {
   const column = document.querySelector('.sl-markdown-content')
-  const out = { sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth, offEdge: [], scrolling: 0, cut: [], midWord: [], clipped: [], joined: [], leftOfStart: [], columns: [], split: [], dashes: [], comma: [], early: [], colon: [] }
+  const out = { row: null, sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth, offEdge: [], scrolling: 0, cut: [], midWord: [], clipped: [], joined: [], leftOfStart: [], columns: [], split: [], dashes: [], comma: [], early: [], colon: [] }
   const right = document.documentElement.clientWidth
   for (const link of document.querySelectorAll('header a, header button, nav a, nav summary, aside a, .sidebar a, .right-sidebar a')) {
     if (link.closest('main .sl-markdown-content') || !link.getClientRects().length || !link.checkVisibility({ visibilityProperty: true })) continue
@@ -171,7 +178,11 @@ function measure(words) {
         one.setStart(node, i)
         one.setEnd(node, i + 1)
         const box = one.getClientRects()[0]
-        if (box && box.width) chars.push({ c: node.data[i], top: box.top + box.height / 2, left: box.left, width: box.width, node })
+        // A character inside a part kept whole that the row could not hold, and so spans several rows, ends where
+        // that part ends: no text can follow it on its rows.
+        const kept = node.parentElement.closest('.code > .unit')?.getBoundingClientRect()
+        const end = kept && kept.height > height * 1.5 ? kept.right : box?.right
+        if (box && box.width) chars.push({ c: node.data[i], top: box.top + box.height / 2, left: box.left, width: box.width, end })
         // A space at the end of a row can have no box; it still ends a word.
         else if (node.data[i].trim() === '' && chars.length) chars.push({ ...chars.at(-1), c: node.data[i], width: 0 })
       }
@@ -191,6 +202,10 @@ function measure(words) {
     probe.style.cssText = 'display: inline-block; width: 1ch; text-indent: 0'
     code.append(probe)
     const cell = probe.getBoundingClientRect().width
+    // The row is counted in the face's own advance, the width src/code-kinds.js counts in; an engine that places
+    // each character on a whole pixel draws it narrower, and its row holds more.
+    probe.style.width = 'var(--row)'
+    out.row ??= probe.getBoundingClientRect().width / (advance * parseFloat(style.fontSize))
     probe.remove()
     const text = (row) => row.map((x) => x.c).join('')
     const wordsOf = []
@@ -201,9 +216,6 @@ function measure(words) {
       wordsOf.push(chars.slice(i, j + 1))
       i = j
     }
-    // A word of up to `whole` characters is kept whole; a longer one flows from where its line puts it. The number is
-    // the one apps/docs/src/code-kinds.js keeps.
-    const whole = 31
     // The lengths of the parts kept whole: a word, or the parts of a longer one after a slash, a comma, a colon no digit
     // follows or an equals sign, and the parts of a longer part after a hyphen, a dot or an underscore between two
     // letters or digits.
@@ -233,7 +245,7 @@ function measure(words) {
         const piece = /^[^/,=:]*(?:[/,=]|:(?!\d))/.exec(spelled)?.[0] ?? spelled
         const start = piece.length > whole ? (/^.*?[\p{L}\p{N}][-._](?=[\p{L}\p{N}])/u.exec(piece)?.[0] ?? piece) : piece
         const last = chars.slice(0, at).findLast((x) => x.c.trim() !== '')
-        if (last && last.row === word[0].row - 1 && start.length + 1 <= Math.floor((edge - last.left - last.width) / cell - 1 + 0.01)) out.early.push(spelled)
+        if (last && last.row === word[0].row - 1 && start.length + 1 <= Math.floor((edge - last.end) / cell - 1 + 0.01)) out.early.push(spelled)
       }
       if (word[0].row === word.at(-1).row) continue
       if (word.length <= Math.min(capacity, whole)) out.split.push(text(word))
@@ -267,19 +279,21 @@ function measure(words) {
 // leaves the content box of the nearest block holding it or of an inline block between them, a line an ancestor that
 // clips sideways cuts, a line over a line of another block, and a control or a positioned box over a line it does not
 // hold. Text a reader cannot see (hidden, transparent, or in a box clipped to nothing, such as a link kept for
-// keyboards) is left out; the copy button of a code block is measured where it stands, since it shows when the
-// pointer is over the block.
+// keyboards) is left out.
 function overlaps() {
-  const out = { outside: [], cut: [], text: [], covered: [] }
+  const out = { outside: [], cut: [], text: [], covered: [], unmeasured: [] }
   // A box of its own: anything but an inline box. A block-level box: one that is not inline-level either, so an
   // inline block such as a name kept whole is measured against its own box and against the block that holds it.
   const ownBox = (element) => !['inline', 'contents'].includes(getComputedStyle(element).display)
   const blockLevel = (element) => !/^(inline|contents)/.test(getComputedStyle(element).display)
+  // A box clips what it holds only when its overflow is not visible: a box of no height whose content overflows it,
+  // such as the menu's frame, hides nothing.
   const unseen = (element) => {
     for (let node = element; node && node !== document.body; node = node.parentElement) {
-      const box = node.getBoundingClientRect()
       const style = getComputedStyle(node)
-      if (box.width <= 1 || box.height <= 1) return true
+      const box = node.getBoundingClientRect()
+      const clips = style.overflowX !== 'visible' || style.overflowY !== 'visible'
+      if (clips && (box.width <= 1 || box.height <= 1)) return true
       if (/^rect\(0(px)?,? 0(px)?,? 0(px)?,? 0(px)?\)$/.test(style.clip) || style.clipPath === 'inset(50%)') return true
     }
     return false
@@ -340,10 +354,20 @@ function overlaps() {
       if (across > 1 && down > 2) out.text.push(quote(a.node) + ' and ' + quote(b.node) + ' overlap by ' + Math.round(across) + ' by ' + Math.round(down) + ' px')
     }
   }
+  // A line drawn above a box that overlaps it is not covered, as the phone's menu button is drawn above the header it
+  // sits on; the order is read where the two meet, when that point is in the window.
+  const drawnAbove = (line, element) => {
+    const box = element.getBoundingClientRect()
+    const x = (Math.max(box.left, line.left) + Math.min(box.right, line.right)) / 2
+    const y = (Math.max(box.top, line.top - scrollY) + Math.min(box.bottom, line.bottom - scrollY)) / 2
+    const stack = document.elementsFromPoint(x, y)
+    const own = stack.findIndex((item) => item.contains(line.node))
+    return own !== -1 && own < stack.findIndex((item) => element.contains(item) || item === element)
+  }
   for (const element of document.querySelectorAll('body *')) {
     const control = element.matches('button, input, select, textarea, summary, [role="button"]')
     if (!control && !['absolute', 'fixed', 'sticky'].includes(getComputedStyle(element).position)) continue
-    if (!element.closest('.expressive-code .copy') && !element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+    if (!element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
     if (unseen(element)) continue
     const box = element.getBoundingClientRect()
     const [top, bottom] = [box.top + scrollY, box.bottom + scrollY]
@@ -351,8 +375,16 @@ function overlaps() {
       if (element.contains(line.node) || line.block.contains(element)) continue
       const across = Math.min(box.right, line.right) - Math.max(box.left, line.left)
       const down = Math.min(bottom, line.bottom) - Math.max(top, line.top)
-      if (across > 1 && down > 2) out.covered.push(name(element) + ' covers ' + quote(line.node) + ' by ' + Math.round(across) + ' by ' + Math.round(down) + ' px')
+      if (across > 1 && down > 2 && !drawnAbove(line, element)) out.covered.push(name(element) + ' covers ' + quote(line.node) + ' by ' + Math.round(across) + ' by ' + Math.round(down) + ' px')
     }
+  }
+  // Each part of the page a reader sees text in has lines measured, so a selector or a test of what is hidden that
+  // stops matching shows as a part with nothing measured.
+  const parts = { 'the text column': '.sl-markdown-content', 'the menu': '.sidebar-content', 'the outline': '.right-sidebar starlight-toc', 'the header': 'header.header' }
+  for (const [part, selector] of Object.entries(parts)) {
+    const element = document.querySelector(selector)
+    if (!element || !element.checkVisibility({ visibilityProperty: true }) || !element.innerText.trim()) continue
+    if (!lines.some((line) => element.contains(line.node))) out.unmeasured.push(part)
   }
   return out
 }
@@ -388,7 +420,8 @@ async function layout(name, browser) {
         continue
       }
       measuredInUse++
-      const m = await page.evaluate(measure, wordChecked.includes(size[0]))
+      const m = await page.evaluate(measure, [wordChecked.includes(size[0]), whole, advance])
+      if (size[0] === 390 && m.row !== null && Math.floor(m.row - 2.5) !== whole) fail(where, 'a row of a code block holds ' + m.row.toFixed(2) + ' characters, so the longest word kept whole would be ' + Math.floor(m.row - 2.5) + ', where src/code-kinds.js keeps ' + whole)
       if (m.sideways > 0) fail(where, 'the page scrolls sideways by ' + m.sideways + ' px')
       for (const link of m.cut) fail(where, 'a link ends outside the window: ' + link)
       if (m.midWord.length) fail(where, m.midWord.length + ' lines of code continue inside a word, first "' + m.midWord[0] + '"')
@@ -408,12 +441,14 @@ async function layout(name, browser) {
       for (const line of o.cut) fail(where, 'a text is cut: ' + line)
       for (const pair of o.text) fail(where, 'two texts overlap: ' + pair)
       for (const cover of o.covered) fail(where, 'a box covers a text: ' + cover)
+      for (const part of o.unmeasured) fail(where, 'no line of text was measured in ' + part)
     }
     await context.close()
   }
 }
 
-// Records, on every frame from the first, where each heading of the page stands and the status of each face.
+// Records, on every frame from the first, where each heading of the page stands, how wide the brand's lockup is, and
+// the status of each face.
 function watch() {
   const frames = []
   const take = () => {
@@ -421,6 +456,8 @@ function watch() {
     if (!document.body) return
     const places = {}
     for (const heading of document.querySelectorAll('main h2[id], main h3[id]')) places[heading.id] = Math.round(heading.getBoundingClientRect().top + window.scrollY)
+    const brand = document.querySelector('header .site-title')
+    if (brand) places['the width of the brand'] = Math.round(brand.getBoundingClientRect().width)
     frames.push({ time: Math.round(performance.now()), places, faces: [...document.fonts].map((face) => face.status) })
   }
   requestAnimationFrame(take)
@@ -463,7 +500,7 @@ async function fallback(name, browser) {
         continue
       }
       measuredRefused++
-      const m = await page.evaluate(measure, false)
+      const m = await page.evaluate(measure, [false, whole, advance])
       for (const link of m.cut) fail(where, 'a link ends outside the window: ' + link)
       for (const control of m.clipped) fail(where, 'a control of the header is cut: ' + control)
     }
@@ -576,7 +613,7 @@ function contrasts(set) {
   return Object.entries(pairs).map(([what, [a, b]]) => [what, ratio(a, b) === null ? null : Math.round(ratio(a, b) * 100) / 100])
 }
 
-// The pairs the palette sets in its own roles under a contrast of 4.5, by theme, with the ratio each is given at: the
+// The pairs whose two colours the palette's tokens set under a contrast of 4.5, by theme, with the ratio each has: the
 // light theme's inline code, brand word and cursor, heading anchor, search words, theme select and brand parentheses,
 // and the label on a pager's card. A change of one of these colours shows as a changed ratio.
 const given = {
@@ -598,7 +635,8 @@ const given = {
 // colour of the row's code; a row's `$ ` is drawn by the stylesheet and is not a character of it.
 function terminals() {
   const wrong = []
-  for (const block of document.querySelectorAll('.expressive-code:has(figure.is-terminal)')) {
+  const blocks = document.querySelectorAll('.expressive-code:has(figure.is-terminal)')
+  for (const block of blocks) {
     for (const row of block.querySelectorAll('.ec-line')) {
       const code = row.querySelector('.code')
       const plain = getComputedStyle(code).color
@@ -608,7 +646,7 @@ function terminals() {
       if (row.classList.contains('is-output') && coloured) wrong.push('output in syntax colour, "' + text.slice(0, 40) + '"')
     }
   }
-  return wrong
+  return { blocks: blocks.length, wrong }
 }
 
 async function colours(name, browser) {
@@ -620,14 +658,18 @@ async function colours(name, browser) {
       for (const [what, ratio] of await page.evaluate(contrasts, set)) {
         if (ratio === null) fail(name + ' ' + theme + ' ' + path, what + ' could not be measured: its element, its token or its colour is missing')
         else if (given[theme]?.[what] !== undefined) {
-          if (ratio !== given[theme][what]) fail(name + ' ' + theme + ' ' + path, what + ' has a contrast of ' + ratio + ', where the palette gives ' + given[theme][what])
+          if (ratio !== given[theme][what]) fail(name + ' ' + theme + ' ' + path, what + ' has a contrast of ' + ratio + ', where it is set at ' + given[theme][what])
         } else if (ratio < 4.5) fail(name + ' ' + theme + ' ' + path, what + ' has a contrast of ' + ratio)
       }
     }
+    let blocks = 0
     for (const path of pages) {
       await page.goto(base + path, { waitUntil: 'load' })
-      for (const row of await page.evaluate(terminals)) fail(name + ' ' + theme + ' ' + path, 'a terminal block has ' + row)
+      const found = await page.evaluate(terminals)
+      blocks += found.blocks
+      for (const row of found.wrong) fail(name + ' ' + theme + ' ' + path, 'a terminal block has ' + row)
     }
+    if (blocks === 0) fail(name + ' ' + theme, 'no terminal block was found on any page')
     await context.close()
   }
 }
@@ -655,4 +697,4 @@ if (failures.length > 0) {
   console.error('docs: ' + failures.length + ' failures in ' + chosen.join(', ') + ', ' + seconds + ' s')
   process.exit(1)
 }
-console.log('docs: ' + pages.length + ' pages at ' + widths.length + ' widths in ' + chosen.join(', ') + ': no page scrolls sideways, no text leaves its box or overlaps another, no link is cut by the window, every block holds the edges of the column, no code block scrolls, no line of code continues inside a short word, no heading moves while the page loads, no header control is cut, no code joins characters, no continuation starts left of its line, tables of one header row share their edges, every colour pair reaches 4.5 or the ratio the palette gives it, every command of a terminal is in syntax colour and no output is (' + seconds + ' s)')
+console.log('docs: ' + pages.length + ' pages at ' + widths.length + ' widths in ' + chosen.join(', ') + ': no page scrolls sideways, no text leaves its box or overlaps another, no link is cut by the window, every block holds the edges of the column, no code block scrolls, no line of code continues inside a short word, no heading moves while the page loads, no header control is cut, no code joins characters, no continuation starts left of its line, tables of one header row share their edges, every colour pair reaches 4.5 or the ratio set for it, every command of a terminal is in syntax colour and no output is (' + seconds + ' s)')
