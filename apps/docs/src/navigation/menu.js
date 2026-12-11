@@ -1,7 +1,8 @@
 (() => {
   const key = 'anb-menu'
   const list = document.currentScript.previousElementSibling
-  const pane = list.closest('[popover]')
+  // The menu's pane, which is a popover only in a window too narrow for the menu's margin.
+  const pane = list.closest('#starlight__sidebar')
   const current = list.querySelector('a[aria-current="page"]')
   // Session storage is written by other versions of this script and can be edited by hand, so only fields of the right
   // type are taken from it.
