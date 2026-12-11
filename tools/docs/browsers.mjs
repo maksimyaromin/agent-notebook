@@ -164,10 +164,31 @@ function measure([words, whole, advance]) {
   // than half the longest run of characters on one row of that line.
   const one = document.createRange()
   const letter = /[A-Za-z0-9]/
+  const wrapped = []
   for (const line of column.querySelectorAll('pre .ec-line')) {
     const height = parseFloat(getComputedStyle(line).lineHeight) || 24
-    if (line.getBoundingClientRect().height < height * 1.5) continue
-    const code = line.querySelector('.code') ?? line
+    if (line.getBoundingClientRect().height >= height * 1.5) wrapped.push([line, height, line.querySelector('.code') ?? line])
+  }
+  // The advance of one character of the code face is the engine's own `ch` of it, the unit the stylesheet counts the
+  // columns of a continuation in; the boxes of single characters are no measure of it, since an engine can place each
+  // character on a whole pixel. The row is counted in the face's own advance, the width src/code-blocks/wrap.js counts
+  // in; an engine that places each character on a whole pixel draws it narrower, and its row holds more. Both are read
+  // from one probe in each block of code, and every probe is put in, read and taken out before any line is read: a
+  // probe put in between the readings of two lines has the engine lay the page out again for each line.
+  const probes = new Map()
+  for (const [line, , code] of wrapped) {
+    const block = line.closest('pre')
+    if (probes.has(block)) continue
+    const probe = document.createElement('span')
+    probe.style.cssText = 'display: inline-block; width: 1ch; text-indent: 0'
+    code.append(probe)
+    probes.set(block, { probe })
+  }
+  for (const entry of probes.values()) entry.cell = entry.probe.getBoundingClientRect().width
+  for (const entry of probes.values()) entry.probe.style.width = 'var(--row)'
+  for (const entry of probes.values()) entry.row = entry.probe.getBoundingClientRect().width
+  for (const entry of probes.values()) entry.probe.remove()
+  for (const [line, height, code] of wrapped) {
     const style = getComputedStyle(code)
     const codeBox = code.getBoundingClientRect()
     const base = codeBox.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft) + parseFloat(style.textIndent)
@@ -196,18 +217,8 @@ function measure([words, whole, advance]) {
       chars[i].row = rows.length - 1
       rows.at(-1).push(chars[i])
     }
-    // The advance of one character of the code face is the engine's own `ch` of it, the unit the stylesheet counts the
-    // columns of a continuation in; the boxes of single characters are no measure of it, since an engine can place each
-    // character on a whole pixel.
-    const probe = document.createElement('span')
-    probe.style.cssText = 'display: inline-block; width: 1ch; text-indent: 0'
-    code.append(probe)
-    const cell = probe.getBoundingClientRect().width
-    // The row is counted in the face's own advance, the width src/code-blocks/wrap.js counts in; an engine that places
-    // each character on a whole pixel draws it narrower, and its row holds more.
-    probe.style.width = 'var(--row)'
-    out.row ??= probe.getBoundingClientRect().width / (advance * parseFloat(style.fontSize))
-    probe.remove()
+    const { cell, row } = probes.get(line.closest('pre'))
+    out.row ??= row / (advance * parseFloat(style.fontSize))
     const text = (row) => row.map((x) => x.c).join('')
     const wordsOf = []
     for (let i = 0; i < chars.length; i++) {
