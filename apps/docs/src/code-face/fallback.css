@@ -3,7 +3,7 @@
  * on Linux finds a local face by its family name alone. It follows the code face directly in every list, and the head
  * asks for it before the body is laid out: while the code face loads, an engine takes the next family only if that
  * family has loaded, and its own default face otherwise. The overrides give it the code face's advance, ascent and
- * descent; tools/docs/browsers.mjs measures that a line of code is as long in the fallback as in the face.
+ * descent: size-adjust is `advance` in metrics.js over the advance of Menlo and DejaVu Sans Mono, 1233/2048 em.
  */
 @font-face {
   font-family: 'code face fallback';

@@ -88,7 +88,7 @@ pnpm docs:check
 - an element of code outside a heading is drawn without the script letterforms and the ligatures of the code face (the features `ss02`, `calt` and `liga`);
 - tables of one page whose heading rows read the same don't share their column edges;
 - at 390, 1440 and 2505 pixels, a long line of code continues inside a word shorter than half a line instead of at a space or after a separator;
-- a row of a code block at 390 pixels holds a number of characters other than the longest word `apps/docs/src/code-kinds.js` keeps whole, the two characters that start a continuation and half a character to spare;
+- a row of a code block at 390 pixels holds a number of characters other than the longest word `apps/docs/src/code-blocks/wrap.js` keeps whole, the two characters that start a continuation and half a character to spare;
 - a continuation of a wrapped line of code starts left of its line's first character where a row starting there holds the line's longest word kept whole with half a character to spare, or less than two characters into the block where it does not;
 - a word of code kept whole that a continuation row could hold is split across rows, a longer word starts a new row while the spaces before it and its first part fit the room left on the row before, a row of code ends in the dashes of an option or in a colon before a digit, or a row of code begins with a comma.
 
