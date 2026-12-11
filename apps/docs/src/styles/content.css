@@ -40,22 +40,21 @@ samp,
 }
 
 /*
- * Inline code: the code face's cursive italic in peach, with no box around it to crowd the line. The code face is
- * lighter and smaller on its body than Inter, so it is set a step heavier and a little larger than the text's own
- * 0.875 em of a mono face, to stand in a line of text with the same colour as the words around it.
+ * Inline code: the code face, upright, in the colour of the words around it, with no box around it to crowd the line.
+ * The face alone says the text is literal; colour in running text is kept for links.
  */
 .sl-markdown-content :not(pre) > code {
   padding: 0;
   margin: 0;
   background: none;
-  color: var(--peach);
-  font-size: 0.925em;
-  font-style: italic;
-  font-weight: 500;
+  color: inherit;
+  font-size: var(--code-size-inline);
+  font-style: normal;
+  font-weight: 400;
 }
 
 .sl-markdown-content :is(strong, b) > code {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .sl-markdown-content a > code {
@@ -109,16 +108,18 @@ samp,
   color: var(--overlay-2);
 }
 
-/* A quotation: a lavender rule at its left and the text in a lighter italic. */
+/* A quotation: someone else's words, in italic, a lighter tone, on a grey rule at its left. */
 .sl-markdown-content blockquote {
   padding-inline-start: 1rem;
-  border-inline-start: 4px solid var(--lavender);
+  border-inline-start: 3px solid var(--surface-2);
   color: var(--subtext-1);
   font-style: italic;
-  font-weight: 500;
 }
 
-/* A note, a tip, a caution and a danger: a card tinted with its tone, its glyph in the code face. */
+/*
+ * A tip, a caution and a danger: a card tinted with its tone and a title in it, since the tone is what the note says
+ * about its text. A plain note has no tone: a card in the surface colour with a grey hairline.
+ */
 .sl-markdown-content .starlight-aside {
   padding: 0.875rem 1rem;
   border: 1px solid color-mix(in srgb, var(--aside-tone) 35%, transparent);
@@ -127,7 +128,12 @@ samp,
 }
 
 .sl-markdown-content .starlight-aside--note {
-  --aside-tone: var(--blue);
+  border-color: var(--surface-2);
+  background: var(--mantle);
+}
+
+.sl-markdown-content .starlight-aside--note .starlight-aside__title {
+  color: var(--text);
 }
 
 .sl-markdown-content .starlight-aside--tip {
@@ -144,9 +150,8 @@ samp,
 
 .sl-markdown-content .starlight-aside__title {
   color: color-mix(in oklch, var(--aside-tone) 70%, var(--text));
-  font-family: var(--__sl-font-mono);
-  font-style: italic;
   font-size: var(--sl-text-sm);
+  font-weight: 600;
 }
 
 /*
@@ -221,18 +226,18 @@ samp,
 
 /*
  * A fact with a label has one form, whether it is a cell of a table set as entries or a line of a reference entry an
- * author wrote as `- Label: value`: the label in the code face's small italic in the overlay colour, the value in
+ * author wrote as `- Label: value`: the label small and medium in the text face, in the muted colour, the value in
  * the text. In a column wider than 36rem the labels of one list or one table share a column of their own and the
  * values share the left edge beside it, a wrapped value included; in a narrower one each label stands above its
  * value.
  */
 .sl-markdown-content dl.facts dt,
 .sl-markdown-content table.entries td + td::before {
-  color: var(--overlay-0);
-  font-family: var(--__sl-font-mono);
+  color: var(--muted);
+  font-family: var(--__sl-font);
   font-size: 0.8125rem;
-  font-style: italic;
-  font-weight: 400;
+  font-style: normal;
+  font-weight: 500;
   line-height: var(--sl-line-height);
 }
 
@@ -366,11 +371,11 @@ samp,
   .sl-markdown-content table:not(.figures) td + td::before {
     content: attr(data-label);
     display: block;
-    color: var(--overlay-0);
-    font-family: var(--__sl-font-mono);
+    color: var(--muted);
+    font-family: var(--__sl-font);
     font-size: 0.8125rem;
-    font-style: italic;
-    font-weight: 400;
+    font-style: normal;
+    font-weight: 500;
   }
 
   .sl-markdown-content table:not(.figures) td + td:not([data-label]) {
@@ -581,11 +586,13 @@ samp,
   opacity: 1;
 }
 
-/* A request a person typed to an agent: the text face, wrapped like a paragraph across the whole block. */
-.expressive-code .kind-request pre {
-  background: color-mix(in oklch, var(--lavender) 7%, var(--paper));
+/* A block's name on its tab, and a terminal's title, in the text face's medium weight, quieter than code. */
+.expressive-code .frame:not(.is-terminal) .title,
+.expressive-code .frame.is-terminal .header {
+  color: var(--subtext-0);
 }
 
+/* A request a person typed to an agent: words, so the text face, wrapped like a paragraph across the whole block. */
 .expressive-code .kind-request pre code,
 .expressive-code .kind-request .ec-line .code {
   font-family: var(--__sl-font);
@@ -597,11 +604,6 @@ samp,
 .expressive-code .kind-request pre code {
   display: block;
   min-width: 0;
-}
-
-.expressive-code .kind-request .header {
-  background: color-mix(in oklch, var(--lavender) 7%, var(--paper));
-  color: var(--lavender);
 }
 
 /*
@@ -702,10 +704,9 @@ starlight-toc a[aria-current='true'] {
   border-radius: 8px;
   background: var(--mantle);
   box-shadow: none;
-  color: var(--overlay-0);
-  font-family: var(--__sl-font-mono);
+  color: var(--muted);
   font-size: 0.8125rem;
-  font-style: italic;
+  font-weight: 500;
 }
 
 .pagination-links a:hover {
@@ -770,14 +771,12 @@ mobile-starlight-toc a {
     padding: 1rem var(--sl-sidebar-pad-x);
   }
 
-  /* "On this page" is a label: the code face's italic, small, in the overlay colour. */
+  /* "On this page" names a region: the label of the text face, small, semibold, in the muted colour. */
   .outline-panel h2 {
     margin-bottom: 0.5rem;
-    color: var(--overlay-0);
-    font-family: var(--__sl-font-mono);
+    color: var(--muted);
     font-size: 0.8125rem;
-    font-style: italic;
-    font-weight: 400;
+    font-weight: 600;
     line-height: var(--sl-line-height-headings);
   }
 
@@ -859,10 +858,12 @@ mobile-starlight-toc a {
 
 /*
  * The header: a rule in the overlay colour under it, and the project's brand (src/components/SiteTitle.astro): its
- * mark of three chevrons over a rule, and its lockup set as text in the code face, upright and semibold, the name in
- * the text colour and the inner word and the cursor in rosewater. The lockup reads `supolka(agent-notebook)` where
- * the space beside search and the menu holds it, `supolka(anb)` where only that fits, and the mark stands alone in
- * less. The mark is 28 units of the lockup's 13 high, and its text starts 8 units after it, as in the brand's files.
+ * mark of three chevrons over a rule, and its lockup set as text in the code face's semibold italic with its script
+ * letterforms, the one place of the site they appear: the owner in blue, the parentheses muted, the project's word in
+ * peach and the cursor in rosewater, the brand's colours, which appear nowhere else in the text. The lockup
+ * reads `supolka(agent-notebook)` where the space beside search and the menu holds it, `supolka(anb)` where only that
+ * fits, and the mark stands alone in less (src/code-face/face.css). The mark is 28 units of the lockup's 13 high, and
+ * its text starts 8 units after it, as in the brand's files.
  */
 header.header {
   border-bottom: 1px solid var(--overlay-0);
@@ -874,8 +875,13 @@ header.header {
   flex: 1 1 auto;
   font-family: var(--__sl-font-mono);
   font-size: 0.9rem;
+  font-style: italic;
   font-weight: 600;
   font-synthesis: none;
+}
+
+.site-title.brand :is(.brand-full, .brand-short) {
+  font-feature-settings: var(--code-script);
 }
 
 .site-title.brand {
@@ -905,37 +911,25 @@ header.header {
   stroke: var(--rosewater);
 }
 
-.brand .brand-word,
+.brand .brand-owner {
+  color: var(--blue);
+}
+
+.brand .brand-paren {
+  color: var(--muted);
+}
+
+.brand .brand-word {
+  color: var(--peach);
+}
+
 .brand .brand-cursor {
-  color: var(--rosewater);
+  color: var(--cursor);
 }
 
 .brand .brand-full,
 .brand .brand-short {
   display: none;
-}
-
-/*
- * The lockup's characters and the mark with its gap: 24 characters for the full lockup, 13 for the short one, each
- * 0.6 em wide in the code face and in its fallback, and half a pixel more, since an engine can round the advance of a
- * character to whole pixels. The width is counted in em and pixels, which the faces do not change, so the lockup
- * chosen before a face arrives still fits once it has; `ch` would be read from whichever face was loaded when the
- * query was answered.
- */
-@container brand (min-width: calc(13 * (0.6em + 0.5px) + 36em / 13)) {
-  .brand .brand-short {
-    display: inline;
-  }
-}
-
-@container brand (min-width: calc(24 * (0.6em + 0.5px) + 36em / 13)) {
-  .brand .brand-short {
-    display: none;
-  }
-
-  .brand .brand-full {
-    display: inline;
-  }
 }
 
 /* The search box: a quiet field with a hairline in the overlay colour. */

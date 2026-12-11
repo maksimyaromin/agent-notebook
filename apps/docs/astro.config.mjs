@@ -5,6 +5,7 @@ import { defineConfig, fontProviders } from 'astro/config'
 import starlightLlmsTxt from 'starlight-llms-txt'
 
 import { codeKinds } from './src/code-kinds.js'
+import { codeThemes } from './src/code-theme.js'
 import { factLists, nameBreaks, nameIds, tableLabels } from './src/markdown/reading.js'
 import { relativeMarkdownLinks } from './src/relative-links.js'
 import { sidebar } from './src/sidebar.js'
@@ -61,9 +62,10 @@ const pageUrl = (slug) => new URL(`/${slug}/`, site).href
 
 export default defineConfig({
   site,
-  // The two faces are served from this site and preloaded, and Astro sets a fallback face with the metrics of each, so
-  // a line set before the face arrives keeps its length when it does. Every rule of the stylesheets names a face by its
-  // variable alone, so a face is changed here and nowhere else.
+  // The text face is served from this site and preloaded, and Astro sets a fallback face with its metrics, so a line set
+  // before the face arrives keeps its length when it does. The code face is not set here: its files are served under
+  // their own names, which this pipeline would change, so its rules and fallbacks are in src/code-face/. Every rule of
+  // the stylesheets names a face by its variable alone.
   // https://docs.astro.build/en/guides/fonts/
   fonts: [
     {
@@ -74,24 +76,12 @@ export default defineConfig({
       // A face that arrives after the first paint is not swapped in, so no line moves under the reader; a reader
       // whose face is late reads that page in the fallback, and the next page in the face from the cache.
       display: 'optional',
+      // Inter 4.1 as its authors release it, with optical sizes, so a heading is drawn in the cut for its size; the
+      // files are the release's latin subsets, which hold every character the pages set in the text face.
       options: {
         variants: [
-          { src: ['./node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2'], weight: '100 900', style: 'normal' },
-          { src: ['./node_modules/@fontsource-variable/inter/files/inter-latin-wght-italic.woff2'], weight: '100 900', style: 'italic' },
-        ],
-      },
-    },
-    {
-      // Victor Mono: an upright for code blocks and a cursive italic for inline code and labels.
-      provider: fontProviders.local(),
-      name: 'Victor Mono',
-      cssVariable: '--font-mono',
-      fallbacks: ['monospace'],
-      display: 'optional',
-      options: {
-        variants: [
-          { src: ['./node_modules/@fontsource-variable/victor-mono/files/victor-mono-latin-wght-normal.woff2'], weight: '100 700', style: 'normal' },
-          { src: ['./node_modules/@fontsource-variable/victor-mono/files/victor-mono-latin-wght-italic.woff2'], weight: '100 700', style: 'italic' },
+          { src: ['./node_modules/inter-ui/variable-latin/InterVariable-subset.woff2'], weight: '100 900', style: 'normal' },
+          { src: ['./node_modules/inter-ui/variable-latin/InterVariable-Italic-subset.woff2'], weight: '100 900', style: 'italic' },
         ],
       },
     },
@@ -110,10 +100,10 @@ export default defineConfig({
       // instead.
       markdown: { processedDirs: ['../../docs'] },
       // A line wider than the column wraps (src/code-kinds.js), so no block scrolls sideways. A block takes the
-      // surface and the syntax colours of the Catppuccin theme for the reader's colour scheme, a border in the overlay
+      // surface and the syntax colours of src/code-theme.js for the reader's colour scheme, a border in the overlay
       // colour, and the frame of its kind: a tab with the block's name, or a terminal's title bar.
       expressiveCode: {
-        themes: ['catppuccin-frappe', 'catppuccin-latte'],
+        themes: codeThemes,
         plugins: [codeKinds()],
         // The styles of the code blocks go inline, ahead of the first block of a page, instead of into a stylesheet
         // linked from there: Firefox draws a page before a stylesheet linked from its body arrives, and every block,
@@ -125,12 +115,13 @@ export default defineConfig({
           borderWidth: '1.5px',
           borderRadius: '0.4rem',
           codeFontFamily: 'var(--__sl-font-mono)',
-          codeFontSize: 'var(--sl-text-code)',
+          codeFontSize: 'var(--code-size-block)',
           codeLineHeight: '1.65',
           codePaddingBlock: '0.875rem',
           codePaddingInline: '1.25rem',
           uiFontFamily: 'var(--__sl-font)',
           uiFontSize: '0.8125rem',
+          uiFontWeight: '500',
           frames: {
             shadowColor: 'transparent',
             frameBoxShadowCssValue: 'none',
@@ -145,7 +136,7 @@ export default defineConfig({
           },
         },
       },
-      customCss: ['./src/styles/theme.css', './src/styles/content.css'],
+      customCss: ['./src/code-face/face.css', './src/styles/theme.css', './src/styles/content.css'],
       components: {
         Head: './src/components/Head.astro',
         SiteTitle: './src/components/SiteTitle.astro',

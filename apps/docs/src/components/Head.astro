@@ -1,10 +1,14 @@
 ---
-// Starlight's head, with the faces the first window of a page uses preloaded: the text face upright, and the code
-// face upright and italic. Astro writes their @font-face rules and the fallback faces with matching metrics.
+// Starlight's head, with the faces the first window of a page uses preloaded: the text face upright, through Astro's
+// font pipeline, and the files of the code face that src/code-face/preload.js names. The code face's own rules follow,
+// inline and as the foundry wrote them.
 import Default from '@astrojs/starlight/components/Head.astro'
 import { Font } from 'astro:assets'
+import foundry from '../code-face/foundry.css?raw'
+import { preload } from '../code-face/preload.js'
 ---
 
 <Default />
 <Font cssVariable="--font-inter" preload={[{ style: 'normal' }]} />
-<Font cssVariable="--font-mono" preload />
+{preload.map((href) => <link rel="preload" href={href} as="font" type="font/woff2" crossorigin />)}
+<style is:inline set:html={foundry} />

@@ -1,0 +1,140 @@
+/*
+ * The code face: every rule that names it, its fallbacks and every length counted in its characters, so that another
+ * face takes its place by a change to this directory alone (with preload.js beside it).
+ *
+ * The face's webfont files are in public/woff2/, under the names the foundry's webfont tool gave them, and are served
+ * from there as they are: nothing renames, hashes or bundles them. They are licensed for this site alone, under the
+ * foundry's licence named in foundry.css, and the repository's own licence does not cover them. foundry.css holds the
+ * foundry's rules and licence comment unchanged, and the head of every page carries it as written
+ * (src/components/Head.astro), since a stylesheet's minifier would drop the comment. The rules split the face by
+ * Unicode range, so a page fetches only the ranges its text uses.
+ *
+ * Measured from the files: each character is 0.64 em wide, upright and italic; the ascent is 1.06 em, the descent
+ * 0.32 em, and there is no line gap.
+ */
+
+/*
+ * The fallbacks: the system mono faces, each scaled to the face's advance of 0.64 em and given its ascent and
+ * descent, so a line of code has the same length and height in a fallback as in the face, and the characters the
+ * face's ranges leave out (box drawing in a tree, the brand's cursor, the minus sign, the ellipsis) keep its grid.
+ * The scale is 0.64 over the fallback's own advance: 1233/2048 em for Menlo and DejaVu Sans Mono, 1229/2048 em for
+ * Courier New and Liberation Mono. An override of the ascent or the descent is divided by the scale, which the
+ * browser multiplies back. Each fallback is a family of its own, so a face missing on a system leaves the next one in
+ * the list to answer.
+ */
+@font-face {
+  font-family: 'code face fallback: Menlo';
+  src: local('Menlo-Regular'), local('Menlo');
+  font-weight: 100 500;
+  size-adjust: 106.3033%;
+  ascent-override: 99.7147%;
+  descent-override: 30.1025%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'code face fallback: Menlo';
+  src: local('Menlo-Bold'), local('Menlo Bold');
+  font-weight: 600 900;
+  size-adjust: 106.3033%;
+  ascent-override: 99.7147%;
+  descent-override: 30.1025%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'code face fallback: DejaVu Sans Mono';
+  src: local('DejaVuSansMono'), local('DejaVu Sans Mono');
+  font-weight: 100 500;
+  size-adjust: 106.3033%;
+  ascent-override: 99.7147%;
+  descent-override: 30.1025%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'code face fallback: DejaVu Sans Mono';
+  src: local('DejaVuSansMono-Bold'), local('DejaVu Sans Mono Bold');
+  font-weight: 600 900;
+  size-adjust: 106.3033%;
+  ascent-override: 99.7147%;
+  descent-override: 30.1025%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'code face fallback: Liberation Mono';
+  src: local('LiberationMono'), local('Liberation Mono');
+  font-weight: 100 500;
+  size-adjust: 106.6493%;
+  ascent-override: 99.3912%;
+  descent-override: 30.0049%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'code face fallback: Liberation Mono';
+  src: local('LiberationMono-Bold'), local('Liberation Mono Bold');
+  font-weight: 600 900;
+  size-adjust: 106.6493%;
+  ascent-override: 99.3912%;
+  descent-override: 30.0049%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'code face fallback: Courier New';
+  src: local('CourierNewPSMT'), local('Courier New');
+  font-weight: 100 500;
+  size-adjust: 106.6493%;
+  ascent-override: 99.3912%;
+  descent-override: 30.0049%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'code face fallback: Courier New';
+  src: local('CourierNewPS-BoldMT'), local('Courier New Bold');
+  font-weight: 600 900;
+  size-adjust: 106.6493%;
+  ascent-override: 99.3912%;
+  descent-override: 30.0049%;
+  line-gap-override: 0%;
+}
+
+/*
+ * The face and its sizes. Inline code is 0.875 em, 0.56 em a character, so a column of 320 pixels at a root of 16
+ * pixels holds 35 characters of it in a paragraph and 40 in a table cell. A code block is 0.8125 rem, 0.52 rem a
+ * character, so the text column's row holds about 70 characters. The script letterforms of the italic are the
+ * feature `ss02`, which only the brand's lockup turns on.
+ */
+:root {
+  --font-mono: MonoLisa, 'code face fallback: Menlo', 'code face fallback: DejaVu Sans Mono', 'code face fallback: Liberation Mono', 'code face fallback: Courier New', monospace;
+  --code-size-inline: 0.875em;
+  --code-size-block: 0.8125rem;
+  --code-script: 'ss02';
+}
+
+/*
+ * The brand's lockup in the header (src/components/SiteTitle.astro and content.css): 24 characters for the full
+ * lockup, 13 for the short one, each 0.64 em wide in the face and in its fallbacks, and half a pixel more, since an
+ * engine can round the advance of a character to whole pixels, beside the mark and its gap of 36/13 em. The width is
+ * counted in em and pixels, which the faces do not change, so the lockup chosen before a face arrives still fits once
+ * it has; `ch` would be read from whichever face was loaded when the query was answered. The selectors name the link's
+ * two classes, so they outrank the rule of content.css that hides both lockups by default.
+ */
+@container brand (min-width: calc(13 * (0.64em + 0.5px) + 36em / 13)) {
+  .site-title.brand .brand-short {
+    display: inline;
+  }
+}
+
+@container brand (min-width: calc(24 * (0.64em + 0.5px) + 36em / 13)) {
+  .site-title.brand .brand-short {
+    display: none;
+  }
+
+  .site-title.brand .brand-full {
+    display: inline;
+  }
+}

@@ -1,11 +1,13 @@
 /*
  * Colours, faces and the frame of the site.
  *
- * The palette is a Catppuccin-derived set in OKLCH, one set of tokens for the dark theme and one for the light, and
- * every colour of the site takes a role from it: text in `text`, a lead in `subtext-0`, links in `blue`, inline code
- * in `peach`, labels in `overlay-0`, hairlines in `surface-1` and `surface-2`. In the light theme `peach` and
- * `overlay-0` sit a little darker than the rest of the set would place them, so that each reaches a contrast of 4.5
- * against the page and a card.
+ * The palette is a Catppuccin-derived set in OKLCH, one set of tokens for the dark theme and one for the light. Words
+ * are set in its greys: `text` for what is read, code included, `subtext-0` and `subtext-1` for what supports it,
+ * `muted` for labels; hairlines are `surface-1` and `surface-2`. Blue marks only what can be followed or where the
+ * reader is: a link, the open page, focus. Green, peach and red mark a state the content has: the tone of a note and
+ * the lines of a diff. The brand's lockup takes blue, peach and rosewater, and nothing else on the site does. In the
+ * light theme `peach` and `overlay-0` sit a little darker than the rest of the set would place them, and the lockup's
+ * cursor takes `cursor`, rosewater drawn darker, so that each reaches a contrast of 4.5 against the page and a card.
  */
 
 :root,
@@ -26,6 +28,7 @@
   --lavender: oklch(84% 0.09 283);
   --peach: oklch(82% 0.12 47);
   --rosewater: oklch(91% 0.04 31);
+  --cursor: var(--rosewater);
   --success: oklch(78% 0.13 152);
   --danger: oklch(76% 0.15 20);
 }
@@ -40,7 +43,7 @@
   --overlay-0: oklch(52% 0.034 279);
   --overlay-1: oklch(63% 0.027 278);
   --overlay-2: oklch(58% 0.03 278);
-  --muted: oklch(53% 0.034 279);
+  --muted: oklch(52% 0.034 279);
   --text: oklch(34% 0.042 279);
   --subtext-0: oklch(48% 0.035 279);
   --subtext-1: oklch(44% 0.038 279);
@@ -48,6 +51,7 @@
   --lavender: oklch(62% 0.17 273);
   --peach: oklch(56% 0.2 42);
   --rosewater: oklch(68% 0.11 33);
+  --cursor: oklch(55% 0.11 33);
   --success: oklch(50% 0.15 152);
   --danger: oklch(55% 0.22 20);
 }
@@ -106,9 +110,9 @@
 }
 
 /*
- * Faces and the type scale. One scale of ratio 1.25 from a body of 1rem: 0.875 for the interface and code, 1, 1.25,
- * 1.5625 and 1.953. Both faces are open faces served from this site, named in astro.config.mjs; the stylesheets
- * reach them only through these two variables.
+ * Faces and the type scale. One scale of ratio 1.25 from a body of 1rem: 0.875 for the interface, 1, 1.25, 1.5625 and
+ * 1.953; the sizes of code are the code face's own (src/code-face/face.css). The text face is named in
+ * astro.config.mjs and the code face in src/code-face/; the stylesheets reach them only through these variables.
  */
 :root {
   --sl-font: var(--font-inter);
@@ -116,8 +120,8 @@
 
   --sl-text-body: 1rem;
   --sl-text-body-sm: 0.875rem;
-  --sl-text-code: 0.875rem;
-  --sl-text-code-sm: 0.875em;
+  --sl-text-code: var(--code-size-block);
+  --sl-text-code-sm: var(--code-size-inline);
   --sl-text-h1: 1.953rem;
   --sl-text-h2: 1.5625rem;
   --sl-text-h3: 1.25rem;

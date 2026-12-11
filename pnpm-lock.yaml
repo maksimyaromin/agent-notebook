@@ -17,18 +17,15 @@ importers:
       '@astrojs/starlight':
         specifier: ^0.43.2
         version: 0.43.2(astro@7.4.14(@types/node@24.13.3)(esbuild@0.28.2)(yaml@2.9.1))
-      '@fontsource-variable/inter':
-        specifier: ^5.3.1
-        version: 5.3.1
-      '@fontsource-variable/victor-mono':
-        specifier: ^5.3.1
-        version: 5.3.1
       astro:
         specifier: ^7.4.14
         version: 7.4.14(@types/node@24.13.3)(esbuild@0.28.2)(yaml@2.9.1)
       astro-mermaid:
         specifier: ^2.2.2
         version: 2.2.2(astro@7.4.14(@types/node@24.13.3)(esbuild@0.28.2)(yaml@2.9.1))(mermaid@11.17.2)
+      inter-ui:
+        specifier: 4.1.1
+        version: 4.1.1
       mermaid:
         specifier: ^11.16.1
         version: 11.17.2
@@ -489,12 +486,6 @@ packages:
 
   '@expressive-code/plugin-text-markers@0.44.2':
     resolution: {integrity: sha512-SNI7EgUSiADqbqUzzMbj1ZeC/r2pa5eg3KyFOGAd3a7EsIA4qzjXQLp+ODWQtHVDKFCdGs4J3ovSJUqvKIK96g==}
-
-  '@fontsource-variable/inter@5.3.1':
-    resolution: {integrity: sha512-McJ04rv2/XRd98ijTMKdCTKTDn3DLEiKQ3ZwZ2/DZ+SZPLDVyBkmECYEOV322SwIljiiUzis+IZ6NxZ7+bUPQQ==}
-
-  '@fontsource-variable/victor-mono@5.3.1':
-    resolution: {integrity: sha512-qUkk7/SsiSnyy7o+y7+P3TYg5RrlaujQXcwdNd24ktZbLP6wEycyhcZ6OvHqH0pWkPkZxfTSsmxvZUcYaTj9Tw==}
 
   '@iconify/types@2.0.0':
     resolution: {integrity: sha512-+wluvCrRhXrhyOmRDJ3q8mux9JkKy5SJ/v8ol2tu4FVjyYvtEzkc/3pK15ET6RKg4b4w4BmTk1+gsCUhf21Ykg==}
@@ -1657,6 +1648,10 @@ packages:
 
   import-meta-resolve@4.2.0:
     resolution: {integrity: sha512-Iqv2fzaTQN28s/FwZAoFq0ZSs/7hMAHJVX+w8PZl3cY19Pxk6jFFalxQoIfW2826i/fDLXv8IiEZRIT0lDuWcg==}
+
+  inter-ui@4.1.1:
+    resolution: {integrity: sha512-451h0J29HyOmA+JXgSi/6M12tL7ZCZ8arYKZUXiOXTJpJbAKqJvFh3k5SiV3x7tKe0C0KyrKUUiQIvvZ2PQDcA==}
+    engines: {node: '>=16.0.0'}
 
   internmap@1.0.1:
     resolution: {integrity: sha512-lDB5YccMydFBtasVtxnZ3MRBHuaoE8GKsppq+EchKL2U4nK/DmEpPHNH8MZe5HkMtpSiTSOZwfN0tzYjO/lJEw==}
@@ -2878,10 +2873,6 @@ snapshots:
     dependencies:
       '@expressive-code/core': 0.44.2
 
-  '@fontsource-variable/inter@5.3.1': {}
-
-  '@fontsource-variable/victor-mono@5.3.1': {}
-
   '@iconify/types@2.0.0': {}
 
   '@iconify/utils@3.1.5':
@@ -4093,6 +4084,8 @@ snapshots:
       safer-buffer: 2.1.2
 
   import-meta-resolve@4.2.0: {}
+
+  inter-ui@4.1.1: {}
 
   internmap@1.0.1: {}
 
