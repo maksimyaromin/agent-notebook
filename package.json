@@ -13,6 +13,6 @@
     "docs:check": "node tools/docs/check.mjs && node tools/docs/browsers.mjs"
   },
   "devDependencies": {
-    "playwright": "1.65.2"
+    "playwright": "1.66.0"
   }
 }
