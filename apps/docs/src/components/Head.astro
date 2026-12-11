@@ -1,7 +1,7 @@
 ---
 // Starlight's head, with the faces the first window of a page uses: the text face's upright preloaded through Astro's
 // font pipeline, and the code face. A script marks the page as scrolled while it is not at its top, so the header
-// casts its shadow (content.css), which changes no layout; it marks it in the first frame too, since a page
+// casts its shadow (frame.css), which changes no layout; it marks it in the first frame too, since a page
 // opened at a section or restored by Back is scrolled before any scroll event reaches the script.
 import Default from '@astrojs/starlight/components/Head.astro'
 import { Font } from 'astro:assets'

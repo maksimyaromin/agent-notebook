@@ -16,7 +16,7 @@ const { hasSidebar } = Astro.locals.starlightRoute
           class SidebarPane extends HTMLElement {
             constructor() {
               super()
-              const margins = matchMedia('(min-width: 61.375rem)')
+              const margins = matchMedia('(width >= 61.375rem)')
               const reset = () => {
                 this.popover = margins.matches ? null : 'auto'
               }

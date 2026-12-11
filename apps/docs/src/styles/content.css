@@ -505,7 +505,7 @@ kbd {
   line-height: 1.375;
 }
 
-@media (max-width: 39.99rem) {
+@media (width < 40rem) {
   .pagination-links {
     grid-template-columns: minmax(0, 1fr);
   }

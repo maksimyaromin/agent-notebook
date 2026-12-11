@@ -550,7 +550,7 @@ mobile-starlight-toc .isMobile a[aria-current='true']::after {
  * In a window narrower than 22.5rem the menu's button shows its icon alone, so the lockup and the controls fit the bar;
  * its label still names it.
  */
-@media (max-width: 22.49rem) {
+@media (width < 22.5rem) {
   .sl-menu-button .menu-word {
     display: none;
   }
@@ -604,7 +604,7 @@ mobile-starlight-toc .isMobile a[aria-current='true']::after {
  * so the column and the header's bar stand half the menu and its gap right of the window's centre, and the outline
  * stays in its bar. From 78.875rem the outline has the right margin and the column is centred.
  */
-@media (min-width: 61.375rem) {
+@media (width >= 61.375rem) {
   .sl-menu-button {
     display: none;
   }
@@ -626,13 +626,13 @@ mobile-starlight-toc .isMobile a[aria-current='true']::after {
   }
 }
 
-@media (min-width: 61.375rem) and (max-width: 78.874rem) {
+@media (61.375rem <= width < 78.875rem) {
   :root {
     --shift: 8.75rem;
   }
 }
 
-@media (min-width: 78.875rem) {
+@media (width >= 78.875rem) {
   :root {
     --sl-mobile-toc-height: 0rem;
   }
