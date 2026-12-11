@@ -1,15 +1,13 @@
 /**
  * Documentation check, `pnpm docs:check`.
  *
- * Six rules over the documentation. The sidebar reaches every page under
+ * Five rules over the documentation. The sidebar reaches every page under
  * docs/, so none is unreachable. Every relative link in a page resolves to a
  * file, and a link naming a heading finds one. No table in a page has more
  * than nine columns, counted as the cells of its delimiter row. After the
  * site is built, every reference a built page makes to this site names a
  * file the build wrote, which is what a reader would otherwise meet as a 404.
- * Every code block of the built site wraps a line longer than the column,
- * so no block scrolls sideways; a fence marked `wrap=false` fails here. And
- * no prose of the built site, outside <pre> and <code>, has an en dash or an
+ * And no prose of the built site, outside <pre> and <code>, has an en dash or an
  * em dash, so two hyphens typed in a page reach the reader as typed.
  */
 import { spawnSync } from 'node:child_process'
@@ -121,18 +119,7 @@ for (const html of globSync('**/*.html', { cwd: dist })) {
   }
 }
 
-// 5. Every code block of the built site wraps its long lines.
-const preTag = /<pre\b([^>]*)>/g
-const classOf = (attributes) => attributes.match(/\bclass="([^"]*)"/)?.[1].split(/\s+/) ?? []
-for (const html of globSync('**/*.html', { cwd: dist })) {
-  const file = join(dist, html)
-  for (const [, attributes] of readFileSync(file, 'utf8').matchAll(preTag)) {
-    if (!/\bdata-language="/.test(attributes) || classOf(attributes).includes('wrap')) continue
-    fail(file, 'a code block has no wrap, so a line longer than the column scrolls sideways')
-  }
-}
-
-// 6. No dash is set in the prose of the built site. The sources hold no en
+// 5. No dash is set in the prose of the built site. The sources hold no en
 // dash and no em dash, so one outside <pre> and <code> is a typed `--` or
 // `---` the site turned into punctuation, such as an option written in plain
 // text.
@@ -154,5 +141,5 @@ if (failures.length > 0) {
   process.exit(1)
 }
 console.log(
-  `docs: ${pages.length} pages reachable, every link resolves, no table is wider than ${maxColumns} columns, the built site is whole, every code block wraps, no prose has a dash`,
+  `docs: ${pages.length} pages reachable, every link resolves, no table is wider than ${maxColumns} columns, the built site is whole, no prose has a dash`,
 )

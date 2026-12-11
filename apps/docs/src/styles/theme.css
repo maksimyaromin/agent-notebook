@@ -1,0 +1,202 @@
+/*
+ * Colours, faces and the frame of the site.
+ *
+ * The palette is a Catppuccin-derived set in OKLCH, one set of tokens for the dark theme and one for the light, and
+ * every colour of the site takes a role from it: text in `text`, a lead in `subtext-0`, links in `blue`, inline code
+ * in `peach`, labels in `overlay-0`, hairlines in `surface-1` and `surface-2`. In the light theme `peach` and
+ * `overlay-0` sit a little darker than the rest of the set would place them, so that each reaches a contrast of 4.5
+ * against the page and a card.
+ */
+
+:root,
+::backdrop {
+  --paper: oklch(23.5% 0.026 274);
+  --mantle: oklch(20.5% 0.024 275);
+  --crust: oklch(18% 0.022 275);
+  --surface-1: oklch(33% 0.032 273);
+  --surface-2: oklch(41% 0.036 274);
+  --overlay-0: oklch(66% 0.042 275);
+  --overlay-1: oklch(70% 0.043 273);
+  --overlay-2: oklch(74% 0.047 274);
+  --muted: oklch(74% 0.047 274);
+  --text: oklch(92% 0.026 273);
+  --subtext-0: oklch(82% 0.042 273);
+  --subtext-1: oklch(86% 0.044 273);
+  --blue: oklch(78% 0.13 265);
+  --lavender: oklch(84% 0.09 283);
+  --peach: oklch(82% 0.12 47);
+  --rosewater: oklch(91% 0.04 31);
+  --success: oklch(78% 0.13 152);
+  --danger: oklch(76% 0.15 20);
+}
+
+:root[data-theme='light'],
+[data-theme='light'] ::backdrop {
+  --paper: oklch(97% 0.0048 264.5);
+  --mantle: oklch(94.3% 0.008 264.5);
+  --crust: oklch(91.2% 0.011 264.5);
+  --surface-1: oklch(82% 0.017 271);
+  --surface-2: oklch(76% 0.02 273);
+  --overlay-0: oklch(52% 0.034 279);
+  --overlay-1: oklch(63% 0.027 278);
+  --overlay-2: oklch(58% 0.03 278);
+  --muted: oklch(53% 0.034 279);
+  --text: oklch(34% 0.042 279);
+  --subtext-0: oklch(48% 0.035 279);
+  --subtext-1: oklch(44% 0.038 279);
+  --blue: oklch(52% 0.22 262);
+  --lavender: oklch(62% 0.17 273);
+  --peach: oklch(56% 0.2 42);
+  --rosewater: oklch(68% 0.11 33);
+  --success: oklch(50% 0.15 152);
+  --danger: oklch(55% 0.22 20);
+}
+
+/* Starlight's roles, in both themes, from the tokens above. */
+:root,
+::backdrop,
+:root[data-theme='light'],
+[data-theme='light'] ::backdrop {
+  --sl-color-white: var(--text);
+  --sl-color-gray-1: var(--subtext-1);
+  --sl-color-gray-2: var(--subtext-0);
+  --sl-color-gray-3: var(--muted);
+  --sl-color-gray-4: var(--surface-2);
+  --sl-color-gray-5: var(--surface-1);
+  --sl-color-gray-6: var(--mantle);
+  --sl-color-gray-7: var(--mantle);
+  --sl-color-black: var(--paper);
+
+  --sl-color-accent-low: color-mix(in oklch, var(--blue) 16%, var(--paper));
+  --sl-color-accent: var(--blue);
+  --sl-color-accent-high: var(--blue);
+
+  --sl-color-text: var(--text);
+  --sl-color-text-accent: var(--blue);
+  --sl-color-text-invert: var(--paper);
+  --sl-color-bg: var(--paper);
+  --sl-color-bg-nav: var(--paper);
+  --sl-color-bg-sidebar: var(--paper);
+  --sl-color-bg-inline-code: transparent;
+  --sl-color-bg-accent: var(--blue);
+  --sl-color-hairline-light: var(--surface-1);
+  --sl-color-hairline: var(--surface-1);
+  --sl-color-hairline-shade: var(--overlay-0);
+  --sl-color-backdrop-overlay: color-mix(in oklch, var(--crust) 70%, transparent);
+
+  --sl-color-blue: var(--blue);
+  --sl-color-blue-low: color-mix(in oklch, var(--blue) 12%, var(--paper));
+  --sl-color-blue-high: var(--blue);
+  --sl-color-purple: var(--lavender);
+  --sl-color-purple-low: color-mix(in oklch, var(--lavender) 12%, var(--paper));
+  --sl-color-purple-high: var(--lavender);
+  --sl-color-orange: var(--peach);
+  --sl-color-orange-low: color-mix(in oklch, var(--peach) 12%, var(--paper));
+  --sl-color-orange-high: var(--peach);
+  --sl-color-red: var(--danger);
+  --sl-color-red-low: color-mix(in oklch, var(--danger) 12%, var(--paper));
+  --sl-color-red-high: var(--danger);
+  --sl-color-green: var(--success);
+  --sl-color-green-low: color-mix(in oklch, var(--success) 12%, var(--paper));
+  --sl-color-green-high: var(--success);
+
+  --sl-shadow-sm: none;
+  --sl-shadow-md: none;
+  --sl-shadow-lg: 0 1rem 2rem -1rem color-mix(in oklch, var(--crust) 80%, transparent);
+}
+
+/*
+ * Faces and the type scale. One scale of ratio 1.25 from a body of 1rem: 0.875 for the interface and code, 1, 1.25,
+ * 1.5625 and 1.953. Both faces are open faces served from this site, named in astro.config.mjs; the stylesheets
+ * reach them only through these two variables.
+ */
+:root {
+  --sl-font: var(--font-inter);
+  --sl-font-mono: var(--font-mono);
+
+  --sl-text-body: 1rem;
+  --sl-text-body-sm: 0.875rem;
+  --sl-text-code: 0.875rem;
+  --sl-text-code-sm: 0.875em;
+  --sl-text-h1: 1.953rem;
+  --sl-text-h2: 1.5625rem;
+  --sl-text-h3: 1.25rem;
+  --sl-text-h4: 1rem;
+  --sl-text-h5: 1rem;
+  --sl-line-height: 1.5;
+  --sl-line-height-headings: 1.25;
+
+  /*
+   * The frame. The text column holds about 80 characters of prose; a longer line of code wraps inside it. Every block
+   * of a page takes the column's full width.
+   */
+  --sl-content-width: 39rem;
+  --sl-sidebar-width: 17.5rem;
+  --sl-nav-height: 3.25rem;
+  --sl-content-gap-y: 1.25rem;
+
+  /* The composition is never wider than this; a wider window centres it, and the type grows instead. */
+  --frame-width: 90rem;
+  --gutter: max(0px, (100vw - var(--frame-width)) / 2);
+
+  /*
+   * Type grows from 100 % in a 390 pixel window to 112.5 % in a 1500 pixel one and holds there, so a wider window
+   * adds margin and never longer lines. A percentage keeps the reader's own font size setting as the base.
+   */
+  font-size: clamp(100%, 95.6% + 0.18vw, 112.5%);
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+@media (min-width: 50em) {
+  :root {
+    --sl-nav-height: 4rem;
+    --sl-text-h1: 1.953rem;
+    --sl-text-h2: 1.5625rem;
+    --sl-text-h3: 1.25rem;
+    --sl-text-h4: 1rem;
+  }
+}
+
+::selection {
+  background: color-mix(in srgb, var(--lavender) 32%, transparent);
+  color: inherit;
+}
+
+:root[data-theme='light'] ::selection {
+  background: color-mix(in srgb, var(--lavender) 28%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+
+/*
+ * The frame: the header's bar runs across the window and its contents stand on the composition's edges. Starlight
+ * places the sidebar, the main column and the header's search box from --sl-content-inline-start; outside the
+ * header it adds the gutter, and the header, already inset by the gutter, keeps the sidebar's width alone.
+ */
+header.header {
+  --sl-content-inline-start: var(--sl-sidebar-width);
+  padding-inline: calc(var(--gutter) + var(--sl-nav-pad-x));
+}
+
+@media (min-width: 50rem) {
+  /* Starlight sets this on [data-has-sidebar] in a scoped style of two attributes; the element name outranks it. */
+  html:root[data-has-sidebar] {
+    --sl-content-inline-start: calc(var(--gutter) + var(--sl-sidebar-width));
+  }
+
+  .sidebar-pane {
+    inset-inline-start: var(--gutter);
+    border-inline-end: 1px solid var(--sl-color-hairline);
+  }
+
+  .main-frame {
+    padding-inline-end: var(--gutter);
+  }
+}

@@ -1,0 +1,481 @@
+// The documentation site in browsers: builds nothing, reads the site `pnpm docs:build` wrote to apps/docs/dist,
+// serves it on a local port and opens every page in Chromium, Firefox and WebKit through Playwright. It fails when,
+// at any of six window widths from a phone through a laptop to a large monitor:
+//
+// - a page scrolls sideways;
+// - a link of the header, the menu or the outline ends outside the window;
+// - a table, a code block or a list of facts does not run from the left edge of the text column to its right edge;
+// - a code block scrolls sideways instead of wrapping its long lines;
+// - at 390, 1440 or 2505 pixels, a long line of code continues inside a word shorter than half a line, instead of at
+//   a space or after a separator;
+// - a heading moves after the first text is drawn, on a load as served other than in a frame in which a face
+//   arrives (a browser can lay out text in a fallback unseen while a face loads and set it again when the face comes),
+//   or with the faces three seconds late in any frame;
+// - a link or button of the header is wider than its box or cut by an ancestor, on every page with the site's faces
+//   in use and on two pages with every font file refused;
+// - an element of code joins typed characters into a ligature;
+// - a continuation of a wrapped line of code starts left of its line's first character where a row starting there
+//   holds the line's longest word of up to 32 characters, or less than two characters into the block where it does not;
+// - a word of code of up to 32 characters that a continuation row could hold is split across rows, a longer word
+//   starts a new row while its first part fits the room left on the row before, a row of code ends in the dashes of
+//   an option or in a colon before a digit, or a row of code begins with a comma;
+// - tables of one page whose header rows read the same do not share their column edges;
+// - a pair of colours the site uses for text, measured on the settings page and on a page with a diff, falls under a
+//   contrast of 4.5 or cannot be measured, in the dark theme or the light one.
+//
+// Every check but the one for moving headings is made with the site's faces in use: each width first loads every face
+// into the browser's cache, and a page on which a face of the site is still loading or failed is a failure and is not
+// measured. The header is measured once more with every font file refused, in the fallback faces, and a page on which
+// a face of the site is loaded then is a failure too.
+//
+// The browsers are the ones this Playwright version was built for. CI installs them on its runner with
+// `playwright install --with-deps`; the Playwright container image of the same version carries them too
+// (mcr.microsoft.com/playwright:v<version>-noble), so the check runs there unchanged. On a machine that has Chrome
+// and no Playwright browsers, DOCS_BROWSERS=chromium DOCS_CHANNEL=chrome runs the Chromium part in that Chrome.
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { extname, join, normalize } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { chromium, firefox, webkit } from 'playwright'
+
+const root = fileURLToPath(new URL('../..', import.meta.url))
+const dist = join(root, 'apps/docs/dist')
+if (!existsSync(join(dist, 'sitemap-index.xml'))) {
+  console.error('docs: no built site in apps/docs/dist; run pnpm docs:build first')
+  process.exit(1)
+}
+
+const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.xml': 'application/xml', '.txt': 'text/plain', '.wasm': 'application/wasm', '.pf_meta': 'application/octet-stream', '.pf_index': 'application/octet-stream', '.pf_fragment': 'application/octet-stream', '.pf_filter': 'application/octet-stream' }
+const server = createServer((request, response) => {
+  const path = normalize(decodeURIComponent(new URL(request.url, 'http://site').pathname)).replace(/^(\.\.[/\\])+/, '')
+  let file = join(dist, path)
+  if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html')
+  // A browser that sends the cookie `faces=refused` gets no font file, so a page stands in the fallback faces.
+  if (extname(file) === '.woff2' && /(^|;\s*)faces=refused/.test(request.headers.cookie ?? '')) {
+    response.writeHead(404)
+    response.end()
+    return
+  }
+  if (!existsSync(file)) {
+    response.writeHead(404, { 'content-type': 'text/html' })
+    response.end(readFileSync(join(dist, '404.html')))
+    return
+  }
+  response.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' })
+  createReadStream(file).pipe(response)
+})
+await new Promise((done) => server.listen(0, '127.0.0.1', done))
+const base = 'http://127.0.0.1:' + server.address().port
+
+const sitemap = readFileSync(join(dist, 'sitemap-0.xml'), 'utf8')
+const pages = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => new URL(match[1]).pathname)
+const widths = [[320, 640, true], [390, 844, true], [768, 1024, true], [1280, 800, false], [1440, 900, false], [2505, 1358, false]]
+const wordChecked = [390, 1440, 2505]
+const engines = { chromium, firefox, webkit }
+const chosen = (process.env.DOCS_BROWSERS ?? 'chromium,firefox,webkit').split(',')
+const failures = []
+let measuredInUse = 0
+let measuredRefused = 0
+const fail = (where, message) => failures.push(where + ': ' + message)
+
+const contextFor = (browser, name, [width, height, touch], extra = {}) =>
+  browser.newContext({ viewport: { width, height }, colorScheme: 'dark', ...(touch ? { hasTouch: true, isMobile: name !== 'firefox' } : {}), ...extra })
+
+// What a page shows at one width, read in the page.
+function measure(words) {
+  const column = document.querySelector('.sl-markdown-content')
+  const out = { sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth, offEdge: [], scrolling: 0, cut: [], midWord: [], clipped: [], joined: [], leftOfStart: [], columns: [], split: [], dashes: [], comma: [], early: [], colon: [] }
+  const right = document.documentElement.clientWidth
+  for (const link of document.querySelectorAll('header a, header button, nav a, nav summary, aside a, .sidebar a, .right-sidebar a')) {
+    if (link.closest('main .sl-markdown-content') || !link.getClientRects().length || !link.checkVisibility({ visibilityProperty: true })) continue
+    const range = document.createRange()
+    range.selectNodeContents(link)
+    const box = range.getBoundingClientRect()
+    if (box.width === 0 || box.left >= right || box.right <= 0) continue
+    if (box.right > right + 1 || box.left < -1) out.cut.push(link.textContent.trim().replace(/\s+/g, ' ').slice(0, 60))
+  }
+  // A link or button of the header whose content is wider than its box, or whose box an ancestor clips.
+  for (const control of document.querySelectorAll('header a, header button')) {
+    if (!control.getClientRects().length || !control.checkVisibility({ visibilityProperty: true })) continue
+    // The content a reader sees: text and drawings, without a name kept for screen readers alone.
+    let left = Infinity
+    let right = -Infinity
+    const walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT)
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const owner = node.nodeType === Node.TEXT_NODE ? node.parentElement : node
+      if (owner.closest('.sr-only') || (node.nodeType === Node.ELEMENT_NODE && node.localName !== 'svg')) continue
+      const range = document.createRange()
+      range.selectNodeContents(node)
+      for (const rect of node.nodeType === Node.TEXT_NODE ? range.getClientRects() : [node.getBoundingClientRect()]) {
+        if (rect.width === 0) continue
+        left = Math.min(left, rect.left)
+        right = Math.max(right, rect.right)
+      }
+    }
+    const content = { left, right, width: right - left }
+    const box = control.getBoundingClientRect()
+    if (!(content.width > 0)) continue
+    const name = (control.getAttribute('aria-label') || control.textContent).trim().replace(/\s+/g, ' ').slice(0, 40)
+    if (content.left < box.left - 1 || content.right > box.right + 1) out.clipped.push(name + ': its content is ' + Math.round(content.width) + ' px in a box of ' + Math.round(box.width))
+    for (let parent = control.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+      if (getComputedStyle(parent).overflowX === 'visible') continue
+      const frame = parent.getBoundingClientRect()
+      if (box.left < frame.left - 1 || box.right > frame.right + 1) out.clipped.push(name + ': an ancestor clips it to ' + Math.round(frame.width) + ' px')
+    }
+  }
+  // Every character typed in code is drawn as itself: no element of code joins characters into a ligature.
+  for (const element of document.querySelectorAll('code, pre, kbd, samp, .site-title')) {
+    const style = getComputedStyle(element)
+    const features = style.fontFeatureSettings
+    if (style.fontVariantLigatures !== 'none' || /"(liga|calt|dlig|clig)"(?! 0)/.test(features)) out.joined.push(element.tagName.toLowerCase() + ' "' + element.textContent.trim().slice(0, 30) + '"')
+  }
+  // Tables of one page whose header rows read the same share their column edges where they are drawn as tables.
+  const groups = {}
+  for (const table of column ? column.querySelectorAll('table') : []) {
+    if (getComputedStyle(table).display !== 'table') continue
+    const heads = [...table.querySelectorAll('thead th')]
+    const key = heads.map((cell) => cell.textContent.trim()).join(' | ')
+    ;(groups[key] ??= []).push(heads.map((cell) => cell.getBoundingClientRect().left))
+  }
+  for (const [key, edges] of Object.entries(groups)) {
+    for (const other of edges.slice(1)) {
+      if (other.some((left, i) => Math.abs(left - edges[0][i]) > 1)) {
+        out.columns.push('"' + key + '": columns at ' + edges[0].map(Math.round).join(', ') + ' and at ' + other.map(Math.round).join(', '))
+        break
+      }
+    }
+  }
+  if (!column) return out
+  // A wrapped line of code, read character by character: where the next character starts lower than the last one, the
+  // line continues. A break between two letters or digits is inside a word, and is a fault when that word is shorter
+  // than half the longest run of characters on one row of that line.
+  const one = document.createRange()
+  const letter = /[A-Za-z0-9]/
+  for (const line of column.querySelectorAll('pre .ec-line')) {
+    const height = parseFloat(getComputedStyle(line).lineHeight) || 24
+    if (line.getBoundingClientRect().height < height * 1.5) continue
+    const code = line.querySelector('.code') ?? line
+    const style = getComputedStyle(code)
+    const codeBox = code.getBoundingClientRect()
+    const base = codeBox.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft) + parseFloat(style.textIndent)
+    const edge = codeBox.right - parseFloat(style.paddingRight)
+    const chars = []
+    const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      for (let i = 0; i < node.length; i++) {
+        one.setStart(node, i)
+        one.setEnd(node, i + 1)
+        const box = one.getClientRects()[0]
+        if (box && box.width) chars.push({ c: node.data[i], top: box.top + box.height / 2, left: box.left, width: box.width })
+        // A space at the end of a row can have no box; it still ends a word.
+        else if (node.data[i].trim() === '' && chars.length) chars.push({ ...chars.at(-1), c: node.data[i], width: 0 })
+      }
+    }
+    if (!chars.length) continue
+    // Rows of the line, and the width of one character of the code face.
+    const rows = [[]]
+    for (let i = 0; i < chars.length; i++) {
+      if (i && chars[i].top - chars[i - 1].top > height * 0.6) rows.push([])
+      chars[i].row = rows.length - 1
+      rows.at(-1).push(chars[i])
+    }
+    // The advance of one character of the code face, from the span of the line's longest row, since an engine can
+    // round the box of each character to whole pixels.
+    const spans = rows
+      .map((row) => row.filter((x) => x.width))
+      .map((row) => row.slice(0, row.findLastIndex((x) => x.c.trim() !== '') + 1))
+      .filter((row) => row.length > 1)
+    const span = spans.sort((a, b) => b.length - a.length)[0]
+    const cell = span ? (span.at(-1).left - span[0].left) / (span.length - 1) : chars[0].width
+    const text = (row) => row.map((x) => x.c).join('')
+    const wordsOf = []
+    for (let i = 0; i < chars.length; i++) {
+      if (chars[i].c.trim() === '') continue
+      let j = i
+      while (j + 1 < chars.length && chars[j + 1].c.trim() !== '') j++
+      wordsOf.push(chars.slice(i, j + 1))
+      i = j
+    }
+    // A word of up to `whole` characters is kept whole; a longer one flows from where its line puts it.
+    const whole = 32
+    // The lengths of the parts kept whole: a word, or the parts of a longer one after a slash, a comma, a colon no digit
+    // follows or an equals sign, and the parts of a longer part after a hyphen, a dot or an underscore between two
+    // letters or digits.
+    const levels = [/(?<=[/,=])(?=[^/,:=])|(?<=:)(?=[^/,:=\d])/, /(?<=[\p{L}\p{N}][-._])(?=[\p{L}\p{N}])/u]
+    const kept = (part, level = 0) => (part.length <= whole ? [part.length] : level < levels.length ? part.split(levels[level]).flatMap((piece) => kept(piece, level + 1)) : [])
+    const longest = Math.max(0, ...wordsOf.flatMap((word) => kept(text(word))))
+    // A continuation starts no further left than the line's first character, unless the line holds a word that a row
+    // starting there could not hold with half a character to spare; then no further left than two characters into the
+    // block.
+    const first = chars.find((x) => x.c.trim() !== '')
+    const room = Math.floor((edge - first.left) / cell - 0.5 + 0.01)
+    const leftmost = longest <= room ? first.left : base + 2 * cell
+    for (const row of rows.slice(1)) {
+      if (row[0].left < leftmost - 1) {
+        out.leftOfStart.push(text(rows[0]).trim().slice(0, 30))
+        break
+      }
+    }
+    // A word of up to `whole` characters that a continuation row could hold whole is never split across rows; a longer
+    // word does not leave a row early when the part it starts with fits the room left on that row; no row ends in an
+    // option's dashes or in a colon before a digit, and none begins with a comma.
+    const capacity = rows.length > 1 ? Math.floor((edge - rows[1][0].left) / cell + 0.01) : Infinity
+    for (const word of wordsOf) {
+      const at = chars.indexOf(word[0])
+      if (word.length > whole && at > 0 && chars[at - 1].row < word[0].row) {
+        const spelled = text(word)
+        const piece = /^[^/,=:]*(?:[/,=]|:(?!\d))/.exec(spelled)?.[0] ?? spelled
+        const start = piece.length > whole ? (/^.*?[\p{L}\p{N}][-._](?=[\p{L}\p{N}])/u.exec(piece)?.[0] ?? piece) : piece
+        const last = chars.slice(0, at).findLast((x) => x.c.trim() !== '')
+        if (last && last.row === word[0].row - 1 && start.length + 1 <= Math.floor((edge - last.left - last.width) / cell - 1 + 0.01)) out.early.push(spelled)
+      }
+      if (word[0].row === word.at(-1).row) continue
+      if (word.length <= Math.min(capacity, whole)) out.split.push(text(word))
+      for (let i = 1; i < word.length; i++) if (word[i].row !== word[i - 1].row && word[i - 1].c === ':' && /\d/.test(word[i].c)) out.colon.push(text(word))
+      const head = word.filter((x) => x.row === word[0].row)
+      if (/^-+$/.test(text(head))) out.dashes.push(text(word))
+      for (let i = 1; i < word.length; i++) if (word[i].row !== word[i - 1].row && word[i].c === ',') out.comma.push(text(word))
+    }
+    if (!words) continue
+    let widest = 0
+    for (const row of rows) widest = Math.max(widest, row.length)
+    for (let i = 1; i < chars.length; i++) {
+      if (chars[i].row === chars[i - 1].row || !letter.test(chars[i - 1].c) || !letter.test(chars[i].c)) continue
+      let a = i - 1
+      while (a > 0 && letter.test(chars[a - 1].c)) a--
+      let b = i
+      while (b < chars.length - 1 && letter.test(chars[b + 1].c)) b++
+      if (b - a + 1 < widest / 2) out.midWord.push(chars.slice(Math.max(0, i - 12), i).map((x) => x.c).join('') + ' / ' + chars.slice(i, i + 8).map((x) => x.c).join(''))
+    }
+  }
+  const edge = column.getBoundingClientRect()
+  for (const block of column.querySelectorAll(':scope > table, :scope > .expressive-code, :scope > dl')) {
+    const box = block.getBoundingClientRect()
+    if (Math.abs(box.left - edge.left) > 1 || Math.abs(box.right - edge.right) > 1) out.offEdge.push(block.tagName.toLowerCase() + ' ' + Math.round(box.width) + ' px in ' + Math.round(edge.width))
+  }
+  for (const pre of column.querySelectorAll('pre')) if (pre.scrollWidth > pre.clientWidth + 1) out.scrolling++
+  return out
+}
+
+// The state of the site's faces on a page, once the browser has settled them: `in use` when the text face is loaded
+// and no face of the site that the page asked for is still loading or failed, `refused` when no face of the site
+// is loaded, and otherwise a list of the faces and their status. A fallback face carries "fallback" in its family.
+async function faces() {
+  await document.fonts.ready
+  const own = [...document.fonts].filter((face) => !/fallback/.test(face.family))
+  const status = own.map((face) => face.family.replace(/-[0-9a-f]+$/, '') + ' ' + face.style + ' ' + face.status)
+  const loaded = (family, style) => own.some((face) => face.family.startsWith(family) && face.style === style && face.status === 'loaded')
+  if (loaded('Inter', 'normal') && !own.some((face) => face.status === 'loading' || face.status === 'error')) return 'in use'
+  if (!own.some((face) => face.status === 'loaded')) return 'refused'
+  return status.join(', ')
+}
+
+// Every page is measured with the site's faces in use. Each width first opens the front page and loads every face of
+// the site, so the faces are in the browser's cache and each page after it gets them inside their block period; a
+// page whose faces are not in use then is a failure and is not measured.
+async function layout(name, browser) {
+  for (const size of widths) {
+    const context = await contextFor(browser, name, size)
+    const page = await context.newPage()
+    await page.goto(base + '/', { waitUntil: 'load' })
+    await page.evaluate(() => Promise.all([...document.fonts].filter((face) => !/fallback/.test(face.family)).map((face) => face.load().catch(() => null))))
+    for (const path of pages) {
+      const where = name + ' ' + size[0] + ' ' + path
+      await page.goto(base + path, { waitUntil: 'load' })
+      const state = await page.evaluate(faces)
+      if (state !== 'in use') {
+        fail(where, "the site's faces are not in use, so the page was not measured: " + state)
+        continue
+      }
+      measuredInUse++
+      const m = await page.evaluate(measure, wordChecked.includes(size[0]))
+      if (m.sideways > 0) fail(where, 'the page scrolls sideways by ' + m.sideways + ' px')
+      for (const link of m.cut) fail(where, 'a link ends outside the window: ' + link)
+      if (m.midWord.length) fail(where, m.midWord.length + ' lines of code continue inside a word, first "' + m.midWord[0] + '"')
+      for (const block of m.offEdge) fail(where, 'a block leaves the edges of the text column: ' + block)
+      if (m.scrolling) fail(where, m.scrolling + ' code blocks scroll sideways')
+      for (const control of m.clipped) fail(where, 'a control of the header is cut: ' + control)
+      if (m.joined.length) fail(where, m.joined.length + ' elements of code join typed characters into ligatures, first ' + m.joined[0])
+      if (m.split.length) fail(where, m.split.length + ' words of code that fit a row are split across rows, first "' + m.split[0] + '"')
+      if (m.dashes.length) fail(where, m.dashes.length + ' rows of code end in the dashes of an option, first "' + m.dashes[0] + '"')
+      if (m.comma.length) fail(where, m.comma.length + ' rows of code begin with a comma, first "' + m.comma[0] + '"')
+      if (m.early.length) fail(where, m.early.length + ' long words of code start a new row while their first part fits the row before, first "' + m.early[0] + '"')
+      if (m.colon.length) fail(where, m.colon.length + ' rows of code end in a colon before a digit, first "' + m.colon[0] + '"')
+      if (m.leftOfStart.length) fail(where, m.leftOfStart.length + ' wrapped lines of code continue left of their first character, first "' + m.leftOfStart[0] + '"')
+      for (const group of m.columns) fail(where, 'tables with one header row do not share their column edges: ' + group)
+    }
+    await context.close()
+  }
+}
+
+// Records, on every frame from the first, where each heading of the page stands and the status of each face.
+function watch() {
+  const frames = []
+  const take = () => {
+    if (performance.now() < 10000) requestAnimationFrame(take)
+    if (!document.body) return
+    const places = {}
+    for (const heading of document.querySelectorAll('main h2[id], main h3[id]')) places[heading.id] = Math.round(heading.getBoundingClientRect().top + window.scrollY)
+    frames.push({ time: Math.round(performance.now()), places, faces: [...document.fonts].map((face) => face.status) })
+  }
+  requestAnimationFrame(take)
+  window.__frames = frames
+}
+
+// A move counts from the first text drawn. On the load as served, a frame in which a face goes from loading to
+// loaded may move headings: a browser lays out text in a face that is still loading unseen, in a fallback, and sets
+// it again once the face arrives, and how late that frame comes depends on the speed of the machine. With the faces
+// held back no frame is excused, since a face that comes after its block period must not be swapped in.
+const moved = (late) => {
+  const frames = window.__frames
+  const painted = performance.getEntriesByName('first-contentful-paint')[0]
+  const from = painted ? painted.startTime : frames[0] ? frames[0].time : 0
+  for (let i = 1; i < frames.length; i++) {
+    if (frames[i].time < from) continue
+    const arrived = frames[i].faces.some((status, face) => status === 'loaded' && frames[i - 1].faces[face] === 'loading')
+    if (arrived && !late) continue
+    for (const id in frames[i].places) {
+      const before = frames[i - 1].places[id]
+      if (before !== undefined && Math.abs(frames[i].places[id] - before) > 1) return '"' + id + '" moved ' + (frames[i].places[id] - before) + ' px at ' + frames[i].time + ' ms'
+    }
+  }
+  return null
+}
+
+// The header with every font file refused: each width opens two pages in the fallback faces, confirms that no face of
+// the site is loaded, and fails when a control of the header is cut or a link ends outside the window.
+async function fallback(name, browser) {
+  for (const size of widths) {
+    const context = await contextFor(browser, name, size)
+    await context.addCookies([{ name: 'faces', value: 'refused', url: base }])
+    const page = await context.newPage()
+    for (const path of ['/', '/documentation/personal-and-global-notebooks/']) {
+      const where = name + ' ' + size[0] + ' ' + path + ', faces refused'
+      await page.goto(base + path, { waitUntil: 'load' })
+      const state = await page.evaluate(faces)
+      if (state !== 'refused') {
+        fail(where, 'the faces could not be refused, so the header was not measured: ' + state)
+        continue
+      }
+      measuredRefused++
+      const m = await page.evaluate(measure, false)
+      for (const link of m.cut) fail(where, 'a link ends outside the window: ' + link)
+      for (const control of m.clipped) fail(where, 'a control of the header is cut: ' + control)
+    }
+    await context.close()
+  }
+}
+
+async function loading(name, browser) {
+  for (const size of [widths[1], widths[4]]) {
+    for (const late of [false, true]) {
+      for (const path of ['/', '/documentation/settings/', '/documentation/commands/', '/sources/measurements/', '/documentation/setup/', '/recipes/']) {
+        const context = await contextFor(browser, name, size)
+        await context.addInitScript(watch)
+        if (late) await context.route('**/*.woff2', async (route) => { await new Promise((done) => setTimeout(done, 3000)); await route.continue() })
+        const page = await context.newPage()
+        // The page is watched until a second after its load event, so a script that moves a heading after the load is seen.
+        await page.goto(base + path, { waitUntil: 'load' })
+        await page.waitForTimeout(1000)
+        const result = await page.evaluate(moved, late)
+        if (result) fail(name + ' ' + size[0] + ' ' + path + (late ? ', faces 3 s late' : ''), result)
+        await context.close()
+      }
+    }
+  }
+}
+
+// The contrast of every pair of colours the site sets text in, read from the computed styles of a page.
+function contrasts(set) {
+  const probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+  const rgb = (colour) => {
+    if (!colour || !CSS.supports('color', colour)) return null
+    probe.clearRect(0, 0, 1, 1)
+    probe.fillStyle = colour
+    probe.fillRect(0, 0, 1, 1)
+    const data = [...probe.getImageData(0, 0, 1, 1).data]
+    // A colour that is not opaque, such as a transparent background, has no contrast of its own.
+    return data[3] === 255 ? data.slice(0, 3) : null
+  }
+  const luminance = (colour) => {
+    const [r, g, b] = rgb(colour).map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const ratio = (a, b) => {
+    if (!rgb(a) || !rgb(b)) return null
+    const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p)
+    return (x + 0.05) / (y + 0.05)
+  }
+  const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+  const colour = (selector, property = 'color') => {
+    const element = document.querySelector(selector)
+    return element ? getComputedStyle(element)[property] : null
+  }
+  const surface = colour('.expressive-code pre', 'backgroundColor')
+  const block = document.querySelector('.expressive-code')
+  const blockToken = (name) => (block ? getComputedStyle(block).getPropertyValue(name).trim() : null)
+  const diff = {
+    'an added line of a diff': [colour('.expressive-code .ec-line.is-added .code'), colour('.expressive-code .ec-line.is-added', 'backgroundColor')],
+    'a removed line of a diff': [colour('.expressive-code .ec-line.is-removed .code'), colour('.expressive-code .ec-line.is-removed', 'backgroundColor')],
+  }
+  const pairs = set === 'diff' ? diff : {
+    'text on the page': [token('--sl-color-text'), token('--sl-color-bg')],
+    'headings on the page': [token('--sl-color-white'), token('--sl-color-bg')],
+    'muted text on the page': [token('--muted'), token('--sl-color-bg')],
+    'links on the page': [token('--sl-color-text-accent'), token('--sl-color-bg')],
+    'inline code on the page': [token('--peach'), token('--sl-color-bg')],
+    'a label of a fact on the page': [colour('.sl-markdown-content dl.facts dt'), token('--sl-color-bg')],
+    'a label in the outline': [colour('.outline-panel h2'), token('--sl-color-bg')],
+    "a label on a pager's card": [colour('.pagination-links a'), colour('.pagination-links a', 'backgroundColor')],
+    'code in a code block': [colour('.expressive-code .ec-line .code'), surface],
+    'output in a code block': [colour('.expressive-code .ec-line.is-output .code'), surface],
+    "a code block's name on its tab": [colour('.expressive-code .frame:not(.is-terminal) .title'), colour('.expressive-code .frame:not(.is-terminal) .title', 'backgroundColor')],
+    "a terminal's title": [colour('.expressive-code .frame.is-terminal .header'), colour('.expressive-code .frame.is-terminal .header', 'backgroundColor')],
+    'the open page in the menu': [colour('.sidebar-content a[aria-current="page"]'), colour('.sidebar-content a[aria-current="page"]', 'backgroundColor')],
+    "a section's name in the menu": [colour('.sidebar-content .top-level > li > details > summary .large'), token('--sl-color-bg')],
+    "the tooltip a copy shows": [blockToken('--ec-frm-tooltipSuccessFg'), blockToken('--ec-frm-tooltipSuccessBg')],
+  }
+  // A pair whose element or token is missing, or whose colour the browser cannot read, fails as unmeasured, so a
+  // renamed token or selector cannot turn a check into a pass.
+  return Object.entries(pairs).map(([what, [a, b]]) => [what, ratio(a, b) === null ? null : Math.round(ratio(a, b) * 100) / 100])
+}
+
+async function colours(name, browser) {
+  for (const theme of ['dark', 'light']) {
+    const context = await contextFor(browser, name, widths[4], { colorScheme: theme })
+    const page = await context.newPage()
+    for (const [path, set] of [['/documentation/settings/', 'page'], ['/daily-work/reviewing-a-change/', 'diff']]) {
+      await page.goto(base + path, { waitUntil: 'load' })
+      for (const [what, ratio] of await page.evaluate(contrasts, set)) {
+        if (ratio === null) fail(name + ' ' + theme + ' ' + path, what + ' could not be measured: its element, its token or its colour is missing')
+        else if (ratio < 4.5) fail(name + ' ' + theme + ' ' + path, what + ' has a contrast of ' + ratio)
+      }
+    }
+    await context.close()
+  }
+}
+
+const started = Date.now()
+await Promise.all(
+  chosen.map(async (name) => {
+    const browser = await engines[name].launch(process.env.DOCS_CHANNEL ? { channel: process.env.DOCS_CHANNEL } : {})
+    try {
+      await layout(name, browser)
+      await fallback(name, browser)
+      await loading(name, browser)
+      if (name === 'chromium') await colours(name, browser)
+    } finally {
+      await browser.close()
+    }
+  }),
+)
+server.close()
+console.log('docs: ' + measuredInUse + ' of ' + pages.length * widths.length * chosen.length + " page loads measured with the site's faces in use, " + measuredRefused + ' headers measured with the faces refused')
+
+const seconds = Math.round((Date.now() - started) / 1000)
+if (failures.length > 0) {
+  for (const failure of failures) console.error('docs: ' + failure)
+  console.error('docs: ' + failures.length + ' failures in ' + chosen.join(', ') + ', ' + seconds + ' s')
+  process.exit(1)
+}
+console.log('docs: ' + pages.length + ' pages at ' + widths.length + ' widths in ' + chosen.join(', ') + ': no page scrolls sideways, no link is cut by the window, every block holds the edges of the column, no code block scrolls, no line of code continues inside a short word, no heading moves while the page loads, no header control is cut, no code joins characters, no continuation starts left of its line, tables of one header row share their edges, every colour pair reaches 4.5 (' + seconds + ' s)')

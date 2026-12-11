@@ -1,0 +1,10 @@
+---
+// Starlight's head, with the faces the first window of a page uses preloaded: the text face upright, and the code
+// face upright and italic. Astro writes their @font-face rules and the fallback faces with matching metrics.
+import Default from '@astrojs/starlight/components/Head.astro'
+import { Font } from 'astro:assets'
+---
+
+<Default />
+<Font cssVariable="--font-inter" preload={[{ style: 'normal' }]} />
+<Font cssVariable="--font-mono" preload />

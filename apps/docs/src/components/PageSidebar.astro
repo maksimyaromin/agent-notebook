@@ -1,0 +1,22 @@
+---
+// Starlight's page sidebar, with the outline of a long page in a region of its own that scrolls, takes focus and is
+// named, so a reader without a pointer reaches its last entries. The region is hidden below the width that shows
+// the outline as a rail, so it adds no stop for the keyboard on a phone.
+import MobileTableOfContents from '@astrojs/starlight/components/MobileTableOfContents.astro'
+import TableOfContents from '@astrojs/starlight/components/TableOfContents.astro'
+---
+
+{
+  Astro.locals.starlightRoute.toc && (
+    <>
+      <div class="lg:sl-hidden">
+        <MobileTableOfContents />
+      </div>
+      <div class="outline-rail sl-hidden lg:sl-block" tabindex="0" role="region" aria-label={Astro.locals.t('tableOfContents.onThisPage')}>
+        <div class="outline-panel">
+          <TableOfContents />
+        </div>
+      </div>
+    </>
+  )
+}

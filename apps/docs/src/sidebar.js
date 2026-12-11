@@ -6,10 +6,14 @@
  * repository's own `docs/` tree, so no directory would match. And the order
  * of the pages is chosen by hand. `pnpm docs:check` fails when a page exists
  * that nothing here reaches.
+ *
+ * A group is folded unless it holds the open page, so the menu shows every
+ * group's name and the pages of the open one, and stays short enough to scan.
  */
 export const sidebar = [
   {
     label: 'Start',
+    collapsed: true,
     items: [
       { slug: 'index' },
       { slug: 'start/beside-claude-md-agents-md-and-auto-memory' },
@@ -18,6 +22,7 @@ export const sidebar = [
   },
   {
     label: 'Daily work',
+    collapsed: true,
     items: [
       { slug: 'daily-work/when-a-check-fails' },
       { slug: 'daily-work/bind-a-decision-to-its-code' },
@@ -31,6 +36,7 @@ export const sidebar = [
   },
   {
     label: 'Recipes',
+    collapsed: true,
     items: [
       { slug: 'recipes', label: 'Start with your own process' },
       { slug: 'recipes/turn-your-projects-principles-into-rules' },
@@ -46,9 +52,11 @@ export const sidebar = [
   },
   {
     label: 'Reference',
+    collapsed: true,
     items: [
       {
         label: 'What a notebook holds',
+        collapsed: true,
         items: [
           { slug: 'documentation/records' },
           { slug: 'documentation/bindings' },
@@ -58,6 +66,7 @@ export const sidebar = [
       },
       {
         label: 'What agent-notebook does with it',
+        collapsed: true,
         items: [
           { slug: 'documentation/setup' },
           { slug: 'documentation/what-a-session-receives' },
@@ -70,6 +79,7 @@ export const sidebar = [
       },
       {
         label: 'Lookup',
+        collapsed: true,
         items: [
           { slug: 'documentation/commands' },
           { slug: 'documentation/messages' },
@@ -80,12 +90,14 @@ export const sidebar = [
   },
   {
     label: 'Measurements',
+    collapsed: true,
     items: [
       { slug: 'sources/measurements' },
     ],
   },
   {
     label: 'Contributing',
+    collapsed: true,
     items: [
       { slug: 'contributing/change-agent-notebook' },
       { slug: 'contributing/release-a-version' },

@@ -109,14 +109,6 @@ Each moment has its own switch: `delivery.session-start`, `delivery.first-touch`
 
 ## How each agent differs
 
-| | Claude Code | Codex | Pi | An agent that reads `AGENTS.md` |
-|---|---|---|---|---|
-| what runs `anb hook` | hook entries | hook entries | the extension setup writes | nothing; the block asks the agent to run `anb context` and `anb context <path>` |
-| first touch of a file | `Read`, `Edit`, `Write`, `Grep` with a file as its `path`, `Bash` or `PowerShell` naming the file | `apply_patch` on the file, `Bash` naming it | `read`, `edit`, `write`, `grep` with a file as its `path`, `bash` or `powershell` naming the file | when the agent runs `anb context <path>` |
-| where the text lands | `additionalContext` of the hook's reply | `additionalContext` of the hook's reply | a message before the person's first prompt, and text added to the tool's result | the output of the command |
-| a start that forgets what was received | startup, `/clear`, compaction | startup, clear, compaction | startup, new session, compaction | none |
-| the hook's limit on one text | 10,000 characters | 2,500 characters | none | none |
-
 Some sessions get nothing from a hook ([Measurements](../sources/measurements.md#facts-about-each-agent) records what each agent did):
 
 - A Claude Code session started in a subdirectory of the repository runs none of the project's hooks and loads nothing from `.claude/rules/`. It still reads `CLAUDE.md`, whose block tells the agent to run `anb context` when no line beginning `agent-notebook:` arrived.
@@ -124,6 +116,40 @@ Some sessions get nothing from a hook ([Measurements](../sources/measurements.md
 - Pi's documentation says it loads a project's extensions only after the person trusts the project. Until then the session gets nothing from the extension, and the block in `AGENTS.md`, which Pi loads without trust, asks the agent for `anb context`.
 
 [When nothing arrived](../daily-work/when-nothing-arrived.md) puts these cases in the order to look for them.
+
+Each agent below is described by the same five facts: what runs `anb hook`, which tool calls count as the first touch of a file, where the text lands, which starts forget what was received, and the hook's limit on one text.
+
+### Claude Code
+
+- What runs `anb hook`: hook entries
+- First touch of a file: `Read`, `Edit`, `Write`, `Grep` with a file as its `path`, `Bash` or `PowerShell` naming the file
+- Where the text lands: `additionalContext` of the hook's reply
+- A start that forgets what was received: startup, `/clear`, compaction
+- The hook's limit on one text: 10,000 characters
+
+### Codex
+
+- What runs `anb hook`: hook entries
+- First touch of a file: `apply_patch` on the file, `Bash` naming it
+- Where the text lands: `additionalContext` of the hook's reply
+- A start that forgets what was received: startup, clear, compaction
+- The hook's limit on one text: 2,500 characters
+
+### Pi
+
+- What runs `anb hook`: the extension setup writes
+- First touch of a file: `read`, `edit`, `write`, `grep` with a file as its `path`, `bash` or `powershell` naming the file
+- Where the text lands: a message before the person's first prompt, and text added to the tool's result
+- A start that forgets what was received: startup, new session, compaction
+- The hook's limit on one text: none
+
+### An agent that reads `AGENTS.md`
+
+- What runs `anb hook`: nothing; the block asks the agent to run `anb context` and `anb context <path>`
+- First touch of a file: when the agent runs `anb context <path>`
+- Where the text lands: the output of the command
+- A start that forgets what was received: none
+- The hook's limit on one text: none
 
 ## What `anb hook` replies
 

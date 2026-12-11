@@ -38,7 +38,7 @@ Each agent gets its own hooks, the skill that teaches it the `anb` commands, and
 
 Codex picks the work up from a task: a record of the change in progress, with a log of where each session stopped. This is the message we sent Claude Code:
 
-```text
+```text request
 Honour a Retry-After header when a customer's endpoint answers 429 or 503: wait the time it names before the next attempt, never more than one day. Do the code change in src/ only and leave the test for the next session. Work on a branch named retry-after, track the work, and push it to origin when you stop.
 ```
 

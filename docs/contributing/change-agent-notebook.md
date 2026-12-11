@@ -68,7 +68,32 @@ pnpm docs:check
 - `./scripts/docs-reference.sh --check`, which fails when a rendered page differs from what the binary prints now.
 - The tests of the release scripts that check a tag and a Linux binary.
 
-`pnpm docs:check` fails when the sidebar misses a page under `docs/` or names a page that doesn't exist, when a relative link doesn't resolve to a file or names a heading the file doesn't have, and when a table in a page has more than nine columns. It then builds the site and fails when a built page refers to a file of the site the build didn't write, when a code block doesn't wrap a line longer than the column, so a fence marked `wrap=false` fails, or when a built page shows an en dash or an em dash outside code. `pnpm docs:dev` serves the site while you write.
+`pnpm docs:check` runs two programs. `tools/docs/check.mjs` reads the sources, builds the site and reads what the build wrote, and fails when:
+
+- the sidebar misses a page under `docs/` or names a page that doesn't exist;
+- a relative link doesn't resolve to a file, or names a heading the file doesn't have;
+- a table in a page has more than nine columns;
+- a built page refers to a file of the site the build didn't write;
+- a built page shows an en dash or an em dash outside code.
+
+`tools/docs/browsers.mjs` then opens every page in Chromium, Firefox and WebKit at six widths from 320 to 2505 pixels, a laptop's 1280 among them, and fails when:
+
+- a page scrolls sideways;
+- a link of the header, the menu or the outline ends outside the window;
+- a link or button of the header is wider than its box, or an ancestor cuts it, with the site's faces in use or with every font file refused;
+- a table, a code block or a list of facts leaves an edge of the text column;
+- a code block scrolls sideways;
+- an element of code joins typed characters into a ligature;
+- tables of one page whose heading rows read the same don't share their column edges;
+- at 390, 1440 and 2505 pixels, a long line of code continues inside a word shorter than half a line instead of at a space or after a separator;
+- a continuation of a wrapped line of code starts left of its line's first character where a row starting there holds the line's longest word of up to 32 characters with half a character to spare, or less than two characters into the block where it does not;
+- a word of code of up to 32 characters that a continuation row could hold is split across rows, a longer word starts a new row while its first part fits the room left on the row before, a row of code ends in the dashes of an option or in a colon before a digit, or a row of code begins with a comma.
+
+Every check in that list is made with the site's faces in use: each width first loads every face into the browser's cache, and a page on which a face of the site is still loading or failed is a failure and is not measured. The header is measured once more on two pages at each width with every font file refused, and a page on which a face of the site is loaded then is a failure too.
+
+It also loads six pages (the front page, Setup, Settings, Commands, Measurements and Recipes) at 390 and 1440 pixels, once as served and once with the faces three seconds late, and fails when a heading moves after the first text is drawn: on the load as served other than in a frame in which a face arrives, since a browser can lay out text in a fallback unseen while a face loads and set it again when the face comes, and with the faces late in any frame. Last, in Chromium at 1440 pixels, it reads Settings and Reviewing a change in both themes, and fails when a pair of colours it measures there falls under a contrast of 4.5 or cannot be measured: body text, headings, muted text, links, inline code, labels, code and output in a block, a block's name, the open page and a section's name in the menu, the copy tooltip, and the added and removed lines of a diff.
+
+The browsers are the ones the Playwright version in `package.json` was built for: `pnpm exec playwright install chromium firefox webkit` fetches them once, and CI does the same. `pnpm docs:dev` serves the site while you write.
 
 CI in `.github/workflows/ci.yml` runs on every pull request and every push to `main`. Its `check` job runs `./scripts/check.sh` on Ubuntu with the whole history fetched, so a failing binding names the commit that changed its lines, as an annotation on the pull request. Setup makes links and writes paths, and Windows handles both differently, so the `setup-on-windows` job runs the setup tests there, then installs the published package with npm and with pnpm and prints where each put the binary. The `docs` job runs `pnpm docs:check`.
 

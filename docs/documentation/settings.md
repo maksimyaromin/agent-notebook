@@ -84,33 +84,168 @@ allow = []
 deny = []
 ```
 
-| Key | Default | Set in | What it changes | Where the default comes from |
-|---|---|---|---|---|
-| `format` | `2` | team | the record format of the notebook; `anb` refuses to write a notebook of a newer format; `anb migrate` changes it ([Versions](versions.md#notebooks-written-by-010)) | the format this `anb` writes |
-| `min-version` | none | team | the oldest `anb` that writes this notebook; an older `anb` reads it and refuses every command that writes it ([Versions](versions.md#which-anb-may-write-a-notebook)) | a missing line requires no version |
-| `extends` | `[]` | team | settings files read before this one | none |
-| `delivery.rules` | `"list"` | team | how a session gets rules: `"list"` as titles in the hook's texts, `"native"` as files Claude Code loads through links, `"off"` in no text ([What a session receives](what-a-session-receives.md#rules-as-a-list-as-files-or-off)) | the default setup is the fullest one |
-| `delivery.session-start` | `true` | team or local | whether a hook prints the session-start text | the same |
-| `delivery.first-touch` | `true` | team or local | whether a hook prints the first-touch text | the same |
-| `delivery.prompt` | `false` | team or local | whether a hook prints the records a message names; `anb setup` writes that hook only when the team's settings, `config.toml` or a file it extends, turn this on | few typed messages match a record ([Measurements](../sources/measurements.md#lines-beside-a-message)) |
-| `delivery.deadline-ms` | `1000` | team or local | how long `anb hook` works on one event before it prints nothing and exits 0; reading the event and opening the notebook stay within 1,000 milliseconds whatever it says | a whole second, the unit Claude Code and Codex write hook timeouts in, and more than three times the slowest run of `anb hook` measured on a notebook of 4,330 records ([Measurements](../sources/measurements.md#how-long-a-check-a-context-and-a-hook-take)) |
-| `session-start.rules-max-characters` | `10000` | team | the most characters the titles of the rules without paths may take; `check` reports `rules-over-limit` above it | the smaller of one percent of the smallest default context window, in characters, and the 10,000 characters Claude Code documents for one hook text ([Measurements](../sources/measurements.md#how-many-characters-one-percent-of-a-context-window-holds)) |
-| `session-start.log-entries` | `1` | team or local | how many of the current task's last log entries the session-start text prints; `0` prints none | the last entry is where the previous session stopped; none, one and every entry were alike in outcome ([Measurements](../sources/measurements.md#what-a-setup-changes-in-an-agents-work)) |
-| `session-start.run-check` | `true` | team or local | whether the session-start text includes the number of errors `check` finds | the default setup is the fullest one |
-| `prompt.max-records` | `3` | team or local | the most records the text beside one message names | chosen on task titles standing in for messages, and left as it was by the replay on typed messages ([Measurements](../sources/measurements.md#lines-beside-a-message)) |
-| `session.forget-after-days` | `30` | team or local | the days after its last change that a session's file is removed, and with it the session's current task and what it received | Claude Code keeps session transcripts for 30 days by default, so that a session can be resumed |
-| `messages.max-items` | `3` | team or local | how many places or commits a diagnostic lists before it counts the rest | none |
-| `messages.max-nearest-names` | `3` | team or local | how many names nearest a missing one a refusal offers; `0` offers none | none |
-| `add.slug-max-bytes` | `64` | team | the longest name `add` makes from a title, cut at a word | format 1 cut names at 64 bytes |
-| `start.record-branch` | `true` | team | `start` records the checked-out branch in the task, unless it is the default branch, and a session finds the task by its branch ([Tasks](tasks.md#which-task-is-current)) | the default setup is the fullest one |
-| `close.records` | `"keep"` | team | what `close` does with the records that name the task: `"keep"` or `"archive"` ([Tasks](tasks.md#closing-a-task)) | none |
-| `close.require-outcome` | `true` | team | `close` refuses without `--outcome` | none |
-| `check.allow` | `[]` | team | warning codes that are not reported ([Check](check.md#errors-and-warnings)) | none |
-| `check.deny` | `[]` | team | warning codes that are reported as errors | none |
-| `fields.<name>.on` | none | team or extended file | the record types that may have the declared field ([Records](records.md#fields-a-team-declares)) | none |
-| `fields.<name>.values` | none | team or extended file | the values the declared field may take | none |
-
 `check.allow` and `check.deny` take the codes of the warnings: `missing-mention`, `missing-link`, `shared-branch`, `bad-config`, `version-too-old` and `git-failed-reading`. `min-version` is one full version as `anb --version` prints it, such as `"0.12.0"` or `"0.12.0-rc.1"`, compared by SemVer precedence. Any other form is `bad-config`, and the notebook then requires no version. `format`, `delivery.deadline-ms`, `session.forget-after-days`, `messages.max-items` and `add.slug-max-bytes` take 1 or more. Every other number takes 0 or more, and a number below its least value is `bad-config`.
+
+### `format`
+
+- Default: `2`
+- Set in: team
+- What it changes: the record format of the notebook; `anb` refuses to write a notebook of a newer format; `anb migrate` changes it ([Versions](versions.md#notebooks-written-by-010))
+- Where the default comes from: the format this `anb` writes
+
+### `min-version`
+
+- Default: none
+- Set in: team
+- What it changes: the oldest `anb` that writes this notebook; an older `anb` reads it and refuses every command that writes it ([Versions](versions.md#which-anb-may-write-a-notebook))
+- Where the default comes from: a missing line requires no version
+
+### `extends`
+
+- Default: `[]`
+- Set in: team
+- What it changes: settings files read before this one
+- Where the default comes from: none
+
+### `delivery.rules`
+
+- Default: `"list"`
+- Set in: team
+- What it changes: how a session gets rules: `"list"` as titles in the hook's texts, `"native"` as files Claude Code loads through links, `"off"` in no text ([What a session receives](what-a-session-receives.md#rules-as-a-list-as-files-or-off))
+- Where the default comes from: the default setup is the fullest one
+
+### `delivery.session-start`
+
+- Default: `true`
+- Set in: team or local
+- What it changes: whether a hook prints the session-start text
+- Where the default comes from: the default setup is the fullest one
+
+### `delivery.first-touch`
+
+- Default: `true`
+- Set in: team or local
+- What it changes: whether a hook prints the first-touch text
+- Where the default comes from: the default setup is the fullest one
+
+### `delivery.prompt`
+
+- Default: `false`
+- Set in: team or local
+- What it changes: whether a hook prints the records a message names; `anb setup` writes that hook only when the team's settings, `config.toml` or a file it extends, turn this on
+- Where the default comes from: few typed messages match a record ([Measurements](../sources/measurements.md#lines-beside-a-message))
+
+### `delivery.deadline-ms`
+
+- Default: `1000`
+- Set in: team or local
+- What it changes: how long `anb hook` works on one event before it prints nothing and exits 0; reading the event and opening the notebook stay within 1,000 milliseconds whatever it says
+- Where the default comes from: a whole second, the unit Claude Code and Codex write hook timeouts in, and more than three times the slowest run of `anb hook` measured on a notebook of 4,330 records ([Measurements](../sources/measurements.md#how-long-a-check-a-context-and-a-hook-take))
+
+### `session-start.rules-max-characters`
+
+- Default: `10000`
+- Set in: team
+- What it changes: the most characters the titles of the rules without paths may take; `check` reports `rules-over-limit` above it
+- Where the default comes from: the smaller of one percent of the smallest default context window, in characters, and the 10,000 characters Claude Code documents for one hook text ([Measurements](../sources/measurements.md#how-many-characters-one-percent-of-a-context-window-holds))
+
+### `session-start.log-entries`
+
+- Default: `1`
+- Set in: team or local
+- What it changes: how many of the current task's last log entries the session-start text prints; `0` prints none
+- Where the default comes from: the last entry is where the previous session stopped; none, one and every entry were alike in outcome ([Measurements](../sources/measurements.md#what-a-setup-changes-in-an-agents-work))
+
+### `session-start.run-check`
+
+- Default: `true`
+- Set in: team or local
+- What it changes: whether the session-start text includes the number of errors `check` finds
+- Where the default comes from: the default setup is the fullest one
+
+### `prompt.max-records`
+
+- Default: `3`
+- Set in: team or local
+- What it changes: the most records the text beside one message names
+- Where the default comes from: chosen on task titles standing in for messages, and left as it was by the replay on typed messages ([Measurements](../sources/measurements.md#lines-beside-a-message))
+
+### `session.forget-after-days`
+
+- Default: `30`
+- Set in: team or local
+- What it changes: the days after its last change that a session's file is removed, and with it the session's current task and what it received
+- Where the default comes from: Claude Code keeps session transcripts for 30 days by default, so that a session can be resumed
+
+### `messages.max-items`
+
+- Default: `3`
+- Set in: team or local
+- What it changes: how many places or commits a diagnostic lists before it counts the rest
+- Where the default comes from: none
+
+### `messages.max-nearest-names`
+
+- Default: `3`
+- Set in: team or local
+- What it changes: how many names nearest a missing one a refusal offers; `0` offers none
+- Where the default comes from: none
+
+### `add.slug-max-bytes`
+
+- Default: `64`
+- Set in: team
+- What it changes: the longest name `add` makes from a title, cut at a word
+- Where the default comes from: format 1 cut names at 64 bytes
+
+### `start.record-branch`
+
+- Default: `true`
+- Set in: team
+- What it changes: `start` records the checked-out branch in the task, unless it is the default branch, and a session finds the task by its branch ([Tasks](tasks.md#which-task-is-current))
+- Where the default comes from: the default setup is the fullest one
+
+### `close.records`
+
+- Default: `"keep"`
+- Set in: team
+- What it changes: what `close` does with the records that name the task: `"keep"` or `"archive"` ([Tasks](tasks.md#closing-a-task))
+- Where the default comes from: none
+
+### `close.require-outcome`
+
+- Default: `true`
+- Set in: team
+- What it changes: `close` refuses without `--outcome`
+- Where the default comes from: none
+
+### `check.allow`
+
+- Default: `[]`
+- Set in: team
+- What it changes: warning codes that are not reported ([Check](check.md#errors-and-warnings))
+- Where the default comes from: none
+
+### `check.deny`
+
+- Default: `[]`
+- Set in: team
+- What it changes: warning codes that are reported as errors
+- Where the default comes from: none
+
+### `fields.<name>.on`
+
+- Default: none
+- Set in: team or extended file
+- What it changes: the record types that may have the declared field ([Records](records.md#fields-a-team-declares))
+- Where the default comes from: none
+
+### `fields.<name>.values`
+
+- Default: none
+- Set in: team or extended file
+- What it changes: the values the declared field may take
+- Where the default comes from: none
 
 ## How a key is named
 

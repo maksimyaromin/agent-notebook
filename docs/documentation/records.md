@@ -70,21 +70,84 @@ Everything after the second `---` is the body. `anb` reads two things in it: in 
 
 `title`, `author` and `created` are required on every record. A field on a type it isn't allowed on is `misplaced-field`.
 
-| Field | On | What it holds | Who writes it | What reads it |
-|---|---|---|---|---|
-| `title` | every type | one line, the one a reader sees before opening the file | the second argument of `anb add` | every listing, the session-start list of rules, the first-touch text |
-| `author` | every type | a person's name | `anb add`: `ANB_AUTHOR` when it is set, otherwise git's `user.name`; with neither it refuses with `no-author` | `list --author`, `show` |
-| `agent` | every type | the agent that wrote the record, such as `claude-code` or `codex` | `anb add --agent`, otherwise `ANB_AGENT`, otherwise `codex` in a command Codex runs | `show` |
-| `created` | every type | a date, `YYYY-MM-DD` | `anb add`, from the machine's clock | listings |
-| `tags` | every type | words of lowercase letters, digits and hyphens | `anb add --tag` | `list --tag`; a tag means nothing to agent-notebook |
-| `task` | every type | the name of a task; on a task, its parent | `anb add` fills in the current task unless `--no-task` is given; `--task` names another | `show` on the task lists the records that name it, and `close` can archive them |
-| `paths` | rule, decision, note | bindings | `anb add --path`, `anb bind`, `anb check --fix` | `check`, the first-touch text, `list --path`, Claude Code's own rule loading |
-| `links` | every type | record names, URLs and paths of the repository | `anb add --link` | `show`, `check` |
-| `supersedes` | rule, decision, note | the name of the record this one replaces | `anb add --supersedes` | `check`, and `show` on either record |
-| `assignee` | task | a person's name | `anb start` when the task has none; `anb add --assignee` | `list --assignee`, the session-start text |
-| `branch` | task | a git branch | `anb start` | the session that looks for its current task |
-
 Any editor may change any field afterwards, and `anb check` validates the result. The environment variables `ANB_AUTHOR` and `ANB_AGENT` are defined on [Settings](settings.md#environment-variables).
+
+### `title`
+
+- On: every type
+- What it holds: one line, the one a reader sees before opening the file
+- Who writes it: the second argument of `anb add`
+- What reads it: every listing, the session-start list of rules, the first-touch text
+
+### `author`
+
+- On: every type
+- What it holds: a person's name
+- Who writes it: `anb add`: `ANB_AUTHOR` when it is set, otherwise git's `user.name`; with neither it refuses with `no-author`
+- What reads it: `list --author`, `show`
+
+### `agent`
+
+- On: every type
+- What it holds: the agent that wrote the record, such as `claude-code` or `codex`
+- Who writes it: `anb add --agent`, otherwise `ANB_AGENT`, otherwise `codex` in a command Codex runs
+- What reads it: `show`
+
+### `created`
+
+- On: every type
+- What it holds: a date, `YYYY-MM-DD`
+- Who writes it: `anb add`, from the machine's clock
+- What reads it: listings
+
+### `tags`
+
+- On: every type
+- What it holds: words of lowercase letters, digits and hyphens
+- Who writes it: `anb add --tag`
+- What reads it: `list --tag`; a tag means nothing to agent-notebook
+
+### `task`
+
+- On: every type
+- What it holds: the name of a task; on a task, its parent
+- Who writes it: `anb add` fills in the current task unless `--no-task` is given; `--task` names another
+- What reads it: `show` on the task lists the records that name it, and `close` can archive them
+
+### `paths`
+
+- On: rule, decision, note
+- What it holds: bindings
+- Who writes it: `anb add --path`, `anb bind`, `anb check --fix`
+- What reads it: `check`, the first-touch text, `list --path`, Claude Code's own rule loading
+
+### `links`
+
+- On: every type
+- What it holds: record names, URLs and paths of the repository
+- Who writes it: `anb add --link`
+- What reads it: `show`, `check`
+
+### `supersedes`
+
+- On: rule, decision, note
+- What it holds: the name of the record this one replaces
+- Who writes it: `anb add --supersedes`
+- What reads it: `check`, and `show` on either record
+
+### `assignee`
+
+- On: task
+- What it holds: a person's name
+- Who writes it: `anb start` when the task has none; `anb add --assignee`
+- What reads it: `list --assignee`, the session-start text
+
+### `branch`
+
+- On: task
+- What it holds: a git branch
+- Who writes it: `anb start`
+- What reads it: the session that looks for its current task
 
 ## Fields a team declares
 
