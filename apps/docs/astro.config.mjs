@@ -1,6 +1,5 @@
 // @ts-check
 import starlight from '@astrojs/starlight'
-import mermaid from 'astro-mermaid'
 import { defineConfig, fontProviders } from 'astro/config'
 import starlightLlmsTxt from 'starlight-llms-txt'
 
@@ -85,12 +84,7 @@ export default defineConfig({
       },
     },
   ],
-  // The largest chunk is the grammar tooling mermaid's diagram parsers share,
-  // about 660 kB minified, fetched only by a page that shows a diagram. The
-  // limit sits just above it so that growth past it still warns.
-  vite: { build: { chunkSizeWarningLimit: 700 } },
   integrations: [
-    mermaid({ theme: 'neutral', autoTheme: true }),
     linkRewriting,
     plainDashes,
     starlight({

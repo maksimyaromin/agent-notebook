@@ -15,9 +15,7 @@
   "dependencies": {
     "@astrojs/starlight": "^0.43.2",
     "astro": "^7.4.14",
-    "astro-mermaid": "^2.2.2",
     "inter-ui": "4.1.1",
-    "mermaid": "^11.16.1",
     "starlight-llms-txt": "^0.12.0"
   }
 }
