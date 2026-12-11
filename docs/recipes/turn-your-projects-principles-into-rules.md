@@ -44,7 +44,7 @@ Each article of `.specify/memory/constitution.md` is also a rule of the notebook
 
 Your constitution was probably written before the notebook existed. Ask once:
 
-```text
+```text request
 Our constitution was written before we set up the notebook. Bring the notebook up to date with it.
 ```
 

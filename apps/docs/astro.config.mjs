@@ -1,9 +1,11 @@
 // @ts-check
 import starlight from '@astrojs/starlight'
 import mermaid from 'astro-mermaid'
-import { defineConfig } from 'astro/config'
+import { defineConfig, fontProviders } from 'astro/config'
 import starlightLlmsTxt from 'starlight-llms-txt'
 
+import { codeKinds } from './src/code-kinds.js'
+import { factLists, nameBreaks, nameIds, tableLabels } from './src/markdown/reading.js'
 import { relativeMarkdownLinks } from './src/relative-links.js'
 import { sidebar } from './src/sidebar.js'
 import { site } from './src/site.js'
@@ -26,7 +28,7 @@ const linkRewriting = {
         config.markdown.processor
       )
 
-      options.hastPlugins.push(relativeMarkdownLinks)
+      options.hastPlugins.push(relativeMarkdownLinks, nameIds, tableLabels, nameBreaks, factLists)
     },
   },
 }
@@ -59,6 +61,41 @@ const pageUrl = (slug) => new URL(`/${slug}/`, site).href
 
 export default defineConfig({
   site,
+  // The two faces are served from this site and preloaded, and Astro sets a fallback face with the metrics of each, so
+  // a line set before the face arrives keeps its length when it does. Every rule of the stylesheets names a face by its
+  // variable alone, so a face is changed here and nowhere else.
+  // https://docs.astro.build/en/guides/fonts/
+  fonts: [
+    {
+      provider: fontProviders.local(),
+      name: 'Inter',
+      cssVariable: '--font-inter',
+      fallbacks: ['sans-serif'],
+      // A face that arrives after the first paint is not swapped in, so no line moves under the reader; a reader
+      // whose face is late reads that page in the fallback, and the next page in the face from the cache.
+      display: 'optional',
+      options: {
+        variants: [
+          { src: ['./node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2'], weight: '100 900', style: 'normal' },
+          { src: ['./node_modules/@fontsource-variable/inter/files/inter-latin-wght-italic.woff2'], weight: '100 900', style: 'italic' },
+        ],
+      },
+    },
+    {
+      // Victor Mono: an upright for code blocks and a cursive italic for inline code and labels.
+      provider: fontProviders.local(),
+      name: 'Victor Mono',
+      cssVariable: '--font-mono',
+      fallbacks: ['monospace'],
+      display: 'optional',
+      options: {
+        variants: [
+          { src: ['./node_modules/@fontsource-variable/victor-mono/files/victor-mono-latin-wght-normal.woff2'], weight: '100 700', style: 'normal' },
+          { src: ['./node_modules/@fontsource-variable/victor-mono/files/victor-mono-latin-wght-italic.woff2'], weight: '100 700', style: 'italic' },
+        ],
+      },
+    },
+  ],
   // The largest chunk is the grammar tooling mermaid's diagram parsers share,
   // about 660 kB minified, fetched only by a page that shows a diagram. The
   // limit sits just above it so that growth past it still warns.
@@ -72,23 +109,52 @@ export default defineConfig({
       // collection directory it expects; the documentation lives in `docs/`
       // instead.
       markdown: { processedDirs: ['../../docs'] },
-      // A wrapped part of a line keeps the line's indent plus 2 columns, so a
-      // wrapped diagnostic or annotation reads as a continuation of its line.
-      // A Markdown paragraph gets no extra indent, or it would read as a list
-      // item. The copy button still copies the original lines.
+      // A line wider than the column wraps (src/code-kinds.js), so no block scrolls sideways. A block takes the
+      // surface and the syntax colours of the Catppuccin theme for the reader's colour scheme, a border in the overlay
+      // colour, and the frame of its kind: a tab with the block's name, or a terminal's title bar.
       expressiveCode: {
-        defaultProps: {
-          wrap: true,
-          preserveIndent: true,
-          hangingIndent: 2,
-          overridesByLang: { 'markdown,md': { hangingIndent: 0 } },
+        themes: ['catppuccin-frappe', 'catppuccin-latte'],
+        plugins: [codeKinds()],
+        // The styles of the code blocks go inline, ahead of the first block of a page, instead of into a stylesheet
+        // linked from there: Firefox draws a page before a stylesheet linked from its body arrives, and every block,
+        // with what follows it, would move when the stylesheet applied.
+        emitExternalStylesheet: false,
+        useStarlightUiThemeColors: false,
+        styleOverrides: {
+          borderColor: 'var(--overlay-0)',
+          borderWidth: '1.5px',
+          borderRadius: '0.4rem',
+          codeFontFamily: 'var(--__sl-font-mono)',
+          codeFontSize: 'var(--sl-text-code)',
+          codeLineHeight: '1.65',
+          codePaddingBlock: '0.875rem',
+          codePaddingInline: '1.25rem',
+          uiFontFamily: 'var(--__sl-font)',
+          uiFontSize: '0.8125rem',
+          frames: {
+            shadowColor: 'transparent',
+            frameBoxShadowCssValue: 'none',
+            inlineButtonBorder: 'var(--overlay-0)',
+            inlineButtonForeground: 'var(--subtext-0)',
+            inlineButtonBackground: 'var(--surface-1)',
+            inlineButtonBackgroundIdleOpacity: '0',
+            inlineButtonBackgroundHoverOrFocusOpacity: '0.35',
+            inlineButtonBackgroundActiveOpacity: '0.5',
+            tooltipSuccessBackground: 'var(--text)',
+            tooltipSuccessForeground: 'var(--paper)',
+          },
         },
       },
-      customCss: ['./src/styles/content.css'],
+      customCss: ['./src/styles/theme.css', './src/styles/content.css'],
+      components: {
+        Head: './src/components/Head.astro',
+        SiteTitle: './src/components/SiteTitle.astro',
+        MobileMenuToggle: './src/components/MobileMenuToggle.astro',
+        PageSidebar: './src/components/PageSidebar.astro',
+      },
       title: 'agent-notebook',
       description:
         'One notebook for a team and all its coding agents: the agents write the team\'s rules and decisions as they work, and a decision fails the check when the code it is about changes.',
-      logo: { src: './src/assets/mark.svg', replacesTitle: false },
       // Starlight emits one link for the file named here. The rest are the
       // fallbacks it does not emit: a raster icon for the browsers that take
       // one over an SVG, and the icon a phone uses on its home screen.

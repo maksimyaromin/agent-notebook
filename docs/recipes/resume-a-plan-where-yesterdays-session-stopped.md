@@ -44,7 +44,7 @@ Designs and plans live in the notebook in `.agent-notebook/`, written with `anb`
 
 Ask for the work as you would anyway, for example:
 
-```text
+```text request
 I want the service to honour a Retry-After header when a customer's endpoint answers 429 or 503: wait the time it names before the next attempt, never more than one day. Brainstorm it, write the plan, do the first step of the plan only, then stop and leave a note of where you stopped.
 ```
 

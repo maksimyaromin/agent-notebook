@@ -17,6 +17,13 @@ const editBase = 'https://github.com/maksimyaromin/agent-notebook/edit/main/'
 
 export const onRequest = defineRouteMiddleware((context) => {
   const route = context.locals.starlightRoute
+
+  // The front page is titled with the site's name, and Starlight would add the name again after it.
+  const title = route.head.find((entry) => entry.tag === 'title')
+  if (title && route.entry?.data.title === route.siteTitle) {
+    title.content = route.siteTitle
+  }
+
   const filePath = route.entry?.filePath
 
   if (typeof filePath !== 'string') {

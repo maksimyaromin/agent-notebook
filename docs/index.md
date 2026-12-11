@@ -1,7 +1,6 @@
 ---
 title: agent-notebook
 description: 'agent-notebook is one notebook for every person and coding agent that works in a repository. Your agents write the rules and decisions at the steps of your process, every session gets the ones that apply to its work, and a decision fails the check when the code it is about changes.'
-template: splash
 hero:
   title: agent-notebook
   tagline: One notebook for your team and all its coding agents.
@@ -49,7 +48,7 @@ Before the code we write a short design in `docs/design/` that names the options
 
 We asked Claude Code for one change:
 
-```text
+```text request
 Honour Retry-After on 429 and 503 responses: when the header is there, the next attempt waits the time it names, never more than one day, instead of following the backoff. Decide what you need to yourself and ask me nothing. Run the tests.
 ```
 

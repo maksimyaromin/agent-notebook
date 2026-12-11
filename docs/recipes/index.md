@@ -49,7 +49,7 @@ Your design step stays as it is. What it picks becomes a decision, the choice an
 
 Ask for the change you'd ask for anyway. This is the whole message we sent Claude Code:
 
-```text
+```text request
 Honour Retry-After on 429 and 503 responses: when the header is there, the next attempt waits the time it names, never more than one day, instead of following the backoff. Decide what you need to yourself and ask me nothing. Run the tests.
 ```
 
@@ -78,7 +78,7 @@ The modified decision is one the service already had: every failed attempt is re
 
 Later in the same session we added one line:
 
-```text
+```text request
 One more thing, for everyone on the team from now on: we add no dependency for anything Node.js already ships.
 ```
 

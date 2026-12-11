@@ -53,15 +53,7 @@ $ anb setup --agent claude-code --ci github
 
 ## What setup writes
 
-For each agent:
-
-| Part | [Claude Code](https://code.claude.com/docs/en/overview) | [Codex](https://github.com/openai/codex) | [Pi](https://github.com/earendil-works/pi) | An agent that reads [`AGENTS.md`](https://agents.md/) |
-|---|---|---|---|---|
-| what runs `anb hook` | entries in `.claude/settings.json`: `SessionStart`, and `PreToolUse` for `Read`, `Edit`, `Write`, `Grep`, `Bash` and `PowerShell` | entries in `.codex/hooks.json`: `SessionStart`, and `PreToolUse` for `apply_patch` and `Bash` | `.pi/extensions/agent-notebook.ts`, an extension that passes Pi's events to `anb hook` | nothing |
-| reference skill | `.claude/skills/anb/` | `.agents/skills/anb/` | `.agents/skills/anb/` | none |
-| instruction block | `CLAUDE.md` | `AGENTS.md` | `AGENTS.md` | `AGENTS.md` |
-
-A hook entry runs `anb hook --agent <agent>`. Setup writes one only for a moment that the team's settings switch on, meaning `config.toml` together with the files its `extends` names. With `delivery.prompt = true` in those settings, a `UserPromptSubmit` entry joins the two shown above. At `--level session` only `SessionStart` is written. [What a session receives](what-a-session-receives.md#three-moments) says what each entry prints. Setup edits a settings file as text, so the file's other hooks, its keys, their order and its layout stay as they were. Codex and Pi share one skill directory and one block in `AGENTS.md`. [Reference skill](reference-skill.md) describes the skill.
+A hook entry runs `anb hook --agent <agent>`. Setup writes one only for a moment that the team's settings switch on, meaning `config.toml` together with the files its `extends` names. With `delivery.prompt = true` in those settings, a `UserPromptSubmit` entry joins the two shown below. At `--level session` only `SessionStart` is written. [What a session receives](what-a-session-receives.md#three-moments) says what each entry prints. Setup edits a settings file as text, so the file's other hooks, its keys, their order and its layout stay as they were. Codex and Pi share one skill directory and one block in `AGENTS.md`. [Reference skill](reference-skill.md) describes the skill.
 
 For the notebook and the check:
 
@@ -73,7 +65,33 @@ For the notebook and the check:
 | `.gitlab/agent-notebook.yml` | `.gitlab-ci.yml` found when setup creates the notebook, the job already installed, or `--ci gitlab` | the same job for GitLab CI; setup prints the `include` line to add to `.gitlab-ci.yml` |
 | `.git/hooks/pre-push` | `--git-hook` | `exec anb check`, in this clone only; git does not commit it |
 
-### Instruction block
+Each agent below gets the same three parts in its own places: what runs `anb hook`, the reference skill and the instruction block.
+
+### [Claude Code](https://code.claude.com/docs/en/overview)
+
+- What runs `anb hook`: entries in `.claude/settings.json`: `SessionStart`, and `PreToolUse` for `Read`, `Edit`, `Write`, `Grep`, `Bash` and `PowerShell`
+- Reference skill: `.claude/skills/anb/`
+- Instruction block: `CLAUDE.md`
+
+### [Codex](https://github.com/openai/codex)
+
+- What runs `anb hook`: entries in `.codex/hooks.json`: `SessionStart`, and `PreToolUse` for `apply_patch` and `Bash`
+- Reference skill: `.agents/skills/anb/`
+- Instruction block: `AGENTS.md`
+
+### [Pi](https://github.com/earendil-works/pi)
+
+- What runs `anb hook`: `.pi/extensions/agent-notebook.ts`, an extension that passes Pi's events to `anb hook`
+- Reference skill: `.agents/skills/anb/`
+- Instruction block: `AGENTS.md`
+
+### An agent that reads [`AGENTS.md`](https://agents.md/)
+
+- What runs `anb hook`: nothing
+- Reference skill: none
+- Instruction block: `AGENTS.md`
+
+## Instruction block
 
 The block is the part of the setup that every session reads, in every agent, whether or not a hook ran:
 
