@@ -8,3 +8,4 @@ A repository set up with `anb setup --rules native` commits the link `.claude/ru
 `missing_links` in `crates/anb/src/catalog.rs` prints the line. It counts what `links.missing()` returns, which `crates/anb/src/cli.rs` passes in when rules are delivered natively. This repository is such a clone for every teammate until they run `anb setup`.
 
 To decide: print the line only when a missing link would carry at least one rule, or choose another limit. The work is scheduled after the release that ships format 2. Done when the line follows the chosen limit, with a test of a fresh clone that has no personal rules.
+- 2026-12-13 Maksim Yaromin/claude-code: Done in 0.30.1. The session-start line counts a missing rules link only when the directory it would point at holds a rule, shared, personal or of the global notebook. A clone with the committed link and no personal rules gets no line, which the hook test of that clone holds.

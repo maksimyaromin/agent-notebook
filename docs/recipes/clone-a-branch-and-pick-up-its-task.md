@@ -16,7 +16,8 @@ Install OpenSpec by following its own instructions. `openspec init --tools pi --
 <!-- output -->
 ```text
 $ anb setup --agent pi
-   Unchanged .agent-notebook/config.toml
+       Wrote .agent-notebook/config.toml
+             min-version = "0.30.1", was "0.30.0": an older anb reads this notebook and does not write it
    Unchanged .agent-notebook/.gitignore
        Wrote .pi/extensions/agent-notebook.ts
        Wrote .agents/skills/anb/

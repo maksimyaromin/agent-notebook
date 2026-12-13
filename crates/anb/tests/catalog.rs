@@ -967,6 +967,7 @@ fn replies() -> String {
                 checksum: Some("0e574e0c0e6a14d3".parse().unwrap()),
             }],
             archived: Some(name("decision.git-waits-for-ever")),
+            empty_body: false,
         },
         Reply::Added {
             record: name("note.built-by-the-pipeline"),
@@ -980,6 +981,18 @@ fn replies() -> String {
                 checksum: None,
             }],
             archived: None,
+            empty_body: false,
+        },
+        Reply::Added {
+            record: name("rule.a-cart-is-priced-once"),
+            record_type: Type::Rule,
+            file: ".agent-notebook/rules/rule.a-cart-is-priced-once.md".to_owned(),
+            author: "Alice Baker".to_owned(),
+            author_from: AuthorSource::GitUserName,
+            task: None,
+            bindings: Vec::new(),
+            archived: None,
+            empty_body: true,
         },
         Reply::Bound {
             record: decision.clone(),

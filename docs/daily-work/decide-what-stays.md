@@ -104,7 +104,7 @@ $ ANB_AUTHOR="Imke Thornapple" anb add decision "A 410, or a 404 on the fifth at
 $ anb context src/retry.ts
 agent-notebook: 1 decision is bound to src/retry.ts
   decision  decision.a-410-or-a-404-on-the-fifth-attempt-disables-the-endpoint: A 410, or a 404 on the fifth attempt, disables the endpoint
-Read it before you change what it describes: .agent-notebook/decisions/decision.a-410-or-a-404-on-the-fifth-attempt-disables-the-endpoint.md
+Read it before you change or explain what it describes: .agent-notebook/decisions/decision.a-410-or-a-404-on-the-fifth-attempt-disables-the-endpoint.md
 $ anb show decision.every-failed-attempt-is-retried-except-a-410
 decision.every-failed-attempt-is-retried-except-a-410
   type: decision

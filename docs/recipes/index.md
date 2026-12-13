@@ -20,7 +20,8 @@ With `anb` [installed](../documentation/setup.md#install-anb), run setup in your
 <!-- output -->
 ```text
 $ anb setup --agent claude-code --ci none
-   Unchanged .agent-notebook/config.toml
+       Wrote .agent-notebook/config.toml
+             min-version = "0.30.1", was "0.30.0": an older anb reads this notebook and does not write it
    Unchanged .agent-notebook/.gitignore
        Wrote .claude/settings.json
              2 hook entries: SessionStart, PreToolUse
@@ -107,7 +108,7 @@ $ anb context src/retry.ts
 agent-notebook: 2 records are bound to src/retry.ts
   decision  decision.every-failed-attempt-is-retried-except-a-410: Every failed attempt is retried except a 410
   decision  decision.retry-after-on-a-429-or-503-sets-the-next-attempt-time: Retry-After on a 429 or 503 sets the next attempt time
-Read them before you change what they describe: .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md, .agent-notebook/decisions/decision.retry-after-on-a-429-or-503-sets-the-next-attempt-time.md
+Read them before you change or explain what they describe: .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md, .agent-notebook/decisions/decision.retry-after-on-a-429-or-503-sets-the-next-attempt-time.md
 ```
 
 ### Make it yours

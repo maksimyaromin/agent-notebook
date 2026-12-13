@@ -132,20 +132,20 @@ fn a_patch_gives_the_records_bound_to_each_file_it_adds_changes_moves_or_deletes
         "agent-notebook: 1 decision is bound to src/coupon.ts
   decision  decision.coupons-carry-the-shop-prefix: Coupons carry the shop prefix
     The code it is bound to no longer exists. Read it as history until it is bound again.
-Read it before you change what it describes: .agent-notebook/decisions/decision.coupons-carry-the-shop-prefix.md
+Read it before you change or explain what it describes: .agent-notebook/decisions/decision.coupons-carry-the-shop-prefix.md
 
 agent-notebook: 1 decision is bound to src/cart.ts
   decision  decision.a-cart-holds-fifty-items: A cart holds at most fifty items
-Read it before you change what it describes: .agent-notebook/decisions/decision.a-cart-holds-fifty-items.md
+Read it before you change or explain what it describes: .agent-notebook/decisions/decision.a-cart-holds-fifty-items.md
 
 agent-notebook: 1 decision is bound to src/orders.ts
   decision  decision.order-numbers-keep-their-prefix: Order numbers keep their prefix
-Read it before you change what it describes: .agent-notebook/decisions/decision.order-numbers-keep-their-prefix.md
+Read it before you change or explain what it describes: .agent-notebook/decisions/decision.order-numbers-keep-their-prefix.md
 
 agent-notebook: 1 decision is bound to src/orders/index.ts
   decision  decision.orders-live-in-their-own-module: Orders live in their own module
     The code it is bound to no longer exists. Read it as history until it is bound again.
-Read it before you change what it describes: .agent-notebook/decisions/decision.orders-live-in-their-own-module.md"
+Read it before you change or explain what it describes: .agent-notebook/decisions/decision.orders-live-in-their-own-module.md"
     );
     assert_eq!(added(&repository, &event), "");
 }
@@ -205,7 +205,7 @@ fn a_shell_command_gives_the_records_bound_to_a_file_it_names_once() {
     event["tool_input"] = json!({ "command": "cat src/cart.ts" });
     let expected = "agent-notebook: 1 decision is bound to src/cart.ts
   decision  decision.a-cart-holds-fifty-items: A cart holds at most fifty items
-Read it before you change what it describes: .agent-notebook/decisions/decision.a-cart-holds-fifty-items.md";
+Read it before you change or explain what it describes: .agent-notebook/decisions/decision.a-cart-holds-fifty-items.md";
     assert_eq!(added(&repository, &event), expected);
     assert_eq!(added(&repository, &event), "");
 }

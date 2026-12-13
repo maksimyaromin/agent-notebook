@@ -14,7 +14,7 @@ The exit code says whether the command did its work, found an error, or refused.
 <!-- output -->
 ```text
 $ anb add task "Honour Retry-After on 429 and 503" --json
-{"code":"added","record":"task.honour-retry-after-on-429-and-503","type":"task","file":".agent-notebook/tasks/task.honour-retry-after-on-429-and-503.md","author":"Alice Baker","author_from":"git-user-name","task":null,"bindings":[],"archived":null}
+{"code":"added","record":"task.honour-retry-after-on-429-and-503","type":"task","file":".agent-notebook/tasks/task.honour-retry-after-on-429-and-503.md","author":"Alice Baker","author_from":"git-user-name","task":null,"bindings":[],"archived":null,"empty_body":true}
 $ anb start task.honour-retry-after-on-429-and-503 --json
 {"code":"started","record":"task.honour-retry-after-on-429-and-503","file":".agent-notebook/tasks/task.honour-retry-after-on-429-and-503.md","assignee":"Alice Baker","branch":null,"branch_written":false,"next_step":null}
 $ anb list tasks --json
@@ -72,7 +72,7 @@ $ anb check --output-format sarif
       "tool": {
         "driver": {
           "name": "anb",
-          "version": "0.30.0",
+          "version": "0.30.1",
           "rules": [
             {
               "id": "modified"

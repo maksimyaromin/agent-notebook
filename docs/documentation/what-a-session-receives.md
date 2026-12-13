@@ -32,11 +32,11 @@ agent-notebook: the current task is task.let-a-customer-replay-failed-deliveries
 $ anb context src/deliver.ts src/retry.ts
 agent-notebook: 1 rule is bound to src/deliver.ts
   rule      rule.a-request-is-signed-over-the-exact-bytes-sent: A request is signed over the exact bytes sent
-Read it before you change what it describes: .agent-notebook/rules/rule.a-request-is-signed-over-the-exact-bytes-sent.md
+Read it before you change or explain what it describes: .agent-notebook/rules/rule.a-request-is-signed-over-the-exact-bytes-sent.md
 
 agent-notebook: 1 decision is bound to src/retry.ts
   decision  decision.every-failed-attempt-is-retried-except-a-410: Every failed attempt is retried except a 410
-Read it before you change what it describes: .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md
+Read it before you change or explain what it describes: .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md
 $ anb context --prompt "is a 410 retried"
 agent-notebook: 1 record matches this message
   decision.every-failed-attempt-is-retried-except-a-410: Every failed attempt is retried except a 410
@@ -65,7 +65,7 @@ First touch is the first time in a session that the agent works with a file. Wor
 
 A shell command names a file when one of its words, or the text after the first `=` in a word, is the path of a file that exists inside the project. The hook splits the words the way the shell quotes them and runs nothing. It reads a relative path from the directory the command runs in, and it doesn't follow a `cd` inside the command. So `cat src/retry.ts` and `grep -n 410 'src/retry.ts'` count, and `cd src && cat retry.ts` doesn't. A directory brings nothing, for itself or for the files in it. If a command names no file, the hook ends before it opens the notebook.
 
-Claude Code's `Glob` and `NotebookEdit` bring nothing, and neither does a file the agent reaches some other way, such as through a script that opens it. For those, `anb context <path>` prints the same text, and the instruction block asks the agent to run it before it changes a file.
+Claude Code's `Glob` and `NotebookEdit` bring nothing, and neither does a file the agent reaches some other way, such as through a script that opens it. For those, `anb context <path>` prints the same text, and the instruction block asks the agent to run it before it changes a file. When the path is a directory, `anb context` prints the records bound to any file under it. That's the command to run before planning a change to a whole module, because a hook brings a decision only when the agent works with the decision's file.
 
 The first-touch text lists every rule and decision bound to the file, with the record's file to read. If a binding no longer matches its code, one line is added under its record. For changed lines that line is "Its lines in src/retry.ts have changed since it was written. Read it as history until it is bound again." If the file has notes bound to it, the text adds a line with the command that lists them.
 
@@ -86,13 +86,13 @@ A hook remembers which records each session has received and leaves them out the
 <!-- output -->
 ```text
 $ printf '%s\n' '{"hook_event_name":"PreToolUse","tool_name":"Read","tool_input":{"file_path":"src/deliver.ts"},"session_id":"s1"}' | anb hook --agent claude-code
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"agent-notebook: 1 rule is bound to src/deliver.ts\n  rule      rule.a-request-is-signed-over-the-exact-bytes-sent: A request is signed over the exact bytes sent\nRead it before you change what it describes: .agent-notebook/rules/rule.a-request-is-signed-over-the-exact-bytes-sent.md"}}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"agent-notebook: 1 rule is bound to src/deliver.ts\n  rule      rule.a-request-is-signed-over-the-exact-bytes-sent: A request is signed over the exact bytes sent\nRead it before you change or explain what it describes: .agent-notebook/rules/rule.a-request-is-signed-over-the-exact-bytes-sent.md"}}
 $ printf '%s\n' '{"hook_event_name":"PreToolUse","tool_name":"Edit","tool_input":{"file_path":"src/sign.ts"},"session_id":"s1"}' | anb hook --agent claude-code; echo "exit $?"
 exit 0
 $ printf '%s\n' '{"hook_event_name":"SessionStart","source":"compact","session_id":"s1"}' | anb hook --agent claude-code
 {"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"agent-notebook: the current task is task.let-a-customer-replay-failed-deliveries-from-the-dashboard\n  Title: Let a customer replay failed deliveries from the dashboard\n  Last log entry (2026-12-01, Alice Baker): Replays reuse the delivery id; receivers that deduplicate on it would drop them.\n  File: .agent-notebook/tasks/task.let-a-customer-replay-failed-deliveries-from-the-dashboard.md"}}
 $ printf '%s\n' '{"hook_event_name":"PreToolUse","tool_name":"Edit","tool_input":{"file_path":"src/sign.ts"},"session_id":"s1"}' | anb hook --agent claude-code
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"agent-notebook: 1 rule is bound to src/sign.ts\n  rule      rule.a-request-is-signed-over-the-exact-bytes-sent: A request is signed over the exact bytes sent\nRead it before you change what it describes: .agent-notebook/rules/rule.a-request-is-signed-over-the-exact-bytes-sent.md"}}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"agent-notebook: 1 rule is bound to src/sign.ts\n  rule      rule.a-request-is-signed-over-the-exact-bytes-sent: A request is signed over the exact bytes sent\nRead it before you change or explain what it describes: .agent-notebook/rules/rule.a-request-is-signed-over-the-exact-bytes-sent.md"}}
 ```
 
 Reading `deliver.ts` brought the signing rule, so editing `sign.ts`, which the same rule is bound to, brought nothing. A compaction empties the context that held the rule, so the hook forgets what the session received: the session-start text arrives again, and the next touch brings the rule again.
@@ -112,7 +112,7 @@ You can set a ceiling of your own on the rule titles at session start with `sess
 `delivery.rules` decides how a session gets rules. It applies to the team's rules and to personal ones alike.
 
 - `list`, the default: rules arrive as title lines in the hook's texts, the same in every agent.
-- `native`: Claude Code loads the rule files itself, through the links that `anb setup --rules native` writes ([Setup](setup.md#rules-loaded-by-claude-code)). According to Claude Code's documentation, it loads a rule with no `paths` at launch and a rule with `paths` when the agent reads, writes or edits a matching file, so the session gets the rule's whole body. In Claude Code the hook's texts then leave out the linked rules, and a first-touch text there names only decisions. Every other agent in the repository keeps the list. In a clone where a link is missing, the session-start text in Claude Code says so with a line such as ``Run `anb setup`: 1 link for rules is missing.``, and the rules behind the missing link arrive as titles.
+- `native`: Claude Code loads the rule files itself, through the links that `anb setup --rules native` writes ([Setup](setup.md#rules-loaded-by-claude-code)). According to Claude Code's documentation, it loads a rule with no `paths` at launch and a rule with `paths` when the agent reads, writes or edits a matching file, so the session gets the rule's whole body. In Claude Code the hook's texts then leave out the linked rules, and a first-touch text there names only decisions. Every other agent in the repository keeps the list. In a clone that lacks a link to a directory with rules in it, the session-start text in Claude Code says so with a line such as ``Run `anb setup`: 1 link for rules is missing.``, and the rules behind the missing link arrive as titles. A missing link to a directory that holds no rule isn't mentioned, since Claude Code would load nothing through it.
 - `off`: no hook text lists a rule.
 
 ## Switching a moment off

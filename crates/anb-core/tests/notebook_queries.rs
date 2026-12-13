@@ -5,6 +5,7 @@ use anb_core::MemoryStorage;
 use anb_core::message::{Message, Span};
 use anb_core::notebook::{Notebook, Place, Reference};
 use anb_core::record::{Name, Type};
+use anb_core::tree::Scope;
 
 const DIRECTORY: &str = ".agent-notebook";
 
@@ -135,7 +136,7 @@ mod bound_to_a_path {
 
     fn names(notebook: &Notebook, path: &str) -> Vec<String> {
         notebook
-            .bound_to(path)
+            .bound_to(&Scope::file(path))
             .iter()
             .map(|file| file.record.name().to_string())
             .collect()

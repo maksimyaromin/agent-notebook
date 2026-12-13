@@ -28,7 +28,7 @@ use anb_core::message::Message;
 use anb_core::migrate;
 use anb_core::notebook::{Notebook, Place, Query, RecordFile, Reference};
 use anb_core::record::{Entry, Name, Type};
-use anb_core::tree::{MemoryTree, Tree, TreeError};
+use anb_core::tree::{MemoryTree, Scope, Tree, TreeError};
 use anb_core::write::{
     self, AuthorSource, Destination, Draft, Opened, Reply, SetupFile, WorkingFiles,
 };
@@ -2363,6 +2363,7 @@ impl Hook<'_> {
         .map_err(|_| ReadFailed)?;
         let facts = global.named_in(facts);
         let listed = self.listed_rules();
+        let missing = self.missing_links(listed.native, global.notebook());
         let git_failed = match self.tree.probe() {
             Probe::Failed { detail } => catalog::git_failed_lines(detail.as_deref()),
             Probe::Repository | Probe::NoRepository => Vec::new(),
@@ -2377,7 +2378,7 @@ impl Hook<'_> {
         Ok(catalog::hook_session_start(
             &facts,
             &self.location.name,
-            &listed.missing,
+            &missing,
             self.requirement,
             &git_failed,
             self.harness.cap(),
@@ -2468,9 +2469,7 @@ impl Hook<'_> {
     /// link to the global notebook's rules is looked for in the
     /// configuration directory of the session, wherever setup put it.
     fn listed_rules(&self) -> Listed {
-        let home = std::env::var_os("HOME")
-            .filter(|home| !home.is_empty())
-            .map(PathBuf::from);
+        let home = home_directory();
         let links = self.harness.rule_links(&Directories {
             repository: &self.location.root,
             notebook: &self.location.directory,
@@ -2488,19 +2487,50 @@ impl Hook<'_> {
             shared: !off && !linked.shared,
             local: !off && !linked.local,
             global: !off && linked.global != Some(true),
-            missing: match (rules, links) {
-                (RulesDelivery::Native, Some(links)) => catalog::MissingLinks {
-                    count: links.missing(),
-                    global: self
-                        .config_dir
-                        .zip(home.as_deref())
-                        .filter(|_| links.global == Some(false))
-                        .map(|(config_dir, home)| missing_global_link(config_dir, home)),
-                },
-                _ => catalog::MissingLinks::default(),
-            },
+            native: links.filter(|_| rules == RulesDelivery::Native),
         }
     }
+
+    /// The links of `native` that are not there although a rule stands
+    /// behind them, in this notebook or in `global`. A directory without
+    /// rules gives the harness nothing to load, linked or not.
+    fn missing_links(
+        &self,
+        native: Option<RuleLinks>,
+        global: Option<&Notebook>,
+    ) -> catalog::MissingLinks {
+        let Some(links) = native else {
+            return catalog::MissingLinks::default();
+        };
+        let holds_rule = |notebook: &Notebook, place: Place| {
+            notebook
+                .records()
+                .iter()
+                .any(|file| file.place == place && file.record_type == Type::Rule)
+        };
+        let global_missing = links.global == Some(false)
+            && global.is_some_and(|global| holds_rule(global, Place::Shared));
+        let missing = [
+            !links.shared && holds_rule(self.notebook, Place::Shared),
+            !links.local && holds_rule(self.notebook, Place::Local),
+            global_missing,
+        ];
+        catalog::MissingLinks {
+            count: missing.into_iter().filter(|missing| *missing).count(),
+            global: self
+                .config_dir
+                .zip(home_directory().as_deref())
+                .filter(|_| global_missing)
+                .map(|(config_dir, home)| missing_global_link(config_dir, home)),
+        }
+    }
+}
+
+/// The home directory the environment names.
+fn home_directory() -> Option<PathBuf> {
+    std::env::var_os("HOME")
+        .filter(|home| !home.is_empty())
+        .map(PathBuf::from)
 }
 
 /// Where the missing link to the global notebook's rules goes for a
@@ -2518,13 +2548,14 @@ fn missing_global_link(config_dir: &Path, home: &Path) -> catalog::MissingGlobal
     }
 }
 
-/// The kinds of rules a hook lists, and the links that should hand the
-/// others to the harness and are not there.
+/// The kinds of rules a hook lists.
 struct Listed {
     shared: bool,
     local: bool,
     global: bool,
-    missing: catalog::MissingLinks,
+    /// The links as the harness has them, where the settings leave the
+    /// rules to it.
+    native: Option<RuleLinks>,
 }
 
 /// The global notebook beside a project's.
@@ -2665,6 +2696,22 @@ fn check_skill(
     })
 }
 
+/// What the path of `anb list --path` names in the project. The global
+/// notebook stands in no repository, so there every path is a file's.
+fn list_scope(
+    location: &NotebookDir,
+    path: &str,
+    config: &Config,
+    json: bool,
+) -> Result<Scope, Refusal> {
+    if location.global {
+        return Ok(Scope::file(path));
+    }
+    let tree = tree_to_read(location);
+    warn(git_failed_reading(location, &tree), config, json);
+    Scope::of(&tree, path).map_err(tree_unreadable)
+}
+
 fn run_list(start: &Origin, args: &ListArgs, json: bool) -> Result<ExitCode, Refusal> {
     let location = find_notebook(start, args.global)?;
     let tree = MemoryTree::new();
@@ -2696,7 +2743,11 @@ fn run_list(start: &Origin, args: &ListArgs, json: bool) -> Result<ExitCode, Ref
         tag: args.tag.clone(),
         author: args.author.clone(),
         assignee: args.assignee.clone(),
-        path: args.path.clone(),
+        path: args
+            .path
+            .as_deref()
+            .map(|path| list_scope(&location, path, &config, json))
+            .transpose()?,
         task: args
             .task
             .as_ref()

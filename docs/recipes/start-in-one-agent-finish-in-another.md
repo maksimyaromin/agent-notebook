@@ -16,7 +16,8 @@ Setup takes `--agent` once for each agent:
 <!-- output -->
 ```text
 $ anb setup --agent claude-code --agent codex
-   Unchanged .agent-notebook/config.toml
+       Wrote .agent-notebook/config.toml
+             min-version = "0.30.1", was "0.30.0": an older anb reads this notebook and does not write it
    Unchanged .agent-notebook/.gitignore
        Wrote .claude/settings.json
              2 hook entries: SessionStart, PreToolUse

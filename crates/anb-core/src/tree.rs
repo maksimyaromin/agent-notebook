@@ -77,6 +77,63 @@ pub trait Tree {
     fn kind(&self, path: &str) -> Kind;
 }
 
+/// A file or a directory of the repository, as records are looked up for
+/// it. A directory stands for the files under it, so a record bound to
+/// one of them is bound within the directory.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Scope {
+    path: String,
+    /// The files of the tree under `path`, when it names a directory.
+    files: Vec<String>,
+}
+
+impl Scope {
+    /// The scope `path` names in `tree`, a path from the repository root.
+    /// A path that names nothing is the scope of a file, so a record bound
+    /// to a file that is gone is still found by that file's path.
+    ///
+    /// # Errors
+    /// The [`TreeError`] of the listing, asked for a directory alone.
+    pub fn of(tree: &impl Tree, path: &str) -> Result<Self, TreeError> {
+        let path = path.trim_end_matches('/');
+        if tree.kind(path) != Kind::Directory {
+            return Ok(Self::file(path));
+        }
+        let inside = format!("{path}/");
+        let mut files = tree.files()?;
+        files.retain(|file| file.starts_with(&inside));
+        Ok(Self {
+            path: path.to_owned(),
+            files,
+        })
+    }
+
+    /// The scope of the one file at `path`.
+    #[must_use]
+    pub fn file(path: &str) -> Self {
+        Self {
+            path: path.to_owned(),
+            files: Vec::new(),
+        }
+    }
+
+    #[must_use]
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+
+    /// Whether `file` is the scope's own path or a path under it, whether
+    /// the tree holds that file or not.
+    pub(crate) fn holds(&self, file: &str) -> bool {
+        file.strip_prefix(self.path.as_str())
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+    }
+
+    pub(crate) fn files(&self) -> &[String] {
+        &self.files
+    }
+}
+
 /// In-memory adapter: a repository of the files it is given.
 #[derive(Debug, Default, Clone)]
 pub struct MemoryTree {

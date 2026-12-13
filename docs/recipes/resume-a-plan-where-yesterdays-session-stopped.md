@@ -17,6 +17,7 @@ With `anb` [installed](../documentation/setup.md#install-anb), run setup and com
 ```text
 $ anb setup --agent claude-code --level session
        Wrote .agent-notebook/config.toml
+             min-version = "0.30.1", was "0.30.0": an older anb reads this notebook and does not write it
              delivery.first-touch = false
    Unchanged .agent-notebook/.gitignore
        Wrote .claude/settings.json

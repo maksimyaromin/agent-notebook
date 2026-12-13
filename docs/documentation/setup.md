@@ -42,7 +42,8 @@ The webhook service already has a notebook and no agent files, so setup finds no
 ```text
 $ anb setup --yes
        Found no agent and no CI; `--agent` and `--ci` name them
-   Unchanged .agent-notebook/config.toml
+       Wrote .agent-notebook/config.toml
+             min-version = "0.30.1", was "0.30.0": an older anb reads this notebook and does not write it
    Unchanged .agent-notebook/.gitignore
 $ anb setup --agent claude-code --ci github
    Unchanged .agent-notebook/config.toml
@@ -62,6 +63,14 @@ $ anb setup --agent claude-code --ci github
 A hook entry runs `anb hook --agent <agent>`. Setup writes an entry only for a moment that the team's settings switch on, where the team's settings are `config.toml` together with the files its `extends` names. With `delivery.prompt = true` in those settings, a `UserPromptSubmit` entry is added to the ones listed below. At `--level session`, only `SessionStart` is written. [What a session receives](what-a-session-receives.md#when-text-arrives) says what each entry prints.
 
 Setup edits a settings file as text, so the file's other hooks, its keys, their order and its layout stay as they were. Codex and Pi share one skill directory and one block in `AGENTS.md`. [Reference skill](reference-skill.md) describes the skill.
+
+A hook entry is setup's own when its command runs `anb hook`, whether the command stands alone or inside a longer shell line. So you can wrap the command. Setup keeps your entry as long as it stands under the event and the matcher setup uses and runs the command setup would write. This guard runs the hook only on a machine that has `anb`:
+
+```json
+{ "type": "command", "command": "if command -v anb >/dev/null 2>&1; then anb hook --agent claude-code; fi" }
+```
+
+`anb setup` and `anb setup --check` report a file with such entries as unchanged, and `anb setup --remove` takes them out with everything else.
 
 For the notebook and the check:
 

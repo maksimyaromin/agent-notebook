@@ -2,6 +2,7 @@
 //! `hooks`, then an event name, then a list of matcher groups, each with
 //! its `hooks` handlers.
 
+use super::command::{self, Shell};
 use super::{After, Change, EarlierEntry, Edit, Part, Repository};
 use anb_core::config::Delivery;
 use anb_core::message::Message;
@@ -9,11 +10,6 @@ use jsonc_parser::ParseOptions;
 use jsonc_parser::cst::{CstInputValue, CstNode, CstRootNode};
 use serde_json::Value;
 use serde_json::json;
-
-/// What the command of a hook entry anb wrote begins with: `anb hook` for
-/// this release and 0.10, `anb status --hook` for releases before 0.10.
-/// An entry whose command begins so is anb's, whoever wrote it.
-const OWN_COMMANDS: [&str; 2] = ["anb hook", "anb status --hook"];
 
 /// Whether `words`, an anb command line from its subcommand on, is the hook
 /// command of an earlier release: `hook` without `--agent`, as 0.10's
@@ -83,32 +79,32 @@ impl HookFile {
             })
         };
         let value: Value = serde_json::from_str(&text).map_err(|_| refused(true))?;
-        let mut present = own_entries(&value).ok_or_else(|| refused(false))?;
+        let present = own_entries(&value).ok_or_else(|| refused(false))?;
         let replaced = earlier_entries(&present);
-        let mut expected: Vec<(String, Option<String>, String)> = wanted
-            .iter()
-            .map(|(event, matcher)| {
-                (
-                    (*event).to_owned(),
-                    matcher.map(str::to_owned),
-                    self.command.to_owned(),
-                )
-            })
-            .collect();
-        present.sort();
-        expected.sort();
         let installed = !present.is_empty();
-        if present == expected {
-            return Ok(change(Edit::Unchanged, installed, After::Same, Vec::new()));
-        }
         let root =
             CstRootNode::parse(&text, &ParseOptions::default()).map_err(|_| refused(true))?;
-        remove_own(&root, is_anb);
+        let mut unserved = wanted.clone();
+        let removed = remove_own(&root, |event, matcher, command| {
+            let served = unserved
+                .iter()
+                .position(|wanted| *wanted == (event, matcher) && self.is_run_by(command));
+            match served {
+                Some(served) => {
+                    unserved.remove(served);
+                    false
+                }
+                None => is_anb(command),
+            }
+        });
+        if removed.is_empty() && unserved.is_empty() {
+            return Ok(change(Edit::Unchanged, installed, After::Same, Vec::new()));
+        }
         let hooks = root
             .object_value_or_set()
             .object_value_or_create("hooks")
             .ok_or_else(|| refused(false))?;
-        for (event, matcher) in &wanted {
+        for (event, matcher) in &unserved {
             let groups = hooks
                 .array_value_or_create(event)
                 .ok_or_else(|| refused(false))?;
@@ -120,6 +116,13 @@ impl HookFile {
             After::Text(root.to_string()),
             replaced,
         ))
+    }
+
+    /// Whether `command` runs the hook command of this file's entries,
+    /// alone or inside a longer shell line.
+    fn is_run_by(&self, command: &str) -> bool {
+        let own: Vec<&str> = self.command.split_whitespace().skip(1).collect();
+        hook_call(command).is_some_and(|call| call.iter().take(own.len()).eq(own.iter()))
     }
 
     /// Taking anb's entries out, and each group, event and `hooks` setting
@@ -156,7 +159,7 @@ impl HookFile {
         let Ok(root) = CstRootNode::parse(&text, &ParseOptions::default()) else {
             return Ok(unchanged);
         };
-        let events = remove_own(&root, removed);
+        let events = remove_own(&root, |_, _, command| removed(command));
         if events.is_empty() {
             return Ok(unchanged);
         }
@@ -282,10 +285,14 @@ fn earlier_entries(entries: &[(String, Option<String>, String)]) -> Vec<EarlierE
     earlier
 }
 
-/// Removes the entries whose command is `chosen` from the settings in
-/// `root`, and each group, event and `hooks` setting their removal leaves
-/// empty. The event of each entry it removed.
-fn remove_own(root: &CstRootNode, chosen: fn(&str) -> bool) -> Vec<String> {
+/// Removes the entries `chosen` from the settings in `root`, and each
+/// group, event and `hooks` setting their removal leaves empty. `chosen`
+/// is asked about each entry once, in the order of the file, with its
+/// event, its matcher and its command. The event of each entry it removed.
+fn remove_own(
+    root: &CstRootNode,
+    mut chosen: impl FnMut(&str, Option<&str>, &str) -> bool,
+) -> Vec<String> {
     let mut removed = Vec::new();
     let Some(setting) = root
         .object_value()
@@ -312,10 +319,14 @@ fn remove_own(root: &CstRootNode, chosen: fn(&str) -> bool) -> Vec<String> {
             else {
                 continue;
             };
+            let matcher = string(&group, "matcher");
             let own: Vec<CstNode> = handlers
                 .elements()
                 .into_iter()
-                .filter(|handler| command(handler).is_some_and(|command| chosen(&command)))
+                .filter(|handler| {
+                    string(handler, "command")
+                        .is_some_and(|command| chosen(&name, matcher.as_deref(), &command))
+                })
                 .collect();
             if own.is_empty() {
                 continue;
@@ -337,20 +348,43 @@ fn remove_own(root: &CstRootNode, chosen: fn(&str) -> bool) -> Vec<String> {
     removed
 }
 
-fn command(handler: &CstNode) -> Option<String> {
-    handler
-        .as_object()
-        .and_then(|handler| handler.get("command"))
-        .and_then(|command| command.value())
-        .and_then(|command| command.as_string_lit())
-        .and_then(|command| command.decoded_value().ok())
+/// The string under `key` of the object `node`.
+fn string(node: &CstNode, key: &str) -> Option<String> {
+    node.as_object()
+        .and_then(|object| object.get(key))
+        .and_then(|property| property.value())
+        .and_then(|value| value.as_string_lit())
+        .and_then(|value| value.decoded_value().ok())
 }
 
+/// The words after `anb` where `command` names anb's hook command: a word
+/// whose file name is `anb`, followed by the word `hook`, or by `status
+/// --hook` as the releases before 0.10 wrote it. The line is split into
+/// words as a shell splits it and is not parsed further. A guard around
+/// the call, a directory before `anb` and a redirection after it leave
+/// the two words side by side; a quoted mention is one word and does not
+/// count; an unquoted mention, as in `echo anb hook`, counts as a call
+/// does. The words run to the end of the line, past the end of the call.
+fn hook_call(command: &str) -> Option<Vec<String>> {
+    let words = command::words(command, Shell::Posix);
+    let mut rest = words.as_slice();
+    while let [program, call @ ..] = rest {
+        let named_anb = program.rsplit('/').next() == Some("anb");
+        let hook = matches!(call, [first, ..] if first == "hook")
+            || matches!(call, [first, second, ..] if first == "status" && second == "--hook");
+        if named_anb && hook {
+            return Some(call.to_vec());
+        }
+        rest = call;
+    }
+    None
+}
+
+/// Whether the entry that runs `command` is anb's, whoever wrote it.
 fn is_anb(command: &str) -> bool {
-    OWN_COMMANDS.iter().any(|own| command.starts_with(own))
+    hook_call(command).is_some()
 }
 
 fn is_stale(command: &str) -> bool {
-    let words: Vec<&str> = command.split_whitespace().skip(1).collect();
-    is_anb(command) && is_earlier_command(&words)
+    hook_call(command).is_some_and(|call| is_earlier_command(&call))
 }

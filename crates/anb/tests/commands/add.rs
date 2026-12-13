@@ -111,6 +111,8 @@ mod a_record_bound_to_lines {
             "crates/anb/src/git.rs#L29-L35",
             "--task",
             "task.check-asks-git-for-renames",
+            "--body",
+            "A git that waits on a network mount would hold the check for ever.",
         ]);
         assert_eq!(
             stdout(&added),
@@ -302,6 +304,59 @@ mod a_record_bound_to_a_pattern {
         repository.write("README.md", "The repository.\n");
         let added = repository.anb(&["add", "task", "Rewrite the readme", "--path", "README.md"]);
         assert_eq!(refusal(&added), "error[no-paths]: a task has no paths");
+    }
+}
+
+mod the_line_about_an_empty_body {
+    use super::*;
+
+    #[test]
+    fn follows_a_decision_written_without_a_body() {
+        let repository = Repository::new();
+        let added = repository.anb(&["add", "decision", "Parcels are weighed per order"]);
+        assert_eq!(
+            stdout(&added),
+            "       Added decision.parcels-are-weighed-per-order
+             .agent-notebook/decisions/decision.parcels-are-weighed-per-order.md
+             author: Alice Baker (git user.name)
+             body: empty; a decision gives its reason there
+",
+            "{added:?}"
+        );
+    }
+
+    #[test]
+    fn follows_a_rule_written_without_a_body() {
+        let repository = Repository::new();
+        let added = repository.anb(&["add", "rule", "Never ship an order before it is paid"]);
+        assert!(
+            stdout(&added).ends_with("             body: empty; a rule gives its reason there\n"),
+            "{added:?}"
+        );
+    }
+
+    #[test]
+    fn is_left_out_for_a_task_or_a_note() {
+        let repository = Repository::new();
+        for record_type in ["task", "note"] {
+            let added = repository.anb(&["add", record_type, "Weigh every parcel"]);
+            assert_eq!(added.status.code(), Some(0), "{added:?}");
+            assert!(!stdout(&added).contains("body:"), "{added:?}");
+        }
+    }
+
+    #[test]
+    fn is_left_out_for_a_decision_given_its_body() {
+        let repository = Repository::new();
+        let added = repository.anb(&[
+            "add",
+            "decision",
+            "Parcels are weighed per order",
+            "--body",
+            "A parcel weighed per item is charged twice when two items share a box.",
+        ]);
+        assert_eq!(added.status.code(), Some(0), "{added:?}");
+        assert!(!stdout(&added).contains("body:"), "{added:?}");
     }
 }
 
@@ -589,6 +644,25 @@ mod with_json {
             "crates/anb/src/git.rs#L29-L35"
         );
         assert_eq!(reply["bindings"][0]["checksum"], "0e574e0c0e6a14d3");
+    }
+
+    #[test]
+    fn says_whether_the_record_was_written_without_a_body() {
+        let repository = Repository::new();
+        let reply_to = |args: &[&str]| -> serde_json::Value {
+            serde_json::from_str(&stdout(&repository.anb(args))).unwrap()
+        };
+        let bare = reply_to(&["add", "decision", "Parcels are weighed per order", "--json"]);
+        assert_eq!(bare["empty_body"], true, "{bare}");
+        let reasoned = reply_to(&[
+            "add",
+            "decision",
+            "Parcels ship in the standard box",
+            "--body",
+            "One box size keeps the carrier's rate table to one row.",
+            "--json",
+        ]);
+        assert_eq!(reasoned["empty_body"], false, "{reasoned}");
     }
 
     #[test]

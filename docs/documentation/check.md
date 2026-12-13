@@ -54,7 +54,7 @@ $ anb context src/retry.ts
 agent-notebook: 1 decision is bound to src/retry.ts
   decision  decision.every-failed-attempt-is-retried-except-a-410: Every failed attempt is retried except a 410
     Its lines in src/retry.ts have changed since it was written. Read it as history until it is bound again.
-Read it before you change what it describes: .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md
+Read it before you change or explain what it describes: .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md
 ```
 
 ## Errors and warnings
@@ -167,7 +167,8 @@ The job that `anb setup` writes runs the check on every pull request, with the v
 <!-- output -->
 ```text
 $ anb setup --agent none --ci github --git-hook
-   Unchanged .agent-notebook/config.toml
+       Wrote .agent-notebook/config.toml
+             min-version = "0.30.1", was "0.30.0": an older anb reads this notebook and does not write it
    Unchanged .agent-notebook/.gitignore
        Wrote .github/workflows/agent-notebook.yml
        Wrote .git/hooks/pre-push
@@ -181,7 +182,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - run: npx --yes @supolka/agent-notebook@0.30.0 check --output-format github
+      - run: npx --yes @supolka/agent-notebook@0.30.1 check --output-format github
 $ cat .git/hooks/pre-push
 #!/bin/sh
 # managed-by: anb

@@ -63,7 +63,7 @@ A hook receives one event on standard input and prints the reply the agent reads
 $ printf '%s\n' '{"hook_event_name":"SessionStart","source":"startup","session_id":"s1"}' | anb hook --agent claude-code
 {"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"agent-notebook: no current task"}}
 $ printf '%s\n' '{"hook_event_name":"PreToolUse","tool_name":"Read","tool_input":{"file_path":"src/retry.ts"},"session_id":"s1"}' | anb hook --agent claude-code
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"agent-notebook: 1 decision is bound to src/retry.ts\n  decision  decision.every-failed-attempt-is-retried-except-a-410: Every failed attempt is retried except a 410\nRead it before you change what it describes: .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md"}}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"agent-notebook: 1 decision is bound to src/retry.ts\n  decision  decision.every-failed-attempt-is-retried-except-a-410: Every failed attempt is retried except a 410\nRead it before you change or explain what it describes: .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md"}}
 ```
 
 If your replay prints the decision and the session never saw it, the text was lost in the agent or in the session, and the next section applies. If it prints nothing, the hook had nothing to give at that moment. `anb hook` prints nothing and exits 0 when it finds no notebook from the event's directory, when that moment is switched off, when the session has already received every record that applies, and when its deadline passes. It never blocks the agent's tool call or message. A hook entry with `--agent` that `anb hook` can't parse, such as one with an option this version doesn't know, prints the error and exits 1.
@@ -117,7 +117,7 @@ exit 0
 $ anb context src/retry.ts
 agent-notebook: 1 decision is bound to src/retry.ts
   decision  decision.every-failed-attempt-is-retried-except-a-410: Every failed attempt is retried except a 410
-Read it before you change what it describes: .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md
+Read it before you change or explain what it describes: .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md
 ```
 
 Rules also depend on `delivery.rules`. With `"off"`, no text a hook prints includes a rule. With `"native"`, Claude Code loads the rule files itself, and the hook leaves them out of its own texts there. [Settings](../documentation/settings.md#every-setting) lists every key with its default.

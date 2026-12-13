@@ -128,11 +128,13 @@ fn the_add_example_shows_the_name_and_the_checksum_anb_writes_for_it() {
         .lines()
         .find_map(|line| line.strip_prefix("$ anb add decision \""))
         .expect("an add example");
-    let (title, binding) = example
+    let (title, rest) = example
         .split_once("\" --path ")
         .expect("a title and a binding");
+    let (binding, body) = rest.split_once(" --body \"").expect("a binding and a body");
+    let body = body.trim_end_matches('"');
     repository.write("src/gateway.js", GATEWAY);
-    let added = repository.anb(&["add", "decision", title, "--path", binding]);
+    let added = repository.anb(&["add", "decision", title, "--path", binding, "--body", body]);
     assert_eq!(added.status.code(), Some(0), "{added:?}");
     let written: Vec<String> = stdout(&added)
         .lines()

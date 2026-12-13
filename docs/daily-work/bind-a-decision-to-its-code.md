@@ -71,7 +71,7 @@ $ anb context src/deliver.ts
 agent-notebook: 2 records are bound to src/deliver.ts
   rule      rule.a-request-is-signed-over-the-exact-bytes-sent: A request is signed over the exact bytes sent
   decision  decision.every-failed-attempt-is-retried-except-a-410: Every failed attempt is retried except a 410
-Read them before you change what they describe: .agent-notebook/rules/rule.a-request-is-signed-over-the-exact-bytes-sent.md, .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md
+Read them before you change or explain what they describe: .agent-notebook/rules/rule.a-request-is-signed-over-the-exact-bytes-sent.md, .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md
 ```
 
 A passing check tells you that the bound lines haven't changed. Code around them can still change what they mean, as `send()` could here, so choosing the lines is up to you. [Bindings](../documentation/bindings.md#what-a-binding-does-not-claim) spells out what a binding claims, and [which ranges `add` and `bind` refuse](../documentation/bindings.md#refused-when-written).

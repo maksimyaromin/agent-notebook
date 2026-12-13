@@ -27,6 +27,7 @@ Set up the notebook with that file:
 ```text
 $ anb setup --agent agents-md --extends anb.toml
        Wrote .agent-notebook/config.toml
+             min-version = "0.30.1", was "0.30.0": an older anb reads this notebook and does not write it
              extends = ["anb.toml"]
              1 field declared by it: priority
    Unchanged .agent-notebook/.gitignore
@@ -78,7 +79,7 @@ $ anb context src/retry.ts
 agent-notebook: 2 records are bound to src/retry.ts
   decision  decision.every-failed-attempt-is-retried-except-a-410: Every failed attempt is retried except a 410
   decision  decision.retry-after-is-honoured-only-on-429-and-503-and-never-for-more: Retry-After is honoured only on 429 and 503, and never for more than one day
-Read them before you change what they describe: .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md, .agent-notebook/decisions/decision.retry-after-is-honoured-only-on-429-and-503-and-never-for-more.md
+Read them before you change or explain what they describe: .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md, .agent-notebook/decisions/decision.retry-after-is-honoured-only-on-429-and-503-and-never-for-more.md
 ```
 
 An agent that runs the second command, as the block asks, has both decisions before it changes the file. The second of them was written one turn earlier.

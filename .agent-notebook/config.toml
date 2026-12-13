@@ -1,5 +1,5 @@
 format = 2
-min-version = "0.30.0"
+min-version = "0.30.1"
 
 [fields.priority]
 on = ["task"]
