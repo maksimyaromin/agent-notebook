@@ -21,12 +21,12 @@ In the webhook delivery service from the [Quickstart](../start/quickstart.md), I
 $ anb context $(git diff --name-only main)
 agent-notebook: 1 rule is bound to src/deliver.ts
   rule      rule.a-request-is-signed-over-the-exact-bytes-sent: A request is signed over the exact bytes sent
-Read it before you change what it describes: .agent-notebook/rules/rule.a-request-is-signed-over-the-exact-bytes-sent.md
+Read it before you change or explain what it describes: .agent-notebook/rules/rule.a-request-is-signed-over-the-exact-bytes-sent.md
 
 agent-notebook: 1 decision is bound to src/retry.ts
   decision  decision.every-failed-attempt-is-retried-except-a-410: Every failed attempt is retried except a 410
     Its lines in src/retry.ts have changed since it was written. Read it as history until it is bound again.
-Read it before you change what it describes: .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md
+Read it before you change or explain what it describes: .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md
 ```
 
 Each record is a question for the review. The rule asks whether `deliver.ts` still signs the bytes it sends. The diff only reads a response header there, so it does. The decision asks whether every failure other than a 410 is still retried.

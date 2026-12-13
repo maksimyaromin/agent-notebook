@@ -953,6 +953,10 @@ warning[bad-config]: delivery.rules cannot be "lists"
              .agent-notebook/notes/note.built-by-the-pipeline.md
              author: Release Pipeline (ANB_AUTHOR)
        Bound src/cart/**
+       Added rule.a-cart-is-priced-once
+             .agent-notebook/rules/rule.a-cart-is-priced-once.md
+             author: Alice Baker (git user.name)
+             body: empty; a rule gives its reason there
        Bound decision.git-answers-in-one-second
              path: crates/anb/src/git.rs#L29-L35
              checksum: 0ac859eabf68986d
@@ -1147,7 +1151,7 @@ tasks, rules, decisions or notes, then text whose every part begins a word of th
 Select the records with this tag
 Select the records this person wrote
 Select the tasks assigned to this person
-Select the records bound to this file
+Select the records bound to this file; a directory stands for the files under it
 Select the records that name this task
 Select the records that carry a declared field, or carry it with a value as <name>=<value>
 List the archive as well
@@ -1174,7 +1178,7 @@ Move them to the shared notebook, committed with the code
 Move them under local/, on this machine only
 Move them to the global notebook in the home directory
 Print the text a session starts with, or what a file or a message brings to it
-Print the rules and decisions bound to these files instead
+Print the rules and decisions bound to these files instead; a directory stands for the files under it
 Print the records whose names and titles share words with this message instead
 Read a hook event of an agent's harness on standard input and print what it brings to the session
 The agent whose harness runs the hook
@@ -1283,12 +1287,12 @@ agent-notebook: 4 records are bound to crates/anb/src/git.rs
     The code it is bound to has moved. `anb check --fix` rewrites the binding.
   decision  decision.git-answers-in-one-second: A git call that does not answer in one second is abandoned
     The code it is bound to no longer exists. Read it as history until it is bound again.
-Read them before you change what they describe: .agent-notebook/rules/decision.order-delete-keeps-invoices.md, .agent-notebook/decisions/decision.git-answers-in-one-second.md, .agent-notebook/decisions/decision.git-answers-in-one-second.md, .agent-notebook/decisions/decision.git-answers-in-one-second.md
+Read them before you change or explain what they describe: .agent-notebook/rules/decision.order-delete-keeps-invoices.md, .agent-notebook/decisions/decision.git-answers-in-one-second.md, .agent-notebook/decisions/decision.git-answers-in-one-second.md, .agent-notebook/decisions/decision.git-answers-in-one-second.md
 2 notes are bound here: `anb list notes --path crates/anb/src/git.rs`
 
 agent-notebook: 1 decision is bound to crates/anb/src/git.rs
   decision  decision.git-answers-in-one-second: A git call that does not answer in one second is abandoned
-Read it before you change what it describes: .agent-notebook/decisions/decision.git-answers-in-one-second.md
+Read it before you change or explain what it describes: .agent-notebook/decisions/decision.git-answers-in-one-second.md
 1 note is bound here: `anb list notes --path crates/anb/src/git.rs`
 
 agent-notebook: 1 note is bound here: `anb list notes --path crates/anb/src/git.rs`
@@ -1486,7 +1490,7 @@ agent-notebook: git failed in this repository. Until `git status` succeeds, `anb
 
 agent-notebook: 1 decision is bound to crates/anb/src/git.rs
   decision.git-answers-in-one-second: A git call that does not answer in one second is abandoned
-Read it before you change what it describes: .agent-notebook/decisions/decision.git-answers-in-one-second.md
+Read it before you change or explain what it describes: .agent-notebook/decisions/decision.git-answers-in-one-second.md
 1 note is bound here: `anb list notes --path crates/anb/src/git.rs`
 
 agent-notebook: 4 records are bound to crates/anb/src/git.rs
@@ -1565,19 +1569,21 @@ paths:
 
 ## Finding a record
 
-`anb list <text>` lists the records whose name or title has a word that begins with each part of the text. When the first word is `tasks`, `rules`, `decisions` or `notes`, it lists that type only. `anb show <name>` prints a record with the status of each binding and the records that name it. `anb context` prints the text a session starts with, and `anb context <path>` prints the records bound to that file.
+`anb list <text>` lists the records whose name or title has a word that begins with each part of the text. When the first word is `tasks`, `rules`, `decisions` or `notes`, it lists that type only. `anb show <name>` prints a record with the status of each binding and the records that name it. `anb context` prints the text a session starts with, and `anb context <path>` prints the records bound to that file, or to the files under that directory.
 
 ## Writing a record
 
 | Command | What it does |
 |---|---|
-| `anb add <type> "<title>"` | writes a new record; git's `user.name` is its author and the current task is its task |
+| `anb add <type> "<title>" --body "<text>"` | writes a new record; git's `user.name` is its author and the current task is its task, and `--body-file <file>` takes a longer body |
 | `anb bind <name> <binding>` | binds a record to code, or binds it again after the code changed |
 | `anb start <task>` | makes a task the current task of this working tree |
 | `anb log "<entry>"` | appends a dated entry to the log of the current task |
 | `anb close --outcome "<how it ended>"` | closes the current task and moves it to the archive |
 | `anb archive <name>` | moves a record that has ended to the archive |
 | `anb move <name> --local` | moves a record to `local/`; `--global` moves it to the global notebook and `--shared` brings it back |
+
+A rule or a decision gives its reason in its body, so write the body in the command that adds the record. To change the text of a record later, edit its file: its name, its author and its date stay as they are, and `anb check` reads the result. `anb add --supersedes <name>` is for a record the team replaces with another one. The new record gets its own name and date, and the old one moves to the archive.
 
 ## Bindings
 

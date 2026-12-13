@@ -264,7 +264,7 @@ mod the_first_touch_text {
             "agent-notebook: 2 records are bound to src/shipping/parcel-weight.utils.ts
   rule      decision.shipping-follows-parcel-weight: Shipping follows what the parcel weighs, anchored at the standard box
   decision  decision.payment-authorized-before-packing: Payment is authorized before packing and captured afterwards; the first release accepts a failed capture
-Read them before you change what they describe: .agent-notebook/rules/decision.shipping-follows-parcel-weight.md, .agent-notebook/decisions/decision.payment-authorized-before-packing.md
+Read them before you change or explain what they describe: .agent-notebook/rules/decision.shipping-follows-parcel-weight.md, .agent-notebook/decisions/decision.payment-authorized-before-packing.md
 "
         );
     }

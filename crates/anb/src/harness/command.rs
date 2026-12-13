@@ -1,5 +1,5 @@
-//! The paths a shell command may name, read from its text alone: nothing
-//! is expanded and nothing runs.
+//! The words of a shell command and the paths it may name, read from its
+//! text alone: nothing is expanded and nothing runs.
 
 use std::iter::Peekable;
 use std::str::Chars;
@@ -35,7 +35,7 @@ pub(crate) fn paths(command: &str, shell: Shell) -> Vec<String> {
 /// The words of `command` with their quotes and escapes removed. A
 /// PowerShell word reads a backslash as the separator of directories, as
 /// PowerShell's own commands do on every system.
-fn words(command: &str, shell: Shell) -> Vec<String> {
+pub(crate) fn words(command: &str, shell: Shell) -> Vec<String> {
     let mut words = Vec::new();
     let mut word = String::new();
     let mut chars = command.chars().peekable();

@@ -72,7 +72,8 @@ pub const LIST_TEXT_HELP: &str = "tasks, rules, decisions or notes, then text wh
 pub const LIST_TAG_HELP: &str = "Select the records with this tag";
 pub const LIST_AUTHOR_HELP: &str = "Select the records this person wrote";
 pub const LIST_ASSIGNEE_HELP: &str = "Select the tasks assigned to this person";
-pub const LIST_PATH_HELP: &str = "Select the records bound to this file";
+pub const LIST_PATH_HELP: &str =
+    "Select the records bound to this file; a directory stands for the files under it";
 pub const LIST_TASK_HELP: &str = "Select the records that name this task";
 pub const LIST_FIELD_HELP: &str =
     "Select the records that carry a declared field, or carry it with a value as <name>=<value>";
@@ -168,7 +169,7 @@ pub const UNKNOWN_HOOK_COMMAND: &str = "agent-notebook: this anb's setup writes 
 /// outside a notebook of format 1.
 pub const EARLIER_HOOK_COMMAND: &str = "agent-notebook: this hook command is from an earlier anb. This anb's entries run `anb hook --agent <agent>`. `anb setup` rewrites anb's entries in the repository's .claude/settings.json and .codex/hooks.json. Remove an entry in any other file by hand from the file that holds it. This failure does not block the session.";
 
-pub const CONTEXT_PATHS_HELP: &str = "Print the rules and decisions bound to these files instead";
+pub const CONTEXT_PATHS_HELP: &str = "Print the rules and decisions bound to these files instead; a directory stands for the files under it";
 pub const CONTEXT_PROMPT_HELP: &str =
     "Print the records whose names and titles share words with this message instead";
 
@@ -727,6 +728,8 @@ pub fn reply(reply: &Reply) -> Vec<Status> {
             task,
             bindings,
             archived,
+            empty_body,
+            record_type,
             ..
         } => {
             let source = match author_from {
@@ -735,6 +738,12 @@ pub fn reply(reply: &Reply) -> Vec<Status> {
             };
             let mut facts = vec![file.clone(), format!("author: {author} ({source})")];
             facts.extend(task.iter().map(|task| format!("task: {task}")));
+            if *empty_body && matches!(record_type, Type::Rule | Type::Decision) {
+                facts.push(format!(
+                    "body: empty; a {} gives its reason there",
+                    record_type.word()
+                ));
+            }
             let mut lines = vec![Status {
                 word: "Added",
                 subject: record.to_string(),
@@ -2946,10 +2955,10 @@ fn touch_lines(touch: &Touch, typed: bool, shown: usize) -> Vec<String> {
     match &files[..] {
         [] => {}
         [file] => lines.push(format!(
-            "Read it before you change what it describes: {file}"
+            "Read it before you change or explain what it describes: {file}"
         )),
         files => lines.push(format!(
-            "Read them before you change what they describe: {}",
+            "Read them before you change or explain what they describe: {}",
             files.join(", ")
         )),
     }
@@ -3102,19 +3111,21 @@ paths:
 
 ## Finding a record
 
-`anb list <text>` lists the records whose name or title has a word that begins with each part of the text. When the first word is `tasks`, `rules`, `decisions` or `notes`, it lists that type only. `anb show <name>` prints a record with the status of each binding and the records that name it. `anb context` prints the text a session starts with, and `anb context <path>` prints the records bound to that file.
+`anb list <text>` lists the records whose name or title has a word that begins with each part of the text. When the first word is `tasks`, `rules`, `decisions` or `notes`, it lists that type only. `anb show <name>` prints a record with the status of each binding and the records that name it. `anb context` prints the text a session starts with, and `anb context <path>` prints the records bound to that file, or to the files under that directory.
 
 ## Writing a record
 
 | Command | What it does |
 |---|---|
-| `anb add <type> "<title>"` | writes a new record; git's `user.name` is its author and the current task is its task |
+| `anb add <type> "<title>" --body "<text>"` | writes a new record; git's `user.name` is its author and the current task is its task, and `--body-file <file>` takes a longer body |
 | `anb bind <name> <binding>` | binds a record to code, or binds it again after the code changed |
 | `anb start <task>` | makes a task the current task of this working tree |
 | `anb log "<entry>"` | appends a dated entry to the log of the current task |
 | `anb close --outcome "<how it ended>"` | closes the current task and moves it to the archive |
 | `anb archive <name>` | moves a record that has ended to the archive |
 | `anb move <name> --local` | moves a record to `local/`; `--global` moves it to the global notebook and `--shared` brings it back |
+
+A rule or a decision gives its reason in its body, so write the body in the command that adds the record. To change the text of a record later, edit its file: its name, its author and its date stay as they are, and `anb check` reads the result. `anb add --supersedes <name>` is for a record the team replaces with another one. The new record gets its own name and date, and the old one moves to the archive.
 
 ## Bindings
 

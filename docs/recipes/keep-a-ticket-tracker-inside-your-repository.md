@@ -34,6 +34,7 @@ Then, with `anb` [installed](../documentation/setup.md#install-anb), set up the 
 ```text
 $ anb setup --agent codex --extends .agents/skills/setup-matt-pocock-skills/anb.toml
        Wrote .agent-notebook/config.toml
+             min-version = "0.30.1", was "0.30.0": an older anb reads this notebook and does not write it
              extends = [".agents/skills/setup-matt-pocock-skills/anb.toml"]
              3 fields declared by it: blocked-by, status, type
    Unchanged .agent-notebook/.gitignore

@@ -101,6 +101,18 @@ fn selects_the_records_bound_to_a_path_as_the_first_touch_would() {
 }
 
 #[test]
+fn selects_the_records_bound_to_the_files_under_a_directory() {
+    let listed = notebook().anb(&["list", "rules", "--path", "src/shipping"]);
+    assert_eq!(
+        lines(&listed),
+        [
+            "decision.shipping-follows-parcel-weight  Shipping follows what the parcel weighs, anchored at the standard box",
+            "1 rule",
+        ]
+    );
+}
+
+#[test]
 fn selects_by_a_tag_a_person_and_a_declared_field() {
     let repository = notebook();
     let tagged = repository.anb(&["list", "--tag", "payments"]);

@@ -37,6 +37,7 @@ Run setup and commit what it writes:
 ```text
 $ anb setup --agent claude-code --rules native
        Wrote .agent-notebook/config.toml
+             min-version = "0.30.1", was "0.30.0": an older anb reads this notebook and does not write it
              delivery.rules = "native"
    Unchanged .agent-notebook/.gitignore
        Wrote .claude/settings.json
@@ -73,7 +74,7 @@ A teammate on Claude Code gets the same rule with the same file, because the lin
 $ anb context src/deliver.ts
 agent-notebook: 1 rule is bound to src/deliver.ts
   rule      rule.a-request-is-signed-over-the-exact-bytes-sent: A request is signed over the exact bytes sent
-Read it before you change what it describes: .agent-notebook/rules/rule.a-request-is-signed-over-the-exact-bytes-sent.md
+Read it before you change or explain what it describes: .agent-notebook/rules/rule.a-request-is-signed-over-the-exact-bytes-sent.md
 ```
 
 ## When we ran it

@@ -38,19 +38,21 @@ paths:
 
 ## Finding a record
 
-`anb list <text>` lists the records whose name or title has a word that begins with each part of the text. When the first word is `tasks`, `rules`, `decisions` or `notes`, it lists that type only. `anb show <name>` prints a record with the status of each binding and the records that name it. `anb context` prints the text a session starts with, and `anb context <path>` prints the records bound to that file.
+`anb list <text>` lists the records whose name or title has a word that begins with each part of the text. When the first word is `tasks`, `rules`, `decisions` or `notes`, it lists that type only. `anb show <name>` prints a record with the status of each binding and the records that name it. `anb context` prints the text a session starts with, and `anb context <path>` prints the records bound to that file, or to the files under that directory.
 
 ## Writing a record
 
 | Command | What it does |
 |---|---|
-| `anb add <type> "<title>"` | writes a new record; git's `user.name` is its author and the current task is its task |
+| `anb add <type> "<title>" --body "<text>"` | writes a new record; git's `user.name` is its author and the current task is its task, and `--body-file <file>` takes a longer body |
 | `anb bind <name> <binding>` | binds a record to code, or binds it again after the code changed |
 | `anb start <task>` | makes a task the current task of this working tree |
 | `anb log "<entry>"` | appends a dated entry to the log of the current task |
 | `anb close --outcome "<how it ended>"` | closes the current task and moves it to the archive |
 | `anb archive <name>` | moves a record that has ended to the archive |
 | `anb move <name> --local` | moves a record to `local/`; `--global` moves it to the global notebook and `--shared` brings it back |
+
+A rule or a decision gives its reason in its body, so write the body in the command that adds the record. To change the text of a record later, edit its file: its name, its author and its date stay as they are, and `anb check` reads the result. `anb add --supersedes <name>` is for a record the team replaces with another one. The new record gets its own name and date, and the old one moves to the archive.
 
 ## Bindings
 

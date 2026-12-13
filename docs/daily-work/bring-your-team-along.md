@@ -14,7 +14,8 @@ The team behind the webhook delivery service from the [Quickstart](../start/quic
 <!-- output -->
 ```text
 $ anb setup --agent claude-code --agent codex --ci github
-   Unchanged .agent-notebook/config.toml
+       Wrote .agent-notebook/config.toml
+             min-version = "0.30.1", was "0.30.0": an older anb reads this notebook and does not write it
    Unchanged .agent-notebook/.gitignore
        Wrote .claude/settings.json
              2 hook entries: SessionStart, PreToolUse
@@ -52,6 +53,8 @@ When you clone a repository that has a notebook, you already have the records, t
 
 - Install `anb` so that the hooks can find it: `npm install -g @supolka/agent-notebook`. [Setup](../documentation/setup.md#install-anb) has the other ways to get the binary.
 - In Codex, review the project's hooks. In Pi, trust the project. Until you do, the agent runs none of the project's hooks. If a session still receives nothing, [When nothing arrived](when-nothing-arrived.md) tells you where to look, in order.
+
+If part of your team will work without `anb`, wrap the hook command in a guard that looks for `anb` first, so that their sessions run nothing. Setup keeps a wrapped entry as its own ([Setup](../documentation/setup.md#what-setup-writes)).
 
 To check that your clone has every part, run `anb setup --check`. It lists each part setup installs and writes nothing. A part that differs from what setup would write ends in `setup-differs` and exit 1. A part that's missing shows as `Writing` and the command exits 0, so read the list as well as the exit code.
 

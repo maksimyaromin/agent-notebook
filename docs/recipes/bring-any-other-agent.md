@@ -51,7 +51,7 @@ The session-start entry doesn't bring decisions. A decision belongs to particula
 $ anb context src/retry.ts
 agent-notebook: 1 decision is bound to src/retry.ts
   decision  decision.every-failed-attempt-is-retried-except-a-410: Every failed attempt is retried except a 410
-Read it before you change what it describes: .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md
+Read it before you change or explain what it describes: .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md
 ```
 
 So ask for that in the instructions your agent reads. If it reads `AGENTS.md`, `anb setup --agent agents-md` writes a block there that asks it to run `anb context <path>` before it changes a file, and the block works alongside the hook entry. If a change slips past anyway, `anb check` fails on it, and [Hold a push until a person confirms](hold-a-push-until-a-person-confirms.md#set-it-up) sets up a hook that runs the check before every push.

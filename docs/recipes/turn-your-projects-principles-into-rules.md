@@ -16,7 +16,8 @@ With `anb` [installed](../documentation/setup.md#install-anb), run setup and com
 <!-- output -->
 ```text
 $ anb setup --agent claude-code --ci github
-   Unchanged .agent-notebook/config.toml
+       Wrote .agent-notebook/config.toml
+             min-version = "0.30.1", was "0.30.0": an older anb reads this notebook and does not write it
    Unchanged .agent-notebook/.gitignore
        Wrote .claude/settings.json
              2 hook entries: SessionStart, PreToolUse
@@ -76,7 +77,7 @@ $ anb context src/retry.ts
 agent-notebook: 2 records are bound to src/retry.ts
   decision  decision.every-failed-attempt-is-retried-except-a-410: Every failed attempt is retried except a 410
   decision  decision.retry-after-is-honoured-only-on-429-and-503-and-never-for-more: Retry-After is honoured only on 429 and 503, and never for more than one day
-Read them before you change what they describe: .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md, .agent-notebook/decisions/decision.retry-after-is-honoured-only-on-429-and-503-and-never-for-more.md
+Read them before you change or explain what they describe: .agent-notebook/decisions/decision.every-failed-attempt-is-retried-except-a-410.md, .agent-notebook/decisions/decision.retry-after-is-honoured-only-on-429-and-503-and-never-for-more.md
 ```
 
 The second decision is the one from the plan. Say a teammate later asks their agent to honour `Retry-After` on some other status. The agent gets the decision the first time it opens `src/retry.ts`, before it has changed a line. And if a change does rewrite those lines, `anb check` fails until someone confirms the decision with `anb bind` or edits it. The reviewer reads that change to the decision's file next to the code; [Reviewing a change](../daily-work/reviewing-a-change.md#what-a-pass-after-anb-bind-tells-you) and [When a check fails](../daily-work/when-a-check-fails.md#bind-edit-supersede-or-archive) show how each of those goes.

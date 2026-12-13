@@ -34,6 +34,8 @@ pub enum Reply {
         bindings: Vec<Written>,
         /// The record the new one supersedes, now in the archive.
         archived: Option<Name>,
+        /// The record was written without a body.
+        empty_body: bool,
     },
     Bound {
         record: Name,
@@ -397,6 +399,7 @@ pub fn add(
         task: draft.task.clone(),
         bindings: bindings.iter().map(written).collect(),
         archived: draft.supersedes.clone(),
+        empty_body: draft.body.trim().is_empty(),
     })
 }
 

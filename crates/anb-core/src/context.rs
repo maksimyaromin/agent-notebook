@@ -9,7 +9,7 @@ use crate::history::NoHistory;
 use crate::message::{Level, Message, Titled};
 use crate::notebook::{Notebook, Place, RecordFile, covers};
 use crate::record::{Entry, Name, Type};
-use crate::tree::{Tree, TreeError};
+use crate::tree::{Scope, Tree, TreeError};
 use crate::write::{NextStep, next_step};
 use serde::Serialize;
 use std::cmp::Reverse;
@@ -182,8 +182,8 @@ pub fn rule_lines_size<'a>(titles: impl IntoIterator<Item = &'a str>) -> usize {
         .sum()
 }
 
-/// The records bound to a file: rules and decisions to read, and notes to
-/// count.
+/// The records bound to a file, or to the files under a directory: rules
+/// and decisions to read, and notes to count.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Touch {
     pub path: String,
@@ -215,29 +215,31 @@ pub enum BindingStatus {
     Deleted,
 }
 
-/// The records bound to `path`, a file's path from the repository root,
-/// that `delivered` does not name. Their bindings are checked now: a
-/// record arrives with the status of its binding, except a rule whose
-/// binding names nothing that exists, which is left out.
+/// The records bound to `path`, the path of a file or a directory from
+/// the repository root, that `delivered` does not name. Their bindings are
+/// checked now: a record arrives with the status of its binding, except a
+/// rule whose binding names nothing that exists, which is left out.
 ///
 /// # Errors
-/// The first [`TreeError`] of the check of a binding.
+/// The first [`TreeError`] of the listing of a directory or of the check
+/// of a binding.
 pub fn touch(
     notebook: &Notebook,
     tree: &impl Tree,
     path: &str,
     delivered: &BTreeSet<Name>,
 ) -> Result<Touch, TreeError> {
+    let scope = Scope::of(tree, path)?;
     let mut found: Vec<(Specificity, BoundRecord)> = Vec::new();
     let mut notes = 0;
-    for file in notebook.bound_to(path) {
+    for file in notebook.bound_to(&scope) {
         if delivered.contains(file.record.name()) {
             continue;
         }
         match file.record_type {
             Type::Note => notes += 1,
             Type::Rule | Type::Decision => {
-                if let Some((specificity, status)) = binding_to(notebook, tree, file, path)? {
+                if let Some((specificity, status)) = binding_to(notebook, tree, file, &scope)? {
                     found.push((specificity, bound_record(file, status)));
                 }
             }
@@ -252,7 +254,7 @@ pub fn touch(
         )
     });
     Ok(Touch {
-        path: path.to_owned(),
+        path: scope.path().to_owned(),
         records: found.into_iter().map(|(_, record)| record).collect(),
         notes,
     })
@@ -300,14 +302,14 @@ fn fixed_characters(pattern: &Pattern) -> usize {
         .count()
 }
 
-/// How narrowly the bindings of `file` that cover `path` name it, and
+/// How narrowly the bindings of `file` that cover `scope` name it, and
 /// the status the record arrives with: the best among them. A rule's
 /// binding that names nothing that exists does not count.
 fn binding_to(
     notebook: &Notebook,
     tree: &impl Tree,
     file: &RecordFile,
-    path: &str,
+    scope: &Scope,
 ) -> Result<Option<(Specificity, BindingStatus)>, TreeError> {
     let diagnostics = check::bindings(notebook, tree, &NoHistory, file, usize::MAX)?;
     let mut found: Option<(Specificity, BindingStatus)> = None;
@@ -315,7 +317,7 @@ fn binding_to(
         let Ok(binding) = Binding::parse(item) else {
             continue;
         };
-        if !covers(&binding, path) {
+        if !covers(&binding, scope) {
             continue;
         }
         let status = match diagnostic {

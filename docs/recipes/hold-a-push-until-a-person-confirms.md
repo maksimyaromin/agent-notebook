@@ -18,7 +18,8 @@ With `anb` [installed](../documentation/setup.md#install-anb), run setup in your
 <!-- output -->
 ```text
 $ anb setup --agent none --git-hook
-   Unchanged .agent-notebook/config.toml
+       Wrote .agent-notebook/config.toml
+             min-version = "0.30.1", was "0.30.0": an older anb reads this notebook and does not write it
    Unchanged .agent-notebook/.gitignore
        Wrote .git/hooks/pre-push
 $ cat .git/hooks/pre-push
@@ -63,8 +64,8 @@ error[modified]: the bound lines have changed
 7 |     checksum: "0084667801219880"
   |               ^^^^^^^^^^^^^^^^^^ no lines in the repository have this checksum
   |
-  = note: src/retry.ts changed in 1 commit since the decision was written: 3a0611d (Alice Baker, 2026-12-01) Honour Retry-After on 429 and 503 responses
-  = help: `git diff fcf4693 HEAD -- src/retry.ts` shows the change
+  = note: src/retry.ts changed in 1 commit since the decision was written: d407a76 (Alice Baker, 2026-12-01) Honour Retry-After on 429 and 503 responses
+  = help: `git diff ec59724 HEAD -- src/retry.ts` shows the change
   = help: if the decision still holds, run `anb bind decision.every-failed-attempt-is-retried-except-a-410 'src/retry.ts#L<first>-L<last>'`; otherwise edit it, supersede it or archive it
 
      Summary 4 records, 3 bindings: 1 error, 0 warnings
@@ -88,7 +89,7 @@ $ git commit -qam "Confirm the retry decision"
 $ git push origin main
      Summary 4 records, 3 bindings: no errors
 To ../hold-a-push-remote.git
-   8f294f7..f640a0a  main -> main
+   8f294f7..beac1e3  main -> main
 ```
 
 Your answer is a small change to the decision's file, in a commit under your name, and a reviewer reads it next to the code. When a change does make a decision untrue, edit the decision or write the one that replaces it, and push that instead. [When a check fails](../daily-work/when-a-check-fails.md#bind-edit-supersede-or-archive) walks through that choice.

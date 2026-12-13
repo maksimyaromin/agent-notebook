@@ -501,6 +501,99 @@ mod the_first_touch_of_a_file {
     }
 }
 
+mod the_records_of_a_directory {
+    use super::*;
+
+    const DIRECTORY: &str = "src/billing";
+    const SERVICE: &str = "src/billing/credits.service.ts";
+    const SOURCE: &str = "export const one = 1;\nexport const two = 2;\n";
+
+    fn found(notebook: &Notebook, code: &MemoryTree) -> Vec<(String, BindingStatus)> {
+        touch(notebook, code, DIRECTORY, &nothing_delivered())
+            .expect("the tree answers")
+            .records
+            .into_iter()
+            .map(|record| (record.name.to_string(), record.status))
+            .collect()
+    }
+
+    /// The item that binds a record to the two lines of `SOURCE` in `file`.
+    fn both_lines_of(file: &str) -> String {
+        let checksum = anb_core::binding::checksum(
+            SOURCE.as_bytes(),
+            anb_core::binding::Lines::new(1, 2).expect("a range"),
+        )
+        .expect("the lines exist");
+        format!("path: {file}#L1-L2\n    checksum: {checksum}")
+    }
+
+    #[test]
+    fn include_a_decision_bound_to_lines_of_a_file_under_it() {
+        let notebook = load(&[(
+            "decisions/decision.credits-are-charged-after-the-turn.md",
+            bound(
+                "Credits are charged after the turn",
+                &both_lines_of(SERVICE),
+            ),
+        )]);
+        assert_eq!(
+            found(&notebook, &tree(&[(SERVICE, SOURCE)])),
+            [(
+                "decision.credits-are-charged-after-the-turn".to_owned(),
+                BindingStatus::Unchanged
+            )]
+        );
+    }
+
+    #[test]
+    fn include_a_rule_whose_pattern_matches_a_file_under_it_and_leave_out_one_that_matches_none() {
+        let notebook = load(&[
+            (
+                "rules/rule.services-stay-thin.md",
+                bound("Services stay thin", "\"src/**/*.service.ts\""),
+            ),
+            (
+                "rules/rule.a-spec-guards-one-behaviour.md",
+                bound("A spec guards one behaviour", "\"src/**/*.spec.ts\""),
+            ),
+        ]);
+        let code = tree(&[(SERVICE, SOURCE), ("src/shipping/parcel.spec.ts", SOURCE)]);
+        assert_eq!(
+            found(&notebook, &code),
+            [(
+                "rule.services-stay-thin".to_owned(),
+                BindingStatus::Unchanged
+            )]
+        );
+    }
+
+    #[test]
+    fn leave_out_a_record_bound_in_a_directory_whose_name_only_begins_the_same() {
+        let beside = "src/billing-reports/monthly.ts";
+        let notebook = load(&[(
+            "decisions/decision.reports-are-built-monthly.md",
+            bound("Reports are built monthly", &both_lines_of(beside)),
+        )]);
+        let code = tree(&[(SERVICE, SOURCE), (beside, SOURCE)]);
+        assert_eq!(found(&notebook, &code), []);
+    }
+
+    #[test]
+    fn include_a_decision_bound_to_a_file_under_it_that_is_gone_and_say_so() {
+        let notebook = load(&[(
+            "decisions/decision.quota-is-reserved-up-front.md",
+            bound("Quota is reserved up front", "src/billing/quota.ts"),
+        )]);
+        assert_eq!(
+            found(&notebook, &tree(&[(SERVICE, SOURCE)])),
+            [(
+                "decision.quota-is-reserved-up-front".to_owned(),
+                BindingStatus::Deleted
+            )]
+        );
+    }
+}
+
 /// The prompt rule on vectors: a notebook, a message, and the names it
 /// returns in order.
 mod the_prompt_rule {

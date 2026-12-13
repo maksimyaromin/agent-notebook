@@ -155,7 +155,7 @@ fn reply(command: &str) -> Option<String> {
         "setup" => ("anb setup --yes", replied(&set_up())),
         "check" => ("anb check", checked()),
         "add" => (
-            "anb add decision \"A charge is never retried\" --path src/gateway.js#L3-L9",
+            "anb add decision \"A charge is never retried\" --path src/gateway.js#L3-L9 --body \"A charge sent again after a timeout can take the customer's money twice.\"",
             replied(&Reply::Added {
                 record: name(DECISION),
                 record_type: Type::Decision,
@@ -165,6 +165,7 @@ fn reply(command: &str) -> Option<String> {
                 task: Some(name(TASK)),
                 bindings: vec![decision_binding()],
                 archived: None,
+                empty_body: false,
             }),
         ),
         "bind" => (

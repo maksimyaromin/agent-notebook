@@ -114,7 +114,7 @@ anb add [OPTIONS] <TYPE> <TITLE>
 One reply:
 
 ```text
-$ anb add decision "A charge is never retried" --path src/gateway.js#L3-L9
+$ anb add decision "A charge is never retried" --path src/gateway.js#L3-L9 --body "A charge sent again after a timeout can take the customer's money twice."
        Added decision.a-charge-is-never-retried
              .agent-notebook/decisions/decision.a-charge-is-never-retried.md
              author: Ada (git user.name)
@@ -198,7 +198,7 @@ anb list [OPTIONS] [TEXT]...
 | `--tag <TAG>` | Select the records with this tag |
 | `--author <NAME>` | Select the records this person wrote |
 | `--assignee <NAME>` | Select the tasks assigned to this person |
-| `--path <PATH>` | Select the records bound to this file |
+| `--path <PATH>` | Select the records bound to this file; a directory stands for the files under it |
 | `--task <NAME>` | Select the records that name this task |
 | `--field <NAME[=VALUE]>` | Select the records that carry a declared field, or carry it with a value as <name>=<value> |
 | `--archive` | List the archive as well |
@@ -364,7 +364,7 @@ anb context [OPTIONS] [PATH]...
 
 | Option | Meaning |
 |---|---|
-| `<PATH>` | Print the rules and decisions bound to these files instead |
+| `<PATH>` | Print the rules and decisions bound to these files instead; a directory stands for the files under it |
 | `--prompt <TEXT>` | Print the records whose names and titles share words with this message instead |
 | `--global` | Use the global notebook in the home directory |
 

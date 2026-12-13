@@ -978,7 +978,7 @@ mod a_prompt {
 
 const FIRST_TOUCH: &str = "agent-notebook: 1 decision is bound to src/index.ts
   decision  decision.index-exports-one-module: The index exports one module
-Read it before you change what it describes: .agent-notebook/decisions/decision.index-exports-one-module.md";
+Read it before you change or explain what it describes: .agent-notebook/decisions/decision.index-exports-one-module.md";
 
 mod a_first_touch {
     use super::*;
@@ -1460,7 +1460,7 @@ Your rules (2), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
             added(&repository.hook(&event), &event),
             "agent-notebook: 1 decision is bound to src/index.ts
   decision.index-exports-one-module: The index exports one module
-Read it before you change what it describes: .agent-notebook/decisions/decision.index-exports-one-module.md"
+Read it before you change or explain what it describes: .agent-notebook/decisions/decision.index-exports-one-module.md"
         );
     }
 
@@ -1503,6 +1503,47 @@ Your rules (2), from .agent-notebook/local/rules/ and ~/.agent-notebook/rules/.
 
 Run `anb setup`: 2 links for rules are missing.
 The link to the global notebook's rules is missing from ~/.claude/rules/."
+        );
+    }
+
+    #[test]
+    fn of_no_kind_behind_a_missing_link_leave_that_link_unnamed() {
+        let repository = with_rules();
+        rules_delivered(&repository, "native");
+        link_shared(&repository);
+        assert_eq!(session_text(&repository), "agent-notebook: no current task");
+    }
+
+    #[test]
+    fn of_a_global_notebook_that_holds_none_leave_its_missing_link_unnamed() {
+        let repository = with_rules();
+        repository.write("home/.agent-notebook/config.toml", "format = 2\n");
+        rules_delivered(&repository, "native");
+        link_shared(&repository);
+        link_global(&repository);
+        assert_eq!(
+            session_text_of(&repository, Some(&transcript_in(&repository, "cc"))),
+            "agent-notebook: no current task"
+        );
+    }
+
+    #[test]
+    fn that_name_a_path_count_behind_a_missing_link_as_the_others_do() {
+        let repository = with_rules();
+        repository.record(
+            ".agent-notebook/local/rules/rule.the-index-is-mine-to-generate.md",
+            "The index is mine to generate",
+            "2026-12-02",
+            "paths:\n  - src/index.ts\n",
+            "",
+        );
+        rules_delivered(&repository, "native");
+        link_shared(&repository);
+        assert_eq!(
+            session_text(&repository),
+            "agent-notebook: no current task
+
+Run `anb setup`: 1 link for rules is missing."
         );
     }
 
@@ -1564,7 +1605,7 @@ Run `anb setup`: 1 link for rules is missing."
             added(&repository.hook(&event), &event),
             "agent-notebook: 1 decision is bound to src/index.ts
   decision.index-exports-one-module: The index exports one module
-Read it before you change what it describes: .agent-notebook/decisions/decision.index-exports-one-module.md"
+Read it before you change or explain what it describes: .agent-notebook/decisions/decision.index-exports-one-module.md"
         );
     }
 
@@ -1577,7 +1618,7 @@ Read it before you change what it describes: .agent-notebook/decisions/decision.
             "agent-notebook: 2 records are bound to src/index.ts
   rule      decision.index-is-generated: The index is generated
   decision  decision.index-exports-one-module: The index exports one module
-Read them before you change what they describe: .agent-notebook/rules/decision.index-is-generated.md, .agent-notebook/decisions/decision.index-exports-one-module.md"
+Read them before you change or explain what they describe: .agent-notebook/rules/decision.index-is-generated.md, .agent-notebook/decisions/decision.index-exports-one-module.md"
         );
     }
 }

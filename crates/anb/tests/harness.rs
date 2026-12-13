@@ -192,6 +192,136 @@ mod installed {
     }
 }
 
+/// Hook entries a person wrote around anb's command, so that a machine
+/// without anb runs nothing and reports no failed hook.
+mod entries_that_wrap_the_hook_command {
+    use super::*;
+
+    const GUARDED: &str =
+        "if command -v anb >/dev/null 2>&1; then anb hook --agent claude-code; fi";
+    const TOUCH: &str = "Read|Edit|Write|Grep|Bash|PowerShell";
+
+    fn group(matcher: Option<&str>, command: &str) -> Value {
+        let hooks = json!([{ "type": "command", "command": command }]);
+        match matcher {
+            Some(matcher) => json!({ "matcher": matcher, "hooks": hooks }),
+            None => json!({ "hooks": hooks }),
+        }
+    }
+
+    /// Settings whose entry for each moment of the defaults runs `command`.
+    fn settings_running(command: &str) -> String {
+        let settings = json!({ "hooks": {
+            "SessionStart": [group(None, command)],
+            "PreToolUse": [group(Some(TOUCH), command)],
+        } });
+        format!("{}\n", serde_json::to_string_pretty(&settings).unwrap())
+    }
+
+    fn written(repository: &Path) -> Value {
+        serde_json::from_str(&settings(repository)).unwrap()
+    }
+
+    #[test]
+    fn are_anb_s_own_and_an_installation_leaves_them_as_they_are() {
+        for command in [
+            GUARDED,
+            "command -v anb >/dev/null 2>&1 && anb hook --agent claude-code",
+            "anb hook --agent claude-code 2>/dev/null || true",
+            "pnpm exec anb hook --agent claude-code",
+            "\"$HOME/.local/bin/anb\" hook --agent claude-code",
+            "if (Get-Command anb -ErrorAction SilentlyContinue) { anb hook --agent claude-code }",
+        ] {
+            let before = settings_running(command);
+            let repository = repository_with(&before);
+            assert_eq!(
+                edit_of(ClaudeCode.install(repository.path(), &full()), SETTINGS),
+                Ok(Edit::Unchanged),
+                "{command}"
+            );
+            assert_eq!(settings(repository.path()), before, "{command}");
+        }
+    }
+
+    #[test]
+    fn are_removed_with_everything_else_anb_installed() {
+        let repository = repository_with(&settings_running(GUARDED));
+        assert_eq!(
+            edit_of(ClaudeCode.remove(repository.path()), SETTINGS),
+            Ok(Edit::Removed)
+        );
+        assert!(!repository.path().join(SETTINGS).exists());
+    }
+
+    #[test]
+    fn stay_when_an_installation_adds_the_entry_of_a_moment_they_lack() {
+        let session_start_alone = json!({ "hooks": { "SessionStart": [group(None, GUARDED)] } });
+        let repository = repository_with(&session_start_alone.to_string());
+        assert_eq!(
+            edit_of(ClaudeCode.install(repository.path(), &full()), SETTINGS),
+            Ok(Edit::Wrote)
+        );
+        assert_eq!(
+            written(repository.path()),
+            json!({ "hooks": {
+                "SessionStart": [group(None, GUARDED)],
+                "PreToolUse": [entry(Some(TOUCH))],
+            } })
+        );
+    }
+
+    #[test]
+    fn stay_and_a_second_entry_for_the_same_moment_goes() {
+        let doubled = json!({ "hooks": {
+            "SessionStart": [group(None, GUARDED), entry(None)],
+            "PreToolUse": [group(Some(TOUCH), GUARDED), entry(Some(TOUCH))],
+        } });
+        let repository = repository_with(&doubled.to_string());
+        assert_eq!(
+            edit_of(ClaudeCode.install(repository.path(), &full()), SETTINGS),
+            Ok(Edit::Wrote)
+        );
+        assert_eq!(
+            written(repository.path()),
+            serde_json::from_str::<Value>(&settings_running(GUARDED)).unwrap()
+        );
+    }
+
+    #[test]
+    fn around_the_command_of_an_earlier_release_are_replaced_by_this_release_s_entries() {
+        let earlier = "if command -v anb >/dev/null 2>&1; then anb hook; fi";
+        let repository = repository_with(&settings_running(earlier));
+        assert_eq!(
+            edit_of(ClaudeCode.install(repository.path(), &full()), SETTINGS),
+            Ok(Edit::Wrote)
+        );
+        assert_eq!(
+            written(repository.path()),
+            json!({ "hooks": {
+                "SessionStart": [entry(None)],
+                "PreToolUse": [entry(Some(TOUCH))],
+            } })
+        );
+    }
+
+    #[test]
+    fn are_not_what_a_command_is_that_only_quotes_the_hook_command() {
+        let quoting = "echo 'run anb hook --agent claude-code by hand'";
+        let before = settings_running(quoting);
+        let repository = repository_with(&before);
+        ClaudeCode.install(repository.path(), &full()).unwrap();
+        assert_eq!(
+            written(repository.path()),
+            json!({ "hooks": {
+                "SessionStart": [group(None, quoting), entry(None)],
+                "PreToolUse": [group(Some(TOUCH), quoting), entry(Some(TOUCH))],
+            } })
+        );
+        ClaudeCode.remove(repository.path()).unwrap();
+        assert_eq!(settings(repository.path()), before);
+    }
+}
+
 /// The three links that hand the notebook's rule directories to Claude
 /// Code, which loads rule files from `.claude/rules/` itself.
 #[cfg(unix)]
@@ -298,7 +428,14 @@ mod rule_links {
             entry,
             ".claude/rules/agent-notebook -> ../../.agent-notebook/rules"
         );
-        assert_eq!(linked(&places).map(|links| links.missing()), Some(3));
+        assert_eq!(
+            linked(&places),
+            Some(RuleLinks {
+                shared: false,
+                local: false,
+                global: Some(false)
+            })
+        );
     }
 }
 

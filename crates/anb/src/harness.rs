@@ -425,14 +425,3 @@ pub struct RuleLinks {
     /// directory that link belongs in is not known.
     pub global: Option<bool>,
 }
-
-impl RuleLinks {
-    /// How many of the links are not there, of those whose place is known.
-    #[must_use]
-    pub fn missing(&self) -> usize {
-        [Some(self.shared), Some(self.local), self.global]
-            .into_iter()
-            .filter(|linked| *linked == Some(false))
-            .count()
-    }
-}

@@ -1,5 +1,30 @@
 # Changelog
 
+## agent-notebook v2026.12.13.0.30.1
+
+This release fixes what a repository met in its first agent sessions on 0.30.0. `anb context` answers for a directory, setup keeps a hook entry that you wrapped in a guard, and a session no longer hears about a rules link that would load nothing.
+
+This is a patch release, package version `0.30.1` (#117). A notebook that 0.30.0 reads works the same way.
+
+### Fixed
+
+- **`anb context <directory>` and `anb list --path <directory>`.** A directory stands for the files under it, so both name the records bound to any of those files: a decision bound to lines of one, and a rule whose pattern matches one. Before, a directory matched only a pattern that covered the directory itself, and a decision bound to lines of a file inside it was left out, so an agent that asked about a module before planning a change got its rules and none of its decisions. A hook still brings nothing for a directory.
+- **A hook entry wrapped in a shell line.** Setup takes an entry as its own when its command runs `anb hook`, alone or inside a longer line such as `if command -v anb >/dev/null 2>&1; then anb hook --agent claude-code; fi`. `anb setup` and `anb setup --check` leave such an entry as it is and report the file as unchanged, and `anb setup --remove` takes it out. Before, setup did not recognise a wrapped entry and wrote a bare one beside it.
+- **The line about a missing rules link.** With `delivery.rules = "native"`, the session-start text counts a missing link only when the directory it would point at holds a rule. A clone without personal rules gets no line, and neither does a machine whose global notebook holds no rule.
+
+### Improved
+
+- **`anb add` without a body.** The reply to a rule or a decision written without a body says `body: empty; a decision gives its reason there`, and with `--json` every `added` reply has `empty_body`. The record is written as before. The reference skill shows `anb add` with `--body`, and says that the text of a record is changed in its file, while `--supersedes` is for a record the team replaces with another.
+- **The first-touch text.** Its last line is now `Read it before you change or explain what it describes`, so it asks for the record before an answer about the code as well as before a change to it.
+
+### Upgrade notes
+
+1. One person installs `0.30.1`, runs `anb setup` in the repository and commits the result: setup writes the changed reference skill and raises `min-version`, and the version in the CI job where it installed one. The others run `anb update` after they pull.
+2. If a settings file holds both a wrapped entry and a bare entry for the same event, `anb setup` keeps the first of them and removes the other.
+3. A script that matches the last line of the first-touch text needs the new sentence.
+
+Packages in this release: `@supolka/agent-notebook@0.30.1` and its five platform packages at the same version.
+
 ## agent-notebook v2026.12.10.0.30.0
 
 agent-notebook keeps the rules and decisions of a repository in one notebook beside the code, for every person and every coding agent that works there. A paragraph in the agent's instructions names the steps of your work to write down, and the agent records the rules and decisions as it works; agent-notebook writes no record on its own. Each session gets the records its work needs: the current task and the rules that name no file when it starts, and the rules and decisions bound to a file the first time it works with that file. A decision about a piece of code is bound to the lines that carry it out. When someone changes that code, `anb check` fails and names the decision, and it keeps failing until someone says whether the decision still holds.

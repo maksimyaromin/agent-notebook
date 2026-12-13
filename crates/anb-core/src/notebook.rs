@@ -1,9 +1,10 @@
 //! A notebook as its files hold it: every record, where it is filed, and
 //! what the records say about each other.
 
-use crate::binding::Binding;
+use crate::binding::{Binding, plain_path};
 use crate::message::Message;
 use crate::record::{Name, Position, Record, Type};
+use crate::tree::Scope;
 use crate::{Storage, StorageError};
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -144,15 +145,15 @@ impl Notebook {
         self.files.iter().find(|file| file.record.name() == name)
     }
 
-    /// The records outside the archive with a binding that covers `path`,
-    /// a file's path from the repository root: a pattern that matches it,
-    /// or lines of it. An item that is not a binding covers nothing.
+    /// The records outside the archive with a binding that covers `scope`:
+    /// a pattern that matches the file or a file under the directory, or
+    /// lines of such a file. An item that is not a binding covers nothing.
     #[must_use]
-    pub fn bound_to(&self, path: &str) -> Vec<&RecordFile> {
+    pub fn bound_to(&self, scope: &Scope) -> Vec<&RecordFile> {
         self.files
             .iter()
             .filter(|file| !file.place.is_archive())
-            .filter(|file| file.is_bound_to(path))
+            .filter(|file| file.is_bound_to(scope))
             .collect()
     }
 
@@ -279,15 +280,14 @@ impl RecordFile {
         paths
     }
 
-    /// Whether a binding of this record covers `path`: a pattern that
-    /// matches it, or lines of it.
+    /// Whether a binding of this record covers `scope`.
     #[must_use]
-    pub fn is_bound_to(&self, path: &str) -> bool {
+    pub fn is_bound_to(&self, scope: &Scope) -> bool {
         self.record
             .paths()
             .iter()
             .filter_map(|(item, _)| Binding::parse(item).ok())
-            .any(|binding| covers(&binding, path))
+            .any(|binding| covers(&binding, scope))
     }
 }
 
@@ -311,8 +311,8 @@ pub struct Query {
     pub tag: Option<String>,
     pub author: Option<String>,
     pub assignee: Option<String>,
-    /// A file's path from the repository root that a binding covers.
-    pub path: Option<String>,
+    /// A file or a directory that a binding covers.
+    pub path: Option<Scope>,
     pub task: Option<Name>,
     /// A declared field the record carries, with the value it has when one
     /// is given.
@@ -337,7 +337,10 @@ impl Query {
                 .assignee
                 .as_ref()
                 .is_none_or(|assignee| record.assignee() == Some(assignee.as_str()))
-            && self.path.as_ref().is_none_or(|path| file.is_bound_to(path))
+            && self
+                .path
+                .as_ref()
+                .is_none_or(|scope| file.is_bound_to(scope))
             && self
                 .task
                 .as_ref()
@@ -430,10 +433,17 @@ pub(crate) fn is_local_path(directory: &str, path: &str) -> bool {
         .is_some_and(|inside| inside.starts_with("/local/"))
 }
 
-pub(crate) fn covers(binding: &Binding, path: &str) -> bool {
+/// Whether `binding` names the scope's file, or a file under its
+/// directory. A plain path under the directory counts though its file is
+/// gone, as lines of a file that is gone do.
+pub(crate) fn covers(binding: &Binding, scope: &Scope) -> bool {
     match binding {
-        Binding::Pattern(pattern) => pattern.matches(path),
-        Binding::Lines { path: file, .. } => file == path,
+        Binding::Pattern(pattern) => {
+            pattern.matches(scope.path())
+                || scope.files().iter().any(|file| pattern.matches(file))
+                || plain_path(pattern.as_str()).is_some_and(|path| scope.holds(&path))
+        }
+        Binding::Lines { path, .. } => scope.holds(path),
     }
 }
 

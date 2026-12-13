@@ -229,6 +229,8 @@ A committed record can't refer to a record or a path under `local/`. The check r
 
 A rule, a decision or a note ends when a newer record supersedes it, or when it's archived because it no longer applies. A task ends with `anb close` ([Tasks](tasks.md#closing-a-task)).
 
+Rewording a record doesn't end it. Edit its file, and the record keeps its name, its author and its date, while git keeps the earlier text. Supersede a record when the team now decides something else.
+
 `anb add --supersedes <name>` writes the new record with a `supersedes` field and moves the old one to the archive, all in one command. Only the new record has the field, and `anb show` prints the link on both. In this example the team records the new decision before anyone has changed the code, so `src/retry.ts` still retries a 404:
 
 <!-- fixture: webhook-delivery -->

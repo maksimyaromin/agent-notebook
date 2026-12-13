@@ -153,7 +153,20 @@ fn with_a_path_from_a_subdirectory_prints_what_is_bound_to_that_file() {
         stdout(&printed),
         "agent-notebook: 1 decision is bound to src/shipping.rs
   decision  decision.parcels-are-weighed-per-order: Parcels are weighed per order
-Read it before you change what it describes: .agent-notebook/decisions/decision.parcels-are-weighed-per-order.md
+Read it before you change or explain what it describes: .agent-notebook/decisions/decision.parcels-are-weighed-per-order.md
+",
+        "{printed:?}"
+    );
+}
+
+#[test]
+fn with_a_directory_prints_what_is_bound_to_the_files_under_it() {
+    let printed = with_rules().anb(&["context", "src"]);
+    assert_eq!(
+        stdout(&printed),
+        "agent-notebook: 1 decision is bound to src
+  decision  decision.parcels-are-weighed-per-order: Parcels are weighed per order
+Read it before you change or explain what it describes: .agent-notebook/decisions/decision.parcels-are-weighed-per-order.md
 ",
         "{printed:?}"
     );
